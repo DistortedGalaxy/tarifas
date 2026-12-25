@@ -12,6 +12,7 @@ import { cafes, pours } from './cafes.js';
 import { bakes, pies } from './pies.js';
 import { stock } from './stock.js';
 import { busStops } from './stops.js';
+import { aside as inVertex, seenIn } from './seen.js';
 import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
 import { bars, clear, draw, hedges, palms } from './median.js';
@@ -67,7 +68,7 @@ async function load(i, j, from = 'map') {
   if (files.has(name)) return files.get(name);
   const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), LIST || ready(fetched, i, j), sold(fetched, from, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
-  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells);
+  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.seen = seenIn(k));
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
     yards.tend(c, i, j, FINE);
     plant(c, c.ox, c.oz, Q);
@@ -260,6 +261,7 @@ function* readBuildings(c) {
       }
       b.rings.push(ring);
     }
+    b.seen = c.seen?.get(b.seed) || 0; // by the number that the map gives: some change it below
     // what the map's tags say it is, where the map took it for flats
     const w = c.known?.find(([seed]) => seed === b.seed);
     if (w) (b.style = w[1]), (b.kept = true), w[2] && ((b.height = w[2]), (b.levels = Math.max(1, Math.round((w[2] - 1) / 3.1)))), (b.paint = w[3]);
@@ -455,12 +457,13 @@ function stretches(w) {
 function buildings(c, ox, oz) {
   fronts(c, ox, oz); // who keeps shop where
   const p = [], nr = [], uv = [], info = [], bal = [], tint = [], ware = [], idx = [], col = [], homes = [], NOTHING = [0, 0, 0, 0];
+  let seen = [0, 0]; // what photographs say of the house: seen.js
   let part = 255; // the part of town goes where nobody needs a colour's fourth number
   const tri = (x, y, z, nx, ny, nz, u, v, s, st, f, lv, a, t) => {
     p.push(x, y, z);
     nr.push(nx * 127, ny * 127, nz * 127, 0);
     uv.push(u, v);
-    info.push(s, st, f, lv);
+    info.push(s, st | seen[0], f | seen[1], lv);
     bal.push(a.b0, a.b1, a.n, a.door + (a.homely ? HOMELY : 0));
     tint.push(t >> 16, (t >> 8) & 255, t & 255, part);
     ware.push(...(a.ware || NOTHING));
@@ -521,7 +524,7 @@ function buildings(c, ox, oz) {
   for (const b of [...eachBuilding(c), ...under(c, ox, oz)]) {
     layout(b, ox, oz);
     const seed = b.seed & 255, L = Math.min(b.levels, 250), left = forsaken(b), before = col.length;
-    part = b.q || 255;
+    (part = b.q || 255), (seen = inVertex(b.seen));
     const wall = (A, B, w, y0, y1, v0, v1, lv = L) => {
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, k = p.length / 3, s = b.style, f = w.flag, t = b.tint;
       tri(B[0], y0, B[1], nx, 0, nz, 0, v0, seed, s, f, lv, w, t);
@@ -625,7 +628,7 @@ function buildings(c, ox, oz) {
       floor(b.up.length ? [b.up.at(-1)] : b.rings, b.top + 0.02, seed, b.style);
     }
   }
-  part = 255;
+  (part = 255), (seen = [0, 0]);
   fences(c, ox, oz, tri, idx, p, col);
   for (const each of [draw, metro.draw, ...fromSites('draw')]) each((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H, FINE, (a, b, d, e, n, tint) => {
     const v = p.length / 3;

@@ -19,6 +19,7 @@ import { FRONTS, HOMELY, OLD, PIC } from './quarters.js';
 import { adverts, hangAdverts } from './ads.js';
 import { PLATE } from './plates.js';
 import { COLD } from './rooms.js';
+import { SEEN_GLSL } from './seen.js';
 import { roundU, ROUND_GLSL } from './round.js';
 import { SANE } from '../picture/quad.js';
 import { grain, grainTexture, BARK, CAST, METAL, PEEL, STONE } from './grain.js';
@@ -308,6 +309,7 @@ export async function makeMaterials(csm) {
             return k;
           }
         #endif
+        ${SEEN_GLSL}
         ${LOOK.folk ? 'int wareAt(float x);\n        ' : ''}int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
           if (flag == 0 || c.y < 0. || c.y >= levels) return 0;
           float col = h21(vec2(c.x * 1.37 + seed, seed * .73 + 3.));
@@ -428,7 +430,7 @@ export async function makeMaterials(csm) {
         #ifdef PHOTO
           ambientAt(vWP, vWN);
         #endif
-        int style = int(vInfo.y + .5), flag = int(vInfo.z + .5);
+        int style = styleOf(vInfo), flag = flagOf(vInfo); ivec4 known = seenOf(vInfo);
         float seed = vInfo.x;
         vec4 big = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .6) * .031 + seed * .17);
         #ifdef PHOTO
@@ -462,7 +464,7 @@ export async function makeMaterials(csm) {
           fNormal = vWN;
         } else {
           vec2 cell = floor(vB), f = fract(vB);
-          int part = int(vTint.w * .25), layer = pickLayer(cell, seed, style, flag, vInfo.w, part);
+          int part = int(vTint.w * .25), layer = fitting(pickLayer(cell, seed, style, flag, vInfo.w, part), known);
           vec2 gx = dFdx(vB), gy = dFdy(vB);
           vec3 T = vec3(vWN.z, 0., -vWN.x), toP = vWP - cameraPosition, Vw = normalize(toP);
           vec3 v = vec3(dot(Vw, T), Vw.y, max(-dot(Vw, vWN), .02)); // z points into the wall
@@ -583,7 +585,7 @@ export async function makeMaterials(csm) {
                 // roller shutters and timber keep their paint, with the photograph's dents, rust and grain
                 if (layer == 14 || layer == 8) {
                   vec3 ph = shot(11, q, qx, qy, wm) * 2.; float tone = h21(vec2(seed, 33.));
-                  col = layer == 14 ? ph * mix(vec3(.36, .37, .37), tone < .5 ? vec3(.50, .49, .45) : tone < .75 ? vec3(.30, .34, .30) : vec3(.44, .36, .27), .7) : t.rgb * mix(vec3(1.), ph, .85);
+                  col = layer == 14 ? ph * (known.x > 0 ? slats(known.x) : mix(vec3(.36, .37, .37), tone < .5 ? vec3(.50, .49, .45) : tone < .75 ? vec3(.30, .34, .30) : vec3(.44, .36, .27), .7)) : t.rgb * mix(vec3(1.), ph, .85);
                   own = layer == 14 ? 1. : .5;
                 } else if (layer == 9 || layer == 11 || layer == 15 || layer == 20 || layer == 10 || layer == 19${LOOK.folk ? ` || layer >= ${FOLK}` : ''}) {
                   vec3 ph = shot(12, q, qx, qy, wm); col *= mix(1., dot(ph, vec3(.35, .5, .15)) / .13, .45); wm.xy *= .5;
@@ -594,12 +596,12 @@ export async function makeMaterials(csm) {
           #ifdef PHOTO
             // tags, pieces and posters, thickest round Exarchia
             float hood = sprayed(part), inky = 0.;
-            if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || part == 1)) {
+            if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || part == 1 || known.z > 3)) {
               vec2 wx = vec2(dot(dpx, T), dpx.y), wy = vec2(dot(dpy, T), dpy.y);
               float wide = clamp((length(vec2(wx.x, wy.x)) + 1e-6) / (length(vec2(dbx.x, dby.x)) + 1e-6), 1.5, 6.);
               vec2 at = vec2((flat0.x - .5) * wide, vB.y * 4.1);
               for (int i = 0; i < 5; i++) {
-                vec4 k = spray(i, at, wide, hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
+                vec4 k = spray(i, at, wide, known.z > 0 ? sprayed(known, i) : hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
                 col = mix(col, k.rgb * .92, k.a); inky = max(inky, k.a * (i < 3 ? .5 : 1.));
               }
             }
