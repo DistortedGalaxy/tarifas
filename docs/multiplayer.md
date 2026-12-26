@@ -193,7 +193,7 @@ The real ones of each city (`stands-map.js`), as `stands` in the code, because `
 - **Money is what they have taken since six in the morning,** in both cities, and not what they have: that goes down when somebody buys an air freshener, and whoever has played for a week would be first for ever. **Stars are the average of the last 30 rides,** from the fifth on.
 - **It comes from the books** (`rides`), every ten seconds. The page says what a ride has brought, so that can be made up. When a ride began and ended is our own clock: nobody gets more than 45 € at once and 2.50 € a minute, and a ride of under 15 seconds is none. Of its stars a page may say 0.3 more than the books, for the thanks of colleagues are not in there.
 - **Whoever has not touched anything for three minutes is not on it,** nor who has been cut off for more than one.
-- **One line for whoever gets into the first ten or three, or drops out** (`src/game/top.js`). In an empty cab, not for one place too few, at least five minutes apart, and for the same list twice as long each time. On a pretend evening with 48 drivers that was about one an hour.
+- **One line for whoever gets into the first ten or three, or drops out** (`src/game/top.js`). In an empty cab, not for one place too few, and ten minutes apart, then twenty, then forty: three in the first hour at the most. With five minutes and each list by itself (the first evening, 26 Dec 2026) it was one in 80 minutes of driving, but one driver heard four in 26.
 
 ## The radio
 
