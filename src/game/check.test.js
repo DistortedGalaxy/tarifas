@@ -6,7 +6,7 @@ import { Checks, plan, SAY, SPOTS, takes } from './check.js';
 import { dayAt, hourAt, momentOf } from './clock.js';
 import { BUS, Flow, HALF, LENS, MOTO, USUAL } from './flow.js';
 
-const nav = streets(), TODAY = dayAt(Date.UTC(2027, 0, 2)), flow = new Flow(nav, USUAL);
+const nav = streets(), TODAY = dayAt(Date.UTC(2027, 0, 1, 23, 40)), flow = new Flow(nav, USUAL);
 const all = SPOTS.map((_, n) => nav.checks.place(n, n, 0, 1));
 
 test('every place is in the map, and there is room for a queue, for the police, and for whoever has just been let go', () => {
@@ -38,7 +38,7 @@ test('only at night, never two close together, and every place has its turn', ()
   }
 });
 test('they stay in one place for two and a half minutes, however long the night is', () => {
-  for (const [ms, places] of [[Date.UTC(2026, 11, 20), 3], [Date.UTC(2027, 0, 2), 6]]) {
+  for (const [ms, places] of [[Date.UTC(2026, 11, 20), 3], [Date.UTC(2027, 0, 1, 23, 40), 6]]) {
     const checks = new Checks(nav), day = dayAt(ms), seen = new Map();
     for (let t = momentOf(day, 19); t < momentOf(day + 1, 6); t += 1000) { checks.set(t); for (const o of checks.on) seen.set(checks.spell, o); }
     assert.equal(seen.size, places);

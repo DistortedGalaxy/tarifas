@@ -2,11 +2,11 @@
 
 // How long a day is there, and since when: [from this moment on, milliseconds that an hour takes]. Nothing else says so, and whatever has to do with the hour follows from here.
 // For another length add a line, with a moment that is still to come, and never change one that has begun: at that moment it is as late as it was, on the same day, and only goes on slower or faster.
-// Hours lie between the release and that moment, because a page that was opened before it does not know the line. When it is eight in the evening in the city nothing is under way that would have to begin anew: the streets
-// are open again, and the police are about to come. That is so 2.5, 42.5 and 82.5 minutes after every second real hour, for as long as a day takes twenty minutes.
+// Hours lie between the release and that moment, because a page that was opened before it does not know the line. When it is seven in the morning in the city nothing is under way that would have to begin anew: the police
+// have gone home, and no street is closed yet. Which seven o'clock it is decides what time it is there when a real day begins: a day of forty minutes fits 36 times into one of ours, so it is the same every time.
 const PACES = [
   [0, 50_000], // a day in twenty minutes
-  [Date.UTC(2026, 11, 27, 4, 2, 30), 100_000], // in forty: twenty of light and twenty of night. From then on it is half past six in the evening whenever an even hour begins outside, midnight included
+  [Date.UTC(2026, 11, 27, 4, 11, 40), 100_000], // in forty: twenty of light and twenty of night. From then on it is midnight there whenever an even hour begins outside, so a new year begins in the dark
 ];
 const FIRST = 17; // the hour in the city at the moment 0
 

@@ -10,7 +10,7 @@ import { agenda } from './agenda.js';
 import { CROWD, MARCHES, MARKETS, plan, Shut } from './shut.js';
 import { Way } from './way.js';
 
-const nav = streets(), TODAY = dayAt(Date.UTC(2027, 0, 2)), DAYS = Array.from({ length: 60 }, (_, i) => TODAY + i);
+const nav = streets(), TODAY = dayAt(Date.UTC(2027, 0, 1, 23, 40)), DAYS = Array.from({ length: 60 }, (_, i) => TODAY + i);
 const on = (day, hour, n = nav) => (n.shut.set(momentOf(day, hour)), n.shut);
 /** Every street that ever closes, on the first day that it does. */
 const all = [...new Map(DAYS.flatMap((day) => { on(day, 12); return nav.shut.today.map((o) => [o.kind + o.n, o]); })).values()].sort((a, b) => (a.kind + a.n < b.kind + b.n ? -1 : 1));
@@ -34,7 +34,7 @@ test('all of it while the sun is up', () => {
   for (const o of all.filter((o) => o.kind === 'market')) assert.ok(hourAt(o.pack) > 14 && hourAt(o.open) < 15.5 && on(o.day, 11).on.includes(nav.shut.today[0]));
 });
 test('a march is no longer because the day is, and the next one begins when it is over', () => {
-  for (const [ms, many] of [[Date.UTC(2026, 11, 20), 1], [Date.UTC(2027, 0, 2), 2]]) for (let day = dayAt(ms); day < dayAt(ms) + 6; day++) {
+  for (const [ms, many] of [[Date.UTC(2026, 11, 20), 1], [Date.UTC(2027, 0, 1, 23, 40), 2]]) for (let day = dayAt(ms); day < dayAt(ms) + 6; day++) {
     const l = on(day, 3).today.filter((o) => o.kind === 'march');
     assert.ok(!l.length || l.length === many, `${l.length} on a day`);
     for (const [k, o] of l.entries()) assert.ok(Math.abs(o.open - o.shut - 335_000) < 1 && Math.abs(o.done - o.go - 150_000) < 1 && (!k || o.shut > l[k - 1].open - 1), `${o.where}: ${(o.open - o.shut) / 1000} s`);
