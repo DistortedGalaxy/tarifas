@@ -388,7 +388,7 @@ function pair(kinds, at, v, side = 0) {
   const road = new Nav().read({ names: [['', '']], boundary: [], nodes: [[0, 0], [6000, 0]], edges: [[0, 1, 1, 0, 0, 74, 50, 1, 4, [0, 0, 6000, 0], 15, 0, 0]] }), flow = new Flow(road, 0), L = flow.lane(road.edges[0], 1, 0);
   const two = kinds.map((kind, i) => flow.make(L, 150 + i * at, { kind, think: 0, side: i * side })), least = [99, 99];
   for (const c of two) flow.plan(c), flow.add(c), (c.v = v);
-  return { two, least, step(ready = () => {}, cabs = []) {
+  return { flow, two, least, step(ready = () => {}, cabs = []) {
     flow.time += 0.1, ready(...two), (flow.cabs = cabs), flow.step(0.1, cabs.length ? cabs : [{ x: 150, z: 60, h: 0, has: 0, want: 0 }], 0);
     two.forEach((c, i) => (least[i] = Math.min(least[i], c.v)));
   } };
@@ -440,6 +440,32 @@ test('a motorcycle beside a car waits for room to get into the lane, and neither
     const p = pair([0, MOTO], at, 10, side);
     for (let k = 0; k < 80; k++) p.step(), assert.ok(!touch(...p.two), `${at} m ahead at ${side}`);
     assert.ok(Math.min(...p.least) > 5.5 && Math.abs(p.two[1].side) < 0.3, `${at} m ahead of it: ${p.least}`);
+  }
+});
+test('a motorcycle that wants to be where a cab is waits beside it, and comes in only where its driver has room to see it come', () => {
+  for (const v of [4, 8, 12]) for (const at of [-8, -5, -2, 0, 2, 5]) for (const side of [-1.6, 1.6]) for (const faster of [-2, 0, 2]) {
+    const { flow, two: [c], step } = pair([MOTO], 0, v), cab = { x: c.x + at, z: c.z, h: 0, v: v + faster, has: 0, want: 0 };
+    (c.side = side), (c.eager = v / c.route[0].v), flow.pose(c, true);
+    let least = v, beside = 9;
+    for (let k = 0; k < 120; k++) {
+      cab.x += cab.v * 0.1;
+      step(() => {}, [cab]);
+      // what the driver sees: the cab is where it says a moment later
+      const x = cab.x + cab.v * 0.35, far = Math.abs(x - c.x) - 2.3 - c.len / 2, by = Math.abs(cab.z - c.z) - 0.9 - c.hw;
+      if (far < 0) beside = Math.min(beside, by);
+      if (cab.x - c.x < 2.3 + c.len / 2) least = Math.min(least, c.v); // behind the cab it may take its time
+    }
+    assert.ok(beside > 0.1, `${at} m ahead at ${v} m/s, ${faster} faster: ${beside.toFixed(2)} m between them`);
+    assert.ok(least > 0.7, `and it does not stop for that: down to ${least.toFixed(1)} from ${v}`);
+  }
+});
+test('a motorcycle that a cab has touched does not stand in its way', () => {
+  for (const [ahead, aside] of [[0, 1.15], [1.5, 1.15], [3.2, 0.6], [3.2, 0]]) {
+    const { two: [c], step } = pair([MOTO], 0, 8), cab = { x: c.x - ahead, z: c.z + aside, h: 0, v: 8, has: 0, want: 0 };
+    c.struck = 2.5;
+    let least = 8;
+    for (let k = 0; k < 40; k++) (cab.x += 0.8), step(() => {}, [cab]), (least = Math.min(least, c.v));
+    assert.ok(least > 4, `${ahead} m ahead of the cab, ${aside} m aside: down to ${least.toFixed(1)}`);
   }
 });
 /** A one-way street of 300 metres that goes straight on into others, each as wide and with as many lanes as it says. */
