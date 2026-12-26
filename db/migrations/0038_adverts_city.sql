@@ -1,1 +1,0 @@
-ALTER TABLE "radio_ads" ADD COLUMN "only_in" text;
