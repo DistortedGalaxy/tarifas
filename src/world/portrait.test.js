@@ -1,12 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { PORTRAITS } from '../cities/athens/portraits.js';
+import { CORNERS } from '../cities/athens/portraits/index.js';
 import { build, forced, glows, pose, walls, write } from './portrait.js';
 
-const all = Object.values(PORTRAITS).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
+const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
 const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
 
+test('a corner is asked for by the pieces of the map that its houses stand on, and no house has two portraits', () => {
+  for (const [name, pieces, of] of files) assert.deepEqual([...pieces].sort(), Object.keys(of).sort(), name);
+  const houses = files.flatMap(([, , of]) => Object.entries(of).flatMap(([k, l]) => Object.keys(l).map((seed) => `${k}/${seed}`)));
+  assert.equal(new Set(houses).size, houses.length);
+  assert.equal(new Set(all.map(([, p]) => p.name)).size, all.length); // their pictures are kept by name
+});
 test('a portrait goes round the way houses of the map do, and its parts fill each front from end to end', () => {
   for (const [seed, p] of all) {
     assert.equal(+seed, p.seed);

@@ -1,15 +1,8 @@
 // The four corners of Ούλωφ Πάλμε and Παπάγου, measured on panoramas of 2021 to 2023 (Mapillary 549279972747715, 651241359494645, 803667424097336, 1159326577939664, 709264953759901)
 // that tools/fronts-flat.py straightened. See src/world/portrait.js for what the numbers are. Of the plates of doctors and offices only the trade is kept, never whose they are.
-import { type } from '../../world/letters.js';
+import { BAKERY, BIG, CAFE, CLOTHES, DOOR, MARKET, OFFICE, PHARMACY, SHOP, SMALL, WINDOW, film, ground, plate, says } from './draw.js';
 
-const AT = [2512, -456], SHOP = 7, BIG = 21, DOOR = 22, WINDOW = 2;
-const BAKERY = 2, CAFE = 3, CLOTHES = 8, SMALL = 11, MARKET = 14, OFFICE = 15, PHARMACY = 1; // as ROOM in rooms.js has them
-const CONCRETE = 0x7c837a;
-
-const ground = (g, w, h, col) => ((g.fillStyle = col), g.fillRect(0, 0, w, h));
-/** Words in the middle of a place, no wider than it. */
-const says = (g, text, x, y, wide, face, size, col, weight = 700) => ((g.font = type(face, size, weight)), (g.fillStyle = col), (g.textAlign = 'center'), (g.textBaseline = 'middle'), g.fillText(text, x, y, wide));
-const plate = (w, h, back, lines) => [w, h, (g) => { ground(g, w, h, back); for (const [text, y, face, size, col] of lines) says(g, text, w / 2, h * y, w * 0.92, face, size, col); }];
+const AT = [2512, -456], CONCRETE = 0x7c837a;
 
 function mylonas(g, w, h, mid) {
   ground(g, w, h, '#b9a892');
@@ -76,13 +69,6 @@ function glasses(g, w, h) {
   (g.fillStyle = '#7a4a28'), g.fillRect(w * 0.42, 0, w * 0.27, h), (g.fillStyle = '#c4ccc8'), g.fillRect(w * 0.47, h * 0.18, w * 0.17, h * 0.8);
   (g.fillStyle = '#27424a'), g.fillRect(w * 0.76, h * 0.3, w * 0.13, h * 0.4), (g.fillStyle = '#d8b48c'), g.beginPath(), g.arc(w * 0.825, h * 0.45, w * 0.035, 0, 7), g.fill();
 }
-/** Panes with pale film on them, and a notice. */
-const film = (bars, col, note) => (g, w, h) => {
-  const f = g.createLinearGradient(0, 0, w, h); f.addColorStop(0, col), f.addColorStop(1, '#6f7f7a'), (g.fillStyle = f), g.fillRect(0, 0, w, h);
-  (g.fillStyle = 'rgba(255,255,255,.16)'), g.beginPath(), g.moveTo(w * 0.1, h), g.lineTo(w * 0.32, 0), g.lineTo(w * 0.45, 0), g.lineTo(w * 0.23, h), g.fill();
-  if (note) (g.fillStyle = '#eef4f2'), g.fillRect(w * 0.2, h * 0.3, w * 0.07, h * 0.2), (g.fillStyle = note), g.fillRect(w * 0.2, h * 0.3, w * 0.07, h * 0.06);
-  (g.fillStyle = '#26282a'); for (let k = 0; k <= bars; k++) g.fillRect((w * k) / bars - 3, 0, 6, h); g.fillRect(0, 0, w, 4), g.fillRect(0, h - 5, w, 5);
-};
 function oasisWindow(g, w, h) {
   ground(g, w, h, '#17131a'); let s = 5; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
   for (let k = 0; k < 46; k++) { const x = w * r(), y = h * (0.2 + 0.75 * r()), q = 3 + 7 * r(); (g.fillStyle = ['#e8c06a', '#5f8f86', '#b65f7a', '#cfd6d8', '#7c5aa0'][k % 5]), g.beginPath(), g.ellipse(x, y, q, q * 1.3, 0, 0, 7), g.fill(); }

@@ -26,7 +26,7 @@ export function pose(b, p, ox, oz) {
       out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ...more }]);
     }
   });
-  Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
+  Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: p.style ?? 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
 }
 
 /** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal, how many bays, storey, layer or null, room, colour) */

@@ -1,5 +1,5 @@
 """The fronts of a house, straightened out of panoramas that `street-photos.mjs get` has fetched: metres along the wall and up from the foot of the camera, so that shops, pillars and
-balconies can be measured for src/cities/<id>/portraits.js.
+balconies can be measured for src/cities/<id>/portraits/.
 
     python3 tools/fronts-flat.py <folder of the photos> <out.jpg> <left x,z> <right x,z> <photo id>[@dx,dz] ... [--high 8] [--ppm 60]
 

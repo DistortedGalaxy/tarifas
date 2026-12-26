@@ -11,7 +11,7 @@ import { KNOWN } from './known.js';
 import { PIECES } from './lifts.js';
 import { masts, pave } from './quay.js';
 import { RIM } from './rim-map.js';
-import { PORTRAITS } from './portraits.js';
+import { portraitsOf } from './portraits/index.js';
 import { SEEN } from './street-facts.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
@@ -25,7 +25,7 @@ export default {
   /** Petrol stations (tools/fuel.mjs, src/world/station.js). */
   fuel: FUEL,
   /** By piece of the map: houses that a famous building stands in for (tools/more.mjs), houses whose sort the map does not have right (tools/known.mjs), houses at its rim that it was made without (tools/rim.mjs), and what photographs say of a house (src/world/seen.js). */
-  gone: GONE, known: KNOWN, rim: RIM, seen: SEEN, portraits: PORTRAITS,
+  gone: GONE, known: KNOWN, rim: RIM, seen: SEEN, portraits: portraitsOf,
   /** Are the quarters with an advert of their own (src/world/posters.js) in this city? And second lines on shop signs that say something else here than in signs.js. */
   quarters: true, says: {},
   /** Pieces that have been made once more, with their bridges and underpasses, and lie in levels/ (tools/levels.mjs). */
