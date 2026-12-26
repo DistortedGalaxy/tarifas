@@ -25,6 +25,7 @@ export const T = {
 };
 const HASTE = [1.25, 1, 0.75]; // times as long, by how busy it is
 const CROWD = 0.3; // how much sooner the next one comes for each cab more that waits
+export const MANY = [0.06, 3, 4]; // now and then so many turn up together where no cab waits, and not one: how often, and from how many to how many. That is what drivers tell each other of
 export const THERE = [0.3, 0.42, 0.6]; // how often somebody waits there already when a cab comes near, by how busy it is
 
 /** Does a cab stand at this rank? anyhow: whichever way it looks. */
@@ -93,7 +94,11 @@ export class Stands {
     else if (!L.next) L.next = draw();
     else if (many && !L.soon) L.next = Math.min(L.next, draw());
     L.soon = many > 0;
-    if (L.next && now >= L.next) this.come(L, now), (L.next = 0);
+    if (L.next && now >= L.next) {
+      const [often, least, most] = MANY, n = !many && this.chance() < often ? least + Math.floor(this.chance() * (most - least + 1)) : 1;
+      for (let k = 0; k < n; k++) this.come(L, now + k * 2 * S);
+      L.next = 0;
+    }
     const first = L.cabs.find((q) => by.has(q.id)), c = first && by.get(first.id), f = L.folk.findIndex((o) => o.at <= now);
     if (f < 0 || !c || now - first.since < T.settle || Math.abs(c.v) >= STILL) return;
     const [{ n, seed, at }] = L.folk.splice(f, 1);

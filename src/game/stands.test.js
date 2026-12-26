@@ -5,7 +5,7 @@ import { whole } from '../../tools/whole.mjs';
 import { SPOTS } from './check.js';
 import { Nav } from './nav.js';
 import { kept } from './bays.js';
-import { NEAR, STANDS, Stands, T, THERE, within } from './stands.js';
+import { MANY, NEAR, STANDS, Stands, T, THERE, within } from './stands.js';
 
 const HERE = STANDS.find((s) => s.places.length > 2);
 /** A rank with a clock we turn by hand. lucky: what chance says each time, or a list of it. */
@@ -62,6 +62,21 @@ test('whoever waits in vain gives up, so that a rank in a busy neighbourhood is 
   assert.equal(c.see.folk, 1);
   c.put('by', null), c.wait(1);
   assert.equal(c.see.folk, 0);
+});
+test('now and then three or four turn up together, only where no cab waits, and one cab after the other gets them', () => {
+  const c = rank(0.99); // nobody is there
+  c.put('far', null), c.wait(1), (c.q.chance = () => 0);
+  for (let k = 0; k < 600 && !c.see.folk; k++) c.wait(1);
+  c.wait(6);
+  assert.equal(c.see.folk, MANY[1]);
+  for (const n of [0, 1, 2]) c.put(n, n);
+  for (const n of [0, 1, 2]) { const [who, secs] = c.next(); assert.equal(who, n), assert.ok(secs < 5, `${secs}`), (c.cabs.get(who).ride = true), c.wait(0.5); }
+  let crowds = 0, times = 0;
+  for (let k = 0; k < 60; k++) { const d = rank(); d.q.chance = Math.random; d.put('far', null); for (let was = 0, t = 0; t < 1800; t += 5) { const n = d.wait(5).folk; if (n > was && !was) times++; if (n >= MANY[1] && was < MANY[1]) crowds++; was = n; } }
+  assert.ok(crowds / times > 0.02 && crowds / times < 0.12, `${crowds} of ${times}`);
+  const e = rank();
+  e.put('a', 0), e.wait(1), (e.q.chance = () => 0), e.wait(T.next[1] / 1000 + 1);
+  assert.ok(e.see.comes + e.see.given.length <= 1, 'not for a cab that waits');
 });
 test('who drives off, or lets them wait too long, is out of line, and the next one gets them', () => {
   const c = rank(0); // somebody is there
