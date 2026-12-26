@@ -56,18 +56,29 @@ test('three who drive for more than ten minutes and finish a ride bring a pass f
   await comes(s.code, '2.0.0.2'), await comes(s.code, '2.0.0.3', { secs: 7500 });
   const slow = await comes(s.code, '2.0.0.4', { secs: 600 }), idle = await comes(s.code, '2.0.0.5', { secs: 4000, paid: false });
   assert.deepEqual(await F.state({ player: s.who }).then((v) => [v!.friends, v!.pass]), [[{ minutes: 11, counts: true }, { minutes: 120, counts: true }, { minutes: 60, counts: null }, { minutes: 10, counts: null }], null]);
-  assert.deepEqual([await F.news(s.who), await F.waiting(s.who)], [false, false]);
+  assert.deepEqual([await F.news(s.who), await F.news(s.who), await F.waiting(s.who)], [{ counted: 2 }, null, false]);
   await rows(sql`update sessions set seconds = 601 where player_id = ${slow}::uuid`);
   await Promise.all([F.check(slow), F.check(slow)]); // two pages of theirs in the same moment
   const { pass } = (await F.state({ player: s.who }))!;
   assert.equal(pass?.is, 'new');
-  assert.deepEqual([await F.news(s.who), await F.news(s.who), await F.waiting(s.who)], [true, false, true]);
+  assert.deepEqual([await F.news(s.who), await F.news(s.who), await F.waiting(s.who)], [{ counted: 3, pass: true }, null, true]);
   assert.equal(await claim(pass!.code, s.who), 'ok');
   const has = (await hold([s.who])).get(s.who)!;
   assert.ok(Math.abs(has.until - Date.now() - 72 * 3600e3) < 60e3 && has.free && !has.fine);
   assert.deepEqual([(await F.state({ player: s.who }))!.pass?.is, await F.waiting(s.who)], ['good', false]);
   await drives(idle, '2.0.0.5'), await F.check(idle);
   assert.deepEqual([(await seats(s.who)).filter(Boolean).length, (await (await db()).select().from(passes)).filter((p) => p.name === s.code).length], [4, 1]);
+  assert.equal(await F.news(s.who), null); // a fourth one is no news to them
+});
+test('the sender hears of each friend who counts, once, and of nobody else', async () => {
+  const s = await sender('2.1.0.1');
+  assert.equal(await F.news(s.who), null);
+  await comes(s.code, '2.1.0.1'), await comes(s.code, '2.1.0.2', { secs: 300 }); // from their own network, and not long enough
+  assert.equal(await F.news(s.who), null);
+  await comes(s.code, '2.1.0.3');
+  assert.deepEqual(await Promise.all([F.news(s.who), F.news(s.who)]).then((l) => l.filter(Boolean)), [{ counted: 1 }]); // in two pages of theirs
+  await comes(s.code, '2.1.0.4');
+  assert.deepEqual([await F.news(s.who), await F.news(s.who), await F.news(id())], [{ counted: 2 }, null, null]);
 });
 test('what it is good for is counted in all, and not anew every day', async () => {
   const who = id();
@@ -120,9 +131,13 @@ test('there are so many passes in a day, and whoever comes later gets one the ne
   await settle({ rewards: had });
   for (const n of [2, 3, 4]) await comes(s.code, `6.0.0.${n}`);
   assert.deepEqual(await F.state({ player: s.who }).then((v) => [v!.pass, v!.late]), [null, true]);
+  assert.equal(await F.news(s.who), null); // it may be on its way
+  await rows(sql`update invited set counted_at = counted_at - interval '2 minutes' where code = ${s.code}`);
+  assert.deepEqual([await F.news(s.who), await F.news(s.who)], [{ counted: 3 }, null]);
   await rows(sql`update passes set created_at = created_at - interval '1 day' where kind = 'referral'`);
   await F.due(Date.now() + 1e6);
   assert.deepEqual(await F.state({ player: s.who }).then((v) => [v!.pass?.is, v!.late]), ['new', false]);
+  assert.deepEqual([await F.news(s.who), await F.news(s.who)], [{ counted: 3, pass: true }, null]);
   await settle({ rewards: 10 });
 });
 test('whoever is kept out of the city brings nobody', async () => {
@@ -153,8 +168,9 @@ test('an admin can stop new links, or all of it', async () => {
   try {
     await settle({ friends: 'ending' }), (Date.now = () => now() + 10e3);
     assert.deepEqual([await F.invite(id(), at('8.0.0.2')), (await F.invite(s.who, at('8.0.0.1')))?.code, await F.bind(id(), s.code, 'link', at('8.0.0.3'))], [null, s.code, 'ok']);
+    await comes(s.code, '8.0.0.5');
     await settle({ friends: 'off' }), (Date.now = () => now() + 20e3);
-    assert.deepEqual([await F.bind(id(), s.code, 'link', at('8.0.0.4')), await F.greeting(null, s.code, at('8.0.0.4'))], ['unknown', null]);
+    assert.deepEqual([await F.bind(id(), s.code, 'link', at('8.0.0.4')), await F.greeting(null, s.code, at('8.0.0.4')), await F.news(s.who)], ['unknown', null, null]);
   } finally {
     Date.now = now;
   }

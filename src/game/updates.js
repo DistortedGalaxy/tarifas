@@ -6,6 +6,10 @@ const STORE = 'tarifas-updates', KEPT = 20;
 /** Where one reads all about it. /nea shows what is for one city only to those who have driven there, or who ask for it. */
 export const pageOf = ({ id, city, page }) => page || `/nea${city ? `?city=${city}` : ''}#${id}`;
 
+const COUNT = ['Ένας φίλος σας μετράει. Άλλοι δύο και παίρνετε πάσο.', 'Δύο φίλοι σας μετράνε. Άλλος ένας και παίρνετε πάσο.', 'Οδήγησαν και οι τρεις φίλοι σας. Το πάσο έρχεται τις επόμενες μέρες.'];
+/** What has become of the friends whom this driver has sent, as news() in lib/friends.ts has it. counted: so many count. pass: it is theirs. All three and no pass: those of the day are gone. */
+export const brought = ({ counted, pass }) => ({ id: pass ? 'friends' : 'friend', title: pass ? 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.' : COUNT[Math.min(counted, COUNT.length) - 1], page: '/filoi' });
+
 export class Updates {
   /** show(what): the line over the street, or null. known: they have driven before. age(): for how many milliseconds the page has been open. */
   constructor(record, show, known, age = () => Date.now() - performance.timeOrigin) {

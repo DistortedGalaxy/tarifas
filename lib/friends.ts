@@ -156,8 +156,22 @@ export async function due(now = Date.now()) {
   for (const { code } of wait) if (!(await reward(code))) return;
 }
 
-/** Whether they have earned it and have not heard of that in their cab: true once. */
-export const news = async (player: string) => (await rows(sql`update invites set told_at = now() where player_id = ${player}::uuid and pass_id is not null and told_at is null returning code`)).length > 0;
+export type News = { counted: number; pass?: true };
+/** What the sender has not heard in their cab yet, each thing once: that a friend counts, with how many do by now, and then that the pass is there. With all of them and no pass the day has none left, which shows after a moment: until then the pass is being made. told_at is when the last thing that they know of happened. */
+export async function news(player: string): Promise<News | null> {
+  const off = (await current()).friends === 'off';
+  const [is] = await rows<{ counted: number; pass: boolean }>(sql`
+    with v as (
+      select i.code, f.counted, p.id is not null as pass, case when i.pass_id is null then f.last else p.created_at end as at
+      from invites i left join passes p on p.id = i.pass_id
+        cross join lateral (select count(*)::int as counted, max(counted_at) as last from invited where code = i.code and counted_at is not null) f
+      where i.player_id = ${player}::uuid
+    )
+    update invites i set told_at = v.at from v
+    where i.code = v.code and v.at is not null and (i.told_at is null or i.told_at < v.at) and (v.pass or (not ${off}::boolean and (v.counted < ${NEED}::int or v.at < now() - interval '1 minute')))
+    returning v.counted, v.pass`);
+  return is ? { counted: is.counted, ...(is.pass && { pass: true as const }) } : null;
+}
 /** Whether one that they have earned still waits for them to start it. */
 export const waiting = async (player: string) => (await rows(sql`select 1 from invites v join passes p on p.id = v.pass_id where v.player_id = ${player}::uuid and p.until is null and p.refunded_at is null`)).length > 0;
 
