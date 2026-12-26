@@ -71,50 +71,56 @@ test('three who drive for more than ten minutes and finish a ride bring a pass f
 });
 test('what it is good for is counted in all, and not anew every day', async () => {
   const who = id();
-  await (await db()).insert(passes).values({ id: 'three', kind: 'invite', hours: 72, playerId: who, createdAt: new Date(Date.now() - 2 * 86400e3), until: new Date(Date.now() + 86400e3), cents: 0 });
+  await (await db()).insert(passes).values({ id: 'three', kind: 'referral', hours: 72, playerId: who, createdAt: new Date(Date.now() - 2 * 86400e3), until: new Date(Date.now() + 86400e3), cents: 0 });
   const pass = (await hold([who])).get(who)!, day = pass.pots[0].day;
   assert.deepEqual(pass.pots, [{ id: 'three', day, free: true, once: true }]);
   await rows(sql`insert into usage (day, key, n) values (${day}::date, 'friend:three:turn', ${GIVEN - 1})`);
   assert.deepEqual([await limited('turn', who, at('9.9.9.9'), { paid: pass }), await limited('turn', who, at('9.9.9.9'), { paid: pass })], [null, 'you']);
 });
-test('whoever plays where the sender does, or where somebody has played before, does not count', async () => {
+const reasons = async (who: string) => (await F.state({ player: who }))!.friends.map((f) => f.why || f.counts);
+test('nobody counts who plays where the sender does, and two from any other network, whoever else has played there', async () => {
   const s = await sender('3.0.0.1'), t = await sender('3.0.0.9');
-  await comes(s.code, '3.0.0.1'); // a private window at home, also when the sender has never driven
-  await drives(id(), '3.0.0.2'), await comes(s.code, '3.0.0.2');
-  assert.deepEqual(await seats(s.who), [false, false]);
-  // three windows that were opened one after the other, and the last one was the first to have driven for long enough
-  const [a, b] = [id(), id()];
-  for (const f of [a, b]) await F.bind(f, t.code, 'link', at('3.0.0.3')), await drives(f, '3.0.0.3');
-  await F.check(b), await F.check(a);
-  assert.deepEqual(await seats(t.who), [true, false]);
+  await comes(s.code, '3.0.0.1', { ua: 'Phone 2' }); // a private window at home, also when the sender has never driven
+  await drives(id(), '3.0.0.2'); // a stranger with the same address, as phones have
+  for (let i = 0; i < 3; i++) await comes(s.code, '3.0.0.2');
+  assert.deepEqual((await reasons(s.who)).sort(), ['home', 'network', true, true]);
+  await comes(t.code, '3.0.0.2'), await comes(t.code, '3.0.0.3'); // for another sender there is no room left either
+  assert.deepEqual(await reasons(t.who), [true, 'network']);
 });
-test('on a network of strangers it is the kind of browser that must be another one', async () => {
+test('in a crowd the sender is known by the kind of browser, and each has room for two', async () => {
   for (let i = 0; i < 5; i++) await drives(id(), '4.0.0.1');
-  const s = await sender('4.0.0.1', 'Phone S');
-  await comes(s.code, '4.0.0.1', { ua: 'Phone S' }), await comes(s.code, '4.0.0.1', { ua: 'Phone T' }), await comes(s.code, '4.0.0.1', { ua: 'Phone T' }), await comes(s.code, '4.0.0.1', { ua: 'Phone U' });
-  assert.deepEqual((await seats(s.who)).sort(), [false, false, true, true]);
+  const s = await sender('4.0.0.1', 'Phone S'), t = await sender('4.0.0.9');
+  for (const ua of ['Phone S', 'Phone T', 'Phone T', 'Phone U']) await comes(s.code, '4.0.0.1', { ua });
+  assert.deepEqual((await reasons(s.who)).sort(), ['home', 'network', true, true]);
+  await comes(t.code, '4.0.0.1');
+  assert.deepEqual(await reasons(t.who), [true]);
 });
-test('a friend goes in front of the queue on the first visit, and a private window does not', async () => {
-  const s = await sender('5.0.0.1'), f = id(), h = at('5.0.0.2');
+test('a friend goes in front of the queue on the first visit, and no private window at home or after the second', async () => {
+  const s = await sender('5.0.0.1'), f = id(), h = at('5.0.0.2'), home = id();
+  await drives(id(), '5.0.0.2'); // a stranger with the same address
+  await F.bind(home, s.code, 'link', at('5.0.0.1'));
+  assert.deepEqual([await F.first(home, at('5.0.0.1')), await F.greeting(null, s.code, at('5.0.0.1'))], [false, { is: 'new' }]);
   assert.deepEqual(await F.greeting(null, s.code, h), { is: 'new', first: true });
   assert.deepEqual([await F.greeting(s.who, s.code, at('5.0.0.1')), await F.greeting(null, 'AAAAA', h), await F.greeting(null, null, h)], [{ is: 'own' }, null, null]);
   assert.equal(await F.first(f, h), false); // nobody has sent them
   await F.bind(f, s.code, 'link', h), await seen(f, '5.0.0.2');
   assert.deepEqual([await F.first(f, h), await F.greeting(f, null, h)], [true, { is: 'new', first: true }]);
-  const again = id();
-  await F.bind(again, s.code, 'link', h);
-  assert.deepEqual([await F.first(again, h), await F.greeting(again, s.code, h)], [false, { is: 'new' }]);
+  const second = id(), third = id();
+  for (const w of [second, third]) await F.bind(w, s.code, 'link', h);
+  assert.equal(await F.first(second, h), true);
+  await seen(second, '5.0.0.2');
+  assert.deepEqual([await F.first(third, h), await F.greeting(third, s.code, h)], [false, { is: 'new' }]);
   await drives(f, '5.0.0.2', { secs: 5, paid: false });
   assert.equal(await F.first(f, h), false); // once
   await drives(f, '5.0.0.2');
   assert.equal(await F.greeting(f, s.code, h), null); // no news to them any more
 });
 test('there are so many passes in a day, and whoever comes later gets one the next', async () => {
-  const s = await sender('6.0.0.1'), had = (await rows<{ n: number }>(sql`select count(*)::int as n from passes where kind = 'invite' and created_at > now() - interval '1 day'`))[0].n;
+  const s = await sender('6.0.0.1'), had = (await rows<{ n: number }>(sql`select count(*)::int as n from passes where kind = 'referral' and created_at > now() - interval '1 day'`))[0].n;
   await settle({ rewards: had });
   for (const n of [2, 3, 4]) await comes(s.code, `6.0.0.${n}`);
   assert.deepEqual(await F.state({ player: s.who }).then((v) => [v!.pass, v!.late]), [null, true]);
-  await rows(sql`update passes set created_at = created_at - interval '1 day' where kind = 'invite'`);
+  await rows(sql`update passes set created_at = created_at - interval '1 day' where kind = 'referral'`);
   await F.due(Date.now() + 1e6);
   assert.deepEqual(await F.state({ player: s.who }).then((v) => [v!.pass?.is, v!.late]), ['new', false]);
   await settle({ rewards: 10 });

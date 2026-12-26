@@ -1,6 +1,6 @@
 // Three friends, a pass: whoever brings three new players who drive for more than ten minutes and finish a ride gets one for three days (the owner's word of 26 Dec 2026). The page is /filoi, a link is /f/<code>.
 // Each player gets it once. A friend is in front of the queue on their first visit. What the sender sees of them is how long they have driven, without a name and without a day.
-// A private window is a new player to us, so who counts goes by the network as well: from each only the first who ever played there. On those that many strangers share, like mobile ones, the kind of browser has to be another one. /aporrito and /oroi say so.
+// A private window is a new player to us, so who counts goes by the network as well: nobody from that of the sender, and from any other two friends. Who else has played there does not matter, because phones share their address with strangers: on 26 Dec 2026, after one day of keeping them, one address in eight already had more than one player. Where a crowd is (CROWD in lib/bans.ts) the sender is told by the kind of browser too, and each sender has two of their own. /filoi and /oroi say so.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { invited, invites, passes } from '../db/schema';
@@ -15,6 +15,7 @@ import { SITE } from './site';
 export const NEED = 3; // friends
 export const LONG = 600; // seconds that each has to drive for longer than
 export const HOURS = 72; // that the pass is good for
+export const ROOM = 2; // friends who count from one network
 const SIGNS = 5; // of a code. Those of a pass have eight, so one field takes both
 export const friendly = (text: string) => read(text, SIGNS);
 export const linkOf = (code: string) => `${SITE}/f/${code}`;
@@ -68,18 +69,23 @@ export async function bind(player: string, code: string, how: 'link' | 'typed', 
 
 /** Whether this address is one that strangers share. */
 const shared = (ip: ReturnType<typeof sql>, but: string) => sql`(select count(*) from addresses c where c.ip = ${ip} and c.player_id <> ${but}::uuid and exists (select 1 from rides r where r.player_id = c.player_id and r.outcome = 'paid')) >= ${CROWD}::int`;
-/** Whether they go in front of those who wait: a friend who has never driven, and a network from which nobody else has come. Or else a private window would do it every time. */
-export async function ahead(player: string | null, h: Headers): Promise<boolean> {
-  const ip = came(from(h)), who = player || randomUUID();
+/** Whether they go in front of those who wait: a friend of whoever has that code, who has never driven. Not from the network of the sender, and only two from any other, or else a private window would do it every time. In a crowd it is so for each kind of browser. */
+async function ahead(player: string | null, code: string, h: Headers): Promise<boolean> {
+  const ip = came(from(h)), who = player || randomUUID(), mark = device(h);
   if ((await current()).friends === 'off') return false;
   const [r] = await rows<{ ok: boolean }>(sql`
-    select not exists (select 1 from sessions where player_id = ${who}::uuid) and (
-      not exists (select 1 from addresses where ip = ${ip} and player_id <> ${who}::uuid)
-      or (${shared(sql`${ip}::text`, who)} and not exists (select 1 from invited o join addresses b on b.player_id = o.player_id where b.ip = ${ip} and o.player_id <> ${who}::uuid and o.device = ${device(h)}))) as ok`);
+    with here as (select a.player_id, ${shared(sql`${ip}::text`, who)} as shared from addresses a where a.ip = ${ip} and a.player_id <> ${who}::uuid)
+    select not exists (select 1 from sessions where player_id = ${who}::uuid)
+      and not exists (select 1 from here join invites v using (player_id) where v.code = ${code} and (not shared or v.device = ${mark}))
+      and (select count(*) from here join invited o using (player_id) where not shared or o.device = ${mark}) < ${ROOM}::int as ok`);
   return r.ok;
 }
+const sentBy = async (player: string) => (await rows<{ code: string }>(sql`select code from invited where player_id = ${player}::uuid`))[0]?.code;
 /** The same for somebody who is about to join, once they are bound to a sender. */
-export const first = async (player: string, h: Headers) => (await rows(sql`select 1 from invited where player_id = ${player}::uuid`)).length > 0 && ahead(player, h);
+export async function first(player: string, h: Headers) {
+  const code = await sentBy(player);
+  return !!code && ahead(player, code, h);
+}
 
 /** What the first page says to whoever has come by a link, or has typed a code: own, it is their own; new, somebody has sent them. first: and they do not wait. Null: nothing. */
 export async function greeting(player: string | null, code: string | null, h: Headers): Promise<{ is: 'own' | 'new'; first?: true } | null> {
@@ -87,7 +93,7 @@ export async function greeting(player: string | null, code: string | null, h: He
   const [r] = await rows<{ mine: string | null; sender: string | null }>(sql`select (select code from invited where player_id = ${player}::uuid) as mine, (select player_id from invites where code = ${code}) as sender`);
   if (!r.mine && r.sender && r.sender === player) return { is: 'own' };
   if ((!r.mine && !r.sender) || (player && (await played(player)))) return null;
-  return { is: 'new', ...((await ahead(player, h)) && { first: true as const }) };
+  return { is: 'new', ...((await ahead(player, r.mine || code!, h)) && { first: true as const }) };
 }
 
 /** A friend starts a shift. */
@@ -105,14 +111,13 @@ export async function check(player: string) {
       where i.player_id = ${player}::uuid and i.counted_at is null and i.refused is null
         and (select sum(seconds) from sessions where player_id = i.player_id) > ${LONG}::int and exists (select 1 from rides where player_id = i.player_id and outcome = 'paid')
     ), places as (
-      select a.ip, a.first_at, a.first_at = min(a.first_at) over () as first, ${shared(sql`a.ip`, player)} as shared from addresses a, me where a.player_id = ${player}::uuid
+      select a.ip, ${shared(sql`a.ip`, player)} as shared from addresses a, me where a.player_id = ${player}::uuid
     ), met as (
-      select b.player_id, p.shared, p.first and not p.shared and b.first_at < p.first_at as before from places p join addresses b on b.ip = p.ip and b.player_id <> ${player}::uuid
+      select b.player_id, p.ip, p.shared from places p join addresses b on b.ip = p.ip and b.player_id <> ${player}::uuid
     )
     select me.code,
       exists (select 1 from met where met.player_id = me.sender and (not shared or me.theirs = me.device)) as home,
-      exists (select 1 from met join invited o on o.player_id = met.player_id where o.counted_at is not null and (not shared or (o.code = me.code and o.device = me.device)))
-        or exists (select 1 from met join rides r on r.player_id = met.player_id where before and r.outcome = 'paid') as network
+      exists (select 1 from met join invited o on o.player_id = met.player_id where o.counted_at is not null and (not shared or o.code = me.code) group by met.ip having count(*) >= ${ROOM}::int) as network
     from me`);
   if (!is || (await banned(player))) return;
   const refused = is.home ? 'home' : is.network ? 'network' : null;
@@ -129,12 +134,12 @@ export async function reward(code: string): Promise<boolean> {
   const is = await alone(async (t, now) => {
     const [r] = await rows<{ player: string; counted: number; day: number }>(sql`
       select v.player_id as player, (select count(*) from invited where code = v.code and counted_at is not null)::int as counted,
-        (select count(*) from passes where kind = 'invite' and (created_at at time zone 'Europe/Athens')::date = ${today})::int as day
+        (select count(*) from passes where kind = 'referral' and (created_at at time zone 'Europe/Athens')::date = ${today})::int as day
       from invites v where v.code = ${code} and v.pass_id is null`, t);
     if (!r || r.counted < NEED || (out[r.player] || 0) > now) return 'none';
     if (r.day >= rewards) return 'late';
     const id = `c_${randomBytes(12).toString('hex')}`;
-    await t.insert(passes).values({ id, code: make(), kind: 'invite', name: code, hours: HOURS, cents: 0 });
+    await t.insert(passes).values({ id, code: make(), kind: 'referral', name: code, hours: HOURS, cents: 0 });
     await t.update(invites).set({ passId: id }).where(eq(invites.code, code));
     return 'made';
   });
@@ -158,15 +163,16 @@ export const waiting = async (player: string) => (await rows(sql`select 1 from i
 
 /** How long somebody has driven, as others may know it: minutes in the first hour, and then half hours, so that nobody can follow when a friend plays. */
 export const about = (seconds: number) => { const m = Math.floor(seconds / 60); return m < 60 ? m : Math.floor(m / 30) * 30; };
-/** minutes: see about(). counts: null as long as it is open. */
-export type Friend = { minutes: number; counts: boolean | null };
+type Why = 'home' | 'network';
+/** minutes: see about(). counts: null as long as it is open. why: they do not count: they play from the network of the sender, or two have counted from theirs already. */
+export type Friend = { minutes: number; counts: boolean | null; why?: Why };
 export type State = { code: string; link: string; key: string; opened: number; friends: Friend[]; pass: { code: string; link: string; is: 'new' | 'good' | 'over' } | null; late: boolean };
 /** What /filoi shows, to the player themselves or to whoever has the key of theirs. The friends who count first, then the others by how long they have driven. late: they have earned it, and it comes tomorrow. */
 export async function state(of: { player: string } | { key: string }): Promise<State | null> {
   const d = await db(), [v] = await d.select().from(invites).where('key' in of ? eq(invites.key, of.key) : eq(invites.playerId, of.player));
   if (!v) return null;
-  const all = await rows<{ seconds: number; counted: boolean; refused: boolean }>(sql`
-    select coalesce(s.seconds, 0)::int as seconds, i.counted_at is not null as counted, i.refused is not null as refused
+  const all = await rows<{ seconds: number; counted: boolean; why: Why | null }>(sql`
+    select coalesce(s.seconds, 0)::int as seconds, i.counted_at is not null as counted, i.refused as why
     from invited i left join lateral (select sum(seconds) as seconds, count(*) as n from sessions where player_id = i.player_id) s on true
     where i.code = ${v.code} and (s.n > 0 or i.counted_at is not null) order by i.counted_at nulls last, i.refused is not null, s.seconds desc nulls last limit 100`);
   const ripe = all.filter((f) => f.counted).length >= NEED;
@@ -174,7 +180,7 @@ export async function state(of: { player: string } | { key: string }): Promise<S
   const [p] = v.passId ? await d.select().from(passes).where(eq(passes.id, v.passId)) : [];
   return {
     code: v.code, link: linkOf(v.code), key: v.key, opened: v.opened,
-    friends: all.map((f) => ({ minutes: Math.max(about(f.seconds), f.counted ? LONG / 60 : 0), counts: f.counted || (f.refused ? false : null) })), // of whoever has had everything deleted only this is left
+    friends: all.map((f) => ({ minutes: Math.max(about(f.seconds), f.counted ? LONG / 60 : 0), counts: f.counted || (f.why ? false : null), ...(f.why && { why: f.why }) })), // of whoever has had everything deleted only this is left
     pass: p?.code ? { code: shown(p.code), link: link(p.code), is: p.refundedAt || (p.until && +p.until <= Date.now()) ? 'over' : p.until ? 'good' : 'new' } : null,
     late: ripe && !v.passId,
   };

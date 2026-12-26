@@ -36,7 +36,7 @@ export function Friends() {
 
   if (s === null) return <Name><h1>Αυτή η προσφορά έχει κλείσει.</h1><p>Οδηγείτε όπως πάντα, δωρεάν. <a href="/">Στο παιχνίδι</a></p></Name>;
   const friends = s?.friends || [], seated = friends.slice(0, ROOM), others = friends.slice(ROOM), { pass, late } = s || {}, done = !!pass || late;
-  const refused = friends.some((f) => f.counts === false), phone = !!s && !!navigator.share && matchMedia('(pointer: coarse)').matches;
+  const why = new Set(friends.map((f) => f.why)), phone = !!s && !!navigator.share && matchMedia('(pointer: coarse)').matches;
   const copied = async (text: string, what: string) => {
     if (await copy(text)) return say(what), setTimeout(() => say(''), 3000);
     if (field.current) getSelection()?.selectAllChildren(field.current); // the browser keeps the clipboard to itself: they press copy themselves
@@ -57,7 +57,8 @@ export function Friends() {
         <ul className="times">{[0, 1, 2].map((i) => <li key={i}>{seated[i] ? <><b>{time(seated[i].minutes)}</b>{counts(seated[i])}</> : 'ελεύθερη θέση'}</li>)}</ul>
         {s && (s.opened > 0 || friends.length > 0) && <p className="more">Άνοιξαν τον σύνδεσμο {Math.max(s.opened, friends.length)}. Οδήγησαν {friends.length}.</p>}
         {others.length > 0 && <p className="more">{others.length === 1 ? 'Ακόμα ένας' : 'Οι υπόλοιποι'}: {others.slice(0, MORE).map((f) => time(f.minutes)).join(', ')}{others.length > MORE && '…'}</p>}
-        {refused && !done && <p className="more">Δεν μετράει όποιος μπήκε από δίκτυο όπου έχει ήδη παίξει κάποιος.</p>}
+        {!done && why.has('home') && <p className="more">Κάποιος δεν μετράει, γιατί έπαιξε από το ίδιο δίκτυο με εσάς.</p>}
+        {!done && why.has('network') && <p className="more">Κάποιος δεν μετράει, γιατί από το δίκτυό του έχουν μετρήσει ήδη δύο.</p>}
       </section>
       {wrong && !s && <section className="link"><p role="alert">Δεν μπορέσαμε να φτιάξουμε τον σύνδεσμό σας.</p><button className="send" onClick={look}>Δοκιμάστε ξανά</button></section>}
       {pass && pass.is !== 'over' && (
@@ -80,7 +81,7 @@ export function Friends() {
           <ul>
             <li>Δεν έχει ξαναπαίξει και ήρθε από εσάς.</li>
             <li>Οδήγησε πάνω από {LONG} λεπτά συνολικά και τελείωσε μία κούρσα.</li>
-            <li>Από κάθε Wi-Fi μετράει μόνο ο πρώτος που έπαιξε.</li>
+            <li>Δεν παίζει από το δικό σας Wi-Fi. Από κάθε άλλο μετράνε μέχρι δύο.</li>
           </ul>
           <p>Το πάσο το κερδίζετε μία φορά. Βλέπετε μόνο πόση ώρα οδήγησε ο καθένας. Το ξέρουν και εκείνοι.</p>
           {friends.length > 0 && s && <p>Για να βλέπετε αυτή τη σελίδα και από άλλη συσκευή, <button onClick={() => copied(`${location.origin}/filoi?mine=${s.key}`, 'mine')}>{did === 'mine' ? 'αντιγράφηκε' : 'αντιγράψτε τη διεύθυνσή της'}</button>. Μην τη στείλετε σε φίλους.</p>}

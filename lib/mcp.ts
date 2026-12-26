@@ -175,7 +175,7 @@ export const TOOLS: Record<string, Tool> = {
           queues: { columns: ['from', 'until'], rows: spans.slice(-300).map(([a, b]) => [when(a), when(b)]) },
         },
         friends: {
-          means: `Whoever brings ${NEED} new players who each drive for over ten minutes and finish a ride gets a pass for three days, once. page: /filoi was opened. link: somebody got a link of their own there, or by sending a receipt. sent: it was shared or copied there. open: the game was opened by one. began: friends who began their first shift. counted: friends who count for whoever has sent them. no:home, no:network: they drove long enough, but from the network of the sender, or from one where somebody had played before. pass: passes that were earned. fresh: all new players of that day, for comparison. What the passes cost: list_codes, kind invite`,
+          means: `Whoever brings ${NEED} new players who each drive for over ten minutes and finish a ride gets a pass for three days, once. page: /filoi was opened. link: somebody got a link of their own there, or by sending a receipt. sent: it was shared or copied there. open: the game was opened by one. began: friends who began their first shift. counted: friends who count for whoever has sent them. no:home, no:network: they drove long enough, but from the network of the sender, or from one from which two friends had counted already. pass: passes that were earned. fresh: all new players of that day, for comparison. What the passes cost: list_codes, kind referral`,
           columns: ['day', ...STEPS, 'fresh'], rows: brought.map((d) => [d.day, ...STEPS.map((k) => d[k]), d.fresh]),
         },
         ip_addresses: { means: 'From which players came to the city in the last 30 days: of one player alone, of two to four, of five or more. The more are shared, the more strangers a ban hits: for 30 days it also keeps everybody new out who comes from an address of the banned player, unless they have a pass, or five others with a finished ride came from there. turned_away: how many tries that has refused in these days.', known: ips.addresses, of_one_player: ips.one, of_two_to_four: ips.few, of_five_or_more: ips.many, turned_away: ips.turned },
@@ -360,7 +360,7 @@ export const TOOLS: Record<string, Tool> = {
   list_codes: tool({
     title: 'Codes', reads: true,
     about: 'The codes that let somebody into the city at once, given or paid for, 50 at a time: who each is for, who has it now (driver, for get_player), whether it is good and until when, how many answers it had, about what these cost and what is left of its price (cost_euros, profit_euros), and the same for all of a kind together, on all pages (all_together).',
-    takes: z.strictObject({ kind: z.enum(['paid', 'friend', 'press', 'gift', 'prize', 'test', 'invite']).optional().describe('invite: earned by bringing friends'), page: Page }),
+    takes: z.strictObject({ kind: z.enum(['paid', 'friend', 'press', 'gift', 'prize', 'test', 'referral']).optional().describe('referral: earned by bringing three friends, nobody gives it by hand'), page: Page }),
     async run({ kind, page }) {
       const [all, each] = await Promise.all([everyCode(500, kind), answer()]), { list, ...rest } = part(all, page, 50);
       const sum = (those: Code[]) => ({ codes: those.length, answers: those.reduce((n, c) => n + c.said, 0), cost_euros: n1(those.reduce((n, c) => n + c.cost, 0), 2), profit_euros: n1(those.reduce((n, c) => n + c.profit, 0), 2) });

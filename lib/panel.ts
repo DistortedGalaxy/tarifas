@@ -109,7 +109,7 @@ export const eraseRide = async (id: string) => (await (await db()).delete(rides)
 /** Codes that let somebody in at once, for nothing. */
 export async function giveCodes({ kind, name, hours, fine, n }: { kind: string; name: string; hours: number; fine: boolean; n: number }): Promise<Told & { codes?: string[] }> {
   if (!name) return { error: 'Γράψτε για ποιον είναι.' };
-  if (!Object.hasOwn(KINDS, kind) || kind === 'paid' || kind === 'invite' || !Object.hasOwn(SPANS, hours) || !(n >= 1 && n <= 50)) return { error: 'Κάτι δεν πάει καλά με τη φόρμα. Από 1 ως 50 κωδικούς τη φορά.' };
+  if (!Object.hasOwn(KINDS, kind) || kind === 'paid' || kind === 'referral' || !Object.hasOwn(SPANS, hours) || !(n >= 1 && n <= 50)) return { error: 'Κάτι δεν πάει καλά με τη φόρμα. Από 1 ως 50 κωδικούς τη φορά.' };
   const codes = await give({ kind: kind as Exclude<Kind, 'paid'>, name, hours, fine, n });
   return { ok: n === 1 ? `Έτοιμο, για: ${name}.` : `Έτοιμοι ${n}, για: ${name}.`, codes: codes.map(shown) };
 }

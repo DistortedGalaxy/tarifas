@@ -159,7 +159,7 @@ export const passes = pgTable('passes', {
   id: text().primaryKey(), // of the Checkout Session at Stripe, or one of ours if nobody paid for it
   code: text().unique(), // what one types in to take the pass to a browser. See lib/codes.ts
   mine: text().unique(), // of a prize, whose code many have seen: another one, for whoever was the first to type that in. Only they see it
-  kind: text().notNull().default('paid'), // or friend, press, gift, prize, invite, test
+  kind: text().notNull().default('paid'), // or friend, press, gift, prize, referral, test
   fine: boolean().notNull().default(false), // the finer of the two passes (src/game/fine.js). A version from before there were two leaves it out, and gives a plain one
   name: text(), // who it is for, if an admin gave it
   hours: integer().notNull().default(24), // how long it is good for, from when it is first used
@@ -359,7 +359,7 @@ export const invited = pgTable('invited', {
   how: text({ enum: ['link', 'typed'] }).notNull(),
   device: text(), // as above
   countedAt: timestamp('counted_at', { withTimezone: true }),
-  refused: text({ enum: ['home', 'network'] }), // why they do not count: they play where their sender does, or where somebody else had played before
+  refused: text({ enum: ['home', 'network'] }), // why they do not count: they play where their sender does, or where two others have counted already
 }, (t) => [index('invited_code').on(t.code)]);
 
 /** Programs that have asked to be connected to the panel, by their own word: anybody can register, and it gives them nothing. See lib/connect.ts. */

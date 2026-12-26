@@ -10,7 +10,7 @@ import { Bring } from './form';
 
 export const metadata: Metadata = { title: 'Φέρτε φίλους' };
 const DAYS = [7, 14, 30, 90];
-const NAMES: Record<Step, string> = { page: 'Άνοιξαν τη σελίδα', link: 'Πήραν σύνδεσμο', sent: 'Τον έστειλαν', open: 'Τον άνοιξαν', began: 'Οδήγησαν', counted: 'Μετράνε', 'no:home': 'Όχι, ίδιο σπίτι', 'no:network': 'Όχι, ίδιο δίκτυο', pass: 'Πάσα' };
+const NAMES: Record<Step, string> = { page: 'Άνοιξαν τη σελίδα', link: 'Πήραν σύνδεσμο', sent: 'Τον έστειλαν', open: 'Τον άνοιξαν', began: 'Οδήγησαν', counted: 'Μετράνε', 'no:home': 'Όχι, δίκτυο του αποστολέα', 'no:network': 'Όχι, τρίτος στο δίκτυο', pass: 'Πάσα' };
 
 /** Three friends for a pass, day by day: from the page to the pass. And its switch. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/friends'>) {
