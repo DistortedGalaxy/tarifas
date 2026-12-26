@@ -7,6 +7,7 @@ import { FROM, lookOf } from './lines.js';
 import { lightState } from './nav.js';
 import { takes } from './check.js';
 import { Squares } from './squares.js';
+import { STANDS } from './stands.js';
 import { ASKED } from './tram.js';
 import { atOnce } from '../breathe.js';
 import { half as parked } from '../world/halfup.js';
@@ -58,6 +59,7 @@ const WARY = 90; // metres: nobody minds a cab further away, however fast they a
 const NEAR = 380; // metres from a driver: the cars that count as theirs
 const FAR = 345; // metres: none comes into being further away
 const SIGHT = 300; // metres: nobody sees a car come out of nothing beyond that
+const MIRROR = 170; // metres: nor nearer than that behind them or to the side
 const FAST = 6, RIM = 372, STEP = 10; // metres a second from which on the street ahead is filled before one gets there, as far as that, looked at in bits of so many metres
 const CLOSE = 45, FARTHER = 120; // metres: beyond that nobody sees whether somebody moves ten times a second or five, or whether it is only every fourth time, which is how often the page hears of them
 const TURN = 0.5; // seconds: whoever is next at a junction and has not said so for longer has gone. Longer than from one turn of a far one to the next
@@ -84,8 +86,10 @@ const id = (e, dir) => (dir > 0 ? e.i : -1 - e.i);
 const PULL = 1, REST = 2, OUT = 3;
 export const BOTH = 2; // in `blink`: the hazard lights
 const APART = 250; // metres between two of them, so that they never close a street together
+const RANK = 45; // metres from a taxi rank within which none of them stops
 const PAST = 2.1; // metres that the middle of a car needs from one side of a one-way street to the other, or nobody gets past them (see `room`): not where others are parked half on the pavement
 // Buses do nearly the same at their stops, without the hazard lights: right to get in, left to get out, and nobody can honk them away.
+const NOSES = 25; // metres between the noses of two who stand on both sides of a street with one lane each way. Whoever goes round the one has to be back in the lane before the other
 const STAY = [8, 20], AGAIN = 60, GENTLE = 2.4, NONE = []; // seconds that they stand there, metres to the next stop that they need, for some have a pole for every line, and twice how hard they brake for it
 const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
@@ -545,9 +549,15 @@ export class Flow {
     const dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
     return p.v > FAST && d < RIM + STEP && dx * Math.cos(p.h) + dz * Math.sin(p.h) > d * 0.35;
   }
-  /** Is there a block of houses in between? */
+  /** Near enough for a mirror, or for whoever looks round while they wait. Only where we know the houses: elsewhere most of the streets nearby would count as in sight. */
+  close(x, z, p) {
+    return !!this.nav.walls && Math.hypot(x - p.x, z - p.z) < MIRROR;
+  }
+  /** Is there a block of houses in between? The city server knows where they stand. A page on its own goes by the streets: what is far from all of them it takes for houses, though it may be a square, or the sea. */
   behind(x, z, p) {
-    if (Math.hypot(x - p.x, z - p.z) < 90) return false;
+    const d = Math.hypot(x - p.x, z - p.z);
+    if (this.nav.walls) return d > 70 && this.nav.walls.between(p.x, p.z, x, z);
+    if (d < 90) return false;
     for (const t of [0.5, 0.35, 0.65, 0.22, 0.8]) if (!this.nav.nearest(p.x + (x - p.x) * t, p.z + (z - p.z) * t, 17, (e) => e.cls < 6)) return true;
     return false;
   }
@@ -624,7 +634,7 @@ export class Flow {
   }
   /** Can any of them see a car come out of nothing there? */
   watched(x, z, drivers, but) {
-    return drivers.some((p) => p !== but && this.seen(x, z, p) && !this.behind(x, z, p));
+    return drivers.some((p) => p !== but && (this.seen(x, z, p) || this.close(x, z, p)) && !this.behind(x, z, p));
   }
   /** What drives by at this hour: parcels and goods by day, the refuse lorry at night. Buses where they fit and can go on, most of them where they have a lane of their own. */
   kind(e, dir, hour, p) {
@@ -1040,13 +1050,24 @@ export class Flow {
     let room = spot - c.len / 2 - 2;
     P.cars.forEach((o, q) => o !== c && P.on[q] < c.s && (room -= o.len + 2));
     for (const [o, T] of this.boxes.get(P.dir > 0 ? P.e.a : P.e.b) || []) if (T.to === P && !P.cars.includes(o)) room -= o.len + 2;
-    if (room < 0) return false;
+    if (room < 0 || this.facing(P, spot, c.len)) return false;
     const [x, z] = P.at(spot, this.p3 ??= [0, 0, 0, 0]);
     if (drivers.some((p) => p.here === false && Math.hypot(p.x - x, p.z - z) < 60)) return false;
+    if (STANDS.some((s) => Math.abs(s.x - x) < RANK && Math.abs(s.z - z) < RANK)) return false; // that is where the cabs queue
     const right = P.dir > 0 ? P.e.free[1] : -P.e.free[0];
     c.spot = spot;
     c.berth = clamp(right - (c.hw - 0.9) - this.off(P), 0, 1.5); // it always stays in the lane with half of it
     return true;
+  }
+  /** Would somebody who stands here have another one in front, a little further on at the other side? Whoever goes round the one then meets the other, and nobody gets out of there: seen between two buses, for five minutes. */
+  facing(P, s, len) {
+    const { e, dir } = P;
+    if (this.lanes(e, dir).n !== 1 || this.lanes(e, -dir).n !== 1) return false;
+    const O = this.lane(e, -dir, 0);
+    return O.cars.some((o, k) => {
+      const ahead = o.halt ? O.len - (o.halt === PULL ? o.spot : O.on[k]) - s : -1;
+      return ahead > 0 && ahead < NOSES + (o.len + len) / 2;
+    });
   }
   /** One of those at the kerb, while it stands there. */
   idle(c, dt) {
@@ -1152,7 +1173,7 @@ export class Flow {
         if (o !== c && o.halt && at > c.s && at - o.len / 2 < s + c.len / 2 + 1.5 && at + o.len / 2 > s - c.len / 2) (s = at - o.len / 2 - 1.6 - c.len / 2), (more = true);
       }
     }
-    if (s < q.lo || s < q.s - 18 || far(s - c.s)) return this.served(c), 99; // no room there, or it would be the third: it goes on
+    if (s < q.lo || s < q.s - 18 || far(s - c.s) || this.facing(P, s, c.len)) return this.served(c), 99; // no room there, or it would be the third: it goes on
     (c.halt = PULL), (c.spot = s), (c.berth = q.berth), (c.left = 90);
     return 99;
   }

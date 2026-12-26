@@ -16,6 +16,7 @@ import { beside, kerbs, Nav } from '../src/game/nav.js';
 import { SHEETS } from '../src/game/sheets.js';
 import { closing } from '../src/game/shut.js';
 import { SPOTS } from '../src/game/check.js';
+import { STANDS as RANKS } from '../src/game/stands.js';
 import { read as poles } from '../src/world/poles.js';
 import { walls as fences } from '../src/world/yards.js';
 import { GONE, HALF, LEFT, STANDS, UP, gaps, gone, half, up, wide } from '../src/world/halfup.js';
@@ -160,10 +161,11 @@ function tracks(nav) {
   for (const { rail } of nav.trams?.lines || []) for (let s = 0; s < rail.len; s++) { const [x, z] = rail.at(s, []); out.insert(x, z, x, z, [x, z]); }
   return out;
 }
-/** Streets that others need as they are: markets, alcohol tests. */
+/** Streets that others need as they are: markets, alcohol tests, taxi ranks. */
 function kept(nav) {
   const out = new Set(closing(nav));
   for (const n of SPOTS.keys()) { const o = nav.checks.place(0, n, 0, 0); if (o?.e) out.add(o.e); }
+  for (const { places } of RANKS) for (const { x, z } of places) out.add(nav.nearest(x, z, 20)?.e);
   return out;
 }
 /** What is there without us: metres that cars at the kerb take on the right and on the left. */

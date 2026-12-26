@@ -7,7 +7,7 @@ import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
-import { LEAN } from '../level.js';
+import { KEEN, LEAN } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
 import { far, near, posed, SEAT } from './body.js';
 
@@ -156,7 +156,7 @@ export function flush(pl, n) {
   for (const k in pl.a) pl.a[k].needsUpdate = true;
 }
 
-const DETAILED = LEAN ? 17 : 30; // metres: whoever is further away is a simpler figure
+const DETAILED = LEAN ? 17 : 30 * KEEN; // metres: whoever is further away is a simpler figure
 export class People {
   constructor(scene, mats, city, nav, count) {
     Object.assign(this, { city, nav, count });
@@ -325,7 +325,7 @@ export class People {
     for (const r of p.link.roads) {
       const from = r.from / 1.3, till = (r.to + 0.6) / 1.3;
       if (r.sig) {
-        if ([0, from, till].some((s) => nav.signal(r.e, r.node === r.e.b ? 1 : -1, t + s) !== 2)) return false;
+        if (![0, from, till].every((s) => nav.walk(r.e, r.node === r.e.b ? 1 : -1, t + s))) return false;
         continue;
       }
       const [mx, mz] = nav.at(r.e, r.s, 1), hurry = p.wait > 9;

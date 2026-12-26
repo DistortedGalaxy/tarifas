@@ -13,6 +13,7 @@ import { FOOT, half } from '../world/halfup.js';
 export const ZEBRA = 26; // metres: shorter streets have none painted at the lights
 // metres from the edge of the junction, or from the middle of a crossing, to the front of the first car that waits
 const BACK = { zebra: 6.4, plain: 2.9, cross: 5.2 };
+const DARK = new Set(ROADS.dark); // groups of lights that the map has and the streets do not: see tools/relight.mjs
 const RAILED = new Map(ROADS.narrow), BESIDE = 1.35, LANE = 2.7; // streets with a guard rail on the left that takes room from them, and metres from it to the middle of a bus, and from one lane to the next at least
 const ABREAST = ROADS.abreast || 2; // lanes each way, at most, where both directions share a street
 const EVEN = 0.05, LEAST = 10; // metres: a street so little above the ground is on it, and how long a pavement has to be
@@ -80,7 +81,7 @@ export class Nav {
   *reading(g, p) {
     this.names = g.names;
     this.churches = p?.churches || []; // [x, z, how far the walls reach, name]
-    this.nodes = g.nodes.map(([x, z, cl, axis]) => ({ x: x / 10, z: z / 10, cl: cl || 0, axis: axis || 0, out: [], hw: 0 }));
+    this.nodes = g.nodes.map(([x, z, cl, axis]) => ({ x: x / 10, z: z / 10, cl: DARK.has(cl) ? 0 : cl || 0, axis: DARK.has(cl) ? 0 : axis || 0, out: [], hw: 0 }));
     this.hash = new Hash(40, OF), (this.decks = new Decks(this));
     this.edges = [];
     const lifts = new Map(g.lifts || (g.edges.length === ROADS.streets ? ROADS.lifts : [])); // which run over or under others: see `street`
@@ -90,7 +91,7 @@ export class Nav {
       if (e.cls < 6) for (const n of [e.a, e.b]) (this.nodes[n].deg = (this.nodes[n].deg || 0) + 1), (this.nodes[n].hw = Math.max(this.nodes[n].hw, e.hw));
     }
     yield;
-    this.lights();
+    this.lights(g.swap);
     yield;
     this.trams = this.halts = null;
     this.tram = lay(g.tram, this);
@@ -184,8 +185,8 @@ export class Nav {
 
   /** Where cars wait for the lights: stops, and on every edge `stop` by direction. Traffic, people and the map builder all go by this one
       list, so nobody waits for a light that is not there. s: metres from where one enters the street to the front of the first car.
-      tight: junctions so close before the lights that nobody can wait in between; the map builder gives those lights as well. */
-  lights() {
+      tight: junctions so close before the lights that nobody can wait in between; the map builder gives those lights as well. swap: see `swap`. */
+  lights(swap = []) {
     this.stops = [];
     this.tight = new Set();
     const junctions = new Set(this.nodes.map((n) => (n.deg > 2 ? n.cl : 0)));
@@ -220,6 +221,7 @@ export class Nav {
     this.split();
     for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from);
     this.untangle();
+    this.swap(swap);
     for (const s of this.stops) delete s.from;
   }
   /** Which streets of a junction have their green together: those that run rather along the main road, and those that rather cross it. Where they meet at
@@ -265,6 +267,21 @@ export class Nav {
         const [s] = tangled[0];
         (s.ph = 1 - s.ph), (s.swapped = true); // tools/relight.mjs tells the posts
         for (const w of ways.get(s)) for (const [e, dir] of w.on) if (!e.stop?.[-dir]) (e.after ??= {})[-dir] = s.ph;
+      }
+    }
+  }
+  /** Where big streets come in nearly side by side, untangle() leaves them their green together, for nobody could tell their lights apart and people on foot would have cars from both. Some of these
+      junctions stand still for it all day: there one of the streets gets the other green by hand (tools/swaps.mjs). list: [number of the street, direction].
+      wary: on a street that somebody drives straight into while its own cars have red, which light those on foot have to mind too. */
+  swap(list) {
+    const mine = list.map(([i, dir]) => this.edges[i]?.stop?.[dir]).filter(Boolean), groups = new Set(mine.map((s) => s.cl));
+    for (const s of mine) (s.ph = 1 - s.ph), (s.swapped = true);
+    for (const s of this.stops) {
+      if (!groups.has(s.cl) || s.ph > 1) continue;
+      for (const w of this.onward(s)) for (const [e, dir] of w.on) {
+        const other = e.stop?.[-dir];
+        if (!other) (e.after ??= {})[-dir] = s.ph;
+        else if (other.ph !== s.ph) (e.wary ??= {})[-dir] = s.ph;
       }
     }
   }
@@ -429,6 +446,11 @@ export class Nav {
     if (!n.cl) return 0;
     const [, , dx, dz] = this.at(e, e.len - 0.1, dir);
     return lightState(n.cl, e.after?.[dir] ?? this.phase(n, dx, dz), t); // after: see untangle
+  }
+  /** May people on foot go over the end of a street? */
+  walk(e, dir, t) {
+    const cl = this.nodes[dir > 0 ? e.b : e.a].cl, wary = e.wary?.[dir];
+    return this.signal(e, dir, t) === 2 && (wary === undefined || !cl || lightState(cl, wary, t) === 2);
   }
 }
 
