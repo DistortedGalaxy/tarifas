@@ -88,10 +88,11 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .pick :is(a, button) { padding: 5px 12px; border: 0; border-radius: 6px; background: none; font-weight: 600; font-size: 13.5px; color: var(--soft); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .pick :is(a, button):hover { color: var(--ink); }
 .pick :is([aria-current], [aria-pressed=true]) { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.pick.spans a { padding: 5px 10px; }
 .pick.dark :is([aria-current], [aria-pressed=true]) { background: var(--ink); color: #fff; }
 .pick button:disabled { cursor: default; } .pick button:disabled:not([aria-pressed=true]) { opacity: .6; }
 .find { display: flex; }
-.find input { width: 310px; max-width: 100%; padding: 7px 12px 7px 34px; border: 1px solid #cfcabd; border-radius: 8px; font-size: 13.5px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a968c' stroke-width='2'%3E%3Cpath d='M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'/%3E%3C/svg%3E") 11px center / 15px no-repeat; }
+.find input { width: 284px; max-width: 100%; padding: 7px 12px 7px 34px; border: 1px solid #cfcabd; border-radius: 8px; font-size: 13.5px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a968c' stroke-width='2'%3E%3Cpath d='M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'/%3E%3C/svg%3E") 11px center / 15px no-repeat; }
 .find input::placeholder { color: var(--faint); }
 
 /* a press has arrived. Only seen where it takes longer than a moment */
@@ -339,7 +340,7 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .mini i.parked { background: var(--pale); box-shadow: 0 0 0 1px var(--ink); }
 
 /* a city: who is in it, in one row */
-.cap { display: grid; grid-template-columns: 1.5fr 1.1fr .9fr .8fr 1.7fr; padding: 0; }
+.cap { display: grid; grid-template-columns: 1.5fr minmax(167px, 1.1fr) .9fr .8fr 1.7fr; padding: 0; } /* the second has the number of licences, which cannot be narrower */
 .cap > div { padding: 14px 18px 16px; border-left: 1px solid var(--rule); min-width: 0; }
 .cap > div:first-child { border-left: 0; }
 .cap > div > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--soft); }
@@ -347,18 +348,45 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .cap b small { font-size: 14px; font-weight: 600; }
 .cap > div > small, .cap form > small { display: block; font-size: 12px; color: var(--soft); }
 .cap .pick { margin: 5px 0 6px; }
+@media (max-width: 960px) { /* five beside each other have no room next to the rail either */
+  .cap { grid-template-columns: minmax(157px, 1fr) minmax(0, 1fr); }
+  .cap > div { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 14px; }
+  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(n+4) { grid-column: span 2; }
+  .cap > div > b { font-size: 22px; }
+  .cap > div:nth-child(4) { display: flex; align-items: baseline; justify-content: space-between; } .cap > div:nth-child(4) > b { font-size: 18px; margin: 0; }
+}
 .split { display: flex; gap: 2px; height: 8px; margin: 7px 0 6px; }
 .split i { display: block; min-width: 0; border-radius: 2px; background: var(--data); } .split i + i { background: var(--ink); }
-.step { display: inline-flex; align-items: center; margin: 3px 0 4px; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
+.step { display: flex; align-items: center; width: 129px; margin: 3px 0 4px; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
 .step button { width: 34px; height: 36px; border: 0; background: #fff; font-size: 19px; font-weight: 600; cursor: pointer; }
 .step button:hover { background: var(--wash); }
-.step input { width: 58px; height: 36px; padding: 0; border: 0; border-inline: 1.5px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
+.step input { flex: 1; min-width: 0; height: 36px; padding: 0; border: 0; border-inline: 1.5px solid var(--ink); border-radius: 0; background: #fff; text-align: center; font-size: 22px; font-weight: 700; appearance: textfield; -moz-appearance: textfield; }
 .step input::-webkit-inner-spin-button { appearance: none; }
-.step .go { height: 36px; border-radius: 0; padding: 0 12px; }
+.step :focus-visible { outline-offset: -3px; } /* outside it would be cut off, but for a line beside the number */
+.step + .go { display: block; width: 129px; margin: 2px 0 6px; padding: 8px 0; }
 .rings { list-style: none; }
 .rings li { display: grid; grid-template-columns: 84px minmax(0, 1fr) 42px; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
 .rings i { display: block; height: 16px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--data); }
 .rings span:last-child { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* the taxi ranks of a city (app/admin/(in)/city/ranks.tsx): blue is a passenger, yellow a cab, in the numbers as in the marks */
+.piatses { container-type: inline-size; }
+.piatses > div { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 22px 48px; }
+.piatses header .right b { margin-right: 1px; } .piatses header .right i { margin: 0 5px 0 10px; }
+.piatses :is(.cab, .folk) { display: inline-block; width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; background: var(--data); border-radius: 50%; }
+.piatses .cab { background: var(--cab); border-radius: 3px; }
+.piatses .four { display: grid; grid-template-columns: 1fr 1fr; align-content: space-evenly; gap: 20px 28px; list-style: none; }
+.piatses .four li { min-width: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: end; align-content: start; gap: 0 14px; }
+.piatses .four :is(span, small, .gauge) { grid-column: 1 / -1; font-size: 12.5px; color: var(--soft); } .piatses .four small { font-size: 12px; }
+.piatses .four b { font-size: 27px; line-height: 1.15; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.piatses .four .gauge { height: 6px; margin: 4px 0; }
+.piatses .days { display: flex; align-items: end; gap: 3px; height: 28px; margin: 5px 0 4px; }
+.piatses .days i { flex: 0 1 12px; height: 100%; display: flex; align-items: end; border-bottom: 1px solid var(--rule); }
+.piatses .days u { width: 100%; min-height: 1px; border-radius: 2px 2px 0 0; background: var(--pale); } .piatses .days i:last-child u { background: var(--data); }
+.piatses td { padding: 4px 14px 4px 0; border: 0; vertical-align: middle; white-space: nowrap; } .piatses td:nth-child(2) { width: 45%; padding-right: 10px; } .piatses td:nth-child(2) i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--data); }
+.piatses :is(td, th):last-child { width: 84px; padding-right: 0; }
+@container (max-width: 760px) { .piatses > div { grid-template-columns: minmax(0, 1fr); } }
+@container (max-width: 480px) { .piatses header .right { margin-left: 0; } .piatses header .right i { margin-left: 6px; } .piatses td { padding-right: 9px; } .piatses td:nth-child(2) { width: 30%; padding-right: 6px; } .piatses :is(td, th):last-child { width: 50px; } }
 
 /* ---- charts, all of boxes and a few lines (app/admin/(in)/charts.tsx) */
 figure { margin: 0; }
@@ -738,6 +766,10 @@ section > .upload { margin-top: 30px; }
 .key { font: 700 18px/1.2 var(--cond); letter-spacing: .06em; white-space: nowrap; }
 /* who is first: the column that puts them in order stands out */
 .ranks td { vertical-align: middle; } .ranks :is(td, th).lit { color: var(--ink); font-weight: 700; } .ranks .kind { margin-left: 6px; } .ranks td > .kind:first-child, .ranks .kind + .kind { margin-left: 0; }
+/* the codes that brought somebody: a column's name puts them in its order, and one that is open has its friends under it */
+.brought td > .small { display: block; font-weight: 400; white-space: nowrap; } .brought th a { color: inherit; text-decoration: none; white-space: nowrap; } .brought th a:hover { text-decoration: underline; }
+.brought .key::before { content: '▸'; display: inline-block; width: 1em; font-size: 13px; } .brought .open .key::before { content: '▾'; } a.key { text-decoration: none; } a.key:hover { text-decoration: underline; }
+.brought .open > td, .brought .theirs > td { background: #faf7ec; } .brought .theirs > td { padding: 2px 0 20px 17px; border-top: 0; } .brought .theirs table { font-size: 13px; } .brought .theirs :is(th, td) { white-space: nowrap; }
 .codes td { vertical-align: middle; }
 .codes td > .soft { display: block; }
 .codes .act { display: flex; gap: 6px; justify-content: flex-end; }
@@ -781,7 +813,7 @@ section > .upload { margin-top: 30px; }
   .page { padding: 16px 14px 96px; gap: 12px; }
   h1 { font-size: 25px; }
   .head { gap: 6px 12px; } .head .right { margin-left: 0; width: 100%; }
-  .find, .find input { width: 100%; font-size: 16px; }
+  .find, .find input { width: 100%; font-size: 16px; } .pick.spans a { padding: 5px 8px; }
   .board, .stack { gap: 12px; }
   .board > *, .board > :is(.c3, .c4).half { grid-column: span 12; }
   .board > .after { order: 1; }
@@ -796,11 +828,6 @@ section > .upload { margin-top: 30px; }
   .tiles, .tiles:is(.t2, .t3, .t4, .t5) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tile { padding: 12px 13px; } .tile > b { font-size: 22px; }
   .heed { padding-right: 14px; } .heed li { flex-wrap: wrap; gap: 4px 10px; } .heed li > i { align-self: flex-start; margin-top: 7px; } .heed li p { flex: 1 1 80%; } .heed li .onward { margin-left: 19px; }
-  .cap { grid-template-columns: 1fr 1fr; }
-  .cap > div { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 14px; }
-  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(n+4) { grid-column: span 2; }
-  .cap > div > b { font-size: 22px; }
-  .cap > div:nth-child(4) { display: flex; align-items: baseline; justify-content: space-between; } .cap > div:nth-child(4) > b { font-size: 18px; margin: 0; }
   .mini i { width: 4px; height: 4px; box-shadow: 0 0 0 1px var(--ink); }
   .towns > .names { display: none; }
   .towns > * { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px 12px; padding: 14px 0; }

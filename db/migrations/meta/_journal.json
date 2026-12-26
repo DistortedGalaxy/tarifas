@@ -278,8 +278,36 @@
     {
       "idx": 39,
       "version": "7",
-      "when": 1798300264491,
-      "tag": "0039_strikes_carried",
+      "when": 1798300079795,
+      "tag": "0039_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798303418211,
+      "tag": "0040_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798304530580,
+      "tag": "0041_likes",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1798310118852,
+      "tag": "0042_knew",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1798311493687,
+      "tag": "0043_strikes_carried",
       "breakpoints": true
     }
   ]

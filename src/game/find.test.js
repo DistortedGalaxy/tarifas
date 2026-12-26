@@ -28,12 +28,13 @@ const alone = (f) => ((f.waving = function (p, ahead, d, dt) { this.unseen += dt
 
 test('few people look for a cab, but many for the first passenger of somebody new', () => {
   const most = (done, state) => { const f = cab(done, state); let n = 0; for (let k = 0; k < 400; k++) f.t += 0.01, f.unseen = 0, f.update(0.001), (n = Math.max(n, f.hail.length)); return n; };
-  assert.deepEqual([[0, 'free'], [0, 'ride'], [1, 'free'], [1, 'ride'], [20, 'free']].map((a) => most(...a)), [7, 3, 3, 2, 3]);
+  assert.deepEqual([[0, 'free'], [0, 'ride'], [1, 'free'], [1, 'ride'], [3, 'free'], [20, 'free']].map((a) => most(...a)), [7, 3, 3, 2, 2, 2]);
 });
 test('somebody new soon finds one ahead, everybody else only after a while', () => {
   const next = (done) => { const f = alone(cab(done)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 260)[0]; };
   assert.ok(next(0) < 8, 'the first one');
-  for (const r of RANKS) { const t = next(r.from || 1); assert.ok(t > r.quiet && t < r.quiet + 8, `${r.el}: ${t} s`); }
+  for (const r of RANKS) { const t = next(r.from || 1), quiet = r.quiet * (r.from ? 1.25 : 1); assert.ok(t > quiet && t < quiet + 8, `${r.el}: ${t} s`); } // a quarter longer after three rides
+  assert.ok(next(2) < 40 && next(3) > 115, 'and a beginner too');
 });
 test('nor does somebody wait who has driven for long, but never here', () => {
   const first = (o) => { const f = alone(Object.assign(cab(40), o)); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 30)[0]; };

@@ -89,7 +89,7 @@ export class Police {
     const spot = this.park(o);
     if (spot) {
       const { x, z, h, s, u, v } = spot;
-      p.car = { x, z, h, v: 0, kind: 0, look: POLICE, len: LENS[0], hw: HALF[0], paint: WHITE, lights: 1, brake: 0, blink: 2, spin: 0, post: -0.09 * s };
+      p.car = { x, z, h, v: 0, kind: 0, look: POLICE, len: LENS[0], hw: HALF[0], paint: WHITE, lights: 1, brake: 0, blink: 2, post: -0.09 * s };
       g.traffic.posts.push(p.car);
       if (!few) this.officer(p, 8, u - 3.1, v + 0.3 * s, back + 0.5 * s, null);
     }
@@ -239,6 +239,7 @@ export class Police {
   /** The passenger sees it too. Where they can be answered it is part of the conversation: see `saw` in talk.js. */
   passenger() {
     const { fares } = this.g, [el, en] = pick(QUEUE, this.said), time = performance.now();
+    if (fares.ride.p.guest) return; // they have their own things to say
     if (fares.talk.on) this.st.sights.push({ el, en, theme: 'check', time });
     else fares.tell([[el, en]]);
   }

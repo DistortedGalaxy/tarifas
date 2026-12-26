@@ -1,5 +1,5 @@
 {
-  "id": "af6489b8-fc95-4fcb-bf08-3ebff4feb7ed",
+  "id": "30008908-45b6-4f0a-a21e-fbef61eccf23",
   "prevId": "16777fc9-f534-48ea-9169-6d6a028e13a9",
   "version": "7",
   "dialect": "postgresql",
@@ -722,6 +722,12 @@
         "secs": {
           "name": "secs",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "place": {
+          "name": "place",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -2093,13 +2099,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "carried": {
-          "name": "carried",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "trouble": {
           "name": "trouble",

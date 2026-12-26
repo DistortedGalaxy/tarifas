@@ -7,6 +7,7 @@ import type { Spoken } from '../lib/moderate';
 import { SPAWNS, spawn } from './spawns';
 import { FLAG as PALM } from '../src/actors/others.js';
 import { BASE } from '../src/game/wire.js';
+import { STANDS, T as AT } from '../src/game/stands.js';
 
 /** A city with a clock we turn by hand. got: everything it told each player. */
 function open(licences = 2, from = 0, ready = true, more: Partial<ConstructorParameters<typeof City>[0]> = {}) {
@@ -32,6 +33,20 @@ test('whoever comes to a full city waits, and gets the first licence that comes 
   assert.deepEqual(c.last('d', 'wait'), { t: 'wait', place: 1, of: 1 });
   c.city.take('c');
   assert.equal(c.last('c', 'seat')?.licence, 1);
+});
+test('a friend whom somebody has sent goes in front of those who wait, and behind whoever has a pass', () => {
+  const c = open(1);
+  c.drive('a');
+  c.city.join('b'), c.wait(5), c.city.join('friend', undefined, null, false, true), c.wait(5), c.city.join('second', undefined, null, false, true), c.city.join('c'), c.wait(1);
+  const places = () => ['friend', 'second', 'b', 'c'].map((id) => c.last(id, 'wait')?.place);
+  assert.deepEqual(places(), [1, 2, 3, 4]);
+  const { city } = open(1);
+  city.load(JSON.parse(JSON.stringify(c.city.save()))); // also after a release
+  assert.deepEqual(['friend', 'b'].map((id) => city.people.get(id)?.first), [true, false]);
+  c.city.leave('a');
+  assert.equal(c.state('friend'), 'offer');
+  c.city.join('second'); // the web does not say it any more
+  assert.deepEqual(places().slice(1), [2, 1, 3]);
 });
 test('an offer runs out only while somebody else waits', () => {
   const c = open(1);
@@ -936,4 +951,50 @@ test('news for one city are heard only by those whom they concern, also when it 
   c.city.tell([list[1]], theirs()), assert.deepEqual([news('a').at(-1), news('b').length], [['x'], 1]); // taken back
   c.city.tell([list[0]], theirs()), c.city.join('e'), assert.equal(news('b').at(-1)!.length, 0);
   assert.ok(!c.got.e.some((m) => m.t === 'new'));
+});
+/** Cabs at the first taxi rank there is, each in a place of its own. */
+function rank(c: ReturnType<typeof open>, ...ids: string[]) {
+  const stand = (id: string, i: number, flags = 0) => { const p = STANDS[0].places[i]; for (let k = 0; k < 9; k++) c.city.at(id, [p.x, p.z, p.h, 0, flags, c.t]); };
+  const said = (id: string) => (c.got[id] || []).flatMap((m) => (m.t === 'stands' ? [m.at] : [])), here = (id: string) => said(id).at(-1)?.find((s) => s[0] === STANDS[0].key);
+  for (const id of ids) c.city.join(id, undefined, null, true), c.city.take(id);
+  return { stand, said, here, go: (secs: number, still: () => void) => { for (let i = 0; i < secs; i++) still(), c.wait(1), still(), c.city.queues(); } };
+}
+test('everybody at a taxi rank hears of the same queue, only when it has changed, and an old page of none', () => {
+  const c = open(3), r = rank(c, 'a', 'b'), all = () => (r.stand('a', 1), r.stand('b', 0), r.stand('old', 2));
+  c.drive('old');
+  r.stand('a', 1), c.city.queues();
+  assert.deepEqual(r.here('a')?.[1], [1]); // b is still looking for the way there
+  all(), c.city.queues(), c.city.queues(), c.city.queues();
+  assert.deepEqual([r.here('a')?.[1], r.here('b')?.[1]], [[1, 2], [1, 2]]); // whoever was there first, wherever they stand
+  assert.equal(r.said('a').length, 2);
+  assert.deepEqual(c.city.ranks.find((q) => q.key === STANDS[0].key)?.cabs, [1, 2]); // the same for /admin, next to other ranks where passengers wait
+  assert.ok(!c.got.old.some((m) => m.t === 'stands'));
+  let first = 0;
+  for (let i = 0; i < 60 && !first; i++) r.go(1, all), first = r.here('a')?.[3][0]?.[0] || 0;
+  assert.equal(first, 1);
+  assert.deepEqual([r.here('b')?.[1], r.here('b')?.[3]], [[2], r.here('a')?.[3]]); // both see who walks to whom
+  r.stand('a', 1, FLAG.ride), r.stand('b', 0), c.city.queues();
+  assert.deepEqual(r.here('b')?.[3], []);
+});
+test('whoever waits at a taxi rank is not away, whoever only stands somewhere is', () => {
+  const c = open(2), r = rank(c, 'a', 'b'), [, second] = STANDS;
+  c.city.join('c');
+  const all = () => { r.stand('a', 0); for (let k = 0; k < 9; k++) c.city.at('b', [second.x + 60, second.z + 60, 0, 0, 0, c.t]); };
+  r.go((T.idle + T.warning) / 1000 + 9, all);
+  assert.deepEqual([c.state('a'), c.state('b')], ['drive', undefined]);
+});
+test('the next city knows the queues, and a line that was cut for a moment costs nobody their place', () => {
+  const c = open(2), r = rank(c, 'a', 'b');
+  r.stand('a', 0), c.city.queues(), r.stand('b', 1), c.city.queues();
+  const n = open(2, c.t, false), next = rank(n);
+  n.city.load(JSON.parse(JSON.stringify(c.city.save())));
+  n.city.join('b', undefined, null, true), next.stand('b', 1), n.city.queues();
+  assert.deepEqual(next.here('b')?.[1], [1, 2]);
+  n.city.join('a', undefined, null, true), next.stand('a', 0), n.city.queues();
+  assert.deepEqual(next.here('a')?.[1], [1, 2]);
+  for (let i = 0; i <= AT.lost / 1000; i++) next.stand('b', 1), n.wait(1), next.stand('b', 1), n.city.queues();
+  assert.ok(!next.here('b')?.[1].includes(1)); // a is gone for good
+  const old = open(2);
+  const { stands: _, ...was } = c.city.save();
+  assert.doesNotThrow(() => old.city.load(JSON.parse(JSON.stringify(was)))); // one from before there were ranks
 });
