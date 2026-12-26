@@ -40,7 +40,7 @@ export function observe() {
   const back = () => s.forget(performance.now());
   document.addEventListener('visibilitychange', back);
   return {
-    next: (stage) => s.next(stage, performance.now()),
+    next: (stage) => on && s.next(stage, performance.now()), // a second place, minutes later, is not the start
     tell: () => s.tell(),
     /** ms since the browser last had a picture */
     blind: () => performance.now() - s.last.picture,
