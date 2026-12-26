@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, type KeyboardEvent, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { Driver, Id } from '@/lib/city';
+import type { AtRank, Driver, Id } from '@/lib/city';
 import type { Done } from '@/lib/stats';
 import { MAP } from '@/src/cities/load.js';
 import { NAME } from '@/src/game/fine.js';
@@ -71,7 +71,7 @@ export function City({ city, drivers, radio }: { city: Id; drivers: Cabbie[]; ra
       if (document.hidden || !map.current) return;
       const res = await fetch(`/admin/cabs?city=${city}`).catch(() => null); // no line for a moment: the last picture stays
       if (!res?.ok || gone) return;
-      const news: { now: number; taxis: Driver[] | null } = await res.json(), first = !map.current.taxis.size;
+      const news: { now: number; taxis: Driver[] | null; ranks?: AtRank[] } = await res.json(), first = !map.current.taxis.size;
       if (news.taxis) map.current.hear(news);
       if (first && !map.current.picked) map.current.everybody();
       setSaid(news.taxis);
