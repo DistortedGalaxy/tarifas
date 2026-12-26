@@ -910,6 +910,7 @@ body:not(.padded) .for-pad, .padded :is(.for-keys, .for-touch) { display: none !
 .graphics > button[aria-pressed=true]::before { border: 0; background: var(--cab, #ffc400); }
 .graphics b { font-weight: 700; }
 .graphics em { margin-left: 9px; font-style: normal; color: var(--cab, #ffc400); }
+.graphics small { margin-left: 14px; font-size: 13px; color: rgba(255,255,255,.72); }
 .graphics i { grid-column: 2 / 4; font-style: normal; }
 .graphics i:empty { display: none; }
 .graphics p { width: 0; min-width: calc(100% - 20px); margin: 6px 10px 5px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,.22); font-size: 13.5px; text-wrap: pretty; }
