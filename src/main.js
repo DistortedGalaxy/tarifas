@@ -281,7 +281,6 @@ view.onThin = () => {
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
-  hud.graphics.says();
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
 picture.hold = (on) => about === LEVEL && (view.pace.hold(on), true); // not where something has been taken out of it since
@@ -289,7 +288,6 @@ let asked = false;
 view.onSlow = () => {
   if (asked) return;
   asked = true; // once
-  root.classList.add('asks'); // phones have no button for it in the street until then
   record.note('graphics', { slow: true });
   hud.toast(TOO_MUCH, 9);
 };
@@ -322,7 +320,6 @@ car.len = 4.6;
 const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
-if (TOUCH) root.append(hud.graphics.button('fold level', true)); // phones have no room for it in the street: it stands on the map, across from the button that closes it
 
 const game = { record, updates, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
@@ -566,7 +563,24 @@ function browse(from) {
   void shop.open(from);
 }
 hud.onShop = browse;
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => onGps(e, FINGER) && pressGps() });
+/** The menu, over the street, and away again with what has opened it. from: the button for it. */
+function menu(from) {
+  if (hud.card) return void (shop.sheets.kind === 'options' && hud.card.close());
+  if (!playing || door.open) return;
+  map.toggle(false);
+  if (gaze.free) setLook(false); // the mouse is needed here
+  record.use('menu');
+  shop.menu(from, { can: fares.talk.price && fares.talk.can, home: () => (last.keep(), location.reload()) });
+}
+hud.onMenu = menu;
+hud.options.switches = () => {
+  const { extra } = licence;
+  return [
+    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+  ];
+};
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => onGps(e, FINGER) && pressGps() });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
@@ -590,8 +604,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Backquote' || e.key === '`') return void technical();
-  if (e.key === '?' || e.code === 'Slash') return record.use('help'), hud.help();
+  if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
   if (!playing) return;
+  if (e.code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
   if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(e.code)) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
   tips.used(e.code);
@@ -604,9 +619,11 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyK') voices(); // far from the keys one drives with: on V, next to the space bar, people switched them off without noticing
   if (e.code === 'KeyM') map.toggle();
   if (e.code === 'Escape') {
-    if (map.open || hud.helps || gaze.free) e.preventDefault(); // it has closed something: see ui/whole.js
-    map.toggle(false), hud.help(false);
+    const over = map.open || gaze.free, asks = !over && e.isTrusted && !door.open; // the button of a controller that goes back presses it too, often with nothing to go back from
+    if (over || asks) e.preventDefault(); // it has closed something, or opens the menu: see ui/whole.js
+    map.toggle(false);
     if (gaze.free) setLook(false);
+    if (asks) hud.help();
   }
   if (e.code === 'KeyN') nextStation();
   if (/^(Digit|Numpad)0$/.test(e.code)) silence(); // beside the minus
