@@ -26,6 +26,8 @@ const FLAT = (to) => `<p>Ο browser σας δεν χρησιμοποιεί τη�
   <li>Ενεργοποιήστε εκεί την επιτάχυνση γραφικών (graphics acceleration).</li>
   <li>Κλείστε όλα τα παράθυρα του browser και ξαναμπείτε. Αν ήταν ήδη ενεργή, φτάνει αυτό.</li></ol>`;
 
+/** What the receipt's button offers. A phone that keeps only the way draws a map of six seconds: «το βίντεο της κούρσας» on it was taken for one that did not come out (26 Dec 2026). */
+const SENDS = { clip: 'Στείλτε το βίντεο της κούρσας', way: 'Στείλτε τη διαδρομή στον χάρτη', slip: 'Στείλτε την σε φίλο' };
 const LOUD = '<svg class="loud" viewBox="0 0 20 16" aria-hidden="true"><path class="box" d="M1 5.5h3L8.5 1.5v13L4 10.5H1Z"/><path d="M11.5 5q2.2 3 0 6"/><path d="M14.5 2.7q4 5.3 0 10.6"/></svg>';
 export class Hud {
   constructor(root) {
@@ -335,10 +337,10 @@ export class Hud {
       <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)}</span></div>
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
-      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${r.sends === 'clip' ? 'Στείλτε το βίντεο της κούρσας' : 'Στείλτε την σε φίλο'}</button>` : ''}`;
+      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${SENDS[r.sends]}</button>` : ''}`;
     const b = this.rc.querySelector(':scope > button'), pass = this.rc.querySelector('.charge button');
     if (b) b.onclick = () => (b.blur(), this.onSend?.());
-    if (b) this.onSoon?.(r.sends === 'clip');
+    if (b) this.onSoon?.(r.sends !== 'slip');
     this.rc.querySelector('.shut button').onclick = () => this.receipt(null); // on a phone it lies over the middle of the street
     if (pass) pass.onclick = () => this.onShop?.([pass, 'receipt']);
   }
@@ -540,6 +542,23 @@ export const LEAST = 0.02;
 /** Computers and iPhones draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had
     happened just after the map was opened in 10 of 11 cases, and a day later on iPhones in 4 of 5. Their browser draws every canvas and the game in one process, so what stops that takes the game's graphics too. */
 const WITHOUT = { willReadFrequently: !TOUCH || APPLE };
+/** A taxi rank: the blue sign that stands there. From far away only its first letter. */
+function rank(g, a, b, k) {
+  const word = k > 0.3, w = word ? 38 : k > 0.1 ? 15 : 11, h = word ? 17 : w;
+  g.fillStyle = '#1b4f9c';
+  g.strokeStyle = '#f7f1e1';
+  g.lineWidth = 1.5;
+  g.beginPath();
+  g.roundRect(a - w / 2, b - h / 2, w, h, 3);
+  g.fill();
+  g.stroke();
+  g.font = `800 ${word ? 12 : w - 4}px ${FONT}`;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  g.fillText(word ? 'ΤΑΞΙ' : 'Τ', a, b + 0.5);
+}
+
 /** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
     from: { x, z, el }, mark: { x, z, el } where the passenger goes, here: { x, z, h } you, as long as the first page is open. */
 export class PaperMap {
@@ -767,6 +786,7 @@ export class PaperMap {
     if (!this.sea) void this.shore();
     this.turned = this.nav.shut.turn;
     const { X, Z } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
+    for (const s of this.ranks?.() || []) rank(g, X(s.x), Z(s.z), k);
     for (const { mid, title } of this.nav.shut.on) this.label(g, title, X(mid.x), Z(mid.z) - 24, '#b3261e');
     this.led = this.guide?.routes;
     if (this.guide) this.way(g, X, Z);

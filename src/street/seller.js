@@ -100,6 +100,7 @@ export class Seller extends Caller {
         return this.leave();
       }
     }
+    if (S === 'come') fares.hush = Math.max(fares.hush, -0.6); // the passenger sees them coming: whoever begins to chat now sends them away again
     if (S === 'come' && (!this.who[0].way.length || this.t > SLOW)) {
       if (this.t > SLOW || fares.talk.busy) return this.leave();
       if (fares.hush > 0.6 || fares.asking) return; // not into the words of the passenger
