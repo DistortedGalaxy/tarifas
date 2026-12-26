@@ -77,6 +77,15 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .door .agree[aria-checked=true]::before { border-color: #ffc400; background: #ffc400 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2316150f' stroke-width='4'%3E%3Cpath d='M4 12.5 9.5 18 20 6.5'/%3E%3C/svg%3E") center / 88% no-repeat; }
 .door[data-look=choice] .go { margin-top: 14px; }
 .door[data-look=choice] .go:disabled { color: #a89f86; font-size: 22px; font-weight: 900; line-height: inherit; }
+@media (min-width: 481px) and (min-height: 521px) and (max-height: 760px) { /* a laptop */
+  .door[data-look=choice] { padding-block: 16px; }
+  .door[data-look=choice] .says { margin-top: 14px; gap: 11px; line-height: 1.4; }
+}
+@media (min-width: 481px) and (min-height: 521px) and (max-height: 680px) {
+  .door[data-look=choice] { padding-block: 10px; }
+  .door[data-look=choice] .says { margin-top: 10px; gap: 8px; font-size: 17px; line-height: 1.36; }
+  .door[data-look=choice] :is(.go, .also) { margin-top: 8px; padding-block: 12px; }
+}
 @media (max-width: 480px) {
   .door[data-look=choice] { padding-block: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom)); }
   .door[data-look=choice] .says { margin-top: 14px; gap: 9px; font-size: 16px; line-height: 1.36; }
@@ -88,7 +97,7 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
   .door[data-look=choice] { padding-block: 10px; }
   .door[data-look=choice] .sign { margin-bottom: 0; font-size: 32px; }
   .door[data-look=choice] h2 { font-size: 23px; }
-  .door[data-look=choice] .says { margin-top: 10px; gap: 7px; font-size: 14.5px; line-height: 1.32; }
+  .door[data-look=choice] .says { margin-top: 10px; gap: 6px; font-size: 14.5px; line-height: 1.29; }
   .door .says ol { gap: 3px; }
   .door .agree { padding: 5px 0; font-size: 16px; }
   .door[data-look=choice] .go { margin-top: 8px; padding-block: 12px; }
@@ -96,14 +105,14 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 }
 @media (max-width: 480px) and (max-height: 600px) {
   .door[data-look=choice] { padding-block: 6px; }
-  .door[data-look=choice] .says { margin-top: 7px; gap: 5px; font-size: 14px; line-height: 1.29; }
-  .door .agree { padding: 3px 0; }
+  .door[data-look=choice] .says { margin-top: 7px; gap: 5px; font-size: 13.5px; line-height: 1.27; }
+  .door .agree { padding: 2px 0; }
 }
 @media (max-height: 520px) {
   .door[data-look=choice] .sign { font-size: 21px; }
   .door[data-look=choice] h2 { font-size: 23px; }
   .door[data-look=choice] { padding-block: 4px; }
-  .door[data-look=choice] .says { margin-top: 4px; gap: 4px; line-height: 1.3; }
+  .door[data-look=choice] .says { margin-top: 4px; gap: 3px; font-size: 14px; line-height: 1.26; }
   .door .says ol { gap: 1px; }
   .door .agree { margin-top: 0; padding: 4px 0; font-size: 16px; }
   .door[data-look=choice] :is(.go, .go:disabled, .also) { flex: 1 1 40%; margin-top: 6px; padding-block: 11px; font-size: 18px; line-height: 24px; }
@@ -170,7 +179,7 @@ const keep = (since, on, agreed = on) => {
 export const page = ({ touch, pad }) => ({
   sign: '18+', head: 'Ο ασύρματος είναι μόνο για ενήλικες.',
   says: [
-    `Όσο οδηγείτε και κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.`,
+    `Όσο κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει στο μενού.`,
     'Παρακαλούμε να μιλάτε όπως ένας πραγματικός ταρίφας στη βάρδια του.',
     [
       'Μην απειλείτε και μη βρίζετε τους άλλους παίκτες.',
@@ -178,10 +187,9 @@ export const page = ({ touch, pad }) => ({
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
     'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
-    '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.', // also while an admin has that off, for the same reason as the next line
-    '<b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.</b> <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has the check off: they can switch it on at any time, and nobody is asked again then
+    '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.</b> <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
   ],
-  tick: 'Είμαι τουλάχιστον 18 ετών, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
+  tick: 'Είμαι 18+, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
 });
 
 /** «Ακούει κανείς;» is what they ask on it. n: how many others, or null as long as the city has not said it. */

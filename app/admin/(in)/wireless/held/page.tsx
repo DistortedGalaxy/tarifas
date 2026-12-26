@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless/
             <li key={h.id} className="item">
               <div>
                 <p className="q">{h.why}</p>
-                <p className="soft">{SIGNS[cityOf(h.city)].is}, {when(h.since)} ως {at(h.till, CLOCK)}. {h.lines === 1 ? '1 γραμμή' : `${h.lines} γραμμές`}, {h.taped ? `με ήχο ${h.taped === h.lines ? '' : `οι ${h.taped}, `}${long(h.secs)}` : 'χωρίς ήχο'}. Κρατήθηκε {when(h.at)}.</p>
+                <p className="soft">{SIGNS[cityOf(h.city)].is}, {when(h.since)} ως {at(h.till, CLOCK)}. {h.lines === 1 ? '1 γραμμή' : `${h.lines} γραμμές`}, {h.taped ? `με ήχο ${h.taped === h.lines ? '' : `οι ${h.taped}, `}${h.secs < 60 ? `${Math.max(1, Math.round(h.secs))}″` : long(h.secs)}` : 'χωρίς ήχο'}. Κρατήθηκε {when(h.at)}.</p>
               </div>
               <div className="act">
                 {h.taped > 0 && <Play of={`held=${h.id}`} />}

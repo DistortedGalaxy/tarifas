@@ -228,9 +228,9 @@ test('the page before the first word says who hears it, and right above the mark
     const { says, tick } = page(g);
     assert.match(says[0], /ζωντανά/);
     assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
-    assert.match(says.at(-2), /ηχογραφείται για λόγους ασφαλείας.*σε (\d+) ώρες/);
-    assert.equal(+says.at(-2).match(/σε (\d+) ώρες/)[1], +readFileSync(new URL('../../lib/tapes.ts', import.meta.url), 'utf8').match(/KEEP = (\d+)/)[1]);
-    assert.match(tick, /18 ετών.*κανόνες.*ηχογράφηση/);
+    assert.match(says.at(-1), /ηχογραφείται για λόγους ασφαλείας.*σε (\d+) ώρες/);
+    assert.equal(+says.at(-1).match(/σε (\d+) ώρες/)[1], +readFileSync(new URL('../../lib/tapes.ts', import.meta.url), 'utf8').match(/KEEP = (\d+)/)[1]);
+    assert.match(tick, /18\+.*κανόνες.*ηχογράφηση/);
   }
 });
 test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {

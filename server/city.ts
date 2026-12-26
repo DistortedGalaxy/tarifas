@@ -90,7 +90,7 @@ export type Word = { was: Bought; now: Bought | 'elsewhere' | 'refund' | 'over' 
 type Person = {
   id: string; state: 'wait' | 'offer' | 'drive';
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
-  rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before 27 Dec 2026 does not say it
+  rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
   ears: number; // how many others would hear them, as we last said, or -1
   only: Only | undefined; // whether they may only listen, as we last said
   marks: string; // what colleagues have told of, as we last said, or '' for nothing at all
