@@ -18,6 +18,12 @@ export const CORNERS = {
   'filellinon-mitropoleos': [['17_27'], () => import('./filellinon-mitropoleos.js')],
   'kolonaki-kanari': [['19_26'], () => import('./kolonaki-kanari.js')],
   'patr-ioakeim-irodotou': [['20_25', '20_26'], () => import('./patr-ioakeim-irodotou.js')],
+  'athinas-sofokleous': [['15_24'], () => import('./athinas-sofokleous.js')],
+  'ermou-ag-asomaton': [['13_26'], () => import('./ermou-ag-asomaton.js')],
+  'koumoundourou': [['13_24', '12_24'], () => import('./koumoundourou.js')],
+  'pireos-iera-odos': [['11_25'], () => import('./pireos-iera-odos.js')],
+  'pireos-iraklidon': [['9_26'], () => import('./pireos-iraklidon.js')],
+  'pireos-petrou-ralli': [['8_27', '8_28'], () => import('./pireos-petrou-ralli.js')],
 };
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here. */
 export async function portraitsOf(piece) {
