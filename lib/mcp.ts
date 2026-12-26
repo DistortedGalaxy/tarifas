@@ -44,6 +44,7 @@ import { sales, sells, testing } from './pay';
 import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
+import { address, moveTo } from './seller';
 import { MODES, MOST, settled } from './settings';
 import { NAME } from './site';
 import { SLOW, smooth } from './smooth';
@@ -511,6 +512,7 @@ export const TOOLS: Record<string, Tool> = {
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street or a jam gets a star. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
+      business_address: z.string().trim().max(120).optional().describe(`The address of the business, for everybody to read under its name at ${HOME}/oroi and ${HOME}/aporrito. Only the one that the owner has named for this, never where somebody lives. Empty: none is shown`),
     }),
     async run({ city, ...i }) {
       const done: string[] = [], wrong: string[] = [], say = (t: Told) => void (t?.error ? wrong.push(t.error) : done.push(t?.ok || ''));
@@ -520,8 +522,9 @@ export const TOOLS: Record<string, Tool> = {
       if (i.finer_pass_for_sale !== undefined || i.driver_radio !== undefined || i.wireless_moderation !== undefined || i.wireless_thanks !== undefined) await change({ ...(i.finer_pass_for_sale !== undefined && { fine: i.finer_pass_for_sale }), ...(i.driver_radio !== undefined && { radio: i.driver_radio }), ...(i.wireless_moderation !== undefined && { moderate: i.wireless_moderation }), ...(i.wireless_thanks !== undefined && { thanks: i.wireless_thanks }) });
       if (i.wireless_mode !== undefined) say(await speaks(i.wireless_mode, city));
       if (i.minutes_between_radio_breaks !== undefined) say(await breaks(i.minutes_between_radio_breaks));
+      if (i.business_address !== undefined) await moveTo(i.business_address);
       const s = await settled(city);
-      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks } };
+      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks, business_address: await address() } };
     },
   }),
   silence_driver: tool({
