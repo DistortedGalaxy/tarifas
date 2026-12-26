@@ -8,11 +8,17 @@ export const MAIL = 'hello@tarifas.cab';
 export const about = (city: string) => `Οδηγείτε ταξί στην αληθινή ${city}, χωρίς GPS. Ο πελάτης λέει πού πάει, τον δρόμο τον βρίσκετε εσείς. Τα άλλα ταξί τα οδηγούν παίκτες.`;
 export const ABOUT = about('Αθήνα');
 
-/** ?2: X and the others keep a picture by its address. A new picture gets the next number. */
-const PICTURE = { url: '/icons/share.jpg?2', width: 1200, height: 630, alt: 'Μέσα από ένα ταξί στην οδό Αθηνάς, με την Ακρόπολη στο βάθος' };
+/** What a link of ours looks like in a chat, 1200 × 630: one cab on one colour and few words, since most chats show it as small as a stamp. ?3: X and the others keep a picture by its address, so a new one gets the next number. */
+const card = (url: string, alt: string) => ({ url: `/icons/${url}`, width: 1200, height: 630, alt });
+export const PICTURES = {
+  athens: card('share.jpg?3', 'Ένα κίτρινο ταξί από ψηλά. Ταρίφας: οδηγείτε ταξί στην αληθινή Αθήνα'),
+  thessaloniki: card('share-thessaloniki.jpg?2', 'Ένα μπλε ταξί δίπλα στον Λευκό Πύργο. Ταρίφας: οδηγείτε ταξί στην αληθινή Θεσσαλονίκη'),
+  called: card('share-called.jpg', 'Ένα κίτρινο ταξί από ψηλά. Σας κάλεσαν ταξί, οδηγείτε εσείς'), // of the link that somebody sends to friends (app/f)
+  friends: card('share-friends.jpg', 'Τρεις φίλοι δίπλα σε ένα ταξί. Φέρτε τρεις φίλους, παίρνετε πάσο για 3 μέρες'),
+};
 
 /** What a page says about itself, also when its link is shared. */
-export function shared(title: string, description: string, path: string, picture: { url: string; width: number; height: number; alt: string } = PICTURE): Metadata {
+export function shared(title: string, description: string, path: string, picture: { url: string; width: number; height: number; alt: string } = PICTURES.athens): Metadata {
   return {
     metadataBase: new URL(SITE),
     title, description,
