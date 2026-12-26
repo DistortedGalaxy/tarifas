@@ -23,8 +23,8 @@ test('every place is in the map, and there is room for a queue, for the police, 
 });
 test('only at night, never two close together, and every place has its turn', () => {
   const seen = new Set(), checks = new Checks(nav), nights = 20;
-  for (let k = 0; k < nights * 6; k++) {
-    const list = plan(TODAY * 6 + k);
+  for (let k = 0; k < nights * 9; k++) {
+    const list = plan(TODAY * 9 + k);
     assert.ok(list.length > 5 && new Set(list).size === list.length, `${list.length} of them`);
     for (const a of list) for (const b of list) assert.ok(a === b || Math.hypot(SPOTS[a][1] - SPOTS[b][1], SPOTS[a][2] - SPOTS[b][2]) >= 350);
     list.forEach((n) => seen.add(n));
@@ -38,7 +38,7 @@ test('only at night, never two close together, and every place has its turn', ()
   }
 });
 test('they stay in one place for two and a half minutes, however long the night is', () => {
-  for (const [ms, places] of [[Date.UTC(2026, 11, 20), 3], [Date.UTC(2027, 0, 1, 23, 40), 6]]) {
+  for (const [ms, places] of [[Date.UTC(2026, 11, 20), 3], [Date.UTC(2027, 0, 1, 23, 40), 9]]) {
     const checks = new Checks(nav), day = dayAt(ms), seen = new Map();
     for (let t = momentOf(day, 19); t < momentOf(day + 1, 6); t += 1000) { checks.set(t); for (const o of checks.on) seen.set(checks.spell, o); }
     assert.equal(seen.size, places);
@@ -52,7 +52,7 @@ test('it does not matter when somebody has come: everybody has the same ones', (
     a.set(t), b.set(t);
     assert.equal(say(a), say(b));
   }
-  a.set(momentOf(TODAY, 21)); // a clock that was wrong
+  a.set(momentOf(TODAY, 21.5)); // a clock that was wrong
   assert.ok(a.lines.size > 5);
 });
 
