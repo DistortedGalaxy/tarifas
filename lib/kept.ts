@@ -1,6 +1,6 @@
 // What we have about a player: how long it stays, and all of it for themselves. What /aporrito says comes from here.
 import { and, asc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
-import { addresses, answers, hearings, invited, invites, logs, openings, passes, players, rides, sessions, shares, talks } from '../db/schema';
+import { addresses, answers, hearings, invited, invites, likes, logs, openings, passes, players, rides, sessions, shares, talks } from '../db/schema';
 import { db, rows } from './db';
 
 /** Days: for the notes on how the game went for them (lib/log.ts), and for everything else after they were last here. */
@@ -23,7 +23,7 @@ export async function prune(now = Date.now()) {
 export async function copy(player: string) {
   const d = await db(), { kind, cents, hours, createdAt, until, refundedAt } = passes;
   const visits = d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(eq(sessions.playerId, player), isNotNull(sessions.visit)));
-  const [who, shifts, trips, said, receipts, heard, opened, wireless, ips, paid, link, friend, notes] = await Promise.all([
+  const [who, shifts, trips, said, receipts, heard, opened, wireless, liked, ips, paid, link, friend, notes] = await Promise.all([
     d.select().from(players).where(eq(players.id, player)),
     d.select().from(sessions).where(eq(sessions.playerId, player)).orderBy(asc(sessions.startedAt)),
     d.select().from(rides).where(eq(rides.playerId, player)).orderBy(asc(rides.startedAt)),
@@ -32,11 +32,12 @@ export async function copy(player: string) {
     d.select().from(hearings).where(eq(hearings.playerId, player)),
     d.select().from(openings).where(eq(openings.playerId, player)),
     d.select().from(talks).where(eq(talks.playerId, player)).orderBy(asc(talks.at)),
+    d.select({ news: likes.updateId, at: likes.at }).from(likes).where(eq(likes.playerId, player)).orderBy(asc(likes.at)),
     d.select().from(addresses).where(eq(addresses.playerId, player)),
     d.select({ kind, cents, hours, createdAt, until, refundedAt }).from(passes).where(eq(passes.playerId, player)),
     d.select({ code: invites.code, device: invites.device, createdAt: invites.createdAt, opened: invites.opened }).from(invites).where(eq(invites.playerId, player)),
     d.select().from(invited).where(eq(invited.playerId, player)),
     d.select({ visit: logs.visit, at: logs.createdAt, items: logs.items }).from(logs).where(inArray(logs.visit, visits)).orderBy(asc(logs.createdAt)),
   ]);
-  return { player: who[0] ?? null, shifts, rides: trips, answers: said, receipts, adverts: { heard, opened }, wireless, addresses: ips, passes: paid, friends: { link: link[0] ?? null, cameBy: friend[0] ?? null }, notes };
+  return { player: who[0] ?? null, shifts, rides: trips, answers: said, receipts, adverts: { heard, opened }, wireless, liked, addresses: ips, passes: paid, friends: { link: link[0] ?? null, cameBy: friend[0] ?? null }, notes };
 }

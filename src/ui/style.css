@@ -304,6 +304,12 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .news article p + p { margin-top: 9px; }
 .news .pinned { padding: 15px 18px 17px; background: var(--cab); color: var(--ink); } /* the one that the menu names for now */
 .news .pinned > b { display: block; width: max-content; margin-bottom: 7px; padding: 1px 7px 2px; background: var(--ink); color: var(--cab); font-size: 13.5px; font-weight: 800; }
+.news .like { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; margin-top: 11px; padding: 0 12px 1px 9px; border: 2px solid; background: none; color: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.news .like[aria-pressed=true] { border-color: var(--cab); background: var(--cab); color: var(--ink); }
+.news .pinned .like[aria-pressed=true] { border-color: var(--ink); background: var(--ink); color: var(--cab); }
+.like svg { width: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; stroke-linecap: round; }
+.like[aria-pressed=true] svg { fill: currentColor; }
+.like b:empty { display: none; }
 .news .small[hidden] { display: none; }
 .sheet .own { display: block; margin-top: 14px; max-width: 460px; font-size: 15px; line-height: 1.42; font-weight: 500; }
 .own label { display: inline-block; margin-top: 18px; font-weight: 800; }

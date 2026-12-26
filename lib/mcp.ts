@@ -61,7 +61,7 @@ import { WRITERS, services, type Writer } from './talk/services';
 import { EVER, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
 import { day as dayOf, towns } from './towns';
-import { LONGEST as LETTERS, dropUpdate, everyUpdate, pinUpdate, saveUpdate } from './updates';
+import { LONGEST as LETTERS, dropUpdate, everyUpdate, liked, pinUpdate, saveUpdate } from './updates';
 import { why } from './why';
 
 const LONG = 60_000; // letters of an answer: Claude takes no more than about that much at once
@@ -411,11 +411,11 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_updates: tool({
     title: 'What is new in the game', reads: true,
-    about: `The game's own news, as they stand at ${HOME}/nea: drafts first, then those that are out, the last one first. The start page names the last one, or the one that is pinned, and says how many more came out in the last 24 hours. Everybody who drives or waits in the queue, in every city, is told of a new one within seconds. only_in: it is for that city alone, so neither the start page nor most of those who open that address see it (save_update). Today's headlines, which passengers talk about, are in get_news.`,
+    about: `The game's own news, as they stand at ${HOME}/nea: drafts first, then those that are out, the last one first. The start page names the last one, or the one that is pinned, and says how many more came out in the last 24 hours. Everybody who drives or waits in the queue, in every city, is told of a new one within seconds. only_in: it is for that city alone, so neither the start page nor most of those who open that address see it (save_update). likes: how many players have pressed «Μου αρέσει» on it, there or on the page about it in the menu; each counts once, and can take it back. Today's headlines, which passengers talk about, are in get_news.`,
     takes: z.strictObject({ page: Page }),
     async run({ page }) {
-      const { list, ...rest } = part(await everyUpdate(), page, 30);
-      return { ...rest, updates: list.map((u) => ({ id: u.id, title: u.title, text: u.text, state: !u.at ? 'draft' : +u.at > Date.now() ? 'goes out at its time' : 'out', at: when(u.at), reload: u.reload, pinned: u.pinned, ...brief({ only_in: u.city, only_who_drove: u.past }), address: `${HOME}/nea${u.city ? `?city=${u.city}` : ''}#${u.id}` })) };
+      const [all, likes] = await Promise.all([everyUpdate(), liked()]), { list, ...rest } = part(all, page, 30);
+      return { ...rest, updates: list.map((u) => ({ id: u.id, title: u.title, text: u.text, likes: likes.get(u.id)?.likes || 0, state: !u.at ? 'draft' : +u.at > Date.now() ? 'goes out at its time' : 'out', at: when(u.at), reload: u.reload, pinned: u.pinned, ...brief({ only_in: u.city, only_who_drove: u.past }), address: `${HOME}/nea${u.city ? `?city=${u.city}` : ''}#${u.id}` })) };
     },
   }),
   read_log: tool({

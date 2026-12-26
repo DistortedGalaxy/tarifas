@@ -185,6 +185,13 @@ export const updates = pgTable('updates', {
   updatedAt: now('updated_at'),
 }, (t) => [index('updates_at').on(t.at)]);
 
+/** Who likes which of those. */
+export const likes = pgTable('likes', {
+  updateId: text('update_id').notNull().references(() => updates.id, { onDelete: 'cascade' }),
+  playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+  at: now('at'),
+}, (t) => [primaryKey({ columns: [t.updateId, t.playerId] }), index('likes_player').on(t.playerId)]);
+
 /** Counts by day: what the conversations used, for the limits, and how often the page was opened. */
 export const usage = pgTable('usage', {
   day: date().notNull(),
