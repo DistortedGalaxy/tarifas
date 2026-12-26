@@ -907,6 +907,20 @@ test('an admin keeps somebody out of the city: at once, whatever they have paid,
   c.city.refuse('new', until);
   assert.deepEqual([c.last('new', 'out'), c.city.people.has('new')], [{ t: 'out', why: 'near', until }, false]); // from the address of such a one
 });
+test('whoever presses the key while the AI has them off the air hears that it was the AI, also from the next city, and not when an admin has made it longer', () => {
+  const c = radio(), from = c.t, rules = { licences: 3, radio: 5, moderate: true, quiet: { a: from + 3600_000 - 20 } }, why = (of: typeof c | ReturnType<typeof open>) => (of.city.talk('a'), of.last('a', 'quiet'));
+  c.city.struck('a', 3600), c.city.struck('b', 1), c.city.change(rules);
+  assert.deepEqual(why(c), { t: 'quiet', secs: 3600, ai: true });
+  c.wait(60);
+  assert.deepEqual(c.city.save().ai.map(([id]) => id), ['a'], 'and whose time is over is forgotten');
+  const next = open(3, from + 60_000, false);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change(rules), next.city.join('a'), next.city.radio('a', true);
+  assert.deepEqual(why(next), { t: 'quiet', secs: 3540, ai: true });
+  c.city.change({ ...rules, quiet: { a: from + 86460_000 } });
+  assert.deepEqual(why(c), { t: 'quiet', secs: 86400 });
+  const { ai, ...older } = c.city.save();
+  open(3).city.load(older); // the one before does not know of it
+});
 test('an admin takes one driver off the air, or all of them, at once', () => {
   const c = radio();
   c.city.talk('a');

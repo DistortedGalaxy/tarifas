@@ -82,7 +82,7 @@ export type ToPlayer =
   | { t: 'busy'; mum?: number } // somebody else does. mum: not that, but they have held the key again and again with nothing to hear, and may speak in so many seconds. A page from before 27 Dec 2026 says that somebody else speaks
   | { t: 'mine'; ears: number; fine?: true } // to an admin who has asked for it: speak, so many hear you. fine: as above
   | { t: 'said'; licence: Voice; now: number } // only to who watches from /admin: what this one has just said is in the transcript, if there was a word in it
-  | { t: 'quiet'; secs: number; mutes?: true; kind?: Kind; twice?: true; pack?: true; young?: true; next?: number }; // off the air for so long. mutes: ENOUGH others have muted you. kind: for what they have just said, or for a second insult (twice), or with others against one driver (pack), and the next time it is so many seconds. young: they have said that they are a child. None of these: an admin, or they press the key again
+  | { t: 'quiet'; secs: number; mutes?: true; ai?: true; kind?: Kind; twice?: true; pack?: true; young?: true; next?: number; soon?: number; again?: true }; // off the air for so long. mutes: ENOUGH others have muted you. kind: for what they have just said, or for a second insult (twice), or with others against one driver (pack), and the next time it is so many seconds, or so many (soon) if that is right after they are back, as it was now (again). young: they have said that they are a child. None of these: they press the key again, and it was for one of them (ai), or an admin
 
 /** What somebody has paid for: until when they are in at once and never out, and which payment it was, or the one that stands for all of them (lib/hours.ts). fine: until when their cab is a finer one. bought: with money, at least one of what they have, and not only as a present, a prize or from us. at: when the books said so, or 0. */
 export type Bought = { until: number; which: string; fine?: number; bought?: true; at?: number };
@@ -139,6 +139,7 @@ export class City {
   private guessed = 0;
   private air: { id: string; licence: Voice; since: number; last: number; late: number; pieces: Uint8Array[] | null; fine: Uint8Array[] } | null = null; // who has the radio. pieces: their words so far, if they are to be written down, and the same in better sound
   private quiet = new Map<string, number>(); // off the air, until when
+  private ai = new Map<string, number>(); // the same for those whom the AI has taken off it, to tell them so. Who really is stands in the settings
   private enough = new Map<string, Set<string>>(); // whom somebody has muted, and who. Those who have left do not count any more (`forget`)
   private reports: Reports;
   private born: number;
@@ -171,18 +172,18 @@ export class City {
   /** Everything the next city needs to go on from here (server/index.ts), as JSON can hold it. Who is on the radio at this moment has to press again. */
   save() {
     return {
-      born: this.born, back: [...this.back], tills: [...this.tills], quiet: [...this.quiet], enough: [...this.enough].map(([id, who]) => [id, [...who]] as const),
+      born: this.born, back: [...this.back], tills: [...this.tills], quiet: [...this.quiet], ai: [...this.ai], enough: [...this.enough].map(([id, who]) => [id, [...who]] as const),
       people: [...this.people.values()].map((p) => ({ ...p, muted: [...p.muted] })), reports: this.reports.save(), stands: this.stands.save(),
     };
   }
   /** Goes on from there. Everybody has just been cut off, and calls again in a moment. */
-  load(was: Omit<Saved, 'reports'> & Partial<Saved>) {
+  load(was: Omit<Saved, 'reports' | 'ai'> & Partial<Saved>) {
     const now = this.io.now();
     this.born = was.born;
     this.moved = now;
     this.came = { drove: was.people.filter((p) => p.state === 'drive' && !p.lost).length, ms: [] };
     this.opens = Math.max(was.born + T.grace, now + T.pause);
-    this.back = new Set(was.back), this.tills = new Map(was.tills), this.quiet = new Map(was.quiet), this.enough = new Map(was.enough.map(([id, who]) => [id, new Set(who)]));
+    this.back = new Set(was.back), this.tills = new Map(was.tills), this.quiet = new Map(was.quiet), this.ai = new Map(was.ai), this.enough = new Map(was.enough.map(([id, who]) => [id, new Set(who)]));
     this.people = new Map(was.people.map((p) => [p.id, { ...this.person(p.id), ...p, muted: new Set(p.muted), lost: p.lost || now }]));
     this.reports.load(was.reports);
     if (was.stands) this.stands.load(was.stands); // the one before may not know them yet
@@ -544,7 +545,7 @@ export class City {
     const p = this.people.get(id), now = this.io.now();
     if (!p?.radio || p.state !== 'drive' || this.air?.id === id) return;
     const muted = this.quiet.get(id) || 0, until = Math.max(muted, this.settings.quiet[id] || 0);
-    if (until > now) return this.io.send(id, { t: 'quiet', secs: Math.ceil((until - now) / S), ...(until === muted && { mutes: true }) });
+    if (until > now) return this.io.send(id, { t: 'quiet', secs: Math.ceil((until - now) / S), ...(until === muted ? { mutes: true } : Math.abs(until - (this.ai.get(id) || 0)) < T.hush && { ai: true }) });
     if (this.only(p)) return this.io.send(id, this.set(id)), this.io.send(id, { t: 'busy' }); // the page knows and does not ask, unless it was changed a moment ago, or it is an older one: to that somebody else is speaking
     const wait = p.spoke + (p.mum < 2 ? T.breath : p.mum === 2 ? T.held : T.holds) - now;
     if (p.mum > 1 && wait > 0) return this.io.send(id, { t: 'busy', mum: Math.ceil(wait / S) });
@@ -599,13 +600,17 @@ export class City {
     this.over(whom.id);
     this.io.send(whom.id, { t: 'quiet', secs: T.quiet / S, mutes: true });
   }
+  /** The AI has just taken somebody off the air for so many seconds (lib/moderate.ts). When they press the key again they hear that it was the AI, and nobody who has reported them. */
+  struck(id: string, secs: number) {
+    this.ai.set(id, this.io.now() + secs * S);
+  }
   /** Whoever has muted somebody counts for as long as they are here. Otherwise ten on ten different evenings would be ten: a city hands all of this on to the next one, for weeks. */
   private forget(now: number) {
     for (const [whom, who] of this.enough) {
       for (const id of who) if (!this.people.has(id)) who.delete(id);
       if (!who.size) this.enough.delete(whom);
     }
-    for (const [id, until] of this.quiet) if (until <= now) this.quiet.delete(id);
+    for (const list of [this.quiet, this.ai]) for (const [id, until] of list) if (until <= now) list.delete(id);
   }
   private listeners() {
     return [...this.people.values()].filter((o) => o.radio && !o.lost && !(this.air && o.muted.has(this.air.id)));

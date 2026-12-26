@@ -330,6 +330,13 @@
       "when": 1798316973758,
       "tag": "0046_tapes",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1798326492471,
+      "tag": "0047_strikes_back",
+      "breakpoints": true
     }
   ]
 }

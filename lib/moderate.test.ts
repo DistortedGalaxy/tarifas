@@ -5,6 +5,7 @@ import { before, beforeEach, test } from 'node:test';
 import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
+import type { Strike } from './moderate';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, insults, often, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel'), { given } = await import('./strikes'), { MOST, warn } = await import('./alarm');
@@ -148,7 +149,7 @@ test('what else was said before they were cut off is no first insult, and a sign
     },
   });
   await said(from - 9000, m), await said(from - 6000, m), await said(from - 3000, m);
-  assert.deepEqual(signs, [{ secs: 300, next: 3600, kind: 'attack', twice: true }]);
+  assert.deepEqual(signs, [{ secs: 300, next: 3600, soon: 86400, kind: 'attack', twice: true }]);
   t.now = from + 6 * MIN, await said(t.now - 2000, m);
   assert.equal(signs.length, 1);
   t.now += MIN, await said(t.now - 2000, m);
@@ -182,11 +183,32 @@ test('a strike takes somebody off the air at once, for longer each time, and the
   assert.deepEqual([r.told, await left(A)], [[[A, 5, 60, 'attack']], 5]);
   await say(A, 7, 0.05, 'bad 2', 0.2), await say(B, 9, 0.5, 'bad');
   assert.deepEqual([r.told.slice(1), await left(A)], [[[B, 5, 60, 'attack']], 5], 'the second was said before they were cut off for the first');
-  await say(A, 7, 6, 'bad 3');
+  await say(A, 7, 7, 'bad 3');
   assert.deepEqual([r.told.slice(2), await left(A), await left(B)], [[[A, 60, 1440, 'attack']], 60, 0]);
-  await say(A, 12, 67, 'bad 4');
-  await say(A, 12, 67 + 1441, 'bad 5');
+  await say(A, 12, 70, 'bad 4');
+  await say(A, 12, 70 + 1441, 'bad 5');
   assert.deepEqual([r.told.slice(3), await left(A)], [[[A, 1440, 1440, 'attack'], [A, 1440, 1440, 'attack']], 1440], 'whichever cab they drive');
+});
+test('whoever does it again in the first minute after they are back is off the air for a day, also when the city has just started anew', async () => {
+  const from = Date.now() - 20 * MIN, signs: Strike[] = [];
+  let t = from;
+  const make = () => new Moderator({
+    now: () => t, told: (_, s) => void signs.push(s as Strike),
+    ears: {
+      async words() { return 'bad'; }, async doubt() { return { doubt: { attack: 0.95, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { throw new Error('nobody asks it'); }, async appeal() { return { verdict: 'attack', why: '' }; },
+      async insults() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; },
+    },
+  });
+  const say = (id: string, secs: number) => ((t = from + secs * 1000 + 4000), make().heard({ id, licence: id === A ? 7 : 9, at: from + secs * 1000, pieces: voice(1) })); // it takes four seconds to judge it
+  await say(A, 0), await say(B, 0), signs.shift();
+  assert.deepEqual(signs.splice(0), [{ secs: 300, next: 3600, soon: 86400, kind: 'attack' }], 'the sign warns of it');
+  await say(A, 304 + 59), await say(B, 304 + 60);
+  assert.deepEqual(signs.splice(0), [{ secs: 86400, next: 86400, again: true, kind: 'attack' }, { secs: 3600, next: 86400, kind: 'attack' }]);
+  const { strikes, off: silent } = await wireless();
+  assert.deepEqual([strikes.map((s) => `${s.licence}: ${s.nth}, ${s.off}`).sort(), silent.map((o) => [o.player, o.strikes, o.ai])], [['7: 1, 5 λεπτά', '7: 2, 1 μέρα', '9: 1, 5 λεπτά', '9: 2, 1 ώρα'], [[A, 2, true], [B, 2, true]]]);
+  await say(B, 304 + 64 + 3600 + 30);
+  assert.deepEqual(signs.splice(0), [{ secs: 86400, next: 86400, kind: 'attack' }], 'the third one is a day anyway');
+  assert.deepEqual([await forgive(strikes.find((s) => s.licence === 7 && s.nth === 2)!.id), (await settled()).quiet[A]], [true, undefined], 'an admin takes it back, and they may speak');
 });
 test('an admin sees which strike it was, and who may not speak because of it', async () => {
   const t = Date.now(), r = radio();
