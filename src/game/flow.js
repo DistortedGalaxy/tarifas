@@ -89,7 +89,12 @@ const PAST = 2.1; // metres that the middle of a car needs from one side of a on
 const STAY = [8, 20], AGAIN = 60, GENTLE = 2.4, NONE = []; // seconds that they stand there, metres to the next stop that they need, for some have a pole for every line, and twice how hard they brake for it
 const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
+const RING = 45; // seconds: when they still wait for each other after that there are more than two of them, in a ring, and it no longer matters whose turn it is
+const HELD = 3; // seconds that somebody who stands in one junction leaves the next one to those whose turn it is
+const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
+const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
+const MEEK = 30; // seconds that they wait in a small street for a gap in the traffic of an avenue, before somebody there lets them in
 const PATIENCE = 25; // seconds that they stay behind a cab which does not move on in the queue of an alcohol test
 const CALL = 25, OFTEN = 8; // from how many metres behind they hear a horn, and within how many seconds three honks make them go
 
@@ -384,6 +389,7 @@ export class Flow {
       let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
       if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
       w *= (0.15 + Math.random()) * (full > 0.7 ? 0.06 : 1 - full);
+      if (c.shun === id(o.e, o.dir)) w *= 0.003;
       if (w > bw) (bw = w), (best = { o, k: q });
     }
     return best && this.lane(best.o.e, best.o.dir, best.k);
@@ -683,7 +689,7 @@ export class Flow {
     const kind = o.kind || 0, c = {
       route: [L], i: 0, s, v: 0, kind, look: 0, len: LENS[kind], hw: HALF[kind], eager: 1, n: this.born++, late: 0,
       halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, side: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0,
-      boxes: null, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
+      boxes: null, balk: null, shun: null, enough: ENOUGH, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
     };
     c.side ||= this.shy(c, L);
     this.pose(c, true);
@@ -819,12 +825,13 @@ export class Flow {
     if (!this.mine(T.from.e, T.from.dir)) return (c.no = 'border'), false; // whoever looks after that junction takes it over in a moment
     // whoever has waited long enough goes next, or a steady stream would keep them there for ever. Where one has to cross two junctions at once, being next at the first will do if one has waited longer than whoever is next at the second, and whoever stands in one already has to get out
     const first = box.first;
-    if (!chain) (c.since ??= this.time), (c.queued = (c.queued || 0) + this.dt) > 9 && (next ||= 1);
+    const small = !chain && this.small(N, T.from), patience = small ? MEEK : 9;
+    if (!chain) (c.since ??= this.time), (c.queued = (c.queued || 0) + this.dt) > patience && (next ||= 1);
     if (first && first.c !== c && next < 2 && !(next && c.since < first.c.since) && this.time - first.t < TURN && this.clash(T, first.T)) return (c.no = 'turn'), false;
-    if (!chain && c.queued > 9) {
+    if (!chain && c.queued > patience) {
       if (first?.c === c && this.time - first.t < TURN) {
         first.t = this.time;
-        if (this.time - first.from > 10) (box.first = null), (c.queued = 0); // did not work out: let somebody else try
+        if (this.time - first.from > (c.no === 'exit' ? 10 : 20)) (box.first = null), (c.queued = patience - 4); // did not work out: let somebody else try
       } else box.first = { c, T, t: this.time, from: this.time };
     } else if (chain && next === 1) box.first = { c, T, t: this.time, from: this.time }; // its turn there as well
     // nobody waits for ever because somebody is stuck in there, but whoever is only just setting off is not stuck
@@ -854,17 +861,21 @@ export class Flow {
     if (sure) for (let i = from, s = 0; i < c.route.length && s < clear + 60; s += c.route[i].len, i++) { const { sig } = c.route[i]; if (sig && s + sig.s > clear + c.len + 1.5) { wall = Math.min(wall, s + sig.s); break; } } // as in `beyond`
     let space = wall - clear - c.len - 1.5;
     if (space < 60) for (let k = 0; k < m; k += 2) if (rears[k] < wall) space -= rears[k + 1];
-    if (space < 0) return (c.no = 'exit'), false;
+    if (space < 0 && !(next < 2 && this.over(N, T))) return (c.no = 'exit'), false; // an avenue queues past a small street as if it were not there
     // give way: side street to avenue, left turn to oncoming
-    if (c.queued < 14 && !T.merge) {
-      const mine = T.from.e.cls, eta = Math.max(dist, 0) / Math.max(c.v, 3);
+    if (c.queued < patience + 5 && !T.merge) {
+      const mine = T.from.e.cls, eta = Math.max(dist, 0) / Math.max(c.v, 3), far = small ? 75 : 45, gap = small ? eta + Math.sqrt(T.len + c.len) + 1 : eta + 3; // onto an avenue: until it is over there, from a standstill
       for (const o of this.around(N.x, N.z)) {
-        const L = o.route[o.i], P = L.lane && o.route[o.i + 1];
-        if (!P || P.node !== node || o === c || box.has(o) || !this.clash(T, P)) continue;
+        if (o === c || box.has(o)) continue;
+        // an avenue is cut into pieces by every small street: whoever comes along it may be a few of them away
+        let i = o.i, od = -o.s - o.len / 2;
+        while (small && i < o.route.length - 2 && od < far && !(o.route[i].lane && o.route[i + 1].node === node) && !(o.route[i].sig && this.state(o.route[i]) === 2)) od += o.route[i++].len;
+        const L = o.route[i], P = L.lane && o.route[i + 1];
+        if (!P || P.node !== node || !this.clash(T, P)) continue;
         if (L.sig && this.state(L) === 2) continue;
         const prior = L.e.cls < mine || (L.e.cls === mine && T.ang < -0.5 && Math.abs(P.ang) < 0.5);
-        const od = L.len - o.s - o.len / 2;
-        if (prior && o.v > 1.5 && od < 45 && od / o.v < eta + 3) return (c.no = 'yield'), false;
+        od += L.len;
+        if (prior && o.v > 1.5 && od < far && od / o.v < gap) return (c.no = 'yield'), false;
       }
       for (const cab of this.cabs) {
         if (apart(cab, c)) continue;
@@ -882,11 +893,32 @@ export class Flow {
     (c.boxes ??= []).push([node, T]);
     return true;
   }
+  /** Does this lane come out of a small street into an avenue, without lights? Then the avenue does not stop for it. */
+  small(N, L) {
+    if (L.sig || L.e.cls < 3) return false;
+    N.top ??= N.all.reduce((m, e) => Math.min(m, e.cls), 9);
+    return N.top <= 2 && L.e.cls - N.top >= 2;
+  }
+  /** Is this the way straight on along an avenue, past small streets only? */
+  over(N, T) {
+    N.top ??= N.all.reduce((m, e) => Math.min(m, e.cls), 9);
+    return N.top <= 2 && !T.from.sig && T.from.e.cls === N.top && T.to.e.cls === N.top && Math.abs(T.ang) < 0.5 && N.all.every((e) => e.cls === N.top || e.cls - N.top >= 2);
+  }
   /** How much longer than c a street between two junctions has to be for it to wait in there. Where four of them make a ring, all four are hardly ever free at the same time:
       after a while it goes in where it just fits, and in the end anywhere, as people do. Otherwise all the others would stand behind it until the evening. */
   snug(c) {
     const waited = this.time - c.since;
     return waited > 90 ? -99 : waited > 40 ? 0.3 : 2.5;
+  }
+  /** It has waited long enough to get into the street it had in mind: it takes another one, as people do. Round a square that is full to the last metre everybody waits for the one in front,
+      all the way round, and only somebody who gives up and turns off makes room. */
+  rethink(c) {
+    const T = c.balk, at = c.route.indexOf(T), box = this.boxes.get(T.node);
+    if (at <= c.i) return;
+    if (box?.first?.c === c) box.first = null;
+    (c.shun = id(T.to.e, T.to.dir)), (c.route.length = at);
+    this.leave(c, false), this.plan(c);
+    c.shun = null;
   }
   /** How many seconds until the whole of c is so many metres on. Behind somebody slow it takes as long as they do. */
   across(c, way) {
@@ -1277,7 +1309,7 @@ export class Flow {
         else if (left - half < reach) {
           const N = this.nav.nodes[T.node], g = c.rails?.find((g) => g.from - c.s < left && g.to - c.s > left - c.len - 1), rail = g && g.from - c.s - half > 0 ? g.from - c.s - half - gap : 1e9; // tracks right before it: one waits before those
           const line = Math.min(bar ?? left - half - 0.6, rail);
-          if ((N.deg > 2 || T.merge) && !held && Math.min(left - half, rail) < Math.max(7, (c.v * c.v) / 4.4 + 5) && !this.mayEnter(c, T, left - half, 0, this.within(c) || over > 0 || asked ? 2 : 0)) follow(Math.max(line > 0 ? line : left - half - 0.3, 0.05) + 0.4, 0, 0.6, 'junction ' + c.no);
+          if ((N.deg > 2 || T.merge) && !held && Math.min(left - half, rail) < Math.max(7, (c.v * c.v) / 4.4 + 5) && !this.mayEnter(c, T, left - half, 0, over > 0 || asked || (this.within(c) && c.stuck > HELD) ? 2 : 0)) (c.balk = T), follow(Math.max(line > 0 ? line : left - half - 0.3, 0.05) + 0.4, 0, 0.6, 'junction ' + c.no);
         }
         if (T && this.nav.nodes[T.node].deg > 2) bar = null; // that line was for this junction
       }
@@ -1302,7 +1334,7 @@ export class Flow {
     }
     const stands = (o) => Math.abs(o.v) < 0.7, nobody = (o) => { // two who wait for each other: one of them squeezes past, all the way, and not a hand's breadth until it counts as moving again
       if (this.time < c.until && stands(o) && c.over.includes(o)) return true;
-      if (c.stuck < 12 || (o.stuck < 12 && o.stood < 30) || (o.kind === MOTO ? moto && c.n > o.n : moto || c.n > o.n)) return false;
+      if (c.stuck < 12 || (o.stuck < 12 && o.stood < 30) || (c.stuck < RING && (o.kind === MOTO ? moto && c.n > o.n : moto || c.n > o.n))) return false;
       if (this.time < c.until) c.over.push(o);
       else (c.over = [o]), (c.until = this.time + SQUEEZE);
       return true;
@@ -1317,9 +1349,9 @@ export class Flow {
       // leave someone going round the cab enough space to get back in
       if (b && b.gap > -c.len) follow(Math.max(b.gap, 0.05), b.v, o.pass !== null && Math.cos(o.h - c.h) < -0.4 ? 11 : 2, 'loose');
     }
-    // somebody on the zebra
+    // somebody on the zebra. A motorcycle that rides past those who have stopped for them is back in its lane right after: it minds the whole way from here to there
     for (const w of walkers) if (Math.abs(w.x - c.x) < 26 + half && Math.abs(w.z - c.z) < 26 + half) {
-      const b = this.blockage(c, w, 0.7, Math.min(reach, 24), 0.25);
+      const b = this.blockage(c, w, 0.7, Math.min(reach, 24), 0.25 + (moto ? Math.abs(c.side) : 0));
       if (b && b.gap > -0.5) follow(Math.max(b.gap, 0.05), 0, 1.4, 'walker');
     }
     // half way into the next lane: mind whoever is still in front in this one
@@ -1400,6 +1432,10 @@ export class Flow {
     c.stuck = c.v < 0.3 && (!red || (mine && mine.gap < 6)) ? c.stuck + dt : 0;
     c.stood = c.v < 0.3 ? c.stood + dt : 0; // at a light, too
     c.fed = Math.max(0, c.fed + (c.v < 1 ? dt : c.v > 3 ? -2 * dt : 0)); // a queue that has not moved for so long gets shorter where nobody looks
+    const waited = Math.max(c.stuck, c.stood - RED);
+    if (c.balk && waited > c.enough) this.rethink(c), (c.enough = waited + ENOUGH);
+    else if (!c.stood) c.enough = ENOUGH + (c.n % 10);
+    c.balk = null;
     if (mine && mine.gap < 6 && c.stuck > 4 && !c.honked && Math.random() < dt * 0.35) (c.honked = true), this.onHonk?.(c);
     if (c.v > 2) c.honked = false;
 
