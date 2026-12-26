@@ -129,7 +129,7 @@ export function shed(early) {
   }
   return next || undefined;
 }
-/** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 that ended the game on 3 of about 50 times on iPhones: twice the phone closed the page, once the graphics went. Whoever this
+/** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
     happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */
 if (killed?.film) noFilm();
 export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH) : !tried.split(',').includes('film');
