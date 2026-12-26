@@ -720,7 +720,7 @@ export const TOOLS: Record<string, Tool> = {
         return { line: text, last_word: last, reaches_last_word: reaches, doubt: 'error' in doubt ? doubt : { attack: n1(doubt.doubt.attack, 2), hate: n1(doubt.doubt.hate, 2), filth: n1(doubt.doubt.filth, 2), contact: n1(doubt.doubt.contact, 2), ms: doubt.ms }, claude,
           ...(twice && { second_insult: 'error' in twice ? twice : { strike: second(twice.lines, n), lines_of_taxi_7: twice.lines, why: twice.why, asked_in_the_game: rude && !('error' in doubt) && doubt.doubt.attack >= RUDE, ms: twice.ms } }),
           ...(child && { a_child: 'error' in child ? child : { yes: child.young, why: child.why, asked_in_the_game: old, ms: child.ms } }),
-          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack >= HARD })), { id: '7', hard: true }]), ms: many.ms } }) };
+          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack })), { id: '7', hard: doubt.doubt.attack }]), ms: many.ms } }) };
       })) };
     },
   }),

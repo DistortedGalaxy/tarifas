@@ -192,9 +192,9 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
     insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
     /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
-    young: (said: Heard, again: string, before: Heard[]) => large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' }),
+    young: (said: Heard, again: string, before: Heard[]) => (spent('guard-age', 1), large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' })),
     /** Whether several go for one: whom, and in which of these lines. */
-    pack: (talk: Heard[]) => large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' }),
+    pack: (talk: Heard[]) => (spent('guard-pack', 1), large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' })),
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, format = `pcm_${RATE}`) {
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=${format}&language_code=${english ? 'en' : 'el'}`);

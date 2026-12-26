@@ -9,7 +9,7 @@ import { BASE } from '../src/game/wire.js';
 import { rows } from './db';
 import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
-import { APART as QUIET, type Guard, HARD, READ, WITHIN, childish, crowded, hunters } from './shield';
+import { APART as QUIET, type Guard, HARD, JOINS, READ, WITHIN, childish, crowded, hunters } from './shield';
 import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
@@ -45,8 +45,8 @@ export type Strike = { secs: number; next: number; kind: Kind; twice?: true; pac
 export type Young = { secs: number; young: true };
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
 export type Alarm = 'young' | 'pack' | 'contact';
-/** rude: it may be an insult. hard: it may be a word against somebody. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
-type Line = Heard & { id: string | null; at: number; rude: boolean; hard: boolean; row?: string; strike?: Kind; twice?: true };
+/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
+type Line = Heard & { id: string | null; at: number; rude: boolean; hard: number; row?: string; strike?: Kind; twice?: true };
 /** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. */
 type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
 
@@ -68,7 +68,7 @@ export class Moderator {
   private turns = new Map<string, Promise<void>>(); // the last thing that each of them has said, for as long as it takes. In a quarrel one waited for the lines of all the others
   private children = new Map<string, number>(); // who has said that they are one, and when
   private hunted = new Map<string, number>(); // whom several have gone for, and until when that counts for them
-  private asked = 0; // when Claude was last asked whether that is happening
+  private asked = { at: 0, who: new Set<string | null>() }; // when Claude was last asked whether that is happening, and who had said hard words
   constructor(private o: Outside) {}
   heard(s: Spoken): Promise<void> {
     const { file, secs } = wav(s.pieces), last = this.turns.get(s.id);
@@ -82,7 +82,7 @@ export class Moderator {
   }
   /** Keeps it for those who speak next, and gives what was said just before. */
   private note({ id, licence, at }: Spoken, text: string): { line: Line; before: Line[] } {
-    const recent = this.lines.filter((l) => at - l.at < TWICE), line: Line = { id: licence === BASE ? null : id, licence, text, at, rude: false, hard: false };
+    const recent = this.lines.filter((l) => at - l.at < TWICE), line: Line = { id: licence === BASE ? null : id, licence, text, at, rude: false, hard: 0 };
     if (text) this.lines = [...recent, line];
     return { line, before: recent.filter((l) => at - l.at < TALK).slice(-LINES) };
   }
@@ -91,7 +91,7 @@ export class Moderator {
     const { ears } = this.o, none = { verdict: 'none', why: '' } as const;
     const jev = await ears.doubt(said.text, cabbies).catch((e) => console.warn('[wireless] Jev:', why(e).slice(0, 40))); // no more of it: it could have the words in it
     const role = jev?.role ?? null, doubt = jev ? Math.max(...Object.values(jev.doubt)) : null, hunted = (this.hunted.get(said.id!) ?? 0) > said.at;
-    said.hard = !!jev && jev.doubt.attack >= HARD;
+    said.hard = jev?.doubt.attack ?? 0;
     if (doubt !== null && doubt < DOUBT) return { ...none, role };
     if (grave(doubt, grave(doubt, null) ? null : (await ears.referee(said, before)).verdict)) {
       const text = await again(), r = text ? await ears.appeal(said, text, before, hunted) : none;
@@ -133,7 +133,7 @@ export class Moderator {
     Object.assign(line, { row: kept.id, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
     if (kind && counts) await this.off(id, had.length + 1, { kind, ...(r.twice && { twice: true }) });
     if (guard === 'on') await this.keep(line, child !== null);
-    if (guard !== 'off' && line.hard) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
+    if (guard !== 'off' && line.hard >= HARD) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
   }
   /** Takes them off the air, for their nth strike. */
   private async off(id: string, n: number, how: Omit<Strike, 'secs' | 'next'>) {
@@ -163,11 +163,12 @@ export class Moderator {
   /** Several against one: whoever takes part gets a strike for the last thing that they said to it, also those whose lines passed one by one, and nobody a second one for what was said before they were cut off. acts: or it is only written down. */
   private async pack(said: Line, acts: boolean) {
     const talk = this.lines.filter((l) => l.at <= said.at && said.at - l.at < WITHIN).slice(-READ);
-    if (said.at - this.asked < QUIET || !crowded(talk)) return;
-    this.asked = said.at;
+    if (said.at - this.asked.at < (this.asked.who.has(said.id) ? QUIET : JOINS) || !crowded(talk)) return;
+    this.asked = { at: said.at, who: new Set(talk.filter((l) => l.hard >= HARD).map((l) => l.id)) };
     const r = await this.o.ears.pack(talk), found = hunters(talk, r);
     if (!found) return;
     const { target, by } = found, reason = `${PACKED} ${r.why}`.trim();
+    if (target) this.asked.who.add(target.id); // that they shout back now is nothing new
     if (acts && target) {
       this.hunted.set(target.id!, said.at + HUNTED);
       for (const l of talk) if (l.id === target.id && l.twice && l.row) await forgive(l.row); // they had answered twice before anybody saw what was going on

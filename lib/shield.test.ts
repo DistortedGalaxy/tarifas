@@ -18,9 +18,9 @@ test('most numbers are no age, and most schools are a place', () => {
   for (const t of ['Είμαι το 13.', 'είμαι με το 15', 'Είμαι 5 λεπτά μακριά', 'είμαι 10 μέτρα από σένα', 'είμαι 7 στενά πιο κάτω', 'Είμαι 45 χρονών', 'είμαι 18', 'είμαι 25 χρόνια ταρίφας', 'Προς 14, πού είσαι;', 'Στις 12:30 τελειώνω', 'Πάω Δημοτικό Θέατρο Πειραιά', 'είμαι στο δημοτικό στάδιο', 'Βγήκε κόσμος από το λύκειο εδώ', 'Έκανα 13 κούρσες', 'έβγαλα 15 ευρώ', 'Έχω 4,8 αστέρια', 'καλησπέρα σε όλους'])
     assert.ok(!childish(t, T, []), t);
 });
-test('three different ones have to be hard, and all of them against the same', () => {
-  const l = (id: string | null, licence: number | string, hard = true) => ({ id, licence, hard }), a = l('a', 1), b = l('b', 2), c = l('c', 3), d = l('d', 5), base = l(null, 'base');
-  assert.deepEqual([crowded([a, a, b]), crowded([a, b, base]), crowded([a, b, l('c', 3, false)]), crowded([a, b, c])], [false, false, false, true]);
+test('three different ones have to be hard, one of them may only laugh along, and all of them against the same', () => {
+  const l = (id: string | null, licence: number | string, hard = 0.3) => ({ id, licence, hard }), a = l('a', 1), b = l('b', 2), c = l('c', 3), d = l('d', 5), base = l(null, 'base');
+  assert.deepEqual([crowded([a, a, b]), crowded([a, b, base]), crowded([a, b, l('c', 3, 0.05)]), crowded([l('a', 1, 0.2), l('b', 2, 0.2), l('c', 3, 0.2), l('d', 4, 0.2)]), crowded([a, b, c]), crowded([l('a', 1, 0.1), l('b', 2, 0.32), l('b', 2, 0.02), l('c', 3, 0.43)])], [false, false, false, false, true, true]);
   const talk = [d, a, b, a, d, c, base];
   assert.deepEqual(hunters(talk, { target: 5, lines: [2, 3, 4, 6] }), { target: d, by: [a, b, c] });
   assert.deepEqual([hunters(talk, { target: 5, lines: [2, 3, 4, 1, 5, 7, 99] }), hunters(talk, { target: 0, lines: [2, 3, 6] })], [null, null], 'neither themselves, nor the base, nor a line that is not there');
