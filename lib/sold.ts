@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm';
 import type { Span } from './crowd';
 import { rows } from './db';
 import { today } from './guard';
-import { DEAL, DEAR, PLAIN, reduced } from './passes';
+import { DEAL, DEAR, PLAIN } from './passes';
 
 const start = (days: number) => sql`((${today} - ${days - 1}::int)::timestamp at time zone 'Europe/Athens')`;
 
@@ -19,8 +19,7 @@ export const KINDS = ['short', 'long', 'deal', 'fine'] as const;
 export type Kind = (typeof KINDS)[number];
 export const PASS: Record<Kind, { hours: number; cents: number }> = { short: PLAIN[0], long: PLAIN[1], deal: DEAL, fine: DEAR };
 export function kind(b: Pick<Bought, 'hours' | 'cents' | 'fine'>): Kind | null {
-  if (b.fine) return b.hours === DEAR.hours && b.cents === DEAR.cents ? 'fine' : null;
-  return reduced(b) ? 'deal' : (['short', 'long'] as const).find((k) => PASS[k].hours === b.hours && PASS[k].cents === b.cents) || null;
+  return KINDS.find((k) => (k === 'fine') === b.fine && PASS[k].hours === b.hours && PASS[k].cents === b.cents) || null;
 }
 /** How many of each, and what they brought in euros. The most first, those from before last. */
 export function sorts(list: Bought[]) {
