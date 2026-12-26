@@ -6,7 +6,7 @@ import { eq, sql } from 'drizzle-orm';
 // a database of its own, in memory, and a Resend that says what it is told to
 const OLD = 'ο κωδικός μου εδώ', SITE = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: SITE, RESEND_API_KEY: 're_none' });
-const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { pass, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard');
+const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { bearer, pass, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard');
 
 type Letter = { to: string; subject: string; text: string; html: string };
 let sent: Letter[] = [], answers: (() => Response)[] = [], said: string[] = [], n = 0;
@@ -18,9 +18,9 @@ globalThis.fetch = (async (url: string, { body }: { body: string }) => {
 console.warn = console.log = (...a) => void said.push(a.join(' '));
 
 const BOSS = { id: null, email: null, role: 'admin' } as const, MAIL = 'me@home.example';
-/** Somebody at the login page, each time from another address of the net unless it says which. */
-const asks = async (email: string, { to, from = `10.0.0.${++n}` }: { to?: string; from?: string } = {}) => {
-  const work: (() => Promise<unknown>)[] = [], told = await ask(email, to, new Headers({ 'x-forwarded-for': from }), (w) => work.push(w));
+/** Somebody at the login page, each time from another address of the net unless it says which. known: the account that was in from their browser before. */
+const asks = async (email: string, { known = null, from = `10.0.0.${++n}` }: { known?: string | null; from?: string } = {}) => {
+  const work: (() => Promise<unknown>)[] = [], told = await ask(email, known, new Headers({ 'x-forwarded-for': from }), (w) => work.push(w));
   assert.equal(sent.length, 0); // whoever asks has the answer before anything is looked up
   for (const w of work) await w();
   return told;
@@ -42,12 +42,12 @@ beforeEach(async () => {
 
 test('a link comes to whoever has an account, opens once, and says who they are', async () => {
   assert.match((await add(` ${MAIL.toUpperCase()} `, 'reader', BOSS))!.ok!, /έφυγε/);
-  const [first] = take(), { id } = await one(), ask = `/admin/connect?ask=${'a1_-.'.repeat(400)}`;
+  const [first] = take(), { id } = await one();
   assert.deepEqual([first.to, (await one()).role, (await one()).seen], [MAIL, 'reader', null]);
-  assert.match((await asks(MAIL, { to: ask }))!.ok!, /Αν αυτή η διεύθυνση έχει πρόσβαση/);
+  assert.match((await asks(MAIL))!.ok!, /Αν αυτή η διεύθυνση έχει πρόσβαση/);
   const [letter] = take(), token = tokenOf(letter);
   assert.ok(letter.html.includes(`href="${SITE}/admin/enter#${token}"`));
-  assert.deepEqual(await use(token), { id, to: ask });
+  assert.equal(await use(token), id);
   assert.ok((await one()).seen);
   assert.deepEqual([await use(token), await use(tokenOf(first)), (await rows(sql`select hash from links`)).length], [null, null, 0]); // nor any other that was still out
   assert.deepEqual(await whose(pass(id)), { id, email: MAIL, role: 'reader' });
@@ -83,16 +83,28 @@ test('only so many letters: from one place, to one account, and to all together,
   assert.deepEqual(told.map((t) => !!t!.error), [...Array(8).fill(false), true, true]);
   let got = 0;
   for (let i = 0; i < 5; i++) assert.ok((await asks(MAIL))!.ok), (got += take().length); // they hear the same, or it would say that there is such an account
-  assert.equal(got, 2); // with the first letter, three in a quarter of an hour
+  assert.equal(got, 3);
   assert.ok(said.some((l) => l.includes('no more links')) && !said.join().includes(MAIL));
   await (await db()).delete(usage);
-  await rows(sql`insert into usage (day, key, n) values ((now() at time zone 'Europe/Athens')::date, 'login:letters', 30) returning n`);
+  await rows(sql`insert into usage (day, key, n) values ((now() at time zone 'Europe/Athens')::date, 'login:to', 20), ((now() at time zone 'Europe/Athens')::date, 'login:sure', 19) returning n`);
   await asks(MAIL);
-  assert.match((await add('two@home.example', 'reader', BOSS))!.ok!, /δεν έφυγε/);
   assert.equal(take().length, 0);
+  assert.match((await add('two@home.example', 'reader', BOSS))!.ok!, /έφυγε με/); // strangers have not used up those
+  assert.match((await add('three@home.example', 'reader', BOSS))!.ok!, /δεν έφυγε/);
+  assert.equal(take().length, 1);
   await rows(sql`update usage set day = day - 3 returning n`);
   await sweep();
   assert.equal((await rows(sql`select key from usage where key like 'login:%'`)).length, 0);
+});
+test('who keeps asking in the name of somebody does not keep them out', async () => {
+  await add(MAIL, 'reader', BOSS);
+  const { id } = await one();
+  take();
+  let got = 0;
+  for (let i = 0; i < 6; i++) await asks(MAIL, { known: 'another' }), (got += take().length);
+  assert.equal(got, 3);
+  await asks(MAIL, { known: id }); // from a browser in which they were in before
+  assert.equal(await use(tokenOf(take()[0])), id);
 });
 test('what goes wrong with a letter is counted and written down, without the address', async () => {
   answers = [() => Response.json({ name: 'validation_error', message: `${MAIL} is not verified` }, { status: 403 })];
@@ -108,6 +120,8 @@ test('who is removed is out at once, and who gets another role has it at once', 
   assert.equal((await whose(cookie))!.role, 'admin');
   assert.ok((await setRole(id, 'reader', BOSS))!.ok);
   assert.equal((await whose(cookie))!.role, 'reader');
+  const what = 'the one for cities that are still closed'; // lib/cities.ts
+  assert.deepEqual([(await bearer(pass(id, { what }), what))!.role, (await bearer(pass(null, { what }), what))!.role, await whose(pass(id, { what }))], ['reader', 'admin', null]);
   for (const role of ['owner', 'toString', '']) assert.ok((await setRole(id, role, BOSS))!.error);
   assert.ok((await drop(id, BOSS))!.ok);
   assert.deepEqual([await whose(cookie), await use(token), (await drop(id, BOSS))!.error, (await setRole(id, 'admin', BOSS))!.error], [null, null, 'Δεν υπάρχει πια.', 'Δεν υπάρχει πια.']);
@@ -127,7 +141,7 @@ test('the password still opens, a cookie cannot be made up, and a new password s
   const { id } = await one(), mine = pass(id), token = tokenOf(take()[0]);
   assert.deepEqual(await whose(pass()), BOSS);
   const [value, sign] = mine.split('.');
-  for (const bad of [undefined, '', mine.slice(0, -1), `${value.split('-')[0]}.${sign}`, `${value}x.${sign}`, pass(id, Date.now() - 15 * 86400e3), pass('nobody'), pass(' ')]) assert.equal(await whose(bad), null, bad);
+  for (const bad of [undefined, '', mine.slice(0, -1), `${value.split('-')[0]}.${sign}`, `${value}x.${sign}`, pass(id, { days: -1 }), pass(id, { what: 'another cookie' }), pass('nobody'), pass(' ')]) assert.equal(await whose(bad), null, bad);
   process.env.ADMIN_PASSWORD = 'ένας άλλος κωδικός';
   assert.deepEqual([await whose(mine), await use(token)], [null, null]);
   process.env.ADMIN_PASSWORD = '';
@@ -144,6 +158,11 @@ test('nothing that opens anything is in the database', async () => {
 test('an address is one address', () => {
   for (const ok of ['a@b.gr', ' A.b+c@d-e.co.uk ', "o'neil@x.ie"]) assert.equal(address(ok), ok.trim().toLowerCase());
   for (const bad of ['', 'a', 'a@b', '@b.gr', 'a@b.gr,c@d.gr', 'a@b.gr c@d.gr', 'A <a@b.gr>', 'a@b.gr\nbcc: c@d.gr', 'a@@b.gr', 'a@b..gr', `${'a'.repeat(65)}@b.gr`, `a@${'b.'.repeat(130)}gr`]) assert.equal(address(bad), null, bad);
+});
+test('the id of a payment, which opens its pass, is in nothing that a reader gets', () => {
+  const pages = globSync('app/admin/(in)/**/page.tsx').filter((p) => /everyCode\(/.test(readFileSync(p, 'utf8')));
+  assert.ok(pages.length >= 2);
+  for (const p of pages) for (const [line] of readFileSync(p, 'utf8').matchAll(/^.*\bc\.id\b.*$/gm)) assert.match(line, /edits \? c\.id : i\b|name="id" value=\{c\.id\}/, `${p}: a key goes to the browser as well`); // the second stands behind edits &&
 });
 test('no page of the panel and nothing it can do is open to whoever is not in, or changes something for a reader', () => {
   const open = ['enter', 'leave', 'sendLink', 'openLink', 'unplug']; // to go in and out, and to end what one has let in oneself

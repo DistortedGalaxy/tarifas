@@ -26,9 +26,10 @@ export default async function Page() {
           <div className="wide"><table className="codes">
             <thead><tr><th>Πότε</th><th>Τι αγόρασε</th><th className="n">Ποσό</th><th>Ποιος</th><th>Κατάσταση</th><th className="n">Απαντήσεις</th>{edits && <th>Κωδικός</th>}</tr></thead>
             <tbody>{list.map((c, i) => {
+              // for a reader without the id of the payment: a key goes to the browser too, and that id opens the pass as the code does (claim in lib/pay.ts)
               const k = kind(c), first = !i || day(list[i - 1].at) !== day(c.at);
               return (
-                <tr key={c.id} className={c.is === 'gone' ? 'off' : undefined}>
+                <tr key={edits ? c.id : i} className={c.is === 'gone' ? 'off' : undefined}>
                   <td style={{ whiteSpace: 'nowrap' }}>{first && <b>{day(c.at)}, </b>}{at(+c.at, CLOCK)}</td>
                   <td>{k ? PASSES[k] : `${n1(c.hours / 24)} μέρες${c.fine ? ', Excellence' : ''}`}</td>
                   <td className="n"><b>{cents(c.cents / 100)}</b></td>

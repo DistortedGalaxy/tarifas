@@ -7,7 +7,7 @@ import { sql } from 'drizzle-orm';
 
 const OLD = 'ένας κωδικός', HOME = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: HOME });
-const { db, rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, holder, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { onward } = await import('./admin');
+const { db, rows } = await import('./db'), { ADD, RESOURCE, agree, allowed, asked, authorize, connected, disconnect, holder, refuse, tidy } = await import('./connect'), { serve } = await import('./mcp'), { lock, onward } = await import('./admin');
 const known = await import('../app/.well-known/[...what]/route'), oauth = await import('../app/oauth/[what]/route');
 
 before(async () => {
@@ -222,6 +222,7 @@ test('what somebody lets in can do what they can, sees nobody else\'s, and ends 
   assert.deepEqual([(await connected('guest')).map((o) => o.account), (await connected(null)).map((o) => o.account)], [['guest'], [null]]);
   const [theirs] = await connected('boss');
   await disconnect(theirs.id, 'guest'); // not theirs to end
+  assert.deepEqual((await rows<{ account_id: string | null; old: boolean }>(sql`select account_id, lock = ${lock(RESOURCE)} as old from connections order by created_at`)).map((r) => [r.account_id, r.old]), [['boss', false], ['guest', false], [null, true]]); // the version from before there were accounts knows only the last one
   assert.equal((await call(a.access_token)).status, 200);
   await rows(sql`update accounts set role = 'reader' where id = 'boss' returning id`);
   assert.equal((await who(a))!.role, 'reader'); // from one call to the next

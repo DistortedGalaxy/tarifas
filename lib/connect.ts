@@ -125,11 +125,13 @@ async function make(t: Tx, connectionId: string, kind: Kind, more: { redirect?: 
   await t.insert(tokens).values({ hash: hash(token), connectionId, kind, until: new Date(Date.now() + SECS[kind] * 1000), ...more });
   return token;
 }
+/** What a connection is tied to. Of an account it is another one than with the password: a version from before there were accounts (`up.sh back`) would let a reader's Claude do everything, and so does not know it at all. */
+const tied = (account: string | null) => lock(account ? `${RESOURCE} account` : RESOURCE);
 /** Somebody in the panel has said yes. by: their account, or null for whoever is there with the password. Returns where to send them, with the code. */
 export async function agree(ask: Ask, by: string | null): Promise<string> {
   const d = await db(), id = randomBytes(8).toString('hex');
   const code = await d.transaction(async (t) => {
-    await t.insert(connections).values({ id, accountId: by, client: ask.client, name: ask.name, host: ask.host, lock: lock(RESOURCE) });
+    await t.insert(connections).values({ id, accountId: by, client: ask.client, name: ask.name, host: ask.host, lock: tied(by) });
     await t.update(connectors).set({ usedAt: sql`now()` }).where(eq(connectors.id, ask.client));
     return make(t, id, 'code', { redirect: ask.redirect, challenge: ask.challenge });
   });
@@ -150,9 +152,9 @@ export async function token(req: Request): Promise<Response> {
   if (!sent || !one('client_id')) return no('invalid_request', 'Something is missing.');
   const got = await (await db()).transaction(async (t) => {
     // whoever comes with the same one in the same moment waits here, and then finds it used
-    const [r] = await t.select({ t: tokens, client: connections.client, lock: connections.lock, id: connections.id }).from(tokens).innerJoin(connections, eq(connections.id, tokens.connectionId)).where(and(eq(tokens.hash, hash(sent)), eq(tokens.kind, kind))).for('update');
+    const [r] = await t.select({ t: tokens, client: connections.client, lock: connections.lock, account: connections.accountId, id: connections.id }).from(tokens).innerJoin(connections, eq(connections.id, tokens.connectionId)).where(and(eq(tokens.hash, hash(sent)), eq(tokens.kind, kind))).for('update');
     if (!r) return null;
-    const why = r.t.usedAt && !(kind === 'refresh' && Date.now() - +r.t.usedAt < AGAIN * 1000) ? `a ${kind} came twice` : !same(r.lock, lock(RESOURCE)) ? 'the password has changed' : +r.t.until <= Date.now() ? `the ${kind} was too old` : r.client !== one('client_id') ? 'another program'
+    const why = r.t.usedAt && !(kind === 'refresh' && Date.now() - +r.t.usedAt < AGAIN * 1000) ? `a ${kind} came twice` : !same(r.lock, tied(r.account)) ? 'the password has changed' : +r.t.until <= Date.now() ? `the ${kind} was too old` : r.client !== one('client_id') ? 'another program'
       : kind === 'code' && (r.t.redirect !== one('redirect_uri') || !verified(one('code_verifier'), r.t.challenge!)) ? 'the code was not theirs' : '';
     if (why) {
       await t.delete(connections).where(eq(connections.id, r.id));
@@ -182,7 +184,7 @@ export async function holder(req: Request): Promise<Who | null> {
   const d = await db(), [c] = await d.select({ id: connections.id, name: connections.name, lock: connections.lock, usedAt: connections.usedAt, account: connections.accountId, role: accounts.role }).from(tokens).innerJoin(connections, eq(connections.id, tokens.connectionId)).leftJoin(accounts, eq(accounts.id, connections.accountId))
     .where(and(eq(tokens.hash, hash(sent)), eq(tokens.kind, 'access'), sql`${tokens.until} > now()`));
   if (!c) return null;
-  if (!same(c.lock, lock(RESOURCE))) return await tidy(), null;
+  if (!same(c.lock, tied(c.account))) return await tidy(), null;
   if (!c.usedAt || Date.now() - +c.usedAt > 60_000) await d.update(connections).set({ usedAt: sql`now()` }).where(eq(connections.id, c.id));
   return { id: c.id, name: c.name, account: c.account, role: c.account ? c.role || 'reader' : 'admin' };
 }
@@ -194,7 +196,7 @@ export const stranger = (req: Request) => new Response(JSON.stringify({ error: '
 /** Ends what was let in with another password, or from another address of ours, and what has nothing left that is good. */
 export async function tidy() {
   const live = sql`exists (select from tokens where connection_id = ${connections.id} and used_at is null and until > now())`;
-  await (await db()).delete(connections).where(closed() ? undefined : or(ne(connections.lock, lock(RESOURCE)), sql`not ${live}`));
+  await (await db()).delete(connections).where(closed() ? undefined : or(ne(connections.lock, sql`case when ${connections.accountId} is null then ${tied(null)} else ${tied('any')} end`), sql`not ${live}`));
 }
 /** account, by, role: whose it is, their address, and what they may do. No account: it was let in with the password. */
 export type Connection = { id: string; name: string; host: string; at: Date; used: Date | null; account: string | null; by: string | null; role: Role };

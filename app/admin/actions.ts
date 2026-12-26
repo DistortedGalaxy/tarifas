@@ -5,7 +5,7 @@ import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { add as addTo, ask, drop as dropFrom, setRole as putRole, use } from '@/lib/accounts';
-import { me, onward, requireAdmin, requireReader, signIn, signOut, welcome } from '@/lib/admin';
+import { headed, heading, known, me, onward, requireAdmin, requireReader, signIn, signOut, welcome } from '@/lib/admin';
 import { light, takeDown } from '@/lib/ads';
 import { built, cityOf, putOut } from '@/lib/city';
 import { allow as allowPass, drop as dropPass } from '@/lib/codes';
@@ -39,13 +39,14 @@ export async function enter(_: string | null, f: FormData) {
 }
 /** Whoever has an account asks for a link, and then comes with it: from the letter they get to a page with one button, and that sends this. */
 export async function sendLink(_: Told, f: FormData): Promise<Told> {
-  return ask(text(f, 'email'), f.get('to'), await headers(), after);
+  await heading(f.get('to'));
+  return ask(text(f, 'email'), await known(), await headers(), after);
 }
 export async function openLink(_: string | null, f: FormData): Promise<string | null> {
   const got = await use(text(f, 'token', 100));
   if (!got) return 'Αυτός ο σύνδεσμος δεν ισχύει πια. Ανοίγει μία φορά και για λίγη ώρα.';
-  await welcome(got.id);
-  redirect(got.to);
+  await welcome(got);
+  redirect(await headed());
 }
 export async function leave() {
   await signOut();

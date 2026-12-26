@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq, lt, sql } from 'drizzle-orm';
 import { accounts, links } from '../db/schema';
-import { type Me, type Role, SLOWLY, closed, eager, enough, lock, onward, quarterly } from './admin';
+import { type Me, type Role, SLOWLY, closed, eager, enough, lock, quarterly } from './admin';
 import { db, rows } from './db';
 import { count } from './guard';
 import { FAINT, type Letter, button, carry, mails, mute, para, sheet } from './mail';
@@ -17,7 +17,7 @@ export const ROLES: Record<Role, { is: string; may: string }> = {
   reader: { is: 'Αναγνώστης', may: 'Βλέπετε τα πάντα, εκτός από κωδικούς και διευθύνσεις IP. Δεν αλλάζετε τίποτα.' },
 };
 const MINS = 15, HOURS = 24; // how long a link is good that somebody asked for, and the first one, which comes without asking
-const EACH = { quarter: 3, day: 10 }, ALL = 30; // letters to one account, and in a day to all of them: Resend takes 100 a day from us, and buyers get their codes out of the same hundred
+const EACH = { quarter: 3, day: 10 }, ALL = 20; // letters to one account, and in a day to all of them: Resend takes 100 a day from us, and buyers get their codes out of the same hundred. Both are counted twice: once for what anybody has asked for, and once for what we know to be wanted, so that no stranger can use up somebody's links
 const WAITS = [0, 5e3, 60e3]; // milliseconds before each try. Later than that the link would be half over
 
 export type Account = { id: string; email: string; role: Role; at: Date; seen: Date | null };
@@ -47,12 +47,13 @@ ${para(once)}${para(mine, FAINT)}`),
   };
 }
 
-/** Writes to one of them. 'many': they, or all together, have had enough letters for now. */
-async function write({ id, email, role }: Pick<Account, 'id' | 'email' | 'role'>, to: string, first: boolean, waits: number[]): Promise<'sent' | 'failed' | 'many'> {
-  if ((await enough(quarterly(`to:${id}`), EACH.quarter)) || (await enough(`login:to:${id}`, EACH.day)) || (await enough('login:letters', ALL))) return 'many';
+/** Writes to one of them. sure: an admin has just added them, or they ask from a browser in which they were in before. 'many': they, or all together, have had enough letters for now. */
+async function write({ id, email, role }: Pick<Account, 'id' | 'email' | 'role'>, { first = false, sure = first, waits }: { first?: boolean; sure?: boolean; waits: number[] }): Promise<'sent' | 'failed' | 'many'> {
+  const which = sure ? 'sure' : 'to';
+  if ((await enough(quarterly(`${which}:${id}`), EACH.quarter)) || (await enough(`login:${which}:${id}`, EACH.day)) || (await enough(`login:${which}`, ALL))) return 'many';
   const token = randomBytes(32).toString('base64url'), d = await db();
   await d.delete(links).where(lt(links.until, sql`now()`));
-  await d.insert(links).values({ hash: hash(token), accountId: id, until: new Date(Date.now() + (first ? HOURS * 60 : MINS) * 60e3), to });
+  await d.insert(links).values({ hash: hash(token), accountId: id, until: new Date(Date.now() + (first ? HOURS * 60 : MINS) * 60e3) });
   if (!mails()) { // only at home: see able()
     console.log('[admin] no RESEND_API_KEY, so the link is here:', link(token));
     return 'sent';
@@ -64,8 +65,8 @@ async function write({ id, email, role }: Pick<Account, 'id' | 'email' | 'role'>
 /** Whether letters can go out at all. At home, without a key, they come up in the terminal. */
 export const able = () => mails() || process.env.NODE_ENV !== 'production';
 
-/** Somebody at the login page wants a link. Says only what is true for everybody: whether there is such an account they find out in their mail. to: the page they were on their way to. later: the letter goes once they have their answer, so not even the time it takes says anything. */
-export async function ask(text: string, to: unknown, from: Headers, later: (work: () => Promise<unknown>) => void): Promise<Told> {
+/** Somebody at the login page wants a link. Says only what is true for everybody: whether there is such an account they find out in their mail. known: the account that was in from this browser before (known() in lib/admin.ts). later: the letter goes once they have their answer, so not even the time it takes says anything. */
+export async function ask(text: string, known: string | null, from: Headers, later: (work: () => Promise<unknown>) => void): Promise<Told> {
   const email = address(text);
   if (closed() || !able()) return { error: 'Από εδώ δεν φεύγουν email. Μπείτε με τον κωδικό.' };
   if (!email) return { error: 'Αυτή δεν είναι διεύθυνση email.' };
@@ -73,22 +74,22 @@ export async function ask(text: string, to: unknown, from: Headers, later: (work
   later(async () => {
     try {
       const [a] = await (await db()).select().from(accounts).where(eq(accounts.email, email));
-      if (a && (await write(a, onward(to), false, WAITS)) === 'many') console.warn(`[admin] no more links for ${a.id} for now`);
+      if (a && (await write(a, { sure: a.id === known, waits: WAITS })) === 'many') console.warn(`[admin] no more links for ${a.id} for now`);
     } catch (e) {
       mute(why(e));
     }
   });
   return { ok: `Αν αυτή η διεύθυνση έχει πρόσβαση, ο σύνδεσμος έρχεται σε λίγο. Ισχύει για ${MINS} λεπτά.` };
 }
-/** Uses a link up. Whose it was, and where they were going, or null: it was used, or is too old. */
-export async function use(token: string): Promise<{ id: string; to: string } | null> {
+/** Uses a link up. Whose it was, or null: it was used, or is too old. */
+export async function use(token: string): Promise<string | null> {
   if (closed() || !/^[\w-]{43}$/.test(token)) return null;
-  const [l] = await rows<{ id: string; to: string }>(sql`with it as (delete from links where hash = ${hash(token)} returning account_id, until, "to") select account_id as id, "to" from it where until > now()`); // whoever comes with the same one in the same moment finds nothing
+  const [l] = await rows<{ id: string }>(sql`with it as (delete from links where hash = ${hash(token)} returning account_id, until) select account_id as id from it where until > now()`); // whoever comes with the same one in the same moment finds nothing
   if (!l) return null;
   const d = await db();
   await d.delete(links).where(eq(links.accountId, l.id)); // of several that they asked for, the others go too
   await d.update(accounts).set({ seenAt: sql`now()` }).where(eq(accounts.id, l.id));
-  return { id: l.id, to: onward(l.to) };
+  return l.id;
 }
 
 const isRole = (s: string): s is Role => Object.hasOwn(ROLES, s), GONE = 'Δεν υπάρχει πια.', SELF = 'Τα δικά σας δικαιώματα τα αλλάζει μόνο άλλος διαχειριστής.';
@@ -100,7 +101,7 @@ export async function add(text: string, role: string, by: Me): Promise<Told> {
   if (!isRole(role)) return { error: 'Διαλέξτε τι θα μπορεί.' };
   if (!(await (await db()).insert(accounts).values({ id, email, role }).onConflictDoNothing().returning({ id: accounts.id })).length) return { error: 'Έχει ήδη πρόσβαση.' };
   note(by, `added ${id} as ${role}`);
-  const is = able() ? await write({ id, email, role }, '/admin', true, [0]) : 'failed';
+  const is = able() ? await write({ id, email, role }, { first: true, waits: [0] }) : 'failed';
   return { ok: is === 'sent' ? 'Προστέθηκε. Ο σύνδεσμος έφυγε με email.' : `Προστέθηκε, αλλά το email δεν έφυγε. Μπορεί να ζητήσει σύνδεσμο στο ${SITE}/admin.` };
 }
 export async function setRole(id: string, role: string, by: Me): Promise<Told> {

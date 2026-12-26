@@ -496,6 +496,9 @@ test('a reader has only what reads, no code of a pass, and only what they have l
     }
     const listed = await claude.callTool({ name: 'list_codes', arguments: {} }), text = JSON.stringify(listed.content);
     assert.ok(text.includes('only for admins') && !text.includes(code));
+    const told = await Promise.all(names.map((name) => claude.callTool({ name, arguments: {} }).then((r) => (r.isError ? '' : JSON.stringify(r.content)), () => '')));
+    assert.ok(told.filter(Boolean).length > 12);
+    for (const secret of [code, code.replace('-', ''), 'cs_test_payment']) assert.deepEqual(names.filter((_, i) => told[i].includes(secret)), [], secret); // the id of a payment opens its pass as the code does
     assert.deepEqual((await good('list_connections')).connections.map((c: Got) => [c.name, c.may, c.you]), [["A guest's", 'only read', true]]);
     await d.update(s.accounts).set({ role: 'admin' });
     assert.equal((await claude.listTools()).tools.length, Object.keys(TOOLS).length); // from one call to the next

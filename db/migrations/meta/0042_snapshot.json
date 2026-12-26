@@ -1,5 +1,5 @@
 {
-  "id": "2d3b69a9-756e-4138-983c-4ab8072456e1",
+  "id": "8a171f90-e01f-4964-b0a9-e653b5805f06",
   "prevId": "a37ef793-8488-460a-bd42-b6ec2a3c9601",
   "version": "7",
   "dialect": "postgresql",
@@ -1232,12 +1232,6 @@
         "until": {
           "name": "until",
           "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to": {
-          "name": "to",
-          "type": "text",
           "primaryKey": false,
           "notNull": true
         }

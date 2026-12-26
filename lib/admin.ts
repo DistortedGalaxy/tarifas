@@ -24,12 +24,14 @@ export const lock = (what: string) => sign(`lock ${what} ${purpose()}`);
 /** Without a password of a decent length nobody gets in at all. */
 export const closed = () => key('ADMIN_PASSWORD').length < 10 || !secret();
 
-/** What the cookie of somebody who is in says. id: of their account, or none for the password. */
-export const pass = (id?: string, now = Date.now()) => seal(`${now + DAYS * 86400e3}${id ? `-${id}` : ''}`, purpose());
+/** What the cookie of somebody who is in says. id: of their account, or none for the password. what: which cookie it is. */
+export const pass = (id?: string | null, { days = DAYS, what = purpose() } = {}) => seal(`${Date.now() + days * 86400e3}${id ? `-${id}` : ''}`, what);
 /** Whose it is, or null. The account is looked up every time, so whoever loses it, or gets another role, feels it with the next click. */
-export async function whose(cookie: string | undefined): Promise<Me | null> {
+export const whose = (cookie: string | undefined) => bearer(cookie, purpose());
+/** The same for any cookie that pass() has made. */
+export async function bearer(cookie: string | undefined, what: string): Promise<Me | null> {
   if (closed()) return null;
-  const [until, id] = signed(cookie, purpose())?.split('-') || [];
+  const [until, id] = signed(cookie, what)?.split('-') || [];
   if (!until || !(+until > Date.now())) return null;
   if (id === undefined) return { id: null, email: null, role: 'admin' };
   return (await rows<Me>(sql`select id, email, role from accounts where id = ${id}`))[0] || null;
@@ -56,9 +58,26 @@ export async function enough(name: string, most: number) {
 export const SLOWLY = 'Πολλές προσπάθειες. Δοκιμάστε ξανά σε ένα τέταρτο.';
 /** Whether somebody tries too often to come in, by whichever way. */
 export const eager = (from: Headers) => enough(quarterly(where(from)), TRIES);
-/** They are in, and stay so for two weeks. */
+const HERE = { ...cookie, sameSite: 'strict', path: '/admin' } as const, KNOWN = 'tarifas_known', TO = 'tarifas_to', YEAR = 365;
+/** They are in, and stay so for two weeks. That they once came in here from this browser it knows for longer: see known(). */
 export async function welcome(id?: string) {
-  (await cookies()).set(NAME, pass(id), { ...cookie, sameSite: 'strict', path: '/admin', maxAge: DAYS * 86400 });
+  const jar = await cookies();
+  jar.set(NAME, pass(id), { ...HERE, maxAge: DAYS * 86400 });
+  if (id) jar.set(KNOWN, pass(id, { days: YEAR, what: lock('known') }), { ...HERE, maxAge: YEAR * 86400 });
+}
+/** The account that has come in from this browser before, or null. It opens nothing. But what strangers ask for in somebody's name does not count against them (lib/accounts.ts). */
+export const known = async () => (await bearer((await cookies()).get(KNOWN)?.value, lock('known')))?.id || null;
+/** Remembers where somebody was on their way to when they asked for a link. It stays in their browser and does not go along with the letter: anybody can ask for one in the name of an admin, who would then come from our own letter to the question of a stranger's program. */
+export async function heading(to: unknown) {
+  const jar = await cookies(), at = onward(to);
+  if (at === HOME) jar.delete({ name: TO, path: HERE.path });
+  else jar.set(TO, at, { ...HERE, maxAge: QUARTER / 1000 });
+}
+/** And there they go, once. */
+export async function headed() {
+  const jar = await cookies(), at = onward(jar.get(TO)?.value);
+  jar.delete({ name: TO, path: HERE.path });
+  return at;
 }
 export async function signIn(password: string): Promise<string | null> {
   if (closed()) return 'Λείπει ο κωδικός ADMIN_PASSWORD.';
@@ -69,8 +88,9 @@ export async function signIn(password: string): Promise<string | null> {
 }
 /** Goes into a form and comes back with it: made from the cookie of whoever is signed in, so that no other page can have written that form for them. */
 export const slip = async (what: string) => sign(`slip ${(await cookies()).get(NAME)?.value} ${what}`);
+const HOME = '/admin';
 /** Where to after the login: at most back to the page on which a program waits for an answer. */
-export const onward = (to: unknown) => (typeof to === 'string' && /^\/admin\/connect\?ask=[\w.-]+$/.test(to) ? to : '/admin');
+export const onward = (to: unknown) => (typeof to === 'string' && /^\/admin\/connect\?ask=[\w.-]+$/.test(to) ? to : HOME);
 /** With this the city lets a page of /admin speak to all drivers. For the next few seconds: it is asked for each time that the button is pressed. */
 export const voice = () => stamp(DESK);
 export async function signOut() {

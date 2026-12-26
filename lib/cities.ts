@@ -2,22 +2,22 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE, FIRST, SIGNS } from '../src/cities/signs.js';
-import { closed, lock } from './admin';
+import { bearer, lock, me, pass } from './admin';
 import { IDS, type Id, built, cityOf } from './city';
 import { type Doors, doors, leads } from './doors';
-import { PLAYER, cookie, seal, signed } from './guard';
+import { PLAYER, cookie, signed } from './guard';
 import { handy } from './handy';
 import { held } from './hours';
 import { current, settled } from './settings';
 
-// The admin's own cookie is only for /admin. This one says no more than that its owner may look at a city before it opens.
+// The admin's own cookie is only for /admin. This one says no more than that its owner may look at a city before it opens, for as long as they are an admin.
 const NAME = 'tarifas_scout', DAYS = 30;
 export async function letIn() {
-  (await cookies()).set(NAME, seal(String(Date.now() + DAYS * 86400e3), lock('scout')), { ...cookie, maxAge: DAYS * 86400 });
+  (await cookies()).set(NAME, pass((await me())?.id, { days: DAYS, what: lock('scout') }), { ...cookie, maxAge: DAYS * 86400 });
 }
 export async function cities(): Promise<Id[]> {
   const jar = await cookies(), { open } = await current();
-  const scout = process.env.NODE_ENV !== 'production' || (!closed() && +(signed(jar.get(NAME)?.value, lock('scout')) || 0) > Date.now());
+  const scout = process.env.NODE_ENV !== 'production' || (jar.has(NAME) && (await bearer(jar.get(NAME)!.value, lock('scout')))?.role === 'admin');
   return IDS.filter((id) => id === FIRST || scout || open.includes(id));
 }
 /** Who may drive in each of the others. */

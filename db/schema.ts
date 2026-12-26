@@ -392,7 +392,6 @@ export const links = pgTable('links', {
   hash: text().primaryKey(),
   accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
   until: timestamp({ withTimezone: true }).notNull(),
-  to: text().notNull(), // the page of /admin that they were on their way to
 }, (t) => [index('links_account').on(t.accountId)]);
 
 /** What was let in to /mcp: whoever holds its token can do what the one can who let it in. It ends with its row. */

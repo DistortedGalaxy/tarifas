@@ -29,7 +29,7 @@ function state(c: Code) {
   return c.is === 'good' ? `Ισχύει ως ${time(c.until!)}` : `Έληξε ${time(c.until!)}`;
 }
 
-/** edits: an admin looks. For anybody else the code does not leave the server, not even in what a button would copy. */
+/** edits: an admin looks. For anybody else the code does not leave the server, not even in what a button would copy, and neither does the id of a payment, which opens the pass as well (claim in lib/pay.ts): so it is not the key of the row. */
 function Row({ c, edits }: { c: Code; edits: boolean }) {
   const free = c.kind !== 'paid', name = c.name || (free ? '' : euro(c.cents));
   return (
@@ -73,7 +73,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/codes'>) 
         {list.length > 0 ? (
           <div className="wide"><table className="codes">
             <thead><tr><th>Κωδικός</th><th>Είδος</th><th>Για ποιον</th><th>Κατάσταση</th><th className="n">Απαντήσεις</th><th className="n">Κόστος</th><th className="n">Κέρδος</th><th /></tr></thead>
-            <tbody>{list.map((c) => <Row key={c.id} c={c} edits={edits} />)}</tbody>
+            <tbody>{list.map((c, i) => <Row key={edits ? c.id : i} c={c} edits={edits} />)}</tbody>
           </table></div>
         ) : <p className="soft">Δεν υπάρχει κανένας ακόμη.</p>}
       </section>

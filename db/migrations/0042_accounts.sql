@@ -10,8 +10,7 @@ CREATE TABLE "accounts" (
 CREATE TABLE "links" (
 	"hash" text PRIMARY KEY NOT NULL,
 	"account_id" text NOT NULL,
-	"until" timestamp with time zone NOT NULL,
-	"to" text NOT NULL
+	"until" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "connections" ADD COLUMN "account_id" text;--> statement-breakpoint
