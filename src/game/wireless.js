@@ -4,6 +4,7 @@ import { NOTHING, aloud } from './aloud.js';
 import { Coder, Gate, Queue, RATE, Stretch, decode } from './adpcm.js';
 import { Line } from './line.js';
 import { Nudge } from './nudge.js';
+import { STANDS } from './stands.js';
 import { BASE } from './wire.js';
 import { cap } from '../ui/bits.js';
 
@@ -14,6 +15,7 @@ const LOUD = 1.35; // like the passenger, or a little more: whoever speaks here 
 const LONGEST = 15; // seconds at a time, as in server/city.ts
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
+const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
 const ONLY = { paid: 'Τώρα μιλούν μόνο όσοι αγόρασαν πάσο.', closed: 'Τώρα μιλάει μόνο το κέντρο.' }; // what somebody reads who presses to speak and may only listen, by who may (server/city.ts)
 const STAR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 112 112'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.45' stop-color='%23ffd52e'/%3E%3Cstop offset='1' stop-color='%23f08c00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M50 4 63.8 34.5 97 38.3 72.4 61 79 93.8 50 77.4 21 93.8 27.6 61 3 38.3 36.2 34.5Z' fill='url(%23g)' stroke='%231b1a17' stroke-width='7' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M50 17 58 38 40 44 22 43 41 39Z' fill='%23fff' opacity='.8'/%3E%3C/svg%3E")`;
 const LOOKS = `
@@ -62,7 +64,6 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .touch .air small { font-size: 13px; }
 .touch .air[data-now=lit] small { font-size: 16px; }
 .touch .air[data-now=lit] .key { padding-block: 3px; } /* no higher than before: above it is the button for the passenger */
-.allkeys.on ~ .air { visibility: hidden; }
 .door[data-look=choice] > div { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; }
 .door[data-look=choice] > div > * { flex: 1 1 100%; }
 .door[data-look=choice] .sign { flex: none; min-width: 0; margin: 0 8px 0 0; padding: .2em .36em .24em; border-radius: 5px; background: #d3281c; color: #fff; font-size: 34px; letter-spacing: .02em; box-shadow: 0 0 60px rgba(211,40,28,.65); }
@@ -147,11 +148,12 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 @keyframes on-air { to { transform: scale(1.5); } }
 @media (prefers-reduced-motion: reduce) { .menu .ear-to button::before { animation: none !important; } }
 `;
+const ANEW = 5; // seconds in which whoever has refused the rules can press again to read them
 const READ = 1200; // milliseconds before the sign can be put away: a key or a thumb was perhaps already on its way down
 /** So many seconds, in words. */
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
 /** The small line on the sign. */
-export const strike = ({ kind, secs, next }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${WRONG[kind]}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}`;
+export const strike = ({ kind, twice, secs, next }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : WRONG[kind]}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}`;
 const saved = () => {
   try {
     return JSON.parse(localStorage.getItem(STORE)) || {};
@@ -159,10 +161,10 @@ const saved = () => {
     return {};
   }
 };
-/** Whoever has it on has agreed. agreed: whoever has not may have done so before. */
+/** Whoever has it on has agreed. agreed: whoever has not may have done so before. Kept as `rules`: 0 is a no, and without it they have not seen them. */
 const keep = (since, on, agreed = on) => {
   try {
-    localStorage.setItem(STORE, JSON.stringify({ since, on, ...(agreed && { rules: RULES }) }));
+    localStorage.setItem(STORE, JSON.stringify({ since, on, rules: agreed ? RULES : 0 }));
   } catch {}
 };
 /** What has to be read and ticked before it opens, also only to hear it: at the wheel, in the queue and on the menu. The rules are those that a strike is for (lib/talk/referee.ts), each of them in one of the lines. */
@@ -172,7 +174,7 @@ export const page = ({ touch, pad }) => ({
     `Όσο οδηγείτε και κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.`,
     'Παρακαλούμε να μιλάτε όπως ένας πραγματικός ταρίφας στη βάρδια του.',
     [
-      'Μην απειλείτε και μην επιτίθεστε σε άλλον παίκτη.',
+      'Μην απειλείτε και μη βρίζετε τους άλλους παίκτες.', // who agreed on 26 Dec 2026 before 19:00 read «μην τους επιτίθεστε», which is the same, so nobody is asked again
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
@@ -331,20 +333,16 @@ export class Ear extends Listener {
 export default class Wireless {
   /** seat: the Licence. since: when an admin switched it on. */
   constructor(seat, since) {
-    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, sign: null, marks: null });
+    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, refused: false, away: false, sign: null, marks: null });
     this.nudge = new Nudge(this);
     const was = saved();
-    if (was.since === since) (this.agreed = was.rules === RULES), (this.want = was.on), (this.asked = was.on && !this.agreed); // whoever had it on before there were rules is asked once more
+    if (was.since === since) (this.agreed = was.rules === RULES), (this.refused = was.rules === 0), (this.want = was.on), (this.asked = was.on && !this.agreed); // whoever had it on before there were rules is asked once more
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     const e = (this.e = document.createElement('div'));
     e.className = 'air';
     e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="mute" hidden></button>`;
     this.g.hud.root.append(e);
     this.key = e.querySelector('.key');
-    this.help = document.createElement('div');
-    this.help.style.display = 'contents';
-    this.help.innerHTML = `<div class="for-keys"><span><kbd>C</kbd>Ασύρματος, σας ακούν όλοι</span><span><kbd>L</kbd>Ασύρματος, ανοιχτός ή κλειστός</span></div><div class="for-pad"><span>${cap('y')}Ασύρματος, σας ακούν όλοι</span></div>`;
-    this.g.hud.hp.append(this.help);
     this.life = new AbortController();
     const listen = (what, f, on = window) => on.addEventListener(what, f, { signal: this.life.signal });
     listen('keydown', (ev) => {
@@ -366,7 +364,7 @@ export default class Wireless {
   close() {
     this.stop();
     this.life.abort();
-    for (const e of [this.e, this.css, this.help, this.sign]) e?.remove();
+    for (const e of [this.e, this.css, this.sign]) e?.remove();
     this.sign = null;
     aloud('wireless', false);
     this.speaker?.into.disconnect();
@@ -375,12 +373,19 @@ export default class Wireless {
 
   // ---- before one starts: nobody is on the air, or hears it, without having read this
   explain() {
-    this.seat.explain(page(this.g), (yes) => (this.choose(yes), this.tune(yes)));
+    const { seat, g } = this, before = this.refused;
+    seat.explain(page(g), (yes) => {
+      // A second no at the wheel: the thumb that steers comes twice in a row as well, so that one line was not enough
+      if (!yes && before && g.touch && seat.started) (this.away = true), g.hud.toast('Κρύψαμε το κουμπί του ασυρμάτου για αυτή τη βάρδια.', 5);
+      this.choose(yes);
+      this.tune(yes);
+    });
   }
   choose(on) {
     this.want = on;
     this.asked = false;
     keep(this.since, on, (this.agreed ||= on));
+    this.refused = !this.agreed;
   }
   /** The shift begins, or goes on after the line was cut. */
   begin() {
@@ -401,7 +406,13 @@ export default class Wireless {
     this.show();
   }
   turn(on) {
-    if (on && !this.agreed) return this.explain();
+    if (on && !this.agreed) {
+      if (!this.refused || performance.now() < this.anew) return (this.anew = 0), this.explain();
+      // They have said no, and on a phone many of these presses are a thumb that wanted to steer: one line, and not the whole page over the street again
+      this.anew = performance.now() + ANEW * 1000;
+      this.g.record.use('air refused');
+      return this.g.hud.toast('Ο ασύρματος ανοίγει αφού δεχτείτε τους κανόνες. Πατήστε ξανά για να τους δείτε.', ANEW);
+    }
     if (on === this.on) return;
     this.choose(on);
     this.tune(on);
@@ -472,7 +483,7 @@ export default class Wireless {
     this.shine('Ευχαριστούμε που μιλάτε με τους συναδέλφους ταρίφες.', more && '+½ αστέρι');
     record.note('thanks', { stars: more ? 0.5 : 0, rating: +fares.rating.toFixed(2) });
   }
-  /** They were the first to tell the others of a check, a closed street or a jam, and it is true. ears: how many have heard it. */
+  /** They were the first to tell the others of a check, a closed street, a jam or passengers at a taxi rank, and it is true. ears: how many have heard it. */
   told({ what, ears }) {
     const { fares, record } = this.g, asked = this.nudge.star(), more = fares.lift(2);
     this.shine(`Το είπατε σε ${ears === 1 ? 'έναν συνάδελφο' : `${ears} συναδέλφους`}.`, more && '+1 αστέρι');
@@ -485,10 +496,10 @@ export default class Wireless {
     if (star) hud.to.firstChild.append(Object.assign(document.createElement('b'), { textContent: star }));
     sound.cash();
   }
-  /** What colleagues have told of, for the map. Null: nobody writes down what is said, so that it brings nothing either. */
-  mark(marks) {
-    this.marks = marks;
-    if (this.g.map) this.g.map.marks = marks;
+  /** What colleagues have told of, for the map. Null: nobody writes down what is said, so that it brings nothing either. ranks: the taxi ranks among it, and how many wait there (n) if we are to go there. */
+  mark(marks, ranks = []) {
+    Object.assign(this, { marks, ranks });
+    if (this.g.map) this.g.map.marks = marks && [...marks, ...ranks.flatMap((r) => (r.n ? STANDS.filter((s) => s.key === r.key).map(({ x, z }) => ({ ...r, what: 'rank', x, z })) : []))];
   }
   /** A tenth of a second of somebody. */
   sound(piece) {
@@ -616,8 +627,8 @@ export default class Wireless {
     this.hush();
     const shut = !this.on && !this.asked, { ears, number, only } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off');
     // One thing at a time: somebody new first learns to drive. From then on it says that it is off: with only a number and «12 ακούν» on it they took it for on, and heard nothing.
-    // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again
-    e.hidden = shut ? !this.g.touch : !this.on && !this.g.fares.done;
+    // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again: it goes away only for whoever has refused the rules twice
+    e.hidden = shut ? !this.g.touch || this.away : !this.on && !this.g.fares.done;
     if (now === 'lit' && was === 'free') e.style.setProperty('--row', `${e.offsetWidth}px`);
     if ((was === 'free' && now !== 'free') || (was === 'lit' && now === 'mine')) e.style.setProperty('--wide', `${this.key.offsetWidth}px`);
     if (was === 'lit') this.grown = true;

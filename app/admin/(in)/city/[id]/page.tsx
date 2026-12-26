@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { RINGS } from '@/lib/afar';
 import { elsewhere, lately } from '@/lib/box';
 import { type Id, built, state } from '@/lib/city';
@@ -9,6 +9,7 @@ import { KINDS, holders } from '@/lib/codes';
 import { type Range, history } from '@/lib/crowd';
 import { type Doors, doors } from '@/lib/doors';
 import { transcript } from '@/lib/moderate';
+import { ranks } from '@/lib/ranks';
 import { MOST, settled } from '@/lib/settings';
 import { done, guesses } from '@/lib/stats';
 import { day } from '@/lib/towns';
@@ -19,24 +20,27 @@ import { spread } from '../../kept';
 import { CLOCK, DAY, at, n1, pick } from '../../say';
 import { long } from '../../words';
 import { Line } from '../../wireless/lines';
+import { Only } from '../../only';
 import { Fresh, Licences, Opening } from '../forms';
 import { type Cabbie, City } from '../map';
+import { Piatses } from '../ranks';
 
 export async function generateMetadata({ params }: PageProps<'/admin/city/[id]'>): Promise<Metadata> {
   const { id } = await params;
   return { title: isCity(id) ? SIGNS[id as Id].is : 'Πόλη' };
 }
 const STATE: Record<Doors, [look: string, says: string]> = { off: ['pill off', 'Κλειστή'], pass: ['pill pass', 'Μόνο με πάσο'], all: ['pill', 'Ανοιχτή σε όλους'] };
+const WEEK = 7; // days of the taxi ranks
 const BACK: [Range, string][] = [[1, '24 ώρες'], [7, '7 μέρες'], [30, '30 μέρες']], LINES = 4;
 const km = (v: number) => `${n1(v)} χλμ.`, SPANS = [`ως ${RINGS[0]} χλμ.`, ...RINGS.slice(1).map((r, i) => `${RINGS[i]}–${r} χλμ.`), `πάνω από ${RINGS.at(-1)}`];
 
 /** One city: who gets in and how many are there, the map with everybody who drives, how full it was, its day so far, where they drive, what they say and how its server is doing. The same page for each of them. */
 export default async function Page({ params, searchParams }: PageProps<'/admin/city/[id]'>) {
-  await requireAdmin();
+  await requireReader();
   const said = (await params).id, id = said as Id;
   if (!isCity(said) || !built().includes(id)) notFound();
   const back = pick((await searchParams).back, [1, 7, 30], 1) as Range, name = SIGNS[id].is;
-  const [{ licences, radio, open, members }, city, today, crowd, away, log, box, eta] = await Promise.all([settled(id), state(id), day(id), history(back, id), spread(back, id), transcript({ city: id }), id === FIRST ? lately() : elsewhere().then((l) => l.find((t) => t.town === id) || null), guesses(id)]);
+  const [{ licences, radio, open, members }, city, today, crowd, away, log, box, eta, stand] = await Promise.all([settled(id), state(id), day(id), history(back, id), spread(back, id), transcript({ city: id }), id === FIRST ? lately() : elsewhere().then((l) => l.find((t) => t.town === id) || null), guesses(id), ranks(id, WEEK)]);
   const ids = city?.drivers.map((d) => d.id) || [], [has, rode] = await Promise.all([holders(ids), done(ids)]), cabs = (city?.drivers || []).map((d): Cabbie => {
     const h = has.get(d.id), now = h?.now;
     return { ...d, rides: rode.get(d.id) || { all: 0, today: 0 }, bought: h?.bought || 0, pass: now ? { paid: now.kind === 'paid', kind: KINDS[now.kind], name: now.name, fine: now.fine, until: now.until } : null };
@@ -49,7 +53,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
     <>
       <div className="head">
         <h1 className="sign">{name}</h1><span className={pill}><i className={city ? (is === 'all' ? 'dot' : `dot ${is}`) : 'dot bad'} />{says}</span>
-        <div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div>
+        <Only><div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div></Only>
       </div>
       <div className="board">
         <section className="cap">
@@ -79,6 +83,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
           ])}
           {eta.n > 0 && <p className="under">Τις τελευταίες 30 μέρες ο χρόνος που είδαν στην ουρά βγήκε σωστός {n1(eta.right)} {eta.right === 1 ? 'φορά' : 'φορές'} στις {n1(eta.n)}.</p>}
         </section>
+        <Piatses city={id} stand={stand} now={city && (city.ranks || [])} />
         <section className="c4 half">
           <header><h2>Πού οδηγούν</h2><span className="soft">από {id === FIRST ? 'το Σύνταγμα' : 'το κέντρο'}, {back === 1 ? 'το τελευταίο 24ωρο' : `σε ${back} μέρες`}</span></header>
           {rings.length ? <ul className="rings">{SPANS.map((k, i) => <li key={k}><span>{k}</span><i style={{ width: `${((rings[i] || 0) / top) * 100}%` }} /><span>{Math.round((rings[i] || 0) * 100)}%</span></li>)}</ul> : <p className="soft">Κανείς δεν οδήγησε σε αυτό το διάστημα.</p>}

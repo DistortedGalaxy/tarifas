@@ -4,7 +4,7 @@ import { LOOK } from '#look';
 import { remember } from './cities/signs.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
-import { makeMaterials, U } from './world/materials.js';
+import { cascades, makeMaterials, U } from './world/materials.js';
 import { Sky } from './world/sky.js';
 import { City } from './world/city.js';
 import { ended } from './world/hills-shape.js';
@@ -34,10 +34,10 @@ import { FIRST_CARS, paintOf, TAXI, Vehicles } from './actors/vehicles.js';
 import { Traffic } from './actors/traffic.js';
 import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
-import { TOO_MUCH } from './ui/graphics.js';
+import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, noFilm, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -54,7 +54,8 @@ import { BOTH } from './game/flow.js';
 import { Follow } from './game/follow.js';
 import { Last, recall, revive } from './game/last.js';
 import { Tips } from './game/tips.js';
-import { Updates } from './game/updates.js';
+import { Updates, brought } from './game/updates.js';
+import { Top } from './game/top.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { Record } from './game/record.js';
@@ -88,13 +89,15 @@ hand.catch(() => {}); // heard further down
 
 const stats = { ms: 16, page: 0, card: 0, dots: 0, draw: 0, calls: 0, triangles: 0 }, record = new Record(stats); // first of all, so that it hears of it when the rest does not start
 const root = document.getElementById('ui');
-let stage = 'pictures'; // what the start is waiting for ...
+let stage = 'cabin'; // what the start is waiting for ...
 const took = { ...(MBPS < 1e6 && { mbps: +MBPS.toFixed(1) }) }; // ... and how many ms each of them has taken
 let since = performance.now();
 const stood = observe(), built = {};
 const next = (to) => ((took[stage] = Math.round(performance.now() - since)), (since = performance.now()), (stage = to), stood.next(to), record.alive());
 const silent = () => arriving.turns && { silent: arriving.turns };
 record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves before there is a game: where it stood
+record.loads = () => ({ files: arriving.names });
+const looks = setInterval(() => record.step() || clearInterval(looks), 2e3);
 const hud = new Hud(root);
 const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => record.note('pad', what) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
@@ -106,6 +109,9 @@ hud.onPress = (fit) => {
 const follow = new Follow(record, (on) => hud.follow(on));
 hud.follows = !follow.opened;
 const updates = new Updates(record, (what) => hud.update(what), !!was);
+const top = new Top(record, (text, secs) => hud.toast(text, secs));
+record.onFriends = (news) => updates.tell(brought(news));
+hud.onRead = (ids) => updates.read(ids);
 hud.onUpdate = () => {
   const { late } = updates.on || {};
   updates.open();
@@ -123,6 +129,7 @@ hud.onGraphics = (to) => {
   record.note('graphics', { to: to ?? 'auto', was: LEVEL });
   if ((to ? to === LEVEL : found()) && picture.hold(!!to)) return;
   picture.keep();
+  record.goesOn();
   restart('graphics', onWay());
 };
 listen(() => record.use('full screen'));
@@ -171,6 +178,7 @@ for (const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 
 hud.waits();
 // asked for now, while the card has nothing to do: later the page would stand still until it has finished what it has
 for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', ...(SMALL ? [] : ['EXT_disjoint_timer_query_webgl2'])]) renderer.extensions.has(n);
+renderer.capabilities.getMaxAnisotropy();
 // Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. Half of them try that since 26 Dec 2026 (?late, ?late=0)
 const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE && half('late');
 const made = says && !APPLE && timed(renderer);
@@ -223,11 +231,10 @@ record.full = onCard;
 const scene = new THREE.Scene();
 scene.matrixAutoUpdate = false; // or all that stands in it counts as moved, in every picture
 const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, 40000);
-const mats = await got(makeMaterials(scene, camera, Q.shadow)), photos = got(handEarly(renderer, mats.large));
-next('cabin');
-const view = new View(renderer, scene, camera, Q, mats.csm);
+const csm = cascades(scene, camera, Q.shadow), making = got(makeMaterials(csm)); // the cab is built while the photographs of the street come down
+const view = new View(renderer, scene, camera, Q, csm);
 if (view.eyes) view.eyes.onOdd = (all, at) => (record.fault('picture', all ? 'not a number' : 'not a number, for a moment'), at && record.note('dot', at)); // one such dot spreads: the picture stays black, or a part of it flashes
-const sky = new Sky(renderer, scene, mats.csm);
+const sky = new Sky(renderer, scene, csm);
 view.sky = sky;
 sky.waits = true; // after the first light, until the shaders are there: whatever is drawn in between waits for all of them, and the page with it
 const headlights = new Headlights(scene);
@@ -236,8 +243,8 @@ const behind = few && (says ? (was?.spot ? [] : BEHIND) : !was?.spot && SLOWLY),
 await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   if (APPLE) return;
   sky.set(clock.hour, 0), cabin.refreshEnv(sky); // the first light: no shader can be made without it, and later it would wait for all of them
-  const asked = performance.now();
-  void foremost(renderer, view.current, scene, camera, ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n)).map((n) => mats[n])).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
+  const asked = performance.now(), first = ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n));
+  void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
 const lean = LEAN && lighter(cabin.scene, 0.0007); // less than a pixel, at arm's length
 hud.onDriver = (woman) => cabin.dress(woman);
@@ -247,6 +254,8 @@ view.resize();
     Not on iPhones: one after another lost its graphics half way, with the shaders and the map at the same time. Android phones save six seconds and more. */
 const shaders = () => APPLE || (ahead(renderer, view.cab, cabin.scene, cabin.camera, later), ahead(renderer, view.current, scene, camera, later));
 shaders();
+next('pictures');
+const mats = await making, photos = got(handEarly(renderer, mats.large));
 
 const city = new City(scene, mats, Q, clock.moment);
 city.sky = sky;
@@ -281,17 +290,23 @@ view.onThin = () => {
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
-  hud.graphics.says();
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
-picture.hold = (on) => about === LEVEL && (view.pace.hold(on), true); // not where something has been taken out of it since
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
 let asked = false;
 view.onSlow = () => {
   if (asked) return;
   asked = true; // once
-  root.classList.add('asks'); // phones have no button for it in the street until then
   record.note('graphics', { slow: true });
-  hud.toast(TOO_MUCH, 9);
+  if (!meant()) hud.toast(TOO_MUCH, 9);
+};
+// Nobody can drive like that, and most do not find out by themselves what it comes from. Without loading the page anew: what was built for the level stays, with less of it in the picture
+view.onHeavy = () => {
+  const to = yields(card);
+  record.note('graphics', { to: 'auto', was: LEVEL, slow: true });
+  while (about !== to && BELOW[about]) view.thin();
+  view.take(LEVELS[to]);
+  hud.toast(GAVE_UP(LEVEL), 9);
 };
 /** As far as the level says while somebody waits for the city, and further once it is there. Not on a machine that has to draw fewer pixels as it is, and no longer on one that has to from now on. */
 const NEAR = Q.radius, sees = (far) => { if (about === LEVEL) Q.radius = far && Q.further && view.scale >= 0.8 ? Q.further : NEAR; };
@@ -322,14 +337,14 @@ car.len = 4.6;
 const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
-if (TOUCH) root.append(hud.graphics.button('fold level', true)); // phones have no room for it in the street: it stands on the map, across from the button that closes it
 
-const game = { record, updates, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
+const game = { record, updates, top, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
 map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
 record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
+record.loads = () => ({ files: arriving.names, asked: city.workers.reduce((n, w) => n + w.asked.size, 0) }); // asked: squares that are being built
 next('life');
 const street = (game.street = new Street({ scene, camera, mats, vehicles, sky, ...game }, LEVEL));
 shaders();
@@ -511,7 +526,7 @@ const volume = (by, to) => {
 hud.onVolume = (to) => volume(0, to);
 /** With thumbs there is one button for all of it: the first press shows what is on and how loud, the next ones change the station. */
 const radioButton = () => (!station?.st || hud.tuner ? nextStation() : tuner());
-const light = () => (tips.used('smoke'), smoke.ask() || hud.toast('Τσιγάρο, μόλις αδειάσει το χέρι σας'));
+const light = () => (tips.used('smoke'), smoke.ask() || hud.toast(`${bought.cigars ? 'Πούρο' : 'Τσιγάρο'}, μόλις αδειάσει το χέρι σας`));
 const sip = () => {
   const now = freddo.ask();
   if (freddo.empty) hud.toast(HINT, 6);
@@ -566,13 +581,31 @@ function browse(from) {
   void shop.open(from);
 }
 hud.onShop = browse;
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => onGps(e, FINGER) && pressGps() });
+/** The menu, over the street, and away again with what has opened it. from: the button for it. */
+function menu(from) {
+  if (hud.card) return void (shop.sheets.kind === 'options' && hud.card.close());
+  if (!playing || door.open) return;
+  map.toggle(false);
+  if (gaze.free) setLook(false); // the mouse is needed here
+  record.use('menu');
+  shop.menu(from, { can: fares.talk.price && fares.talk.can, home: () => (last.keep(), location.reload()) });
+}
+hud.onMenu = menu;
+hud.options.switches = () => {
+  const { extra } = licence;
+  return [
+    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+  ];
+};
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
 const last = new Last(game);
 hud.onVisit = () => onair.opened();
 hud.note.onclick = () => (tips.used('address'), fares.repeat());
+hud.onKick = () => fares.kick('button');
 const input = { gas: 0, brake: 0, steer: 0, hand: false };
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
@@ -581,7 +614,7 @@ const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
 const gaze = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 };
 let playing = false, wasReady = false;
 picture.keep = () => playing && last.keep();
-hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, fps: playing && 1000 / stats.ms });
+hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, short: view.scale < 0.95, fps: playing && 1000 / stats.ms });
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(Arrow|Space)/.test(e.code) && playing && !hud.card) e.preventDefault();
@@ -590,8 +623,9 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Backquote' || e.key === '`') return void technical();
-  if (e.key === '?' || e.code === 'Slash') return record.use('help'), hud.help();
+  if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
   if (!playing) return;
+  if (e.code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
   if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(e.code)) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
   tips.used(e.code);
@@ -600,13 +634,16 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') fares.talk.press();
   if (e.code === 'KeyR') fares.repeat();
   if (e.code === 'KeyT') fares.arrow();
+  if (e.code === 'KeyY') fares.kick('key');
   if (/^(Digit|Numpad)[12]$/.test(e.code)) fares.answers.give(e.code.at(-1) - 1, 'key');
   if (e.code === 'KeyK') voices(); // far from the keys one drives with: on V, next to the space bar, people switched them off without noticing
   if (e.code === 'KeyM') map.toggle();
   if (e.code === 'Escape') {
-    if (map.open || hud.helps || gaze.free) e.preventDefault(); // it has closed something: see ui/whole.js
-    map.toggle(false), hud.help(false);
+    const over = map.open || gaze.free, asks = !over && e.isTrusted && !door.open; // the button of a controller that goes back presses it too, often with nothing to go back from
+    if (over || asks) e.preventDefault(); // it has closed something, or opens the menu: see ui/whole.js
+    map.toggle(false);
     if (gaze.free) setLook(false);
+    if (asks) hud.help();
   }
   if (e.code === 'KeyN') nextStation();
   if (/^(Digit|Numpad)0$/.test(e.code)) silence(); // beside the minus
@@ -627,6 +664,7 @@ addEventListener('blur', () => (keys.clear(), sound.horn(false), fares.talk.rele
 // Looking around: click once and the mouse turns your head, click again (or Esc) to let go. Dragging works too.
 let drag = null, idle = 0;
 const FINGER = 10; // pixels that a finger may miss by
+const STRIP = [5, 16]; // and a mouse and a finger the strip of blue lights, which is thin
 const turnHead = (dx, dy) => {
   gaze.ty = THREE.MathUtils.clamp(gaze.ty - dx * 0.0036, -2.3, 2.3);
   gaze.tp = THREE.MathUtils.clamp(gaze.tp - dy * 0.003, -0.95, 0.6);
@@ -642,16 +680,19 @@ const setLook = (on) => {
 };
 document.addEventListener('pointerlockchange', () => !document.pointerLockElement && gaze.free && setLook(false));
 map.onOpen = () => gaze.free && setLook(false); // the mouse is for the map now
-/** The GPS is switched off and on by a press on it. more: pixels around it, for a finger. */
-const onGps = ({ clientX, clientY }, more = 0) => {
-  if (!own.gps || !playing || map.open) return false;
+/** The GPS and the blue lights are switched off and on by a press on them. more: pixels around them, for a finger. */
+const onIt = (it, { clientX, clientY }, more = 0) => {
+  if (!it || !playing || map.open) return false;
   const { left, top, width, height } = canvas.getBoundingClientRect();
-  return own.gps.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
+  return it.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
 };
+const onGps = (e, more) => onIt(own.gps, e, more), onLights = (e, more) => onIt(own.dress, e, STRIP[more ? 1 : 0]);
+const presses = (e, more) => (onGps(e, more) ? (pressGps(), true) : onLights(e, more) && own.dim());
 const pressGps = () => own.press() && (tips.used('gps'), canvas.title && over(true));
-const over = (on) => {
-  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (G)` : '';
-  if (title !== canvas.title) (canvas.title = title), (canvas.style.cursor = on ? 'pointer' : '');
+const over = (on, strip) => {
+  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (G)` : '', hand = on || strip ? 'pointer' : '';
+  if (title !== canvas.title) canvas.title = title;
+  if (hand !== canvas.style.cursor) canvas.style.cursor = hand;
 };
 canvas.addEventListener('pointerdown', (e) => {
   if (map.open) return map.toggle(false);
@@ -659,13 +700,13 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!gaze.free) hold(canvas, e);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (drag && drag.far < 6 && !gaze.free && onGps(e, e.pointerType === 'mouse' ? 0 : FINGER)) pressGps(), rest();
+  if (drag && drag.far < 6 && !gaze.free && presses(e, e.pointerType === 'mouse' ? 0 : FINGER)) rest();
   else if (playing && drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free), over(false);
   else if (!gaze.free) rest();
   drag = null;
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' && !drag) over(!gaze.free && onGps(e));
+  if (e.pointerType === 'mouse' && !drag) over(!gaze.free && onGps(e), !gaze.free && onLights(e));
   // iPhones with iOS 16 do not say how far a finger has moved, and a head that turns by an unknown angle sees black for good
   const dx = e.movementX ?? (drag ? e.clientX - drag.x : 0), dy = e.movementY ?? (drag ? e.clientY - drag.y : 0);
   if (drag) (drag.x = e.clientX), (drag.y = e.clientY);
@@ -758,7 +799,7 @@ async function go(spot, place) {
 function begin(again) {
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car);
+  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
@@ -884,7 +925,7 @@ function look(dt, now, car, gaze) {
   view.rearCabCam.position.copy(REAR);
   view.rearCabCam.quaternion.copy(back);
 
-  if (now - sunAt > 90) (sunAt = now), (sunlit = car.checkSun(mats.csm.lightDirection.clone().negate()));
+  if (now - sunAt > 90) (sunAt = now), (sunlit = car.checkSun(csm.lightDirection.clone().negate()));
   const lights = U.night.value > 0.2 || weather.rain > 0.1;
   cabin.update(dt, {
     wheelAngle: car.steer * 5.2 * (1 + Math.abs(car.v) * 0.05), accel: car.accel, lateral: car.lateral, push: car.springs.push, rain: weather.felt, quat: car.quat,
@@ -902,7 +943,7 @@ function look(dt, now, car, gaze) {
   headlights.update(car, lights ? Math.max(U.night.value, 0.1) : 0);
 }
 function sunlight() {
-  mats.csm.update();
+  csm.update();
   if (NEW && warm) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
 }
 function tick(dt, now) {
@@ -964,7 +1005,7 @@ function tick(dt, now) {
   glints.update(traffic.time);
   trams.update(dt, car, traffic.time, sound, traffic.shared ? traffic.lag / 1000 : 0);
   metro.trains.update(car.x, car.z, traffic.time);
-  if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), follow.update(dt, game, updates.on));
+  if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), follow.update(dt, game, updates.on), top.update(dt, game, updates.on || follow.on));
   if (playing) last.update(dt), known.update(dt), record.tick(dt, Math.abs(car.v) * dt);
   if (shop.paying) record.input = performance.now();
   people.update(dt, car, weather.rain);
@@ -995,7 +1036,11 @@ function tick(dt, now) {
   moutza.update(dt, playing);
   sound.update(car, input.gas, weather.felt, weather.wet);
 
-  street.update(dt, playing);
+  try {
+    street.update(dt, playing);
+  } catch (e) { // whatever goes wrong at the kerb, the driver still has to see the road
+    record.fault('street', `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
+  }
   sunlight();
   if (!warm || ((door.open || covered()) && wasReady)) return; // nobody sees it
   renderer.info.reset();
@@ -1004,7 +1049,10 @@ function tick(dt, now) {
   stats.draw += (performance.now() - from - stats.draw) * 0.05;
   stats.calls += (renderer.info.render.calls - stats.calls) * 0.05;
   stats.triangles += (renderer.info.render.triangles / 1000 - stats.triangles) * 0.05;
-  if (wasReady) seen += dt;
+  if (wasReady && (seen += dt) >= PROVED && seen - dt < PROVED) {
+    const back = earn();
+    if (back) record.note('earns', { back });
+  }
   if (playing && Math.abs(car.v) < 0.05) view.eyes?.check(renderer, now);
 }
 await breathe();
@@ -1016,7 +1064,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { set, took, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { set, took, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();

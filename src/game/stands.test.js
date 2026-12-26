@@ -33,7 +33,7 @@ test('whoever was there first gets the next passenger, wherever they stand', () 
   for (let k = 0; k < 3; k++) { const [who] = c.next(); order.push(who), (c.cabs.get(who).ride = true), c.wait(0.5); }
   assert.deepEqual(order, ['a', 'b', 'c']);
 });
-test('nobody waits long: at most three quarters of a minute for the first in line, and for the third not two minutes', () => {
+test('nobody waits long: about a minute at most for the first in line, and half of that on average; for the third not much over two', () => {
   for (const busy of [0, 1, 2]) {
     const s = STANDS.find((o) => o.busy === busy && o.places.length > 2), waits = [[], [], []];
     if (!s) continue;
@@ -46,12 +46,22 @@ test('nobody waits long: at most three quarters of a minute for the first in lin
       for (let n = 0; n < 3; n++) { const [who] = c.next(200); waits[n].push((c.t - from) / 1000), (c.cabs.get(who).ride = true); }
     }
     const most = waits.map((w) => Math.max(...w)), mean = waits.map((w) => w.reduce((a, b) => a + b, 0) / w.length);
-    assert.ok(most[0] < 48 && mean[0] < 26 && most[2] < 110 && mean[2] < 62, `busy ${busy}: at most ${most}, on average ${mean.map(Math.round)}`);
+    assert.ok(most[0] < 66 && mean[0] > 9 && mean[0] < 32 && most[2] < 150 && mean[2] < 85, `busy ${busy}: at most ${most}, on average ${mean.map(Math.round)}`);
   }
 });
 test('now and then somebody stands there before the cab, and more often where much goes on', () => {
   const s = STANDS.filter((o) => o.places.length > 2), there = [0, 1, 2].map((busy) => { let n = 0; for (let k = 0; k < 600; k++) { const c = rank(0, [s.find((o) => o.busy === busy) || HERE]); c.q.chance = Math.random; c.put('far', null), c.wait(1); n += c.see.folk; } return n / 600; });
   there.forEach((n, busy) => s.some((o) => o.busy === busy) && assert.ok(Math.abs(n - THERE[busy]) < 0.08, `${busy}: ${n}`));
+});
+test('whoever waits in vain gives up, so that a rank in a busy neighbourhood is not always a sure thing, but nobody vanishes before the eyes of a driver', () => {
+  let n = 0;
+  for (let k = 0; k < 120; k++) { const c = rank(); c.q.chance = Math.random; c.put('far', null), c.wait(300 + k); n += c.see.folk; }
+  assert.ok(n > 20 && n < 84, `${n} of 120`);
+  const c = rank(0); // somebody is there
+  c.put('by', null, { x: HERE.x + 80, v: 5 }), c.wait(400);
+  assert.equal(c.see.folk, 1);
+  c.put('by', null), c.wait(1);
+  assert.equal(c.see.folk, 0);
 });
 test('who drives off, or lets them wait too long, is out of line, and the next one gets them', () => {
   const c = rank(0); // somebody is there
@@ -99,10 +109,29 @@ test('nobody comes into a closed street', () => {
   c.closed = true, c.put('a', 0);
   assert.equal(c.next(200)[0], null);
 });
-test('a cab stands at a rank in its places and right behind them, not in the next lane and not the wrong way round', () => {
+test('a cab stands at a rank in its places, beside them and right behind them, not across the street and not the wrong way round', () => {
   const p = HERE.places[1], at = (u, v, h = 0) => ({ x: p.x + Math.cos(p.h) * u - Math.sin(p.h) * v, z: p.z + Math.sin(p.h) * u + Math.cos(p.h) * v, h: p.h + h });
-  assert.deepEqual([at(0, 0), at(1, -1), at(0, -3), at(0, 0, Math.PI), at(60, 0)].map((o) => within(HERE, o)), [true, true, false, false, false]);
-  assert.ok(within(HERE, at(0, -3), true), 'but whoever is alone there and stops beside somebody means them');
+  assert.deepEqual([at(0, 0), at(1, -1), at(0, -4.5), at(0, -8), at(0, 0, Math.PI), at(60, 0)].map((o) => within(HERE, o)), [true, true, true, false, false, false]);
+  assert.ok(within(HERE, at(0, 0, Math.PI), true), 'though it is told so there');
+});
+test('who was first in the lane beside keeps the place when somebody drives into the rank', () => {
+  const c = rank(), p = HERE.places[1];
+  c.put('a', 1, { x: p.x + Math.sin(p.h) * 4.3, z: p.z - Math.cos(p.h) * 4.3 }), c.wait(1), c.put('b', 0), c.wait(1);
+  assert.deepEqual(c.see.line, ['a', 'b']);
+  assert.equal(c.next()[0], 'a');
+});
+test('whoever somebody has told of stays, also with no driver around', () => {
+  const see = (hold) => {
+    const c = rank([0, 0.5]), { key } = HERE, spare = [];
+    c.put('a', 'by'), c.wait(1), spare.push(c.q.spare(key));
+    if (hold) c.q.hold(key, c.t + 300_000);
+    c.cabs.clear();
+    for (const secs of [200, 90, 200]) c.wait(secs), spare.push(c.q.spare(key));
+    return spare;
+  };
+  assert.deepEqual([see(true), see(false)], [[1, 1, 1, 0], [1, 0, 0, 0]]);
+  const c = rank([0, 0.5]);
+  c.put('a', 0), c.q.step([...c.cabs.values()]), assert.deepEqual([c.q.live.get(HERE.key).cabs.length, c.q.spare(HERE.key), c.q.spare('nowhere')], [1, 0, 0]); // a cab is there for them
 });
 
 // ---- the places themselves

@@ -16,6 +16,7 @@ import { post, type Bought } from './mail';
 import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
+import { follow } from './strikes';
 
 const WHAT = 'tarifas-24h'; // the same account at Stripe may sell other things. The name is from when there was one pass, for a day: for how long it is stands beside it
 const PASS = 'excellence'; // stands beside it when it is the finer one. A version from before there were two reads only the first, and gives a plain pass
@@ -127,7 +128,7 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
     if (s?.metadata?.what !== WHAT) return 'unknown';
     if (!(await grant(s))) return 'wait';
   }
-  const { banned } = await settled();
+  const { banned, quiet } = await settled();
   return alone(async (t, now) => {
     const [p] = await t.select({ ...getTableColumns(passes), fine: FINER }).from(passes).where(which);
     if (!p) return 'unknown';
@@ -141,6 +142,7 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
     const has = await row(t, player, now), theirs = p.until ? await row(t, p.playerId, now) : [], it = theirs.find((o) => o.id === p.id);
     // the hours of a code that was given begin with the first who types it in. One without a player is from somebody who had everything about them deleted, before those stayed together
     const come = !it ? [own(p, p.until ? +p.until - now : p.hours * HOUR)] : main(theirs) === it ? theirs : [it];
+    if (p.until && p.playerId) await follow(come.map((o) => o.id), p.playerId, quiet[p.playerId] || 0, t); // who was off the air there is so here
     await lay(t, p.playerId, theirs.filter((o) => !come.includes(o)), now);
     await lay(t, player, come.reduce(put, has), now, has);
     return 'ok';
@@ -159,6 +161,9 @@ export async function hear(text: string, signature: string) {
 
 /** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
 export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at} ${p.free ? 0 : 1}`, `paid ${player} `);
+
+/** And who goes in front of those who wait, as the friend of somebody (lib/friends.ts). Good for a day: from their first shift on they get no other one. */
+export const place = (player: string, now = Date.now()) => seal(String(now + 24 * HOUR), `first ${player} `);
 
 export type Sale = { id: string; fine: boolean; at: Date; until: Date; cents: number; refunded: boolean };
 const BOUGHT = eq(passes.kind, 'paid');
