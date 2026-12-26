@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { DAYS } from '@/lib/bans';
 import { GONE, NOTES } from '@/lib/kept';
-import { mails } from '@/lib/mail';
+import { mails } from '@/lib/letters';
 import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { sells } from '@/lib/pay';
 import { settled } from '@/lib/settings';

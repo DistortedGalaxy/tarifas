@@ -438,12 +438,14 @@ test('while it only watches nobody is cut off, and it says whom it would have be
   assert.deepEqual([none.packs, (await transcript({ only: 'guarded' })).of], [[], 4]);
 });
 test('the first admin gets a letter with the way there, not again and again, and nothing in it says who or what', async () => {
-  const sent: [string, { subject: string; text: string; html: string }][] = [], how = { can: () => true, people: async () => [{ email: 'a@example.com', role: 'reader' as const }, { email: 'b@example.com', role: 'admin' as const }, { email: 'c@example.com', role: 'admin' as const }], send: async (to: string, _: string, l: (typeof sent)[number][1]) => (sent.push([to, l]), 'sent' as const) };
+  const sent: [string, { subject: string; text: string; html: string }][] = [], how = { can: () => true, send: async (to: string, _: string, l: (typeof sent)[number][1]) => (sent.push([to, l]), 'sent' as const) };
   const at = Date.parse('2026-12-26T20:02:00Z');
+  assert.equal(await warn('young', 'athens', at - DAY, how), 'nobody');
+  await rows(sql`insert into accounts (id, email, role, created_at) values ('1', 'a@example.com', 'reader', now() - interval '3 days'), ('2', 'b@example.com', 'admin', now() - interval '2 days'), ('3', 'c@example.com', 'admin', now()) returning id`);
   assert.deepEqual([await warn('pack', 'athens', at, how), await warn('pack', 'athens', at + 5 * MIN, how), await warn('pack', 'thessaloniki', at + 5 * MIN, how), await warn('young', 'athens', at, how), await warn('pack', 'athens', at + 11 * MIN, how)], ['sent', 'many', 'sent', 'sent', 'sent']);
   assert.deepEqual([sent.map(([to]) => to), sent[0][1].subject], [Array(4).fill('b@example.com'), 'Ασύρματος: Πολλοί εναντίον ενός']);
   assert.match(sent[0][1].text, /Αθήνα, 22:02\./), assert.ok(sent[0][1].text.includes(`/admin/wireless/said?city=athens&at=${at}`));
   for (let i = 2; i < 12; i++) await warn('contact', 'athens', at + i * 11 * MIN, how);
   assert.equal(sent.length, MOST, 'a day has an end');
-  assert.equal(await warn('young', 'athens', at + 9 * DAY, { ...how, people: async () => [] }), 'nobody');
+  assert.equal(await warn('young', 'athens', at + 9 * DAY, { ...how, can: () => false }), 'nobody');
 });

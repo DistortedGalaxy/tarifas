@@ -51,6 +51,14 @@ export async function count(entries: Record<string, number>) {
   if (values.length) await (await db()).insert(usage).values(values).onConflictDoUpdate({ target: [usage.day, usage.key], set: { n: sql`${usage.n} + excluded.n` } });
 }
 
+/** Counts one more. How many there are now. */
+export async function tally(name: string) {
+  const [r] = await rows<{ n: number }>(sql`insert into usage (day, key, n) values (${today}, ${name}, 1) on conflict (day, key) do update set n = usage.n + 1 returning n`);
+  return r.n;
+}
+/** The same, and whether that is too many. */
+export const enough = async (name: string, most: number) => (await tally(name)) > most;
+
 // per day: one player, and one address (a family, a café, and on mobile networks a few hundred strangers)
 const LIMITS = {
   turn: [150, 900], ear: [250, 1500], speak: [150, 900], judge: [100, 600], ride: [400, 2400],
