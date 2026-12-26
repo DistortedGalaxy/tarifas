@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, FEW, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without } from './level.js';
+import { APPLE, BELOW, choose, chosen, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, noFilm, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -195,6 +195,7 @@ renderer.debug.onShaderError = (gl, program, ...shaders) => {
 };
 // The graphics card can take everything back, and what it held cannot be sent to it twice: the page starts over, and the shift goes on where it was.
 let front = 0, began = Infinity, seen = 0, gone = 0; // since when the page is in sight, and the game ready; how many seconds of it have been drawn; and how many times that has happened: some never stop
+let film = false; // whether the pictures are those of the film of a ride (src/clip), and the game holds its breath
 const EARLY = 60, WAITS = 60e3; // of those seconds, and milliseconds until the page starts over without having heard that there are graphics again
 document.addEventListener('visibilitychange', () => (front = performance.now()));
 canvas.addEventListener('webglcontextlost', () => {
@@ -202,7 +203,7 @@ canvas.addEventListener('webglcontextlost', () => {
   record.fault('picture', 'context lost');
   if (gone++) return;
   // phones take it from a page left in the background. Otherwise this was too much for the machine: just after the start it goes without the next part from now on, and later on, or with none left, there is less of everything
-  const away = document.hidden || (front && now - front < 5000), less = away ? undefined : shed(began < Infinity && seen < EARLY && !TRIAL && (!chosen || found())); // a level that is only tried, or that somebody has chosen, is the likeliest to blame
+  const away = document.hidden || (front && now - front < 5000), less = away ? undefined : film ? noFilm() : shed(began < Infinity && seen < EARLY && !TRIAL && (!chosen || found())); // a level that is only tried, or that somebody has chosen, is the likeliest to blame
   record.note('lost', { stage, ready: began < Infinity && Math.round((now - began) / 1000), seen: Math.round(seen), ...(less && { less }), textures, geometries });
   if (!away && !less && !lower(true) && now - began < 30_000) return hud.broken();
   const again = (why) => (document.hidden ? document.addEventListener('visibilitychange', () => restart(why, onWay()), { once: true }) : restart(why, onWay()));
@@ -809,6 +810,8 @@ const set = {
   /** on: from now on the pictures are the film's. */
   hold(on) {
     film = on;
+    record.filming(on);
+    if (on && last.on) last.keep(); // should the phone close the page over it, the ride is paid
     sees(!on);
     sound.pause(on);
     sunAt = dialAt = 0;
@@ -816,9 +819,9 @@ const set = {
     else then = performance.now();
   },
 };
-let film = false;
 // Where it cannot be made nobody hears of it. Whoever opens /?clip gets one of any talk, however dull
-if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && !/least|bare/.test(LEVEL), flat: !!sizes && LEVEL === 'least', short: true }, params.has('clip') && { good: 0 }));
+const redraws = FILMS && !/least|bare/.test(LEVEL); // a ride in its streets, for the film of it
+if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && redraws, flat: !!sizes && !redraws && LEVEL !== 'bare', short: true }, params.has('clip') && { good: 0 }));
 let tech;
 /** Opens and closes what ui/tech.js shows. Hardly anybody ever asks for it, so it comes only then. */
 async function technical() {

@@ -8,6 +8,7 @@ export const LEVELS = {
   // squares: a block's awnings, bins and shop windows are drawn in so many by so many parts. More of them: less is drawn for nothing, but more has to be said
   // mirror: size of the picture in the one inside
   // sharp: a machine that has time to spare climbs up to this many pixels, which is every one of a 4K screen (picture/pace.js)
+  // film: how finely the street is drawn in the film of a ride (src/clip), 1 is every pixel of it. On phones that makes as many as the game has itself: with all of them its pictures took 121 MB of the card and those of the game 74
   // most: pixels of the street, and screen: of the whole page, no more than this. A tablet has three times a phone's, and no more memory for them
   // radius: the streets themselves, their houses and trees, in metres, and further: once the shift has begun, or everybody would wait longer for it. detail: all that stands and hangs there
   // walls: houses faced with brick, mosaic and the like, which are six photographs more (world/photo.js)
@@ -18,9 +19,9 @@ export const LEVELS = {
   high: { squares: 2, sea: 12, walls: 1, fine: 0.8, blur: 1, contact: 8, round: 1, beams: 12, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 2048, radius: 900, further: 1300, skyline: 2200, detail: 330, traffic: 90, cars: 170, people: 60 },
   medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, sharp: 3.3e6, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
   low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, sharp: 2.1e6, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
-  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
+  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, film: 0.74, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
   // for a phone that has already lost the picture once
-  light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
+  light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, film: 0.6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
   // and twice
   least: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 80, traffic: 16, cars: 24, people: 6, near: 16, close: 20, skyline: 500, slow: 40, tile: 256, sheet: 512 },
   // And for one that is too slow even so: the same picture with less in it that is far away or small. On 25 Dec 2026 12 of 43 Android phones showed less than 20 pictures a second on average, all of them on the
@@ -85,7 +86,7 @@ export const killed = (() => {
 /** And that over Stripe's form, before anybody had paid (ui/till.js). */
 export const fell = /^till (open|ready|slow)$/.test(killed?.last);
 /** What was too much a moment ago is too much again: a phone begins with less then, from now on. On a computer that was closed with the browser open, the mark says nothing. */
-export const after = (level, killed) => (killed?.ago < 120 && /phone|light/.test(level) && BELOW[level]) || level;
+export const after = (level, killed) => (killed?.ago < 120 && !killed.film && /phone|light/.test(level) && BELOW[level]) || level; // over a film it was that, and the film goes (FILMS)
 // an iPad with a keyboard says that it is a Mac with a mouse, but no Mac can be touched
 const HANDHELD = TOUCH || (globalThis.navigator?.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform));
 function first() {
@@ -168,6 +169,20 @@ export function shed(early) {
   }
   return next || undefined;
 }
+/** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
+    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */
+if (killed?.film) noFilm();
+export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH) : !tried.split(',').includes('film');
+if (!FILMS) without.push('film');
+/** The film was too much. Returns what the machine goes without from the next time on, as shed does. */
+export function noFilm() {
+  gave.film = Date.now();
+  try {
+    localStorage.setItem(LOST, Date.now());
+    localStorage.setItem(WITHOUT, JSON.stringify(gave));
+  } catch {}
+  return 'film';
+}
 /** The start waits only for the shaders of the first picture, and the rest comes while one drives. All of them take an iPhone half a minute on a first
     visit. Half of the iPhones tried it on 24 Dec 2026: ready after 22 s and not 38, and none lost its graphics. */
 // Macs with Chrome wait for them longest of all computers: 9 s and not 14. Half of those with Windows tried it that night, too, and were ready after 14 s with it and without (21 first visits each).
@@ -205,8 +220,8 @@ const once = (key) => {
 };
 /** Why the page has just started over by itself: 'card' for the graphics, 'late' for the same when the machine had none to give for a minute, 'map' because there is a newer one, 'update' because they asked for what is new in the game, or nothing if it has not. */
 export const restarted = once(AGAIN);
-/** And whether they were on the road then, or in the queue: they did not ask for that, so they are taken back there without a press. */
-export const goesOn = !!once(GOING);
+/** And whether they were on the road then, or in the queue: they did not ask for that, so they are taken back there without a press. The same if the phone has just closed the page over the film of their ride. */
+export const goesOn = !!once(GOING) || (!!killed?.film && killed.ago < 120);
 export function restart(why = 'card', going = false) {
   try {
     sessionStorage.setItem(AGAIN, why);
