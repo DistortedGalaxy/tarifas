@@ -9,11 +9,11 @@ import { sketch } from '../street/onward.js';
 import { CREST, bare, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
-import { likeButton } from './like.js';
+import { news } from './news.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { TOUCH } from './touch.js';
-import { DEAF, beforehand, chrome, elsewhere, friend, leave, posted, sentWord } from './where.js';
+import { DEAF, beforehand, chrome, elsewhere, friend, leave, posted, sentWord, stay } from './where.js';
 
 /** Whose game it is, at the foot of it. */
 const MAIL = 'hello@tarifas.cab', TWITTER = 'christosporios';
@@ -31,7 +31,6 @@ const HOW = `<div class="page"><h2>Πώς παίζεται</h2><ol>
   <li>Τον πάτε εκεί που λέει, από τις ταμπέλες και από μνήμης. GPS δεν έχει.</li>
   <li>Χαθήκατε; <span class="with-talk">Ρωτήστε τον, ή πατήστε</span><span class="no-talk">Πατήστε</span> <span class="for-keys"><kbd>T</kbd></span><span class="for-pad">${cap('up')}</span><span class="for-touch">«Βέλος ως εκεί»</span>, με μισή κούρσα. Το βέλος δείχνει πού είναι, όχι από ποιον δρόμο. Στην πρώτη είναι δωρεάν.</li></ol>
   <p class="for-keys">Παίζεται και με χειριστήριο: το συνδέετε και πατάτε ένα κουμπί του.</p></div>`;
-const NEWS = '<div class="page"><h2>Τα νέα</h2><div></div><p class="small" hidden><a href="/nea" target="_blank">Όλα τα νέα</a></p></div>';
 const OWN = `<div class="page"><h2>Δικά σας κλειδιά</h2><form class="own" method="post" action="/talk/keys">
   <div class="enter"><p>Οι πελάτες σάς απαντούν με τα δικά σας credits. Θέλει λογαριασμό στην Anthropic και στην ElevenLabs. Πληρώνετε εκεί όσα λέτε: γύρω στο 1,5 σεντ η απάντηση, συν τη φωνή.</p>
   <label for="k-anthropic">Κλειδί Anthropic</label> <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Πού το βρίσκω</a>
@@ -253,6 +252,7 @@ export class Menu {
     this.hud.onAir?.(air, m);
     this.pass(paid, think);
     this.offer(can);
+    if (friends?.sent?.is === 'new') stay();
     this.at('.pal').textContent = paid ? '' : told || sentWord(friends?.sent);
     if (friends?.pass && !told) this.at('.pal').innerHTML = 'Οδήγησαν και οι τρεις φίλοι σας. <a href="/filoi" target="_blank">Πάρτε το πάσο σας</a>';
     if (friends?.sent?.is === 'new' && this.at('.fresh')) this.at('.fresh').hidden = true; // they have never driven, so nothing is news to them
@@ -313,7 +313,7 @@ export class Menu {
     hud.onUse?.(code ? 'code from a letter' : 'menu ' + kind);
     if (kind === 'how') return void this.sheets.show('how', from, HOW).querySelector('ol').after(keyList());
     if (kind === 'options') return this.options(from);
-    if (kind === 'news') return void this.news(this.sheets.show('news', from, NEWS));
+    if (kind === 'news') return void news(this.sheets, from, (ids) => hud.onRead?.(ids));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
     const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);
     e.querySelector('.page').append(el('p', 'small', 'Οι πελάτες απαντούν και με δικά σας κλειδιά Anthropic και ElevenLabs. <button type="button">Βάλτε τα εδώ</button>'));
@@ -324,14 +324,6 @@ export class Menu {
     const page = this.hud.options.show(this.sheets, from).querySelector('.page'), { gone } = this.sheets;
     if (this.can?.own) page.append(el('p', 'small', '<button>Τα κλειδιά σας</button>')), (page.lastChild.firstChild.onclick = (e) => this.page('own', e.currentTarget));
     if (this.was) this.sheets.gone = () => (gone(), (this.at('.old .rank').textContent = this.was.rank)); // it has a word for him and one for her
-  }
-  /** What is new in the game. The whole list has a page of its own, app/(text)/nea. */
-  async news(e) {
-    const list = await fetch('updates').then((r) => r.json()).catch(() => null), into = e.querySelector('.page > div');
-    into.innerHTML = list?.map((u) => `<article${u.pinned ? ' class="pinned"><b>Καρφιτσωμένο</b' : ''}><time>${u.day}</time><h3>${esc(u.title)}</h3>${u.html}</article>`).join('') || '<p>Δεν ήρθαν. Ξαναδοκιμάστε σε λίγο.</p>';
-    list?.forEach((u, i) => u.id && into.children[i].append(likeButton(u)));
-    for (const a of into.querySelectorAll('a')) a.target = '_blank'; // nobody leaves a page that is still loading
-    into.nextSibling.hidden = !(list?.length >= 8); // here are the last eight
   }
   /** The form for the driver's own keys. */
   own(e) {

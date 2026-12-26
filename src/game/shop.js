@@ -1,5 +1,6 @@
 // The pages over the street: the menu, and a pass that is bought in the middle of a shift, the same as on the first page. Meanwhile the cab stands and the passenger waits, and afterwards the ride goes on with somebody who hears what one says.
 import { codePage } from '../ui/code.js';
+import { news } from '../ui/news.js';
 import { buy } from '../ui/pay.js';
 import { Sheets } from '../ui/sheet.js';
 
@@ -34,7 +35,14 @@ export class Shop {
   menu(from, { can, home }) {
     this.hold();
     this.opened = null;
-    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']) }));
+    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread }));
+  }
+  /** What is new in the game, out of the menu. The ride waits for this as well. */
+  news(from) {
+    const { hud, updates } = this.g, e = news(this.sheets, from, (ids) => updates.read(ids));
+    hud.onUse?.('menu news');
+    e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    this.quiet(e);
   }
   /** The keyboard is for the page, but not for «Πίσω», which has it on the first page: here the space bar is for the brake, and would press it. */
   quiet(e) {
