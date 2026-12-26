@@ -42,3 +42,15 @@ test('out of the queue and to another city: they drive there without another pre
   assert.deepEqual(noted, [['other city', { to: 'thessaloniki', place: 7, free: 14 }], ['other city', { to: 'thessaloniki', place: 7, went: true }]]);
   delete globalThis.sessionStorage;
 });
+
+test('the log knows when the rules of the wireless came up, what they chose and how long it took', () => {
+  const door = { choice: (page, chosen) => (door.press = chosen), close() {} }, noted = [], uses = [], heard = [];
+  const l = new Licence({ traffic: {}, hud: {}, record: { note: (...a) => noted.push(a), use: (id) => uses.push(id) } }, door, {});
+  l.explain({}, (yes) => heard.push(yes));
+  assert.deepEqual(noted.splice(0), [['rules']]); // whoever closes the game now has left there
+  door.press(false);
+  l.explain({}, (yes) => heard.push(yes));
+  door.press(true);
+  assert.deepEqual(noted.map(([what, m]) => [what, m?.yes, typeof m?.secs]), [['rules', true, 'number'], ['rules', undefined, 'undefined'], ['rules', false, 'number']]);
+  assert.deepEqual([heard, uses], [[true, false], ['air rules', 'air agreed', 'air rules']]);
+});

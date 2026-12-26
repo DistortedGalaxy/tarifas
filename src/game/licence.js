@@ -246,8 +246,16 @@ export class Licence {
   /** A page that has to be read first, over the street, the queue or the menu. then(yes): what they have chosen. If their turn comes meanwhile that goes before it. */
   explain(page, then) {
     const { door, g: { record } } = this;
+    const from = performance.now();
     record.use('air rules');
-    door.choice(page, (also) => (also || record.use('air agreed'), door.close(), this.queued(), then(!also)));
+    record.note('rules'); // with nothing after it, they have left there
+    door.choice(page, (also) => {
+      record.note('rules', { yes: !also, secs: +((performance.now() - from) / 1000).toFixed(1) });
+      if (!also) record.use('air agreed');
+      door.close();
+      this.queued();
+      then(!also);
+    });
   }
   offer({ licence, secs, spawn, until }) {
     const again = this.state === 'offer', { door, g } = this;
