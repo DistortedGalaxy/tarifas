@@ -267,6 +267,34 @@
       "when": 1798275315784,
       "tag": "0037_updates_city",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798295662774,
+      "tag": "0038_talks_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798300079795,
+      "tag": "0039_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798303418211,
+      "tag": "0040_friends",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798304530580,
+      "tag": "0041_likes",
+      "breakpoints": true
     }
   ]
 }

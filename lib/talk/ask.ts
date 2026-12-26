@@ -7,6 +7,7 @@ export type Person = { name: string; about: string; woman?: boolean; away?: bool
 export type Question = {
   at: Local; who: string; english: boolean; person: Person; ride: string; talk: Said[]; asked: string[];
   rumour?: string; news?: string; map?: string; rhythm: (typeof RHYTHMS)[number];
+  role?: string; // of one who is not like the others, see roles.ts. Whoever asks brings it along
   fresh?: boolean; // the passenger has just said where to go, and the driver may still refuse (src/game/refuse.js)
 };
 
@@ -158,7 +159,7 @@ export const court = (talk: Said[], at: Local, p?: Person) => `${p ? `<passenger
 export function scene(q: Question): { kept: string[]; now: string } {
   return {
     kept: [
-      `<passenger>${q.person.name}, ${q.person.about}. ${speaks(q.person, q.english, q.at)}</passenger>${q.person.facts?.length ? `\n<facts>${q.person.facts.join('; ')}</facts>` : ''}${q.rumour ? `\n<rumour>You have heard people talk about ${q.at.a} cab driver and "${q.rumour}". You slowly suspect it is this very driver. Bring it up once if it fits, and only once.</rumour>` : ''}
+      `<passenger>${q.person.name}, ${q.person.about}. ${speaks(q.person, q.english, q.at)}</passenger>${q.role ? `\n<role>${q.role}</role>` : ''}${q.person.facts?.length ? `\n<facts>${q.person.facts.join('; ')}</facts>` : ''}${q.rumour ? `\n<rumour>You have heard people talk about ${q.at.a} cab driver and "${q.rumour}". You slowly suspect it is this very driver. Bring it up once if it fits, and only once.</rumour>` : ''}
 <conversation>`,
       ...q.talk.map((l) => '\n' + lines([l])),
     ],

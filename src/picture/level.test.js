@@ -65,6 +65,26 @@ test('every machine begins with all of it, and goes without what it lost its gra
     assert.equal(await now('Linux; Android 14 Chrome/159.0', { vendor: 'Google Inc.', platform: 'Linux armv8l' }), 0);
     assert.deepEqual((await opens('&without=', { userAgent: 'CPU iPhone OS 17_6' })).without, []);
 
+    kept = {}; // and earn them one at a time, by driving
+    const old = (search) => opens(search, { userAgent: 'CPU iPhone OS 26_6 like Mac OS X CriOS/159.0' });
+    p = await old();
+    assert.deepEqual([p.without, p.earn()], [['plates', 'hands'], 'plates']);
+    p = await old();
+    assert.deepEqual([p.without, p.earn()], [['hands'], 'hands']);
+    p = await old();
+    assert.deepEqual([p.without, p.earn(), p.shed(true)], [[], undefined, 'hands'], 'the one that came last is to blame');
+    p = await old();
+    assert.deepEqual([p.without, p.earn(), p.shed(true)], [['hands'], undefined, 'plates'], 'what it lost its graphics with is not tried again');
+    assert.deepEqual([(await old()).without, (await opens()).earn()], [['plates', 'hands'], undefined], 'everybody else began with all of it');
+    later(31);
+    assert.deepEqual((await old()).without, [], 'after a month');
+
+    kept = {};
+    await opens(); // with the newest system again
+    p = await import('../level.js?lowest');
+    p.BELOW[p.LEVEL] = undefined;
+    assert.equal(p.shed(false), 'plates', 'where there is no lower level a part goes, however late it was');
+
     globalThis.location.reload = () => {};
     p.restart('card', true);
     p = await opens();
@@ -74,6 +94,44 @@ test('every machine begins with all of it, and goes without what it lost its gra
     globalThis.localStorage = { getItem: () => { throw new Error('not allowed'); }, setItem: () => { throw new Error('not allowed'); } };
     p = await opens();
     assert.deepEqual([p.without, p.shed(true)], [[], undefined], 'where nothing can be kept it is no use to start over with less');
+  } finally {
+    delete globalThis.localStorage, delete globalThis.sessionStorage;
+    if (was) Object.defineProperty(globalThis, 'navigator', was);
+    location.search = '?q=low';
+  }
+});
+test('a phone on which the film of a ride ended the game makes it with the map alone, and keeps all the rest', async () => {
+  let n = 0, kept = {}, once = {};
+  const store = (all) => ({ getItem: (k) => all[k] ?? null, setItem: (k, v) => void (all[k] = String(v)), removeItem: (k) => delete all[k] }), was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const opens = async (search = '') => ((location.search = search), Object.assign(globalThis, { localStorage: store(kept), sessionStorage: store(once) }), import('../level.js?films' + n++));
+  const dies = (more, ago = 5) => (once = { 'tarifas-open': JSON.stringify({ since: Date.now() - 600e3, at: Date.now() - ago * 1000, last: 'send', ...more }) });
+  Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.', platform: 'iPad', userAgent: 'CPU OS 18_7 like Mac OS X Version/27.1', maxTouchPoints: 5 }, configurable: true });
+  try {
+    let p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.without], ['phone', true, []]);
+    dies({ film: true });
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.without, p.goesOn], ['phone', false, ['film'], true], 'and is back on the road without a press');
+    assert.equal(p.shed(true), 'plates', 'the parts have their own turn');
+    once = {};
+    p = await opens();
+    assert.deepEqual([p.FILMS, p.without, p.goesOn], [false, ['plates', 'film'], false]);
+    assert.equal((await opens('?without=')).FILMS, true);
+
+    kept = {};
+    dies({ film: true }, 9000);
+    assert.equal((await opens()).goesOn, false, 'hours later they press the button themselves');
+    kept = {};
+    dies({});
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.goesOn], ['light', true, false], 'without a film it was the game');
+
+    kept = {}, once = {};
+    assert.equal((await opens()).noFilm(), 'film', 'the graphics are gone in the middle of one');
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.spent], ['phone', false, true]);
+    kept['tarifas-without'] = JSON.stringify({ film: Date.now() - 31 * 86400e3 });
+    assert.equal((await opens()).FILMS, true, 'after a month it may try again');
   } finally {
     delete globalThis.localStorage, delete globalThis.sessionStorage;
     if (was) Object.defineProperty(globalThis, 'navigator', was);
@@ -115,6 +173,25 @@ test('what somebody has chosen stays, and a strong card has to show that it is o
     once = { 'tarifas-open': JSON.stringify({ since: Date.now() - 60e3, at: Date.now() - 5e3 }) };
     p = await opens(PHONE);
     assert.deepEqual([p.LEVEL, p.chosen, level()], ['light', null, 'light'], 'nor what made it close the page');
+
+    // far too slow: ours to find again, and theirs if they choose it once more
+    const INTEL = 'Intel(R) UHD Graphics 630', of = (p, more) => p.CHOICES.map((l) => p.strains(l, { name: INTEL, ...more }));
+    once = {}, kept = { 'tarifas-graphics': 'high' }, card(INTEL);
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.meant(), of(p)], ['high', false, [1, 1, 1, 0]], 'its card is known for that');
+    assert.deepEqual([p.yields(INTEL), p.chosen, level(), of(p, { now: 'low' })], ['low', null, undefined, [1, 2, 1, 0]]);
+    assert.deepEqual([p.lower(), (await opens()).LEVEL], ['light', 'light'], 'counted from what there is now');
+    p.choose('high');
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.meant(), p.choose('medium'), p.meant()], ['high', true, true, false]);
+    kept = { 'tarifas-graphics': 'medium', 'tarifas-level': JSON.stringify({ level: 'ultra', at: Date.now(), climbed: true }) };
+    p = await opens();
+    assert.deepEqual([p.yields(INTEL), level()], ['medium', 'medium'], 'what it was taken for is more still');
+    kept = {}, card('NVIDIA GeForce GTX 1660');
+    p = await opens();
+    assert.deepEqual([of(p), of(p, { short: true })], [[0, 0, 0, 0], [1, 0, 0, 0]]);
+    p.lower();
+    assert.deepEqual(of(await opens()), [1, 1, 0, 0]);
 
     globalThis.localStorage = { getItem: () => null, setItem: () => { throw new Error('not allowed'); }, removeItem: () => { throw new Error('not allowed'); } };
     p = await opens();

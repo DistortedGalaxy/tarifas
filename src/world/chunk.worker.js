@@ -33,6 +33,7 @@ import * as lowly from './lowly.js';
 import { waiting, waits } from './unfinished.js';
 import { poles, polesIn, ready } from './poles.js';
 import { leaning, RISE, up } from './halfup.js';
+import { kept as reserved } from '../game/bays.js';
 import { aside } from '../street/late.js';
 import { PICTURES, within, beside, kept, forsaken, homely, works, flats, lived, rooftop, sideWalls, scaffold, recess, church } from './houses.js';
 
@@ -70,7 +71,7 @@ async function load(i, j, from = 'map') {
     greens.tend(c, i, j, FINE);
     arrows(c, c.ox, c.oz);
     last(c, c.ox, c.oz);
-    if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars)); // no bins either where a car would shut a bend
+    if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
     kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
   files.set(name, c);
   if (files.size > 120) files.delete(files.keys().next().value);
@@ -1119,6 +1120,7 @@ function fronts(c, ox, oz) {
     }
     for (let k = s.from; k < s.to; k++) s.W.rooms[k] = s.room;
     if (s.t.menu) (s.W.b.menus ??= new Set()).add(s.W.i * 50 + s.from);
+    if (s.t.menu === 'dishes') s.dishes = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
     before = s.word;
   }
   for (const s of out) if (sells(s) || pours(s)) s.lit = true;
@@ -1199,8 +1201,7 @@ function signsMesh(c, ox, oz, P, shops) {
       // a board with today's dishes, or the stand with everything a visitor may have forgotten to buy
       const e = u0 + 0.45, [mx, mz] = at(e, 0.5), g = H(ox + mx, oz + mz) + KERB, put = (u, o, v) => { const [x, z] = at(u, o); return [x, v, z]; };
       if (s.t.menu === 'dishes') {
-        const lines = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
-        both(want('d' + lines, 88, 128, (g) => paintDishes(g, 88, 128, lines, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
+        both(want('d' + s.dishes, 88, 128, (g) => paintDishes(g, 88, 128, s.dishes, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
         for (const v of [-0.3, 0.3]) P.box(put(e + v, 0.5, g), r, n, 0.02, 0.02, 0.14, L.plain, 0x6e4c30);
       } else rack(P, put, e + 0.2, g, r, n, [n[0], 0, n[1]], FINE);
     }
@@ -1485,12 +1486,12 @@ function furniture(P, type, x, y, z, a, q, ox, oz, sides) {
   }
 }
 
-/** Parked cars, less those that shut a bend: on opposite kerbs of a corner they left a gap no cab fits through. */
-function roomy(S) {
-  const out = [], turned = (a) => Math.abs(Math.sin(a));
+/** Parked cars, less those that shut a bend: on opposite kerbs of a corner they left a gap no cab fits through. And none stands in a taxi rank. */
+function roomy(S, ox, oz) {
+  const out = [], turned = (a) => Math.abs(Math.sin(a)), ranks = reserved(GROUND.stands, ox, oz, CHUNK);
   for (let k = 0; k < S.length; k += 4) {
     const x = S[k] * Q, z = S[k + 1] * Q, h = S[k + 2] / 1000;
-    let shut = false;
+    let shut = ranks(ox + x, oz + z);
     for (let j = 0; j < out.length && !shut; j += 4) {
       const X = out[j] * Q, Z = out[j + 1] * Q, H2 = out[j + 2] / 1000;
       if (Math.abs(X - x) > 8 || Math.abs(Z - z) > 8 || turned(h - H2) < 0.3) continue;
@@ -1554,7 +1555,7 @@ function afar(c, ox, oz) {
     for (let i = 0; i < 3; i++) (m[i] *= long), (m[4 + i] *= high), (m[8 + i] *= wide);
     groups[group].push(m);
   };
-  const S = roomy(c.s.cars || NONE);
+  const S = roomy(c.s.cars || NONE, ox, oz);
   for (let k = 0; k < S.length; k += 4) {
     const x = S[k] * Q, z = S[k + 1] * Q, a = S[k + 2] / 1000, kind = S[k + 3] % 10, van = kind > 8, long = van ? 5 : kind < 6 ? 4.6 : 4, [n, y] = stance(S, k, ox, oz), low = van ? 1.05 : 0.72;
     box('cars', x + n[0] * 0.25, y + 0.25, z + n[2] * 0.25, a, long, low, 1.78, n);
@@ -1666,7 +1667,7 @@ function detail(c, i, j) {
   }
   roofNames(P, c.list, L);
   const signs = signsMesh(c, ox, oz, P, shops);
-  const S = roomy(c.s.cars || NONE);
+  const S = roomy(c.s.cars || NONE, ox, oz);
   const kinds = [[], [], []];
   const solid = [];
   for (let k = 0; k < S.length; k += 4) {
@@ -1701,6 +1702,7 @@ function detail(c, i, j) {
     litter,
     props: P.mesh(),
     glows, spots: Float32Array.from(spots), scooters, wires, signs, stops, cars, lamps, brackets, signals: signalsOf(c, ox, oz), solid: Float32Array.from(solid), doors: Float32Array.from(P.doors), seats: Float32Array.from(P.seats), grills: Float32Array.from(grills), cafes: places(cafes), hatches: places(hatches),
+    kiosks: Float32Array.from(c.kiosks.flatMap(([x, z, a]) => [ox + x * Q, oz + z * Q, -Math.sin(a / 1000), Math.cos(a / 1000)])), // their middle, and which way the hatch looks
   };
 }
 

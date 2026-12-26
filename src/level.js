@@ -8,6 +8,7 @@ export const LEVELS = {
   // squares: a block's awnings, bins and shop windows are drawn in so many by so many parts. More of them: less is drawn for nothing, but more has to be said
   // mirror: size of the picture in the one inside
   // sharp: a machine that has time to spare climbs up to this many pixels, which is every one of a 4K screen (picture/pace.js)
+  // film: how finely the street is drawn in the film of a ride (src/clip), 1 is every pixel of it. On phones that makes as many as the game has itself: with all of them its pictures took 121 MB of the card and those of the game 74
   // most: pixels of the street, and screen: of the whole page, no more than this. A tablet has three times a phone's, and no more memory for them
   // radius: the streets themselves, their houses and trees, in metres, and further: once the shift has begun, or everybody would wait longer for it. detail: all that stands and hangs there
   // walls: houses faced with brick, mosaic and the like, which are six photographs more (world/photo.js)
@@ -18,9 +19,9 @@ export const LEVELS = {
   high: { squares: 2, sea: 12, walls: 1, fine: 0.8, blur: 1, contact: 8, round: 1, beams: 12, pixelRatio: 1.5, pixels: 3.3e6, sharp: 8.3e6, msaa: 4, shadow: 2048, radius: 900, further: 1300, skyline: 2200, detail: 330, traffic: 90, cars: 170, people: 60 },
   medium: { squares: 3, sea: 10, fine: 0.82, blur: 1, contact: 6, round: 1, beams: 8, pixelRatio: 1.0, sharp: 3.3e6, msaa: 4, shadow: 2048, radius: 700, further: 1000, skyline: 2200, detail: 250, traffic: 70, cars: 130, people: 44 },
   low: { squares: 5, sea: 6, mirror: [512, 155], pixelRatio: 0.8, sharp: 2.1e6, msaa: 2, shadow: 1024, radius: 520, detail: 180, traffic: 46, cars: 84, people: 26, near: 32, close: 46, skyline: 1500, tile: 512 },
-  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
+  phone: { squares: 5, sea: 6, mirror: [448, 135], pixelRatio: 1.25, most: 0.95e6, film: 0.74, screen: 2.2e6, msaa: 2, shadow: 1024, radius: 440, detail: 150, traffic: 34, cars: 48, people: 18, near: 24, close: 36, skyline: 900, slow: 34, tile: 512, sheet: 1024 },
   // for a phone that has already lost the picture once
-  light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
+  light: { squares: 5, mirror: [448, 135], pixelRatio: 1, most: 0.6e6, film: 0.6, screen: 1.4e6, msaa: 0, shadow: 512, radius: 340, detail: 115, traffic: 24, cars: 36, people: 10, near: 20, close: 28, skyline: 700, slow: 34, tile: 256, sheet: 512 },
   // and twice
   least: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 80, traffic: 16, cars: 24, people: 6, near: 16, close: 20, skyline: 500, slow: 40, tile: 256, sheet: 512 },
   // And for one that is too slow even so: the same picture with less in it that is far away or small. On 25 Dec 2026 12 of 43 Android phones showed less than 20 pictures a second on average, all of them on the
@@ -85,13 +86,14 @@ export const killed = (() => {
 /** And that over Stripe's form, before anybody had paid (ui/till.js). */
 export const fell = /^till (open|ready|slow)$/.test(killed?.last);
 /** What was too much a moment ago is too much again: a phone begins with less then, from now on. On a computer that was closed with the browser open, the mark says nothing. */
-export const after = (level, killed) => (killed?.ago < 120 && /phone|light/.test(level) && BELOW[level]) || level;
+export const after = (level, killed) => (killed?.ago < 120 && !killed.film && /phone|light/.test(level) && BELOW[level]) || level; // over a film it was that, and the film goes (FILMS)
 // an iPad with a keyboard says that it is a Mac with a mouse, but no Mac can be touched
 const HANDHELD = TOUCH || (globalThis.navigator?.maxTouchPoints > 1 && /Mac|iPad/.test(navigator.platform));
-function first() {
+/** name: what the card calls itself, for whoever has asked it already. */
+function first(name) {
   // An iPhone does not say which one it is, and is not to be bothered for nothing while it loads
-  if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(card()) : 'phone';
-  return byCard(card());
+  if (HANDHELD) return /Android/.test(navigator.userAgent) ? byChip(name ?? card()) : 'phone';
+  return byCard(name ?? card());
 }
 /** What one can choose from here, the best first (ui/graphics.js). The levels below these are for machines that cannot do otherwise. */
 export const CHOICES = HANDHELD ? ['phone', 'light', 'least'] : ['ultra', 'high', 'medium', 'low'];
@@ -115,6 +117,17 @@ export function choose(level) {
   chosen = level;
   return true;
 }
+const HEAVY = 'tarifas-heavy', FINEST = Object.keys(LEVELS), above = (a, b) => FINEST.indexOf(a) < FINEST.indexOf(b);
+/** Since when we know of a level that somebody chose here that it is far too slow. On 26 Dec 2026, in the first hour in which one could choose, 17 of 31 drove on with less than 15 pictures a second, some for half an hour. */
+let heavy = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(HEAVY)) || {};
+  } catch {
+    return {};
+  }
+})();
+/** They have chosen this level although they have seen that: so it stays. */
+export const meant = () => !!heavy[chosen];
 const usual = LEVELS[asked] ? asked : chosen || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
 /** The phone has just closed the page: this level is not to be left upwards, as it says nothing before it does that again. */
@@ -127,6 +140,27 @@ export const TRIAL = !asked && !chosen && (!!known.trial || (LEVEL === 'ultra' &
 export const WHY = LEVEL !== usual ? 'fell' : LEVELS[asked] ? 'asked' : known.level ? 'known' : 'guess';
 /** Whether this page is already what it would be if nothing had been chosen. */
 export const found = () => known.level === LEVEL;
+/** What the next page gets if nothing is chosen, as far as this one knows: the levels are counted from here, up or down. */
+let from = LEVEL;
+/** The level that somebody has chosen is far too slow: it is ours again to find the best one. Returns that, for the next page and for what is left of this one. name: of the card. */
+export function yields(name) {
+  heavy = { ...heavy, [LEVEL]: Date.now() };
+  try {
+    localStorage.setItem(HEAVY, JSON.stringify(heavy));
+  } catch {}
+  choose(null);
+  from = known.level || first(name);
+  if (above(from, LEVEL)) keep((from = LEVEL)); // it had never been tried, or that was long ago
+  return from;
+}
+/** What to expect of a level on this machine: 2 is far too slow, as we have seen, and 1 most likely too much. now: what is on, name: of the card, short: that it gives up pixels for it. */
+export function strains(level, { now = LEVEL, name, short = false }) {
+  if (Date.now() - heavy[level] < KEEP) return 2;
+  const best = chosen ? known.level || (name && first(name)) : now;
+  if (!best || !above(level, best)) return FINEST.some((l) => above(level, l) && Date.now() - heavy[l] < KEEP) ? 1 : 0;
+  // it has come down to this one because the next was too much, or by the name of its card. One that climbs, or that is only taken for a good one, may well do better
+  return +(short || (known.level ? !known.climbed : best !== 'high'));
+}
 
 /** Phones get smaller pictures: a third of the download and a quarter of the memory. */
 export const LIGHT = LEVEL === 'light' || LEVEL === 'least' || LEVEL === 'bare';
@@ -149,17 +183,19 @@ const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * 86400e3;
 const PARTS = ['plates', 'hands'];
 const gave = stored(WITHOUT) || { plates: stored('tarifas-elder') }; // that night's mark: whoever has it lost them with the plates, and before there were hands to lose them with
 const tried = search.get('without');
-/** Only for now, and against the rule above: iPhones from before iOS 27 begin without any of them. On the morning of 26 Dec 2026 they began with everything for two hours, and two of the eight that drove lost their graphics
+/** The one guess: iPhones from before iOS 27 begin without any of them, and earn them (`earn`). On the morning of 26 Dec 2026 they began with everything for two hours, and two of the eight that drove lost their graphics
     within seconds of driving off, and their drivers did not come back to see that the game had put itself right. Of the nine with iOS 27 none did. */
 const dated = SMALL && APPLE && !/(Version\/|OS )(2[7-9]|[3-9]\d)[._]/.test(globalThis.navigator?.userAgent);
+const EARNED = 'tarifas-earned', earned = stored(EARNED) || {}, lately = (k) => Date.now() - gave[k] < MONTH;
 /** Without which of them this page goes. ?without=plates,hands to see it, and ?without= for all of it. */
-export const without = PARTS.filter((k) => (tried === null ? dated || Date.now() - gave[k] < MONTH : tried.split(',').includes(k)));
+export const without = PARTS.filter((k) => (tried === null ? lately(k) || (dated && !earned[k]) : tried.split(',').includes(k)));
 export const PLATES = !without.includes('plates'), HANDS = !without.includes('hands');
 /** The graphics went a moment ago, and a phone gives none for a while then, however often the page is loaded. */
 export const spent = Date.now() - stored(LOST) < 600e3;
-/** The graphics are gone. early: just after the start, so it was not the memory that ran full bit by bit. Returns what the machine goes without from the next time on, or nothing if that is not it. */
+/** The graphics are gone. early: just after the start, so it was not the memory that ran full bit by bit: later on there is less of everything first (`lower`), and a part goes once there is no lower level.
+    Returns what the machine goes without from the next time on, or nothing if that is not it. */
 export function shed(early) {
-  const next = early && tried === null && PARTS.find((k) => !without.includes(k));
+  const next = (early || !BELOW[from]) && tried === null && PARTS.filter((k) => !without.includes(k)).sort((a, b) => (earned[b] || 0) - (earned[a] || 0))[0]; // what came last did it
   try {
     localStorage.setItem(LOST, Date.now());
     if (next) localStorage.setItem(WITHOUT, JSON.stringify({ ...gave, [next]: Date.now() }));
@@ -168,10 +204,37 @@ export function shed(early) {
   }
   return next || undefined;
 }
+/** It has drawn for so many seconds and is still there: whoever began without them by the guess above gets the first of them back from the next time on, and then the next one. So what a phone can do shows on the phone itself,
+    and to somebody who knows the game by then. What it once lost its graphics with stays away. Returns which one. */
+export const PROVED = 180;
+export function earn() {
+  const next = dated && tried === null && PARTS.find((k) => without.includes(k) && !lately(k));
+  if (!next) return;
+  try {
+    localStorage.setItem(EARNED, JSON.stringify({ ...earned, [next]: Date.now() }));
+  } catch {
+    return;
+  }
+  return next;
+}
+/** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
+    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */
+if (killed?.film) noFilm();
+export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH) : !tried.split(',').includes('film');
+if (!FILMS) without.push('film');
+/** The film was too much. Returns what the machine goes without from the next time on, as shed does. */
+export function noFilm() {
+  gave.film = Date.now();
+  try {
+    localStorage.setItem(LOST, Date.now());
+    localStorage.setItem(WITHOUT, JSON.stringify(gave));
+  } catch {}
+  return 'film';
+}
 /** The start waits only for the shaders of the first picture, and the rest comes while one drives. All of them take an iPhone half a minute on a first
     visit. Half of the iPhones tried it on 24 Dec 2026: ready after 22 s and not 38, and none lost its graphics. */
 // Macs with Chrome wait for them longest of all computers: 9 s and not 14. Half of those with Windows tried it that night, too, and were ready after 14 s with it and without (21 first visits each).
-// Android phones could not: their browsers do not say when a shader is ready (KHR_parallel_shader_compile, see main.js)
+// Android phones and Firefox do not say when a shader is ready (KHR_parallel_shader_compile). Half of them try it since 26 Dec 2026 with fewer things left for later, each of them made while the cab stands: `late` in main.js, SLOWLY in warm.js
 // To have an iPhone make the shaders of the cab while the map is on its way, two at a time, gained nothing either: 18.2 s and not 18.8 (96 and 92 first visits), and three lost their graphics later on, none without
 export const FEW = APPLE || /Mac/.test(globalThis.navigator?.platform);
 /** Which half of a trial somebody is in: the same every time, so that nobody's game is now this way and now the other. Each trial draws for itself, also where the browser keeps nothing. ?name and ?name=0 choose. */
@@ -205,8 +268,8 @@ const once = (key) => {
 };
 /** Why the page has just started over by itself: 'card' for the graphics, 'late' for the same when the machine had none to give for a minute, 'map' because there is a newer one, 'update' because they asked for what is new in the game, or nothing if it has not. */
 export const restarted = once(AGAIN);
-/** And whether they were on the road then, or in the queue: they did not ask for that, so they are taken back there without a press. */
-export const goesOn = !!once(GOING);
+/** And whether they were on the road then, or in the queue: they did not ask for that, so they are taken back there without a press. The same if the phone has just closed the page over the film of their ride. */
+export const goesOn = !!once(GOING) || (!!killed?.film && killed.ago < 120);
 export function restart(why = 'card', going = false) {
   try {
     sessionStorage.setItem(AGAIN, why);
@@ -218,13 +281,13 @@ export function restart(why = 'card', going = false) {
 /** From the next time the page opens, one level less: that one, or false if there is none. lost: because the graphics are gone, and not because it was slow. Then a level that somebody has chosen goes as well, or they would never get back into the game.
     One that had climbed to this level stays away from it for a day, and after the next time for two, then four, or it would be up and down for ever. */
 export function lower(lost = known.lost || closed) {
-  const level = BELOW[LEVEL], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
+  const level = BELOW[from], waits = TRIAL || known.climbed ? Math.min(14, 2 * known.waits || 1) : 0;
   if (level && lost && !asked) choose(null);
   return !!level && !asked && keep(level, { waits, ...(lost && { lost }) });
 }
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
-  const level = (HANDHELD ? CLIMBS : ABOVE)[LEVEL], { lost = closed, waits = 0, at } = known;
+  const level = (HANDHELD ? CLIMBS : ABOVE)[from], { lost = closed, waits = 0, at } = known;
   return !!level && !asked && !chosen && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */
