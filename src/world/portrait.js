@@ -18,6 +18,10 @@ function sites(p, ox, oz) {
   }
   return { ring, frames };
 }
+/** How worn a wall is, 0 to 1, for the shader: where a shop would say what it sells, for behind these walls there is none. The first three numbers stay 0, or it would be taken for a room. */
+export const worn = (much = 0) => [0, 0, 0, Math.round(much * 255)];
+/** How worn a front is: `worn` of a portrait, one number for the whole house or one for each front. */
+const wornOf = (p, front) => (typeof p.worn === 'number' ? p.worn : p.worn?.[front]);
 /** Gives a house of the map the outline, the storeys and the fronts of its portrait. What `flats` says of the balconies that the game makes ({ rail: 'wall', 'bars', 'ornate', 'glass' or 'none', iron: colour, cloth: colour or false, stripes }) holds for the whole house, and what a part of a front says for that part. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
 export function pose(b, p, ox, oz) {
   const { ring, frames } = sites(p, ox, oz), n = ring.length;
@@ -25,10 +29,10 @@ export function pose(b, p, ox, oz) {
   ring.forEach((A, i) => {
     const parts = p.storeys[i];
     if (!parts) return void out.push(A);
-    const { at, len } = between(A, ring[(i + 1) % n]);
+    const { at, len } = between(A, ring[(i + 1) % n]), old = wornOf(p, Object.keys(p.frames).find((f) => p.frames[f].wall === i && !p.frames[f].from));
     for (let k = parts.length - 1; k >= 0; k--) {
       const [to, kind, more] = parts[k], from = k ? parts[k - 1][0] : 0, [x, , z] = at(to), bays = Math.max(1, Math.round((Math.min(to, len) - from) / 3.1)), flats = kind === 'flats';
-      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ...p.flats, ...more }]);
+      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ware: worn(more?.worn ?? old), ...p.flats, ...more }]);
     }
   });
   Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: p.style ?? 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
@@ -70,17 +74,17 @@ function round({ at, r: R, n }, [, u, o, r, , , , a = 0, z = 360, , pieces]) {
   const some = pieces || Math.max(1, Math.ceil((z - a) / (r < 0.4 ? 45 : r < 2 ? 22.5 : 11.25))), rad = (k) => ((a + ((z - a) * k) / some) * Math.PI) / 180;
   return { steps: Array.from({ length: some }, (_, k) => [rad(k), rad(k + 1)]), way: (t) => [n[0] * Math.cos(t) + R[0] * Math.sin(t), 0, n[1] * Math.cos(t) + R[1] * Math.sin(t)], on: (t, y, q = r) => at(u + q * Math.sin(t), o + q * Math.cos(t), y) };
 }
-/** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal or those of its left and right edge, how many bays, storey, layer or null, room, colour) */
+/** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal or those of its left and right edge, how many bays, storey, layer or null, room, colour, how worn a wall is) */
 export function walls(b, quad) {
   const { frames, plain, panes, rounds = [] } = b.portrait;
   const four = (f, u0, u1, y0, y1, o) => [f.at(u0, o, b.y + y0), f.at(u1, o, b.y + y0), f.at(u1, o, b.y + y1), f.at(u0, o, b.y + y1)];
-  for (const [f, u0, u1, y0, y1, o, col] of plain) quad(four(frames[f], u0, u1 ?? frames[f].len, y0, y1, o), frames[f].N3, (( u1 ?? frames[f].len) - u0) / 3.1, 1, null, 0, col);
+  for (const [f, u0, u1, y0, y1, o, col, much] of plain) quad(four(frames[f], u0, u1 ?? frames[f].len, y0, y1, o), frames[f].N3, ((u1 ?? frames[f].len) - u0) / 3.1, 1, null, 0, col, much ?? wornOf(b.portrait, f));
   for (const [f, u0, u1, y0, y1, o, layer, room = 0, n = 1, storey = 0] of panes) quad(four(frames[f], u0, u1, y0, y1, o), frames[f].N3, n, storey, layer, room, b.tint);
   for (const it of rounds) {
     const [f, , , , y0, y1, col, , , layer, , room = 0, storey = 0] = it;
     if (layer === undefined) continue;
     const { steps, way, on } = round(frames[f], it), glass = layer !== null;
-    for (const [a, z] of steps) quad([on(a, b.y + y0), on(z, b.y + y0), on(z, b.y + y1), on(a, b.y + y1)], [way(a), way(z)], glass ? 1 : 0.5, glass ? storey : 1, layer, room, glass ? b.tint : col);
+    for (const [a, z] of steps) quad([on(a, b.y + y0), on(z, b.y + y0), on(z, b.y + y1), on(a, b.y + y1)], [way(a), way(z)], glass ? 1 : 0.5, glass ? storey : 1, layer, room, glass ? b.tint : col, wornOf(b.portrait, f));
   }
 }
 

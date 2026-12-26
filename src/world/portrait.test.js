@@ -128,3 +128,10 @@ test('there is a net for scaffolds, and a machine without its picture gets cloth
   old ? (p.rails = old) : delete p.rails;
   assert.deepEqual([layers(fine), layers(less)], [[24, 24, 24, 24], [4, 4, 4, 4]]);
 });
+
+test('how worn a front is reaches its walls and nothing else', async () => {
+  const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from && p.storeys[p.frames[f].wall]), b = house({ plain: [['N', 0, 4, 0, 4, 0, 1], ['N', 4, 8, 0, 4, 0, 1, 0.2]], panes: [['N', 1, 2, 1, 2, 0.1, 7, 15]], worn: { N: 0.6 } }), got = [];
+  walls(b, (...q) => got.push(q[7])); assert.deepEqual([got, b.rings[0][0][4].ware], [[0.6, 0.2, undefined], [0, 0, 0, 153]]);
+  const marked = ({ ware, info }) => { const seeds = new Set(); let n = 0; for (let k = 0; k < ware.length; k += 4) if (ware[k + 3] === 128 && !ware[k]) n++, seeds.add(info[k]); return [n > 0, [...seeds]]; };
+  assert.deepEqual([marked((await piece('base')).bld)[0], marked((await piece('base', { worn: { [front]: 128 / 255 } })).bld)], [false, [true, [p.seed & 255]]]);
+});

@@ -573,8 +573,8 @@ function buildings(c, ox, oz) {
         }
         if (ring === b.rings[0]) col.push(ox + A[0], oz + A[1], ox + B[0], oz + B[1], A[2] === 1 ? b.eave : b.top);
       }
-    if (b.portrait) portrait.walls(b, (four, n3, n, storey, layer, room, tint) => {
-      const k = p.length / 3, bare = layer === null, plan = bare ? { ...blank, door: portrait.forced(0) } : { b0: 0, b1: 0, n, door: portrait.forced(layer), ware: [0, 0, 0, 0].fill(room * 17) };
+    if (b.portrait) portrait.walls(b, (four, n3, n, storey, layer, room, tint, old) => {
+      const k = p.length / 3, bare = layer === null, plan = bare ? { ...blank, door: portrait.forced(0), ware: portrait.worn(old) } : { b0: 0, b1: 0, n, door: portrait.forced(layer), ware: [0, 0, 0, 0].fill(room * 17) };
       const [left, right] = n3[0].length ? n3 : [n3, n3];
       four.forEach((q, i) => tri(...q, ...(i % 3 ? right : left), i % 3 ? n : 0, storey + (i > 1 ? 0.999 : 0.001), seed, b.style, bare ? 0 : 1, L, plan, tint));
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);

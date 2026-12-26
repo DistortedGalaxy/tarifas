@@ -529,6 +529,8 @@ export async function makeMaterials(csm) {
           float age = layer == 23 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.);
           if (style == 1 && vBal.w > .5 && vBal.w < 1.5) age = 1.;
           if (style == 4 || vBal.w > 199.5) age *= .3; // the parish sees to it
+          float worn = vWare.w > vWare.x && (flag == 0 || vB.y > 1.001) ? vWare.w / 255. : 0.; // as the photographs show it: portrait.js
+          age = max(age, worn);
           #ifdef PHOTO
             // the wall itself: photographed render, concrete or stone, in the building's own colour
             vec4 wm = vec4(0., 0., .8, .5); float own = 0.;
@@ -617,6 +619,7 @@ export async function makeMaterials(csm) {
           float scab = smoothstep(.60, .64, texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y) * .043 + seed * .37).g) * step(.62, old) * plaster;
           grime *= 1. - .2 * scab;
           if (flag == 0) grime *= .94 + .1 * big.g;
+          grime *= 1. - .5 * worn * plaster * smoothstep(.36, .62, big.r * .6 + streak * .4); // soot
           grime *= mix(.72, 1., smoothstep(-.02, .35, vB.y));
           #ifdef PHOTO
             {
