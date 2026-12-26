@@ -108,9 +108,10 @@ const home = sql`exists (select 1 from addresses a join addresses b on b.ip = a.
 const network = sql`exists (select 1 from addresses a join addresses b on b.ip = a.ip and b.player_id <> a.player_id join invited o on o.player_id = b.player_id
   where a.player_id = i.player_id and o.counted_at is not null and (o.code = i.code or not ${shared(sql`a.ip`, sql`i.player_id`)}) group by a.ip having count(*) >= ${ROOM}::int)`;
 
-/** Something has been written down of this player's shift or ride: whether they count from now on for whoever has sent them, or never will. */
-export async function check(player: string) {
-  if ((await current()).friends === 'off') return;
+/** Something has been written down of this player's shift or ride: whether they count from now on for whoever has sent them, or never will. h: of whoever has told us. */
+export async function check(player: string, h: Headers) {
+  if ((await current()).friends === 'off' || !(await rows(sql`select 1 from invited where player_id = ${player}::uuid and counted_at is null and refused is null`)).length) return;
+  await seen(player, from(h)); // the city writes it down as well. But whoever only sends us reports and never goes there would have played nowhere, and count from anywhere
   const [is] = await rows<{ code: string; home: boolean; network: boolean }>(sql`
     select i.code, ${home} as home, ${network} as network from invited i join invites v on v.code = i.code
     where i.player_id = ${player}::uuid and i.counted_at is null and i.refused is null
@@ -123,10 +124,9 @@ export async function check(player: string) {
   if (!refused) await reward(is.code);
 }
 
-/** The pass for this link, if it has earned one and the day has one left. False: it has to wait until tomorrow. */
+/** The pass for this link, if it has earned one and the day has one left. False: it has to wait until tomorrow. Also when an admin has closed it since: nobody counts any more then, and what was earned before stays earned (/oroi). */
 export async function reward(code: string): Promise<boolean> {
-  const { friends, rewards, banned: out } = await settled();
-  if (friends === 'off') return false;
+  const { rewards, banned: out } = await settled();
   const is = await alone(async (t, now) => {
     const [r] = await rows<{ player: string; counted: number; day: number }>(sql`
       select v.player_id as player, (select count(*) from invited where code = v.code and counted_at is not null)::int as counted,
@@ -177,7 +177,7 @@ export type Why = 'home' | 'network';
 /** minutes: see about(). counts: null as long as it is open. why: they do not count: they play from the network of the sender, or two have counted from theirs already. It is said as soon as it shows, and not only once they have driven for long enough. */
 export type Friend = { minutes: number; counts: boolean | null; why?: Why };
 export type State = { code: string; link: string; key: string; opened: number; friends: Friend[]; pass: { code: string; link: string; is: 'new' | 'good' | 'over' } | null; late: boolean; fresh: boolean };
-/** What /filoi shows, to the player themselves or to whoever has the key of theirs. The friends who count first, then the others by how long they have driven. late: they have earned it, and it comes on one of the next days. fresh: nobody has ever driven in this browser, so they probably play somewhere else, and the pass should come there. */
+/** What /filoi shows, to the player themselves or to whoever has the key of theirs. The friends who count first, then the others by how long they have driven. late: they have earned it, and it comes on one of the next days. Null: there is no such link, or it is closed and they have earned nothing. fresh: nobody has ever driven in this browser, so they probably play somewhere else, and the pass should come there. */
 export async function state(of: { player: string } | { key: string }): Promise<State | null> {
   const d = await db(), [v] = await d.select().from(invites).where('key' in of ? eq(invites.key, of.key) : eq(invites.playerId, of.player));
   if (!v) return null;
@@ -187,6 +187,7 @@ export async function state(of: { player: string } | { key: string }): Promise<S
       cross join lateral (select coalesce(i.refused, case when i.counted_at is not null then null when ${home} then 'home' when ${network} then 'network' end) as why) w
     where i.code = ${v.code} and (s.n > 0 or i.counted_at is not null) order by i.counted_at nulls last, w.why is not null, s.seconds desc nulls last limit 100`);
   const ripe = all.filter((f) => f.counted).length >= NEED;
+  if (!ripe && !v.passId && (await current()).friends === 'off') return null; // their link brings nobody any more
   if (ripe && !v.passId && (await reward(v.code))) [v.passId] = (await d.select({ id: invites.passId }).from(invites).where(eq(invites.code, v.code))).map((r) => r.id);
   const [p] = v.passId ? await d.select().from(passes).where(eq(passes.id, v.passId)) : [];
   return {
