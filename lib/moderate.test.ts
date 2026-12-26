@@ -312,7 +312,7 @@ test('after 48 hours the words are gone, after a week the strike as well', async
   await prune();
   assert.deepEqual(await left(), [['words', null, 'reason'], ['words', 'hate', 'reason'], ['', 'hate', '']]);
   assert.deepEqual(await seen(), [2, ['wordsreason', '']]);
-  assert.match(readFileSync('deploy/backup.sh', 'utf8'), /^WITHOUT=\([^)]*\btalks\b/m, 'and no copy of the database has them');
+  for (const table of ['talks', 'tapes', 'held', 'held_lines']) assert.match(readFileSync('deploy/backup.sh', 'utf8'), new RegExp(`^WITHOUT=\\([^)]*\\b${table}\\b`, 'm'), 'and no copy of the database has them');
 });
 test('an admin finds a word, a moment and what was said around it', async () => {
   const from = Date.now() - 3600e3, put = (i: number, text: string, player = A) => rows(sql`insert into talks (player_id, licence, at, secs, text, strike) values (${player}, 7, ${new Date(from + i * 1000).toISOString()}::timestamptz, 2, ${text}, ${i === 60 ? 'attack' : null}) returning id`);
