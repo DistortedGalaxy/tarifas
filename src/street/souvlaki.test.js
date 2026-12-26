@@ -86,8 +86,17 @@ test('when the cab stands right at the glass he hands it out of the window, and 
   const far = street({ door: 1, room: () => false });
   far.go(25), assert.equal(far.him.who.length + far.notes.length, 0, 'no way there');
 });
-test('he stays at the spit when the cab is not empty, is too far or has no money', () => {
-  for (const [more, why] of [[{ money: 3 }, 'no money'], [{ state: 'ride', ride: {} }, 'a passenger'], [{ u: 18 }, 'too far'], [{ hour: 8 }, 'closed'], [{ rain: 0.9 }, 'rain'], [{ hail: [{ x: 110, z: 60 }] }, 'somebody hails']]) {
+test('with a passenger he comes as well, once the cab stands there on purpose, and also while somebody waves further on', () => {
+  const ride = { t: 60, p: { voice: 'chrysa' }, dest: { x: 900, z: 50, px: 900, pz: 50 } };
+  for (const more of [{ state: 'ride', ride }, { state: 'ride', ride, door: 1 }, { hail: [{ x: 125, z: 50 }] }]) {
+    const s = street(more);
+    s.go(14), assert.equal(s.him.step, 'ask');
+  }
+  const s = street({ state: 'ride', ride, stuck: () => true });
+  s.go(30), assert.equal(s.him.who.length + s.notes.length, 0, 'at a light or in a queue nobody has stopped for him');
+});
+test('he stays at the spit when the cab is too far or has no money', () => {
+  for (const [more, why] of [[{ money: 3 }, 'no money'], [{ u: 18 }, 'too far'], [{ hour: 8 }, 'closed'], [{ rain: 0.9 }, 'rain']]) {
     const s = street(more);
     s.go(25), assert.equal(s.him.who.length + s.notes.length, 0, why);
   }

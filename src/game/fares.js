@@ -258,7 +258,7 @@ export class Fares {
     if (R && (all || !R.ask?.hears)) R.ask = null;
     if (talks && R?.ask) this.asks();
     if (this.asking && (all || !this.asking.hears)) this.answers.lapse(this.asking);
-    if (all) this.answers.gone = null; // nor does a word that comes too late buy anything
+    if (all) this.answers.gone = this.answers.sorry = null; // nor does a word that comes too late buy anything
   }
 
   // ---------------------------------------------------------------- conversation
@@ -281,10 +281,10 @@ export class Fares {
   asks() {
     const R = this.ride, { ask } = R;
     R.ask = null;
-    this.asking = this.answers.ask({
-      to: ask.to || 'small talk', says: ask.map(([mine]) => mine[0]), hears: ask.hears, late: ask.late,
+    const q = (this.asking = this.answers.ask({
+      to: ask.to || 'small talk', says: ask.map(([mine]) => mine[0]), hears: ask.hears, late: ask.late, minds: ask.minds,
       give: (i, by) => {
-        this.asking = null;
+        if (this.asking === q) this.asking = null; // they may have come back to something from before that
         if (i === null || this.ride !== R) return;
         const [mine, reply, mood, then] = ask[i];
         if (by !== 'voice') this.say(...mine, 'me');
@@ -292,7 +292,7 @@ export class Fares {
         R.mood += mood;
         then?.();
       },
-    });
+    }));
   }
   converse(dt) {
     this.hush -= dt;
@@ -1099,7 +1099,7 @@ export class Fares {
     const film = this.tape.cut() ?? this.tape.quick(last), paper = { remark: words(line, TALK), to: plain(R.dest.el.replace(/^(στ[ηο]ν?|στους|στις|στα) /, '')), fare, tour, tip, extra, cut, bumps, half, stars, story: R.turns ? { sum: story, times, el: verdict?.title, remark: verdict?.remark } : null };
     this.slip = this.g.record.session ? { ride: R.key, line, clip: film && { ...film, paper, mark: { x: R.dest.px, z: R.dest.pz }, meter: film.peak?.meter ?? [R.shown, R.tariff], who: R.p, mood: film.peak?.force ? Math.min(-1, R.mood) : R.mood } } : null;
     if (this.slip?.clip) this.g.record.note('film', { of: film.lines ? 'talk' : film.flat ? 'map' : film.peak.force ? 'crash' : 'speed' });
-    hud.receipt({ ...paper, pass, deal, sends: this.slip && (film ? 'clip' : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
+    hud.receipt({ ...paper, pass, deal, sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
     sound.cash();
     this.goodbye(R, R.dest.walk);
     this.wait = R.turns ? 10 : 5.5;

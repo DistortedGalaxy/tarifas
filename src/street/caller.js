@@ -12,6 +12,7 @@ const INSIDE = 0.45; // and how far behind that wall they begin, where nobody se
 const CLOSE = 3.6, SILL = [0.12, 0, -0.15, -0.3]; // metres from the cab to a shop out of whose window they can reach it, and from its wall to where they stand then, the first that is not under the cab
 const OVER = [2.4, 3.2, 0.8, 4.2, -0.4, -1.8, 5.4, -3.2, 6.8, -4.6, 8.2, -6]; // how far ahead of the middle of the cab such a one tries to get through between those who have parked
 
+const MEANT = 3.5; // seconds that a cab with a passenger has to stand before it is taken for more than a stop on the way
 const AGAIN = 40; // seconds until anybody may come to the window again when the last one did not get there; else as long as carols.js says (ALONE)
 
 export class Caller {
@@ -44,6 +45,13 @@ export class Caller {
       busy: fares.hush > -0.5 || !!fares.queue.length || fares.turning || hud.busy || this.engaged,
       alone: this.st.t - (this.st.visited ?? -Infinity), state: fares.state, ride: R?.t ?? 0, left: R ? Math.min(at(R.dest), Math.hypot(R.dest.px - car.x, R.dest.pz - car.z)) : 1e9, hailer: Math.min(1e9, ...fares.hail.map(at)),
     };
+  }
+  /** The same for those before whose own door or fire it has stopped: whoever does that is in no hurry to take a turn, and what is being said will be over when they get there. */
+  get here() { return { ...this.facts, busy: this.engaged }; }
+  /** Is it the driver who wants to stand here? With a passenger in the back a cab stands at every light and in every queue as well, and then nobody comes out of a shop to it. */
+  get meant() {
+    const { fares } = this.g, { ride: R } = fares;
+    return !R || (this.still > MEANT && !R.repair && !R.quits && !fares.stuck());
   }
 
   update(dt, playing) {
