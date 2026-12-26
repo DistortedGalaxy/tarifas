@@ -258,4 +258,4 @@ export const crowd = {
   x: at(0, 0)[0], from: [at(0, 0)[1], at(0, 0)[1]], hours: [20, 15], many: [13, 6], steps: [],
 };
 
-export default { tend, rooms: [{ ...ROOM, furnish, glows, spots }] };
+export default { tend, rooms: [{ ...ROOM, furnish, glows, spots, coffee: FROM + 4.75 }] }; // the last: out of the porch it is brought to a cab, for the post says that there is some (src/world/cafes.js)

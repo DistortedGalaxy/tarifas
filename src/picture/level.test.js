@@ -80,6 +80,44 @@ test('every machine begins with all of it, and goes without what it lost its gra
     location.search = '?q=low';
   }
 });
+test('a phone on which the film of a ride ended the game makes it with the map alone, and keeps all the rest', async () => {
+  let n = 0, kept = {}, once = {};
+  const store = (all) => ({ getItem: (k) => all[k] ?? null, setItem: (k, v) => void (all[k] = String(v)), removeItem: (k) => delete all[k] }), was = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+  const opens = async (search = '') => ((location.search = search), Object.assign(globalThis, { localStorage: store(kept), sessionStorage: store(once) }), import('../level.js?films' + n++));
+  const dies = (more, ago = 5) => (once = { 'tarifas-open': JSON.stringify({ since: Date.now() - 600e3, at: Date.now() - ago * 1000, last: 'send', ...more }) });
+  Object.defineProperty(globalThis, 'navigator', { value: { vendor: 'Apple Computer, Inc.', platform: 'iPad', userAgent: 'CPU OS 18_7 like Mac OS X Version/27.1', maxTouchPoints: 5 }, configurable: true });
+  try {
+    let p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.without], ['phone', true, []]);
+    dies({ film: true });
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.without, p.goesOn], ['phone', false, ['film'], true], 'and is back on the road without a press');
+    assert.equal(p.shed(true), 'plates', 'the parts have their own turn');
+    once = {};
+    p = await opens();
+    assert.deepEqual([p.FILMS, p.without, p.goesOn], [false, ['plates', 'film'], false]);
+    assert.equal((await opens('?without=')).FILMS, true);
+
+    kept = {};
+    dies({ film: true }, 9000);
+    assert.equal((await opens()).goesOn, false, 'hours later they press the button themselves');
+    kept = {};
+    dies({});
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.goesOn], ['light', true, false], 'without a film it was the game');
+
+    kept = {}, once = {};
+    assert.equal((await opens()).noFilm(), 'film', 'the graphics are gone in the middle of one');
+    p = await opens();
+    assert.deepEqual([p.LEVEL, p.FILMS, p.spent], ['phone', false, true]);
+    kept['tarifas-without'] = JSON.stringify({ film: Date.now() - 31 * 86400e3 });
+    assert.equal((await opens()).FILMS, true, 'after a month it may try again');
+  } finally {
+    delete globalThis.localStorage, delete globalThis.sessionStorage;
+    if (was) Object.defineProperty(globalThis, 'navigator', was);
+    location.search = '?q=low';
+  }
+});
 test('what somebody has chosen stays, and a strong card has to show that it is one', async () => {
   let n = 0, kept = {}, once = {};
   const was = Object.getOwnPropertyDescriptor(globalThis, 'navigator'), card = (name) => (globalThis.document = { createElement: () => ({ getContext: () => ({ RENDERER: 1, getParameter: () => name, getExtension: () => null }) }) });
