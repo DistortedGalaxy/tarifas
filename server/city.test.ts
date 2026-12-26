@@ -6,7 +6,7 @@ import { FREE, LAST } from '../lib/settings';
 import type { Spoken } from '../lib/moderate';
 import { SPAWNS, spawn } from './spawns';
 import { FLAG as PALM } from '../src/actors/others.js';
-import { BASE } from '../src/game/wire.js';
+import { BASE, TAPED } from '../src/game/wire.js';
 import { STANDS, T as AT } from '../src/game/stands.js';
 
 /** A city with a clock we turn by hand. got: everything it told each player. */
@@ -214,6 +214,24 @@ test('fewer licences throw nobody out', () => {
   assert.equal(c.state('d'), 'offer');
 });
 const DAY = 86400_000;
+test('in a full city whoever drives with a pass takes from the free licences, down to a last few, and gives them back', () => {
+  const c = open(4), pass = (which: string) => ({ until: c.t + DAY, which }), come = (id: string) => (c.city.join(id, undefined, pass(id)), c.city.take(id));
+  c.city.change({ licences: 4, full: 5, least: 2, radio: 0, moderate: false, quiet: {} });
+  c.drive('a', 'b', 'd', 'e'), c.city.join('f'), come('p');
+  assert.deepEqual(c.city.counts, { licences: 4, driving: 5, offered: 0, waiting: 1 }); // just full
+  come('q'), come('r'), come('s');
+  assert.deepEqual(c.city.counts, { licences: 2, driving: 8, offered: 0, waiting: 1 }); // nobody is put out, and those with a pass are in at once
+  c.city.leave('a'), c.city.leave('b');
+  assert.equal(c.state('f'), 'wait');
+  c.city.leave('d');
+  assert.equal(c.state('f'), 'offer'); // one of the last two
+  c.city.take('f'), c.city.join('g'), c.city.leave('q');
+  assert.deepEqual([c.state('g'), c.city.counts.licences], ['wait', 2]);
+  c.city.leave('r');
+  assert.deepEqual([c.state('g'), c.city.counts.licences], ['offer', 3]); // and one comes back with each of them who leaves
+  c.city.change({ licences: 1, full: 5, least: 2, radio: 0, moderate: false, quiet: {} });
+  assert.equal(c.city.counts.licences, 1); // never more than an admin says
+});
 test('whoever has paid is in at once, and takes nothing from those who wait', () => {
   const c = open(1), until = c.t + DAY;
   c.drive('a');
@@ -941,6 +959,17 @@ test('while it is checked, all that somebody says goes on to be written down, an
   assert.deepEqual(c.spoken.map((s) => [s.id, s.licence, s.pieces.length, [...s.pieces.at(-1)!]]), [['a', 1, 3, [2]], ['b', 2, 160, [159]]]);
   c.wait(3), say('a', 3), c.city.change({ ...set, moderate: false }), c.city.over('a'); // or off
   assert.equal(c.spoken.length, 2);
+});
+test('only whose page has told them that it is recorded, and only while an admin has it recorded, is', () => {
+  const c = radio(), set = { licences: 3, radio: 5, moderate: true, quiet: {} }, last = () => c.spoken.at(-1)!, say = (id: string) => { c.wait(3), c.city.talk(id), c.city.sound(id, SOME); }, said = (id: string) => (say(id), c.city.over(id), last());
+  c.city.change({ ...set, tape: true });
+  assert.ok(!('agreed' in said('a')), 'a page from before says nothing about rules');
+  c.city.radio('a', true, TAPED - 1), assert.ok(!('agreed' in said('a')), 'nor does the page before');
+  c.city.radio('a', true, TAPED), assert.deepEqual([said('a').agreed, said('b').agreed], [TAPED, undefined]);
+  c.city.radio('a', true), assert.ok(!('agreed' in said('a')), 'an older page of theirs in another window');
+  c.city.radio('a', true, TAPED + 1), say('a'), c.city.leave('a'), assert.deepEqual([last().id, last().agreed], ['a', TAPED + 1], 'also who is gone in the middle of a word');
+  c.city.radio('b', true, TAPED), c.city.change({ ...set, tape: false }), assert.ok(!('agreed' in said('b')));
+  c.city.change({ ...set, tape: true }), c.wait(3), c.city.base(), c.city.sound(BASE, SOME), c.city.over(BASE), assert.deepEqual([last().licence, 'agreed' in last()], [BASE, false], 'nobody has asked the admin');
 });
 test('something new in the game reaches everybody at once, at the wheel and in the queue, and whoever comes later when they come', () => {
   const c = open(1), u = (id: string, at: number) => ({ id, title: id, reload: false, at }), news = (id: string) => c.got[id].flatMap((m) => (m.t === 'new' ? [m.list.map((n) => [n.id, n.ago])] : []));
