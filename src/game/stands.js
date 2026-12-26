@@ -16,7 +16,7 @@ const S = 1000;
 export const T = {
   walk: 14 * S, // whoever comes is seen for this long before they are there
   next: [10 * S, 40 * S], // until the next one sets out, as long as a cab waits for them
-  quiet: [70 * S, 200 * S], // and while none does
+  quiet: [180 * S, 420 * S], // and while none does
   stay: [60 * S, 120 * S], // whoever finds no cab there gives up after this long, once nobody sees them go (26 Dec 2026: before, somebody stood at nearly every rank in the centre, as there is always a driver in the neighbourhood, and hardly anybody ever had to wait)
   settle: 1.2 * S, // a cab has to stand for this long before anybody walks over to it
   board: 20 * S, // and they have to be in it after this long, or it is the next one's turn
@@ -25,7 +25,8 @@ export const T = {
 };
 const HASTE = [1.25, 1, 0.75]; // times as long, by how busy it is
 const CROWD = 0.3; // how much sooner the next one comes for each cab more that waits
-export const THERE = [0.3, 0.42, 0.6]; // how often somebody waits there already when a cab comes near, by how busy it is
+export const MANY = [0.06, 3, 4]; // now and then so many turn up together where no cab waits, and not one: how often, and from how many to how many. That is what drivers tell each other of
+export const THERE = [0.15, 0.2, 0.3]; // how often somebody waits there already when a cab comes near, by how busy it is. Drivers stop where they see somebody: with twice as many, 24 of 34 who stopped had their passenger at once (26 Dec 2026)
 
 /** Does a cab stand at this rank? anyhow: whichever way it looks. */
 export function within({ places }, { x, z, h }, anyhow) {
@@ -93,7 +94,11 @@ export class Stands {
     else if (!L.next) L.next = draw();
     else if (many && !L.soon) L.next = Math.min(L.next, draw());
     L.soon = many > 0;
-    if (L.next && now >= L.next) this.come(L, now), (L.next = 0);
+    if (L.next && now >= L.next) {
+      const [often, least, most] = MANY, n = !many && this.chance() < often ? least + Math.floor(this.chance() * (most - least + 1)) : 1;
+      for (let k = 0; k < n; k++) this.come(L, now + k * 2 * S);
+      L.next = 0;
+    }
     const first = L.cabs.find((q) => by.has(q.id)), c = first && by.get(first.id), f = L.folk.findIndex((o) => o.at <= now);
     if (f < 0 || !c || now - first.since < T.settle || Math.abs(c.v) >= STILL) return;
     const [{ n, seed, at }] = L.folk.splice(f, 1);

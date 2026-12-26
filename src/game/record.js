@@ -212,7 +212,7 @@ export class Record {
   get there() {
     return performance.now() - this.input <= 180e3;
   }
-  /** Every frame of a shift. Only time that somebody is really there counts. */
+  /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
     const now = performance.now();
     if (!this.there) return;

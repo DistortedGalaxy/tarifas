@@ -97,6 +97,9 @@ const HELD = 3; // seconds that somebody who stands in one junction leaves the n
 const ROUND = 185; // metres: round less than that is a roundabout, or a square like one
 const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
+const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
+const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
+const ASIDE = 5; // seconds that a motorcycle waits beside somebody for room to get back into its lane
 const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
 const MEEK = 30; // seconds that they wait in a small street for a gap in the traffic of an avenue, before somebody there lets them in
@@ -701,7 +704,7 @@ export class Flow {
   make(L, s, o) {
     const kind = o.kind || 0, c = {
       route: [L], i: 0, s, v: 0, kind, look: 0, len: LENS[kind], hw: HALF[kind], eager: 1, n: this.born++, late: 0,
-      halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, side: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0,
+      halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, side: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, out: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0,
       boxes: null, balk: null, shun: null, enough: ENOUGH, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
     };
     c.side ||= this.shy(c, L);
@@ -1223,6 +1226,7 @@ export class Flow {
     const walkers = this.people ? [...this.people.walkers, ...(this.people.others || [])].filter((w) => w.on) : [];
 
     this.eyes.spread(drivers);
+    for (const o of this.cabs) (o.slows = tick > 0 && o.sped !== undefined ? clamp((o.v - o.sped) / tick, -9, 0) : 0), (o.sped = o.v); // the page says how fast they are, not how hard they brake
     this.wary.spread(this.cabs);
     const some = (which) => (guests.length ? [...cars.filter(which), ...guests.filter(which)] : cars.filter(which));
     this.odd.spread(some((c) => Math.abs(c.side) > 0.7));
@@ -1291,11 +1295,13 @@ export class Flow {
     const stops = this.nav.checks.lines, police = P.lane ? stops.get(id(P.e, P.dir)) : null, queues = !!police && c.clear !== police.id && !long(c.kind) && this.before(police, P) > c.s; // it stands in the queue of an alcohol test
     if (P.ang) wish = Math.min(Math.sqrt(wish * wish + 3 * Math.max(0, c.s - P.len * 0.55)), Math.min(P.to.v * c.eager, 17)); // out of a bend one speeds up before it ends
     const reach = Math.max(14, c.v * 3.2 + 10), pull = moto ? 2.8 : c.len > 7 ? 1.3 : 2.3;
-    const follow = (gap, vl, s0, why) => {
+    const follow = (gap, vl, s0, why, least = -99) => {
       const star = s0 + Math.max(0, c.v * 1.05 + (c.v * (c.v - vl)) / 4.1), r = c.v / Math.max(wish, 0.5), q = star / Math.max(gap, 0.15);
-      const w = pull * (1 - r * r * r * r - q * q);
+      const w = Math.max(pull * (1 - r * r * r * r - q * q), least);
       if (w < a) (a = w), (c.why = why);
     };
+    const behind = (gap, v, a) => (v ? Math.min(a || 0, 0) : 0) - Math.max(0, c.v - v) ** 2 / (2 * Math.max(gap - 0.5, 0.15)) - EASE; // what it takes not to touch somebody who drives at v and brakes with a
+    const enough = (d) => (-c.v * c.v) / (1.6 * Math.max(d - 0.3, 0.15)) - 0.5; // what it takes to stand before a line, and a quarter more
     let run = -c.s, lead = null, gapTo = 1e9, bar = null, held = false, ahead = null, room = 1e9, over = -1e9; // over: how far to the end of the tracks that it is just crossing, bar: how far to the last stop line on the way, held: the light there is red, ahead: the next in this lane, for whom rides past them
     // the tram does not stop: nobody waits on its tracks, or crosses them when it is near
     const gap = c.hw + 0.5; // before tracks: the corner of a wide one gets there first
@@ -1329,7 +1335,7 @@ export class Flow {
           const d = run + Q.sig.s - half + (c.slip ? 1.5 : 0), st = this.state(Q);
           if (d > -1.2) (bar = d), (held ||= st === 2);
           if (d > -1.2 && d < reach + 12 && d + half - c.len > over && !(asked && d < 1)) { // rather over the line than on the tracks
-            if (st === 2 || (st === 1 && d > (c.v * c.v) / 7)) follow(Math.max(d, 0.05) + 0.6, 0, 0.7, 'light'), (c.atLight = d < 40), this.yields(c, i);
+            if (st === 2 || (st === 1 && d > (c.v * c.v) / 7)) follow(Math.max(d, 0.05) + 0.6, 0, 0.7, 'light', enough(d)), (c.atLight = d < 40), this.yields(c, i);
           }
         }
         if (stops.size) {
@@ -1345,7 +1351,7 @@ export class Flow {
         else if (left - half < reach) {
           const N = this.nav.nodes[T.node], g = c.rails?.find((g) => g.from - c.s < left && g.to - c.s > left - c.len - 1), rail = g && g.from - c.s - half > 0 ? g.from - c.s - half - gap : 1e9; // tracks right before it: one waits before those
           const line = Math.min(bar ?? left - half - 0.6, rail);
-          if ((N.deg > 2 || T.merge) && !held && Math.min(left - half, rail) < Math.max(7, (c.v * c.v) / 4.4 + 5) && !this.mayEnter(c, T, left - half, 0, over > 0 || asked || (this.within(c) && c.stuck > HELD) ? 2 : 0)) (c.balk = T), follow(Math.max(line > 0 ? line : left - half - 0.3, 0.05) + 0.4, 0, 0.6, 'junction ' + c.no);
+          if ((N.deg > 2 || T.merge) && !held && Math.min(left - half, rail) < Math.max(7, (c.v * c.v) / 4.4 + 5) && !this.mayEnter(c, T, left - half, 0, over > 0 || asked || (this.within(c) && c.stuck > HELD) ? 2 : 0)) (c.balk = T), follow(Math.max(line > 0 ? line : left - half - 0.3, 0.05) + 0.4, 0, 0.6, 'junction ' + c.no, enough(line > 0 ? line : left - half - 0.3));
         }
         if (T && this.nav.nodes[T.node].deg > 2) bar = null; // that line was for this junction
       }
@@ -1353,7 +1359,15 @@ export class Flow {
     }
     c.pace = lead && gapTo < 20 ? lead.v : 99;
     c.front = lead;
-    if (lead) follow(Math.max(gapTo, 0.05), lead.v, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead');
+    // somebody who comes in close in front and is no slower is no reason to stand on the brake: one falls back a little. By the formula alone it stopped dead in the middle of the road. What it takes not to touch them is what the difference in speed asks for
+    if (lead) follow(Math.max(gapTo, 0.05), lead.v, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead', behind(gapTo, lead.v, lead.a));
+
+    // a motorcycle that has ridden between the others goes back into its lane where there is room for it, and not into somebody's side: it falls back a little, or gets ahead of them
+    if (moto) {
+      const near = Math.abs(c.side) > 0.9 && c.slip === null && c.pass === null && !c.halt, by = near && ahead && room < 0.8;
+      c.out = by || (near && P.cars.some((o, q) => o !== c && P.on[q] <= c.s && c.s - P.on[q] < half + o.len / 2 + 0.5 + Math.max(0, o.v - c.v))) ? (c.out || 0) + dt : 0; // one from before a release has no `out` yet
+      if (by && c.out < ASIDE) wish = Math.min(wish, Math.max(ahead.v - 1.5, 1));
+    }
 
     // a cab with somebody at the wheel, wherever it is, and where it will be in a moment, or a car at the kerb: the nearest that is in the way
     let mine = null, cab = null;
@@ -1363,8 +1377,12 @@ export class Flow {
       if ((c.x - o.x) ** 2 + (c.z - o.z) ** 2 > far) continue;
       let b = this.blockage(c, o, o.halt ? o.len : 4.6, reach + 6, 0.1);
       if (!b && Math.abs(o.v) > 1.5) {
-        Object.assign(soon, { x: o.x + Math.cos(o.h) * o.v * 0.7, z: o.z + Math.sin(o.h) * o.v * 0.7, h: o.h, v: o.v, deck: o.deck });
-        b = this.blockage(c, soon, 4.6, reach, -0.15);
+        // whoever goes our way finds us further on as well by then: only what is left of the speed counts. Without that, a cab that followed closely was believed to be in front of us in a moment, and got the brakes in its face
+        const ways = Math.max(0, Math.cos(o.h - c.h)), on = (o.v - c.v * ways) * AHEAD;
+        if (ways < 0.7 || (o.x - c.x) * Math.cos(c.h) + (o.z - c.z) * Math.sin(c.h) > half - 2.3) { // and one whose nose is behind ours looks out for itself
+          Object.assign(soon, { x: o.x + Math.cos(o.h) * on, z: o.z + Math.sin(o.h) * on, h: o.h, v: o.v, deck: o.deck });
+          b = this.blockage(c, soon, 4.6, reach, -0.15);
+        }
       }
       if (b && (!mine || b.gap < mine.gap)) (mine = b), (cab = o);
     }
@@ -1375,7 +1393,7 @@ export class Flow {
       else (c.over = [o]), (c.until = this.time + SQUEEZE);
       return true;
     };
-    if (mine && c.pass === null) follow(Math.max(mine.gap, 0.05), mine.v, !stands(cab) ? 2.2 : !cab.halt || !long(c.kind) ? 3.6 : c.halt ? 1.4 : 8, 'cab'); // a bus needs more room to get out from behind one at the kerb, unless it stops there as well
+    if (mine && c.pass === null) follow(Math.max(mine.gap, 0.05), mine.v, !stands(cab) ? 2.2 : !cab.halt || !long(c.kind) ? 3.6 : c.halt ? 1.4 : 8, 'cab', behind(mine.gap, mine.v, cab.slows)); // a bus needs more room to get out from behind one at the kerb, unless it stops there as well
     for (const o of odd) if (o !== c && o !== lead && !(o.halt > PULL)) {
       // of two next to each other the one in front goes, and a motorcycle lets the others go
       const u = (o.x - c.x) * Math.cos(c.h) + (o.z - c.z) * Math.sin(c.h);
@@ -1433,7 +1451,7 @@ export class Flow {
         wish = Math.min(wish, Math.max(5, (ahead?.v ?? 0) + 4));
         if (c.slipOn !== P) (c.slipOn = P), (c.slip = queues ? null : P.lane ? this.gap(P) : this.nav.nodes[P.node].deg > 2 ? null : c.slip);
         if (c.slip !== null && !(room < 12) && !P.cars.some((o, q) => o !== c && !this.past(o, { kind: MOTO, side: 0, hw: 0.35 }) && P.on[q] - c.s < 3.7 + o.len / 2 && c.s - P.on[q] < 3 + o.len / 2)) c.slip = null;
-      } else if (c.pass === null && !queues && ahead && ahead.kind !== MOTO && P.lane && room < 15 && room > 1.5 && ahead.v < 3.5 && c.v > 1 && Math.abs(c.side) < 0.2 && ahead.route[ahead.i] === P) (c.slip = this.gap(P)), (c.slipOn = P);
+      } else if (c.pass === null && !queues && ahead && ahead.kind !== MOTO && P.lane && room < 15 && room > 1.5 && ahead.v < 3.5 && c.v > 1 && (Math.abs(c.side) < 0.2 || (c.out && this.gap(P) * c.side > 0)) && ahead.route[ahead.i] === P) (c.slip = this.gap(P)), (c.slipOn = P);
     }
 
     if (a > 1e8) a = pull * (1 - (c.v / Math.max(wish, 0.5)) ** 4);
@@ -1483,7 +1501,7 @@ export class Flow {
     }
 
     // sideways: ease into the lane, or round the cab
-    const go = c.v * dt, to = c.pass ?? c.slip ?? (c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009)), over = to - c.side, far = Math.abs(over);
+    const go = c.v * dt, to = c.pass ?? c.slip ?? (c.out && c.out < ASIDE ? c.side : c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009)), over = to - c.side, far = Math.abs(over);
     // the wheel is turned, held and turned back: `slope` is how far to the side it goes with every metre, `bend` how much of that may change on the next one. The faster it drives, the longer all of this takes
     const bend = 1 / Math.max(c.pass !== null ? 1.6 : long(c.kind) ? 9 : 5, (c.v * c.v) / (c.pass !== null ? 4 : 1.4)), most = c.pass !== null ? 0.9 : moto ? 0.35 : Math.min(0.2, 1.5 / c.v);
     c.slope += clamp(Math.sign(over) * Math.min(most, Math.sqrt(1.6 * bend * far)) - c.slope, -bend * go, bend * go);
