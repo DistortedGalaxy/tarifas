@@ -28,7 +28,7 @@ export const line = z.object({ who: z.enum(['d', 'p']), text: words(1200), promp
 const ride = { session: z.uuid(), ride: z.uuid() };
 
 export const Start = z.object({ touch: z.boolean(), quality: maybe(words(10)), hour: num(24), weather: words(10), loadMs: maybe(num(600_000).transform(Math.round)), visit: z.uuid().optional(), city, ...place });
-export const Beat = z.object({ session: z.uuid(), seconds: num(120), km: num(10), frameMs: num(1000), thinned: z.partialRecord(z.enum(LEVELS), num(120)).optional().catch(undefined), log: Log.optional().catch(undefined), ...place });
+export const Beat = z.object({ session: z.uuid(), seconds: num(120), km: num(10), frameMs: num(1000), thinned: z.partialRecord(z.enum(LEVELS), num(120)).optional().catch(undefined), log: Log.optional().catch(undefined), hear: z.boolean().optional().catch(undefined), ...place }); // hear: somebody is there for the answer
 export const Board = z.object({ ...ride, passenger: words(60), voice: words(20), tourist: z.boolean(), destination: words(120) });
 export const Ride = z.object({
   ...ride, outcome: z.enum(['paid', 'left']), seconds: num(20_000), km: num(200), talk: z.array(line).max(200),

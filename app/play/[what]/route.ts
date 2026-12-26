@@ -82,7 +82,7 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       const b = Beat.parse(q);
       // the pages hear of what is new from the city by now, and those from before 26 Dec 2026 here: some stay open for days
       const [updates] = await Promise.all([told(), beat(player, b), b.log && keep(b.log, req.headers)]);
-      const friends = await check(player).then(() => news(player)).catch((e) => void console.warn('[play] friends:', why(e))); // they have brought three, and hear of it once
+      const friends = await check(player).then(() => (b.hear ? news(player) : null)).catch((e) => void console.warn('[play] friends:', why(e))); // what has become of those whom they have sent. Told once, so not to a page that is just going away
       return ok({ ...(updates.length && { updates }), ...(friends && { friends }) });
     }
     else if (what === 'board') await board(player, Board.parse(q));
