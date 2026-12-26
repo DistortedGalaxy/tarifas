@@ -1,5 +1,5 @@
 -- What passengers kept back so far and what each coffee cost, out of the notes that are there: as found() in lib/events.ts does it from now on. Read before `events` is touched, so that nobody has to wait for that table meanwhile
-CREATE TEMPORARY TABLE "told" ON COMMIT DROP AS
+CREATE TEMPORARY TABLE "told" AS
 SELECT l."visit", least(greatest((n ->> 0)::numeric, 0), 1000000)::real AS "t", e."what", e."how", least((n #>> ARRAY['2', e."field"])::numeric, 100)::real AS "euros", min(l."created_at") AS "at"
 FROM "logs" l, jsonb_array_elements(l."items") n, LATERAL (VALUES
 	('paid', 'cut', 'cut', 'asked'),
@@ -23,3 +23,5 @@ UPDATE "events" e SET "euros" = p."euros" FROM (VALUES
 UPDATE "events" e SET "euros" = t."euros" FROM "told" t WHERE t."what" = 'seller' AND e."what" = t."what" AND e."how" = t."how" AND e."visit" = t."visit" AND e."t" = t."t";
 --> statement-breakpoint
 INSERT INTO "events" ("visit", "t", "what", "how", "euros", "at") SELECT "visit", "t", "what", "how", "euros", "at" FROM "told" WHERE "what" = 'cut' ON CONFLICT DO NOTHING;
+--> statement-breakpoint
+DISCARD TEMP;
