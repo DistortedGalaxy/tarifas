@@ -561,7 +561,7 @@ test('an admin sees who drives and can take a licence away, which goes to the ne
   c.wait(60), c.city.alive('b'), c.city.at('b', [812.345, -90.6, 1, 8.3, FLAG.ride, c.t]), c.wait(121), c.city.lost('b');
   assert.equal(c.city.drivers[1].away, false); // everybody is, for a moment, when a new version of the city takes over
   c.wait(4);
-  assert.deepEqual(c.city.drivers, [{ id: 'a', licence: 1, since, at: null, h: 0, v: 0, ride: false, trip: null, idle: true, away: false, paid: false, radio: false, quiet: 0 }, { id: 'b', licence: 2, since, at: [812, -91], h: 1, v: 8.3, ride: true, trip: null, idle: false, away: true, paid: false, radio: false, quiet: 0 }]);
+  assert.deepEqual(c.city.drivers, [{ id: 'a', licence: 1, since, at: null, h: 0, v: 0, ride: false, trip: null, idle: true, away: false, paid: false, payer: false, radio: false, quiet: 0 }, { id: 'b', licence: 2, since, at: [812, -91], h: 1, v: 8.3, ride: true, trip: null, idle: false, away: true, paid: false, payer: false, radio: false, quiet: 0 }]);
   c.city.out('a', 'admin');
   assert.deepEqual([c.last('a', 'out')?.why, c.last('d', 'offer')?.licence, c.city.drivers.length], ['admin', 1, 1]);
   c.city.out('nobody', 'admin'); // gone already
@@ -686,6 +686,57 @@ test('who tells of a check gets a star, and those who listen find it on their ma
   assert.ok(reports), open(9, 0, false).city.load(old);
   on({ moderate: true, thanks: 'off' }), c.wait(1);
   assert.deepEqual(marks('b').at(-1), null);
+});
+/** a has bought a pass, b was given one and c has none. All three drive and hear the radio. */
+function speakers() {
+  const c = open(3), until = c.t + 3600_000, rules = { licences: 3, radio: 5, moderate: false, quiet: {} }, to = (speak?: 'open' | 'paid' | 'closed') => c.city.change({ ...rules, ...(speak && { speak }) });
+  to(), c.city.join('a', undefined, { until, which: 'bought', bought: true, at: 9 }), c.city.join('b', undefined, { until, which: 'given' }), c.city.join('c');
+  for (const id of 'abc') c.city.take(id), c.city.radio(id, true);
+  c.wait(3);
+  const listen = () => [...'abc'].map((id) => c.last(id, 'set')?.listen);
+  /** Who of them gets the channel, and gives it back. */
+  const speak = () => [...'abc'].filter((id) => { c.city.talk(id); const has = c.city.voice === c.city.people.get(id)?.licence; c.city.over(id), c.wait(3); return has; }).join('');
+  return { ...c, to, listen, speak };
+}
+test('in a city where only those who have paid may speak a present does not count, and all of them hear it', () => {
+  const c = speakers();
+  assert.deepEqual([c.speak(), c.listen()], ['abc', [undefined, undefined, undefined]]); // an older setting says nothing of it
+  c.to('open');
+  assert.equal(c.speak(), 'abc');
+  c.to('paid');
+  assert.deepEqual([c.listen(), c.speak()], [[undefined, 'paid', 'paid'], 'a']); // they are told at once
+  c.city.talk('b');
+  assert.deepEqual(c.got.b.slice(-2), [{ t: 'set', licences: 3, radio: 5, listen: 'paid' }, { t: 'busy' }]); // a page from before reads the last one
+  c.city.talk('a'), c.city.sound('b', SOME), c.city.sound('a', SOME);
+  assert.deepEqual(c.heard, ['bc']);
+  assert.deepEqual([...'abc'].map((id) => c.city.drivers.find((d) => d.id === id)!).map((d) => [d.paid, d.payer]), [[true, true], [true, false], [false, false]]);
+});
+test('nobody but an admin speaks where it is closed, and whoever is speaking at that moment stops', () => {
+  const c = speakers();
+  c.city.talk('a'), c.city.sound('a', SOME), c.to('closed');
+  assert.deepEqual([c.city.voice, c.got.a.slice(-2)], [null, [{ t: 'set', licences: 3, radio: 5, listen: 'closed' }, { t: 'air', licence: null }]]); // first why, then that it is over
+  assert.deepEqual([c.speak(), c.listen()], ['', ['closed', 'closed', 'closed']]);
+  assert.equal(c.city.base(), 3); // so many hear it
+  c.to('paid');
+  assert.equal(c.city.voice, BASE); // nothing cuts it off
+  c.city.over(BASE), c.to('open');
+  assert.deepEqual([c.speak(), c.listen()], ['abc', [undefined, undefined, undefined]]);
+  c.to('closed'), c.city.change({ licences: 3, radio: 0, moderate: false, quiet: {}, speak: 'closed' });
+  assert.deepEqual(c.last('a', 'set'), { t: 'set', licences: 3 }); // without a radio there is nothing to say
+});
+test('who buys a pass may speak within a second, and no longer when it is over, also not in the next city server', () => {
+  const c = speakers(), p = (id: string) => c.city.people.get(id)!;
+  c.to('paid');
+  const was = p('b').paid!;
+  c.city.books([], new Map([['b', { was, now: { ...was, bought: true as const } }]])), c.wait(1);
+  assert.deepEqual([c.listen(), c.speak()], [[undefined, undefined, 'paid'], 'ab']);
+  const next = open(3, c.t);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change(c.city.settings), next.city.join('a', undefined, { until: p('a').paid!.until, which: 'bought', at: 8 }), next.city.radio('a', true), next.city.talk('a');
+  assert.equal(next.city.voice, p('a').licence); // the ticket of a page from before does not say that it was money, and the city knows better
+  c.city.talk('a'), c.skip(3600_000), c.city.tick();
+  assert.equal(c.city.voice, null);
+  c.wait(1);
+  assert.deepEqual([c.listen(), c.speak()], [['paid', 'paid', 'paid'], '']);
 });
 test('nobody keeps the radio: not by speaking on, by letting go without a word, or by leaving', () => {
   const c = radio();
@@ -822,8 +873,14 @@ test('an admin speaks before everybody else, a minute at most, and nobody can mu
   for (let i = 0; i < T.base / 1000; i++) c.city.sound(BASE, SOME), c.wait(1);
   assert.equal(c.city.voice, BASE);
   c.city.sound(BASE, SOME), c.wait(1);
-  assert.deepEqual([c.city.voice, c.air('b'), c.spoken.length], [null, null, 1]); // and what an admin says is checked by nobody
+  assert.deepEqual([c.city.voice, c.air('b'), c.spoken.map((s) => [s.licence, s.pieces.length])], [null, null, [[1, 1], [BASE, 62]]]); // and it is written down as well
   assert.equal(c.city.base(), 3); // at once again
+  for (let i = 0; i < 700; i++) c.city.sound(BASE, SOME);
+  c.city.over(BASE);
+  assert.equal(c.spoken.at(-1)!.pieces.length, 610); // all of a minute
+  c.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} }), c.city.base(), c.city.sound(BASE, SOME), c.city.over(BASE);
+  assert.equal(c.spoken.length, 3); // but only while the drivers' words are
+  c.city.base();
   c.city.change({ licences: 3, radio: 0, moderate: false, quiet: {} });
   assert.deepEqual([c.city.voice, c.city.base()], [null, null]);
 });

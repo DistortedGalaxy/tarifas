@@ -5,6 +5,8 @@ import { test } from 'node:test';
 globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
+let seed = 7;
+Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; // the same passengers every time: by chance alone one run in many failed, and stopped a release
 const { everything } = await import('../../tools/dividers.mjs'), { Fares, RANKS } = await import('./fares.js'), { Way } = await import('./way.js'), { SPAWNS } = await import('../cities/athens/roads.js');
 
 const nav = everything(), known = nav.places.famous.map((f) => [f[0], f[1], f[2] / 10, f[3] / 10]), ways = new Way(nav, known), middle = (p) => Math.hypot(p.x, p.z), VOICES = ['anna', 'stavros', 'chrysa', 'miltiadis'];
@@ -26,14 +28,13 @@ const shifts = (good, n, rides) => Array.from({ length: n }, (_, k) => shift(dri
 const PLACES = [['Αργυρούπολη', 967, 8044], ['Άλιμος', 832, 6371], ['Πειραιάς', -7600, 3700], ['Γλυφάδα', 1712, 12628], ['Κολιάτσου', 32, -3870]];
 
 test('from the second rank on more than half of the rides are long, and there are still short ones', () => {
-  const all = shifts(RANKS[1].from + 1, 60, 10).flat(), part = (ok) => all.filter(([d]) => ok(d)).length / all.length, long = part((d) => d > 3000), short = part((d) => d < 2300);
+  const all = shifts(RANKS[1].from + 1, 120, 10).flat(), part = (ok) => all.filter(([d]) => ok(d)).length / all.length, long = part((d) => d > 3000), short = part((d) => d < 2300);
   assert.ok(long > 0.48 && long < 0.67, `${long} over three kilometres`);
   assert.ok(short > 0.17, `${short} under 2.3`);
 });
 
 test('whoever is far from the centre is taken back to it, by the third passenger at the latest', () => {
   for (const { from: good } of RANKS.slice(1)) for (const [name, x, z] of PLACES) {
-    let first = 0;
     for (let k = 0; k < 40; k++) {
       const f = driver(good + 1, x, z);
       let n = 1;
@@ -45,9 +46,9 @@ test('whoever is far from the centre is taken back to it, by the third passenger
       }
       assert.ok(n <= 3, `${name}: ${n} passengers`);
       assert.equal(f.outside, 0);
-      first += n === 1;
     }
-    assert.ok(first > 6, `${name}: ${first} of 40 at once`);
+    const first = Array.from({ length: 160 }, () => middle(driver(good + 1, x, z).destination())).filter((m) => m < 3000).length; // about 65, so that it is never by chance that there are too few
+    assert.ok(first > 32, `${name}: ${first} of 160 at once`);
   }
 });
 
