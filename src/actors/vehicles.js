@@ -563,7 +563,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
   }
 
   /** Whoever rides the bike of c, that stands at m, so many metres away. */
-  ride(c, m, d) { bikes.seat(c.pool - BIKES, c, m, d > 26); }
+  ride(c, m, d) { bikes.seat(c.pool - BIKES, c, m, d > 26 * KEEN); }
   /** Its colour, where nobody can tell the model any more. */
   tintOf(c) { return bikes.tint(c.pool - BIKES, c.plate || 0); }
 

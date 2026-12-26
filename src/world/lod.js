@@ -103,9 +103,11 @@ export class Lod {
     // to: which step stands in for it, from 1 on. in: in which of the pictures it is
     const g = { mesh, ox, oz, which, src, hid: false, stale: true, to: new Uint8Array(n), in: new Uint8Array(n), all: -1, r: Math.max(this.wide, wide(mesh.geometry)) * most + STRIDE, ball: mesh.boundingSphere,
       more: this.extras.map(([name, size]) => ({ name, size, src: data[name].slice(), a: name === 'color' ? mesh.instanceColor : mesh.geometry.attributes[name] })) };
+    g.own = g.more.filter((m) => m.a); // what of it the light ones show as well
+    if (mesh.instanceColor && !data.color) g.own.push({ size: 3, src: mesh.instanceColor.array.slice(), a: mesh.instanceColor }); // and a colour that the better ones have no use for
     mesh.userData.src = src;
     lies(mesh);
-    for (const { a } of g.more) a.setUsage(THREE.DynamicDrawUsage);
+    for (const { a } of g.own) a.setUsage(THREE.DynamicDrawUsage);
     this.groups.add(g);
     this.dirty = true;
     return () => (this.groups.delete(g), (this.dirty = true));
@@ -168,7 +170,7 @@ export class Lod {
   }
   /** The instances of one chunk, those of each picture together. */
   lay(g) {
-    const { mesh, src, more, to, in: where } = g, out = mesh.instanceMatrix.array, at = [0, 0, 0, 0];
+    const { mesh, src, own, to, in: where } = g, out = mesh.instanceMatrix.array, at = [0, 0, 0, 0];
     g.stale = false;
     for (let k = 0; k < to.length; k++) at[to[k] ? OUT : where[k]]++;
     for (let n = 0, q = 0; q < 4; q++) [at[q], n] = [n, n + at[q]];
@@ -176,9 +178,9 @@ export class Lod {
     for (let k = 0; k < to.length; k++) {
       const n = at[to[k] ? OUT : where[k]]++;
       for (let q = 0; q < 16; q++) out[n * 16 + q] = src[k * 16 + q];
-      for (const { size, src: from, a } of more) for (let q = 0; q < size; q++) a.array[n * size + q] = from[k * size + q];
+      for (const { size, src: from, a } of own) for (let q = 0; q < size; q++) a.array[n * size + q] = from[k * size + q];
     }
-    for (const a of [mesh.instanceMatrix, ...more.map((m) => m.a)]) a.needsUpdate = true;
+    for (const a of [mesh.instanceMatrix, ...own.map((m) => m.a)]) a.needsUpdate = true;
   }
 
   show(which) {
