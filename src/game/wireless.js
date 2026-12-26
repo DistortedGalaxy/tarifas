@@ -58,7 +58,6 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .touch .air small { font-size: 13px; }
 .touch .air[data-now=lit] small { font-size: 16px; }
 .touch .air[data-now=lit] .key { padding-block: 3px; } /* no higher than before: above it is the button for the passenger */
-.allkeys.on ~ .air { visibility: hidden; }
 .door[data-look=choice] .sign { padding: .2em .5em .24em; border-radius: 5px; background: #d3281c; color: #fff; font-size: 34px; letter-spacing: .02em; box-shadow: 0 0 60px rgba(211,40,28,.65); }
 .door[data-look=choice] .says b { color: #ff8a7d; }
 @media (max-height: 520px) { .door[data-look=choice] .sign { font-size: 21px; } }
@@ -268,10 +267,6 @@ export default class Wireless {
     e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="mute" hidden></button>`;
     this.g.hud.root.append(e);
     this.key = e.querySelector('.key');
-    this.help = document.createElement('div');
-    this.help.style.display = 'contents';
-    this.help.innerHTML = `<div class="for-keys"><span><kbd>C</kbd>Ασύρματος, σας ακούν όλοι</span><span><kbd>L</kbd>Ασύρματος, ανοιχτός ή κλειστός</span></div><div class="for-pad"><span>${cap('y')}Ασύρματος, σας ακούν όλοι</span></div>`;
-    this.g.hud.hp.append(this.help);
     this.life = new AbortController();
     const listen = (what, f, on = window) => on.addEventListener(what, f, { signal: this.life.signal });
     listen('keydown', (ev) => {
@@ -293,7 +288,7 @@ export default class Wireless {
   close() {
     this.stop();
     this.life.abort();
-    for (const e of [this.e, this.css, this.help, this.sign]) e?.remove();
+    for (const e of [this.e, this.css, this.sign]) e?.remove();
     this.sign = null;
     aloud('wireless', false);
     this.speaker?.into.disconnect();

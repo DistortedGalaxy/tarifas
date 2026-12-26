@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Listener, asks } = await import('./wireless.js');
-const { KEYS } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
+const { KEYS, MORE } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -191,8 +191,8 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const game = codes(read('../main.js')), ours = codes(read('./wireless.js'));
   assert.ok(game.has('KeyX') && ours.has('KeyC'));
   assert.deepEqual([...ours].filter((c) => game.has(c)), []);
-  const said = [...KEYS.flatMap(([k]) => k.split(' ')), ...[...read('./wireless.js').matchAll(/<span><kbd>(\w)<\/kbd>/g)].map((m) => m[1])];
-  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i), [], 'nor is it twice in the list');
+  const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
+  assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
 test('the page before the first word promises nothing about recording: an admin may have what is said written down', () => {
   const page = (touch) => Object.setPrototypeOf({ g: { touch } }, Wireless.prototype).page.says.join(' ');
