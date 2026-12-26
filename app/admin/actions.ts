@@ -10,9 +10,10 @@ import { allow as allowPass, drop as dropPass } from '@/lib/codes';
 import { disconnect } from '@/lib/connect';
 import { forgive as takeBack } from '@/lib/moderate';
 import { DOORS, type Doors } from '@/lib/doors';
-import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, openCity, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, turnQuestion, type Told } from '@/lib/panel';
+import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, openCity, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, speaks as setSpeakers, turnQuestion, type Told } from '@/lib/panel';
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
+import { MODES, type Mode } from '@/lib/settings';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
@@ -147,6 +148,13 @@ export async function wireless(f: FormData) {
   await requireAdmin();
   await changeCity({ radio: text(f, 'to') === 'on' });
   revalidatePath('/admin', 'layout'); // the bar that listens to it is on every page
+}
+/** Who may speak on it in one city. */
+export async function speaks(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const to = text(f, 'to') as Mode, told = MODES.includes(to) ? await setSpeakers(to, town(f)) : { error: 'Κάτι δεν πάει καλά με τη φόρμα.' };
+  for (const page of ['', '/wireless', '/wireless/settings']) revalidatePath(`/admin${page}`);
+  return told;
 }
 export async function moderate(f: FormData) {
   await requireAdmin();
