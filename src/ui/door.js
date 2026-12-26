@@ -6,6 +6,7 @@ import { esc } from './bits.js';
 import { put } from './cabs.js';
 import { codeForm } from './code.js';
 import { lasts } from '../game/lasts.js';
+import { pageOf } from '../game/updates.js';
 import { TICKET, finer } from './finer.js';
 import { euros, till } from './pay.js';
 
@@ -17,6 +18,7 @@ const OUT = {
   refund: ['Τα χρήματά σας επιστράφηκαν.', 'Το πάσο σας σταμάτησε. Μπορείτε να ξαναμπείτε από την ουρά.'],
   code: ['Ο κωδικός σας δεν ισχύει πια.', 'Τον πήρε πίσω όποιος σας τον έδωσε. Μπορείτε να ξαναμπείτε από την ουρά.'],
   banned: ['Σας έχουμε αποκλείσει από την πόλη.', 'Αν πιστεύετε ότι έγινε λάθος, γράψτε μας στο <a href="mailto:hello@tarifas.cab">hello@tarifas.cab</a>.'],
+  near: ['Δεν μπαίνουν καινούργιοι παίκτες από το δίκτυό σας.', 'Από εκεί έπαιζε κάποιος που έχουμε αποκλείσει. Αν δεν είστε εσείς, γράψτε μας στο <a href="mailto:hello@tarifas.cab">hello@tarifas.cab</a> και θα σας βάλουμε.'],
   crowd: ['Μπήκαν πάρα πολλοί από το δίκτυό σας.', 'Δεν δεχόμαστε άλλους καινούργιους παίκτες από εκεί για σήμερα. Δοκιμάστε από άλλο δίκτυο, ή αύριο.'],
   lost: ['Χάθηκε η σύνδεση.', 'Λείψατε πάνω από ένα λεπτό και η άδειά σας δόθηκε αλλού.'],
 };
@@ -29,13 +31,14 @@ export class Door {
     this.e = document.createElement('div');
     this.e.className = 'door';
     this.e.setAttribute('role', 'dialog');
-    this.e.innerHTML = '<div><p class="sign"></p><h2 role="status"></h2><div class="says"></div><div class="ear"></div><button class="go"></button><div class="now" hidden></div>' + TICKET + '<button class="also"><span><b></b><small></small></span></button><button class="back"></button><div class="athens"></div></div>';
+    this.e.innerHTML = '<div><p class="sign"></p><h2 role="status"></h2><div class="says"></div><div class="ear"></div><button class="go"></button><div class="now" hidden></div>' + TICKET + '<button class="also"><span><b></b><small></small></span></button><button class="town" hidden></button><button class="back"></button><div class="athens"></div></div>';
     root.append(this.e);
     const at = (s) => this.e.querySelector(s);
-    Object.assign(this, { sign: at('.sign'), head: at('h2'), text: at('.says'), ear: at('.ear'), map: at('.athens'), go: at('.go'), now: at('.now'), also: at('.also'), other: at('.also b'), live: at('.also small'), back: at('.back') });
+    Object.assign(this, { sign: at('.sign'), head: at('h2'), text: at('.says'), ear: at('.ear'), map: at('.athens'), go: at('.go'), now: at('.now'), also: at('.also'), other: at('.also b'), live: at('.also small'), back: at('.back'), towns: at('.town') });
     this.go.onclick = () => this.onGo?.(false);
     this.also.onclick = () => this.onGo?.(true);
     at('.fine').onclick = () => this.onBuy?.({ fine: true, cents: this.fine?.cents });
+    this.towns.onclick = () => this.onTown?.();
     this.back.onclick = () => this.onBack?.(this.to);
     this.back.before((this.code = codeForm((text) => this.onCode?.(text))));
     this.open = false;
@@ -51,6 +54,7 @@ export class Door {
     this.text.innerHTML = says.filter(Boolean).map((s) => `<p>${s}</p>`).join('');
     this.go.hidden = !go;
     this.second(also);
+    this.town(null);
     this.buy(null);
     this.back.hidden = !back;
     this.label = go;
@@ -70,6 +74,12 @@ export class Door {
   /** What there is to hear while somebody waits. Nothing else on the page moves when somebody begins to speak, or stops. */
   air(extra) {
     if (this.e.dataset.look === 'waiting') this.second(extra?.button, extra?.live, extra?.on);
+  }
+  /** to: another city with room for them, { id }, or where a place in the queue is kept for them, { id, kept }. The button stays the same one, or a press would be lost. */
+  town(to) {
+    const text = to ? `${SIGNS[to.id].is}: ${to.kept ? 'κρατάμε τη θέση σας' : 'οδηγείτε τώρα, χωρίς ουρά'}` : '';
+    this.towns.hidden = !to;
+    if (this.towns.textContent !== text) this.towns.textContent = text;
   }
   /** What gets them in at once: a button for each length of the plain pass, of which the longest is the one that we suggest and the others are quiet, and the ticket of the finer one. */
   buy(sale) {
@@ -112,11 +122,11 @@ export class Door {
   calling(late) {
     this.show('calling', { head: late ? 'Η πόλη δεν απαντάει.' : 'Μπαίνουμε στην πόλη…', says: [late && 'Ξαναδοκιμάζουμε μόνοι μας, μην κλείσετε τη σελίδα.'], back: late ? 'Πίσω στο μενού' : '' });
   }
-  /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). */
-  waiting({ place, soon, eta, pass }, extra, sale, held, news) {
+  /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). */
+  waiting({ place, soon, eta, pass }, extra, sale, held, news, to) {
     if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Πίσω στο μενού' });
     this.code.hidden = held;
-    const told = news && `<b>Νέο:</b> <a href="/nea" target="_blank">${esc(news.title)}</a>`;
+    const told = news && `<b>Νέο:</b> <a href="${pageOf(news)}" target="_blank">${esc(news.title)}</a>`;
     // a new city, in its first hours: the queue does not move, so there is no place in it to speak of
     if (pass) this.show('waiting', {
       head: 'Εδώ οδηγούν προς το παρόν μόνο όσοι έχουν πάσο.',
@@ -130,6 +140,7 @@ export class Door {
       back: 'Βγαίνω από την ουρά',
     });
     this.air(extra);
+    this.town(pass ? null : to);
     this.buy(sale);
   }
   /** The licence, for whoever comes with a pass or out of the queue. until: when their pass ends, and the code of it. plain: they do not talk to the passengers. short: they have read it before. */
@@ -153,9 +164,9 @@ export class Door {
     const e = this.text.querySelector('.hurry') || this.text.appendChild(Object.assign(document.createElement('p'), { className: 'hurry' }));
     e.textContent = secs === null ? '' : `Περιμένει κόσμος. Η άδεια μένει δική σας για ${secs}″ ακόμη.`;
   }
-  /** until: an admin does not let them in before that. A time that is years away is for good. */
+  /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. */
   out(why, until) {
-    const [head, says] = OUT[until ? 'banned' : why], ends = until && until - Date.now() < 366 * 86400e3 && `Μπορείτε να ξαναμπείτε ${till(until)}.`;
+    const near = why === 'near', [head, says] = OUT[until && !near ? 'banned' : why], ends = until && !near && until - Date.now() < 366 * 86400e3 && `Μπορείτε να ξαναμπείτε ${till(until)}.`;
     this.show('out', { head, says: [ends, says], go: until ? '' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Πίσω στο μενού' });
   }
   /** The other cabs, while somebody waits. */

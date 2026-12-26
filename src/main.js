@@ -34,9 +34,10 @@ import { FIRST_CARS, paintOf, TAXI, Vehicles } from './actors/vehicles.js';
 import { Traffic } from './actors/traffic.js';
 import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
+import { TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, FEW, FILM, goesOn, HANDS, LEAN, LEVEL, LEVELS, lower, REAL_CARS, restart, restarted, shed, SMALL, spent, without } from './level.js';
+import { APPLE, BELOW, choose, chosen, FEW, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, lower, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -45,6 +46,7 @@ import { buy } from './ui/pay.js';
 import { Clock } from './game/clock.js';
 import { HINT } from './game/coffee.js';
 import { Licence } from './game/licence.js';
+import { identify } from './game/line.js';
 import { OnAir } from './game/onair.js';
 import { First } from './game/first.js';
 import { Flash } from './game/flash.js';
@@ -56,7 +58,7 @@ import { Updates } from './game/updates.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { Record } from './game/record.js';
-import { ahead, AWAY, BEHIND, done, handEarly, steps, warmUp } from './warm.js';
+import { ahead, AWAY, BEHIND, done, foremost, handEarly, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
 import { MBPS, PHOTOS } from './world/photo.js';
@@ -68,6 +70,7 @@ import { Moutza } from './cab/moutza.js';
 import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
+import { observe } from './stood.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
@@ -76,24 +79,28 @@ const DATE = (DEBUG && Date.parse(params.get('date') + '+02:00')) || undefined; 
 const Q = LEVELS[LEVEL];
 
 // all at once, and not each when its turn comes: first what the most has to be made of, and last what one can drive without
-early(['pieces/first.json', 'pieces/landmarks.json', ...['height.bin', 'index.json', 'cover.bin', 'rail.json'].map((f) => 'map/' + f), ...FIRST_CARS, ...(NEW ? PHOTOS : []), 'pieces/far.json', 'pieces/far.bin']);
+early(['pieces/first.json', 'pieces/landmarks.json', ...['height.bin', 'index.json', 'cover.bin', 'rail.json'].map((f) => 'map/' + f), flesh.SHAPE, ...FIRST_CARS, ...(NEW ? PHOTOS : []), 'pieces/far.json', 'pieces/far.bin']);
 flesh.soon(HANDS ? driver.woman : null);
 const hand = flesh.arrives(); // also for who drives with the hands of before: other drivers may put theirs out of the window
 hand.catch(() => {}); // heard further down
 
-const stats = { ms: 16, page: 0, draw: 0, calls: 0, triangles: 0 }, record = new Record(stats); // first of all, so that it hears of it when the rest does not start
+const stats = { ms: 16, page: 0, card: 0, dots: 0, draw: 0, calls: 0, triangles: 0 }, record = new Record(stats); // first of all, so that it hears of it when the rest does not start
 const root = document.getElementById('ui');
 let stage = 'pictures'; // what the start is waiting for ...
 const took = { ...(MBPS < 1e6 && { mbps: +MBPS.toFixed(1) }) }; // ... and how many ms each of them has taken
 let since = performance.now();
-const next = (to) => ((took[stage] = Math.round(performance.now() - since)), (since = performance.now()), (stage = to), record.alive());
+const stood = observe(), built = {};
+const next = (to) => ((took[stage] = Math.round(performance.now() - since)), (since = performance.now()), (stage = to), stood.next(to), record.alive());
 const silent = () => arriving.turns && { silent: arriving.turns };
-record.look = () => ({ stage, ...silent() }); // whoever leaves before there is a game: where it stood
+record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves before there is a game: where it stood
 const hud = new Hud(root);
 const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => record.note('pad', what) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
 hud.onUse = (what) => (what === 'sale deal' ? record.note('less', { opened: true }) : record.use(what));
-hud.onPress = (fit) => record.note('press', { early: !fit });
+hud.onPress = (fit) => {
+  if (!fit && !ALONE) identify();
+  record.note('press', { early: !fit });
+};
 const follow = new Follow(record, (on) => hud.follow(on));
 hud.follows = !follow.opened;
 const updates = new Updates(record, (what) => hud.update(what), !!was);
@@ -107,6 +114,15 @@ hud.onFollow = (at) => follow.open(at);
 hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
+/** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
+const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
+hud.onGraphics = (to) => {
+  if (!choose(to)) return;
+  record.note('graphics', { to: to ?? 'auto', was: LEVEL });
+  if ((to ? to === LEVEL : found()) && picture.hold(!!to)) return;
+  picture.keep();
+  restart('graphics', onWay());
+};
 listen(() => record.use('full screen'));
 // what the menu says depends on whether they will talk, and the city takes a while to load. Whoever brings a pass will, and hands it in after that
 if (/[?&](k|pay|code)=/.test(location.search)) hud.talks({ think: true });
@@ -152,14 +168,16 @@ for (const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 
 }
 hud.waits();
 // asked for now, while the card has nothing to do: later the page would stand still until it has finished what it has
-for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear']) renderer.extensions.has(n);
+for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', ...(SMALL ? [] : ['EXT_disjoint_timer_query_webgl2'])]) renderer.extensions.has(n);
 // Firefox does not have it: there the page stands still for each shader, and what should come while one drives would stop the cab every time
 const few = FEW && renderer.extensions.has('KHR_parallel_shader_compile');
 renderer.toneMapping = THREE.AgXToneMapping;
+let card;
 {
   const gl = renderer.getContext(), more = gl.getExtension('WEBGL_debug_renderer_info');
-  const card = String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 90);
-  record.note('picture', { level: LEVEL, ...(few && { few: true }), ...(without.length && { without: without.join() }), card });
+  card = String(gl.getParameter(more ? more.UNMASKED_RENDERER_WEBGL : gl.RENDERER)).slice(0, 90);
+  hud.graphics.card = card;
+  record.note('picture', { level: LEVEL, ...(TRIAL && { trial: true }), ...(chosen && { chosen: true }), ...(few && { few: true }), ...(without.length && { without: without.join() }), card });
   // Windows draws in place of the card, at less than two pictures a second: better to say what to switch on than to let them load all of it for that
   if (/Basic Render/.test(card)) await stuck('flat', 'picture', new Error('drawn without a graphics card'));
   // Firefox can hide what the card can do, against sites that recognise people by it, and then lets no shader have more than 8 of these: ours take up to 13, and the cars, the people and the walls were all missing. No real card has fewer than 15
@@ -181,9 +199,9 @@ canvas.addEventListener('webglcontextlost', () => {
   record.fault('picture', 'context lost');
   if (gone++) return;
   // phones take it from a page left in the background. Otherwise this was too much for the machine: just after the start it goes without the next part from now on, and later on, or with none left, there is less of everything
-  const away = document.hidden || (front && now - front < 5000), less = away ? undefined : shed(began < Infinity && seen < EARLY);
+  const away = document.hidden || (front && now - front < 5000), less = away ? undefined : shed(began < Infinity && seen < EARLY && !TRIAL && (!chosen || found())); // a level that is only tried, or that somebody has chosen, is the likeliest to blame
   record.note('lost', { stage, ready: began < Infinity && Math.round((now - began) / 1000), seen: Math.round(seen), ...(less && { less }), textures, geometries });
-  if (!away && !less && !lower() && now - began < 30_000) return hud.broken();
+  if (!away && !less && !lower(true) && now - began < 30_000) return hud.broken();
   const again = (why) => (document.hidden ? document.addEventListener('visibilitychange', () => restart(why, onWay()), { once: true }) : restart(why, onWay()));
   if (away) return again('card');
   // Until there are graphics again a new page would get none either. This one keeps the line to the city meanwhile, and with it the cab or the place in the queue
@@ -206,17 +224,22 @@ const view = new View(renderer, scene, camera, Q, mats.csm);
 if (view.eyes) view.eyes.onOdd = (all, at) => (record.fault('picture', all ? 'not a number' : 'not a number, for a moment'), at && record.note('dot', at)); // one such dot spreads: the picture stays black, or a part of it flashes
 const sky = new Sky(renderer, scene, mats.csm);
 view.sky = sky;
+sky.waits = true; // after the first light, until the shaders are there: whatever is drawn in between waits for all of them, and the page with it
 const headlights = new Headlights(scene);
 const cabin = new Cabin(view);
-await inSteps(cabin.build(HANDS && (await got(hand))));
+const behind = few && (was?.spot ? [] : BEHIND), later = behind && (was?.spot ? [] : [...BEHIND, ...AWAY]);
+await inSteps(cabin.build(HANDS && (await got(hand)), () => {
+  if (APPLE) return;
+  sky.set(clock.hour, 0), cabin.refreshEnv(sky); // the first light: no shader can be made without it, and later it would wait for all of them
+  const asked = performance.now();
+  void foremost(renderer, view.current, scene, camera, ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n)).map((n) => mats[n])).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
+}));
 const lean = LEAN && lighter(cabin.scene, 0.0007); // less than a pixel, at arm's length
 hud.onDriver = (woman) => cabin.dress(woman);
 view.glass = cabin.glass;
 view.resize();
-if (!APPLE) sky.set(clock.hour, 0), cabin.refreshEnv(sky), await breathe(); // the first light: no shader can be made without it
 /** What is there by now goes to the card, which has the longest work of all, while the rest arrives.
     Not on iPhones: one after another lost its graphics half way, with the shaders and the map at the same time. Android phones save six seconds and more. */
-const behind = few && (was?.spot ? [] : BEHIND), later = behind && (was?.spot ? [] : [...BEHIND, ...AWAY]);
 const shaders = () => APPLE || (ahead(renderer, view.cab, cabin.scene, cabin.camera, later), ahead(renderer, view.current, scene, camera, later));
 shaders();
 
@@ -253,12 +276,24 @@ view.onThin = () => {
   Object.assign(Q, { radius, detail, skyline });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
+  hud.graphics.says();
+};
+view.onLevel = (to, why) => record.note('level', { to, why });
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on), true); // not where something has been taken out of it since
+let asked = false;
+view.onSlow = () => {
+  if (asked) return;
+  asked = true; // once
+  root.classList.add('asks'); // phones have no button for it in the street until then
+  record.note('graphics', { slow: true });
+  hud.toast(TOO_MUCH, 9);
 };
 /** As far as the level says while somebody waits for the city, and further once it is there. Not on a machine that has to draw fewer pixels as it is, and no longer on one that has to from now on. */
 const NEAR = Q.radius, sees = (far) => { if (about === LEVEL) Q.radius = far && Q.further && view.scale >= 0.8 ? Q.further : NEAR; };
 people.setRider(null);
 shaders();
 next('sights');
+const paving = setInterval(() => city.pave(start.x, start.z), 50);
 const landmarks = (city.landmarks = await got(sights));
 landmarks.onMissed = city.onMissed;
 landmarks.enter(scene, mats);
@@ -282,12 +317,13 @@ car.len = 4.6;
 const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
+if (TOUCH) root.append(hud.graphics.button('fold level', true)); // phones have no room for it in the street: it stands on the map, across from the button that closes it
 
 const game = { record, updates, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
-record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent() }) });
+record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
 next('life');
 const street = (game.street = new Street({ scene, camera, mats, vehicles, sky, ...game }, LEVEL));
 shaders();
@@ -368,10 +404,10 @@ game.ended = ended;
 /** Out of a place that the driver does not get out of (tips.js): onto the nearest road where nobody stands. by: what holds them. In the traffic they are on one, so a bit further on; and what holds without touching is a slope, and an avenue has none.
     Where the map has ended ('map') it is one of the last streets, on the way back into town. */
 game.free = (by) => {
-  const jam = by === 'car', out = by === 'map', all = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid], { h } = car, { x, z } = out ? inTown(car) : car, clear = (x, z) => !all.some((m) => Math.hypot(m.x - x, m.z - z) < 8 + m.len / 2), ok = (e) => (out ? homeward(e) : by ? e.cls < 5 : e.main) && !nav.shut.off(e);
+  const jam = by === 'car', out = by === 'map', all = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid], { h } = car, { x, z } = out ? inTown(car) : car, clear = (x, z) => !all.some((m) => Math.hypot(m.x - x, m.z - z) < 8 + m.len / 2), ok = (e) => (out ? homeward(e) : by ? e.cls < 5 : e.main) && !nav.shut.off(e), any = (e) => inTheTown(e) && !nav.shut.off(e);
   for (const R of jam ? [20, 35, 55, 80] : [0, 12, 25, 45, 70, 120])
     for (let k = 0; k < (R ? 8 : 1); k++) {
-      const a = h + (k * Math.PI) / 4, q = nav.nearest(x + Math.cos(a) * R, z + Math.sin(a) * R, out ? 1500 : R ? 30 : 60, ok);
+      const a = h + (k * Math.PI) / 4, near = (ok) => nav.nearest(x + Math.cos(a) * R, z + Math.sin(a) * R, out ? 1500 : R ? 30 : 60, ok), q = near(ok) || (out && near(any));
       if (q && !(jam && Math.hypot(q.x - x, q.z - z) < 12) && car.land(nav, q, clear)) return true;
     }
   return false;
@@ -380,22 +416,27 @@ game.free = (by) => {
 function atFirst() {
   onRoad(nav.nearest(FIRST.x, FIRST.z, 60, (q) => q.main && nav.names[q.name]?.[0] === FIRST.street && !nav.shut.off(q)) || nav.nearest(0, 0, 200, (q) => q.main && !nav.shut.off(q)));
 }
-/** Does a street lead back into town? */
+/** Is a street in town, and does it lead back to its middle? */
+function inTheTown(e) {
+  const [x, z] = nav.at(e, e.len / 2, 1);
+  return inside(x, z);
+}
 function homeward(e) {
   const [x, z, dx, dz] = nav.at(e, e.len / 2, 1);
-  return e.main && inside(x, z) && x * dx + z * dz < 0;
+  return e.main && inTheTown(e) && x * dx + z * dz < 0;
 }
-/** See `inTown`. */
+/** See `inTown`. By the edge there is not always a large street: then it is any. */
 function backInTown(x, z) {
   if (inside(x, z)) return false;
-  const from = inTown({ x, z }), road = nav.nearest(from.x, from.z, 1500, homeward);
+  const from = inTown({ x, z }), road = nav.nearest(from.x, from.z, 1500, homeward) || nav.nearest(from.x, from.z, 1500, inTheTown);
   if (road) onRoad(road);
   return !!road;
 }
-/** And an old one where it stopped, or on the nearest road if that was not a place for a car. */
+/** And an old one where it stopped, or on the nearest road if that was not a place for a car. Some streets go on where the map has ended: there nothing would ever load. */
 function asItWas({ x, z, h }) {
-  if (nav.offRoad(x, z) && backInTown(x, z)) return;
-  const road = (nav.offRoad(x, z) || nav.shut.has(nav.nearest(x, z, 20)?.e)) && nav.nearest(x, z, 600, (e) => e.main && !nav.shut.off(e));
+  const lost = nav.offRoad(x, z) || !city.knows(x, z);
+  if (lost && backInTown(x, z)) return;
+  const road = (lost || nav.shut.has(nav.nearest(x, z, 20)?.e)) && nav.nearest(x, z, 600, (e) => e.main && !nav.shut.off(e));
   if (road) onRoad(road);
   else car.place(x, z, h);
 }
@@ -407,9 +448,12 @@ async function toSouth(spot, gone) {
   if (heads({ x: spot.x, z: spot.z })) await south.stand(gone);
   else if (heads(spot)) await south.want();
 }
-if (was?.spot) await toSouth(was.spot);
+if (was?.spot) await toSouth({ ...start, ride: was.spot.ride }); // where it will stand: a cab that had left the map comes back into the south, and was itself not in it
 if (was?.spot) asItWas(was.spot);
-else atFirst();
+const nowhere = was?.spot && !city.knows(car.x, car.z); // and no street to go back to
+if (nowhere) await pieces.stand(inTown(FIRST));
+if (!was?.spot || nowhere) atFirst();
+if (nowhere) Object.assign(was.spot, { x: car.x, z: car.z, h: car.h });
 
 // ---- controls
 const keys = new Set();
@@ -525,6 +569,8 @@ pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ?
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
 const gaze = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 };
 let playing = false, wasReady = false;
+picture.keep = () => playing && last.keep();
+hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, fps: playing && 1000 / stats.ms });
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(Arrow|Space)/.test(e.code) && playing && !hud.card) e.preventDefault();
@@ -532,6 +578,7 @@ addEventListener('keydown', (e) => {
   if (louder && playing) return volume(louder);
   if (e.repeat) return;
   keys.add(e.code);
+  if (e.code === 'Backquote' || e.key === '`') return void technical();
   if (e.key === '?' || e.code === 'Slash') return record.use('help'), hud.help();
   if (!playing) return;
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
@@ -730,8 +777,9 @@ let warm = false; // nothing is drawn before the shaders are ready
 const worlds = () => [[view.current, scene, camera], [view.cab, cabin.scene, cabin.camera]];
 let bringRest; // brings what the first picture did without
 const mirror = {
-  beforeRear: () => cabin.hideRear.forEach((o) => (o.visible = false)),
-  afterRear: () => cabin.hideRear.forEach((o) => (o.visible = true)),
+  before: (front, rear) => city.eyes.look(front, rear),
+  beforeRear: () => (cabin.hideRear.forEach((o) => (o.visible = false)), city.eyes.mirror(true)),
+  afterRear: () => (cabin.hideRear.forEach((o) => (o.visible = true)), city.eyes.mirror(false)),
 };
 
 /** Nothing has got on for a while, with the page in sight. It would say 43% for ever: we write down where it stands, and tell them what they can do. */
@@ -762,7 +810,15 @@ const set = {
 };
 let film = false;
 // Where it cannot be made nobody hears of it. Whoever opens /?clip gets one of any talk, however dull
-if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && LEVEL !== 'least', flat: !!sizes && LEVEL === 'least', short: FILM }, params.has('clip') && { good: 0 }));
+if (params.get('clip') !== '0') able(...(DEBUG && params.get('clip') === 'test' ? [{ 360: ['vp09.00.31.08'] }] : [])).then((sizes) => Object.assign(fares.tape, { on: !!(set.sizes = sizes) && LEVEL !== 'least', flat: !!sizes && LEVEL === 'least', short: true }, params.has('clip') && { good: 0 }));
+let tech;
+/** Opens and closes what ui/tech.js shows. Hardly anybody ever asks for it, so it comes only then. */
+async function technical() {
+  const { Tech } = await import('./ui/tech.js').catch((e) => (console.warn('[tech]', e.message), {}));
+  if (Tech) (tech ??= new Tech(root, { view, stats, card, about: () => about })).toggle();
+}
+if (params.has('tech')) void technical();
+hud.graphics.details = technical;
 function frame(now) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
@@ -772,7 +828,9 @@ function frame(now) {
   stats.ms += (now - then - stats.ms) * 0.05;
   stats.scale = view.scale;
   stats.every = view.pace.every;
-  if (wasReady) view.adapt(now - then);
+  if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
+  if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
+  tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
   const from = performance.now();
@@ -832,7 +890,7 @@ function look(dt, now, car, gaze) {
 }
 function sunlight() {
   mats.csm.update();
-  if (NEW && (warm || !ambient.laid)) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
+  if (NEW && warm) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
 }
 function tick(dt, now) {
   U.time.value = now / 1000;
@@ -872,7 +930,8 @@ function tick(dt, now) {
       };
       step(() => street.onward.open());
       step(() => next('drive'));
-      step(() => door.open || (hud.ready(), record.note('ready', { ...took, ...silent() })));
+      step(() => stood.end());
+      step(() => door.open || (hud.ready(), record.note('ready', { ...took, ...silent(), ...stood.tell(), built: { ...built, ...city.when } })));
       step(() => licence.ready());
       void bringRest?.(worlds, settled).then(() => record.note('whole', { ms: Math.round(performance.now() - now) })), (bringRest = null);
       pieces.calm = landmarks.calm = city.far.calm = true;
@@ -940,6 +999,7 @@ sky.set(clock.hour, weather.cover); // its first light takes a while, and so doe
 await breathe();
 renderer.setAnimationLoop(frame);
 next('street');
+clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
@@ -947,11 +1007,15 @@ if (DEBUG) {
 }
 
 shaders();
-while (![...city.chunks.values()].some((c) => c.detail === 'on')) await new Promise((go) => setTimeout(go, 30));
+while (![...city.chunks.values()].some((c) => c.detail === 'on')) {
+  await new Promise((go) => setTimeout(go, 30));
+  if (stood.blind() > 150) city.update(car.x, car.z, 0.03, 3); // the graphics have no time for pictures while they make the shaders, and the streets do not need them to go on
+}
 if (lean) await Promise.race([lean, new Promise((go) => setTimeout(go, 3000))]); // best before anything is made of it. A slow one gets them while it drives
 next('compile');
 bringRest = await warmUp(renderer, worlds(), (whole) => ((view.frame = 2), view.render(0.016, mirror, whole)), () => record.fault('picture', 'shaders take over a minute'), next, photos, behind);
 next('light');
+sky.waits = false, sky.set(clock.hour, weather.cover);
 if (NEW) await ambient.catchUp(camera.position.x, camera.position.z, () => done(renderer.getContext()));
 if (steps.deaf >= 3) record.fault('picture', 'the card never says that it is done');
 warm = true;
