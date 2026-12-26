@@ -138,7 +138,7 @@ test('what is the same for every passenger stays in the cache for an hour, and t
   const S = services(() => 'key', (what, n) => void (used[what] = n)), line = async (more?: Trial) => { let text = ''; for await (const p of S.think(q(), new AbortController().signal, undefined, more)) text += p; return text; };
   assert.equal(await line(), 'Ναι.');
   assert.deepEqual([asked[0].system[0].cache_control, asked[0].messages[0].content.map((c) => c.cache_control).filter(Boolean), asked[0].model], [{ type: 'ephemeral', ttl: '1h' }, [{ type: 'ephemeral' }], 'claude-opus-5-6']);
-  assert.deepEqual({ ...used }, { 'claude-in': 100, 'claude-write': 100, 'claude-keep': 2400, 'claude-read': 0, 'claude-out': 9 });
+  assert.deepEqual({ ...used }, { 'claude-in': 100, 'claude-write': 100, 'claude-keep': 2400, 'claude-read': 0, 'claude-out': 9, 'for:line': 100 * 4 + 100 * 5 + 2400 * 8 + 9 * 20, 'asked:line': 1 });
   await line({ model: 'claude-haiku-5-5' });
   assert.deepEqual([asked[1].model, 'fallbacks' in asked[1], used['haiku-out']], ['claude-haiku-5-5', false, 9]); // the small one has nobody to stand in for it
   await line({ model: 'claude-haiku-5-5', rules: 'Be brief.', add: 'Now.', thinks: false });
@@ -149,6 +149,19 @@ test('what is the same for every passenger stays in the cache for an hour, and t
   const says = async (...bits: string[]) => (events.splice(2, events.length - 5, ...bits.map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }))), line({ model: 'claude-haiku-5-5', mark: 'SAY:', aside: (n) => (notes = n) }));
   assert.deepEqual([await says('They asked.\nSA', 'Y:', ' Ναι, ', 'εγώ.\nGood.'), notes], ['Ναι, εγώ.', 'They asked.']); // nor are its notes
   assert.equal(await says('They asked.\nΝαι, εγώ.'), ''); // without the mark nobody knows what is a note
+});
+test('the rules of the last word on the wireless stay for an hour too, and each question says what it was for', async (t) => {
+  const asked: { model: string; system: { cache_control: object }[] }[] = [], used: Record<string, number> = {}, said = { licence: 7, text: 'Καλημέρα σε όλους' };
+  let stops = 'end_turn';
+  const usage = { input_tokens: 100, output_tokens: 10, cache_creation_input_tokens: 0, cache_read_input_tokens: 3000 };
+  t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => (asked.push(JSON.parse(String(init.body))), Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: '{"verdict":"none","why":"","lines":[]}' }], stop_reason: asked.at(-1)!.model === 'claude-haiku-5-5' ? stops : 'end_turn', stop_sequence: null, usage })));
+  const S = services(() => 'key', (what, n) => void (used[what] = (used[what] || 0) + n), CITIES.athens.air), of = (what: string) => Object.fromEntries(Object.entries(used).filter(([k]) => k.endsWith(':' + what)));
+  await S.referee(said, []), await S.appeal(said, said.text, []), await S.insults([{ ...said, mine: true }], said.text);
+  assert.deepEqual(asked.map((a) => [a.model, a.system[0].cache_control]), [['claude-haiku-5-5', { type: 'ephemeral' }], ...[1, 2].map(() => ['claude-opus-5-6', { type: 'ephemeral', ttl: '1h' }])]);
+  assert.deepEqual([of('ruling'), of('appeal'), of('insults')], [{ 'for:ruling': 45, 'asked:ruling': 1 }, { 'for:appeal': 1200, 'asked:appeal': 1 }, { 'for:insults': 1200, 'asked:insults': 1 }]);
+  stops = 'refusal'; // what the small one declines the large one gets, for the same purpose
+  await S.referee(said, []);
+  assert.deepEqual(of('ruling'), { 'for:ruling': 45 + 45 + 1200, 'asked:ruling': 3 });
 });
 test('the latest lines are kept, up to a limit', () => {
   const a = new Again(10);
