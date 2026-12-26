@@ -206,8 +206,13 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const said = [...KEYS.flatMap(([k]) => k.split(' ')), ...[...read('./wireless.js').matchAll(/<span><kbd>(\w)<\/kbd>/g)].map((m) => m[1])];
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i), [], 'nor is it twice in the list');
 });
-test('the page before the first word promises nothing about recording: an admin may have what is said written down', () => {
-  for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) assert.match(page(g).says[0], /ζωντανά/), assert.doesNotMatch(page(g).says.flat().join(' '), /ηχογραφ|κείμενο|AI/);
+test('the page before the first word says who hears it, and right above the mark that it is written down and checked by an AI', () => {
+  for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
+    const { says } = page(g);
+    assert.match(says[0], /ζωντανά/);
+    assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
+    assert.doesNotMatch(says.flat().join(' '), /ηχογραφ/);
+  }
 });
 test('the rules are what a strike is for, a line for each, and the shortest silence is the one that the page names', () => {
   const read = (file) => readFileSync(new URL('../../lib/' + file, import.meta.url), 'utf8'), kinds = read('talk/referee.ts').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), { says: [, rules, else_] } = page({});

@@ -210,7 +210,7 @@ In Greek it is **ο ασύρματος**. «Ραδιόφωνο» is already the 
   - Each check, closed street and jam brings one star, to one driver, and a driver gets one in ten minutes at most. It is nothing if nobody hears it. Whoever has muted that driver sees no mark of theirs.
   - **The nudge.** A few seconds after they have come by one of these the button lights up for 25 seconds: «Μπλόκο στην Αθηνάς; Πείτε το: +1 αστέρι». At most once in 20 minutes, only while nobody speaks and nothing else is on the screen, not before the first fare, and whoever lets it pass twice in a row is left alone for the day. The page decides that by itself, a little more strictly than the city, so that what it promises is given.
   - It counts without having been asked for too. How often it asked and what came of it is under `asked_for_news` and `told_the_news` in `get_stats`.
-- **Where drivers read it:** while it is on, on the privacy page and in the terms (`/aporrito`, `/oroi`), both linked from the menu. The game itself does not mention it until somebody gets a strike. So the page before the first word must not say that nothing is recorded.
+- **Where drivers read it:** while it is on, on the privacy page and in the terms (`/aporrito`, `/oroi`), both linked from the menu. The page with the rules says it as well, right above the mark and with a link to the privacy page, also while the check is off: an admin can switch it on at any time, and nobody is asked again then.
 
 ## Adverts on the car's radio
 
@@ -241,6 +241,8 @@ The wireless has a page of its own (`page` in `src/game/wireless.js`), since 26 
 > 4. Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.
 >
 > Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.
+>
+> **Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.** Απόρρητο
 >
 > ☐ Είμαι τουλάχιστον 18 ετών και δέχομαι τους κανόνες
 >

@@ -84,11 +84,21 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
   .door[data-look=choice] .go { padding-block: 16px; }
   .door[data-look=choice] .also { padding-block: 12px; }
 }
+@media (max-width: 480px) and (max-height: 700px) { /* the button that says no has to be on the page too, without scrolling */
+  .door[data-look=choice] { padding-block: 10px; }
+  .door[data-look=choice] .sign { margin-bottom: 0; font-size: 32px; }
+  .door[data-look=choice] h2 { font-size: 23px; }
+  .door[data-look=choice] .says { margin-top: 10px; gap: 7px; font-size: 14.5px; line-height: 1.32; }
+  .door .says ol { gap: 3px; }
+  .door .agree { padding: 5px 0; font-size: 16px; }
+  .door[data-look=choice] .go { margin-top: 8px; padding-block: 12px; }
+  .door[data-look=choice] .also { margin-top: 8px; padding-block: 9px; }
+}
 @media (max-height: 520px) {
   .door[data-look=choice] .sign { font-size: 21px; }
   .door[data-look=choice] h2 { font-size: 23px; }
-  .door[data-look=choice] { padding-block: 8px; }
-  .door[data-look=choice] .says { margin-top: 6px; gap: 5px; }
+  .door[data-look=choice] { padding-block: 4px; }
+  .door[data-look=choice] .says { margin-top: 4px; gap: 4px; line-height: 1.3; }
   .door .says ol { gap: 1px; }
   .door .agree { margin-top: 0; padding: 4px 0; font-size: 16px; }
   .door[data-look=choice] :is(.go, .go:disabled, .also) { flex: 1 1 40%; margin-top: 6px; padding-block: 11px; font-size: 18px; line-height: 24px; }
@@ -162,6 +172,7 @@ export const page = ({ touch, pad }) => ({
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
     'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
+    '<b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.</b> <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has the check off: they can switch it on at any time, and nobody is asked again then
   ],
   tick: 'Είμαι τουλάχιστον 18 ετών και δέχομαι τους κανόνες', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
 });
