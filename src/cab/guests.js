@@ -132,7 +132,7 @@ function pipe(out, m, pts, r, colour, n = 7, dull = 0.4, slot = PROP, lift = 1) 
 }
 /** A flat thing with round corners: half its width and height, how thick, its colour in front and behind. */
 function slab(out, m, [a, b, thick], corner, front, back, dull = [0.2, 0.2], slot = [PROP, PROP]) {
-  const N = 28, edge = (k) => Array.from({ length: N + 1 }, (_, i) => { const w = (i / N) * Math.PI * 2, c = Math.cos(w), s = Math.sin(w), e = 2 / (2 + (Math.min(a, b) / corner) * 1.6); return [Math.sign(c) * Math.abs(c) ** e * a * k, Math.sign(s) * Math.abs(s) ** e * b * k]; });
+  const N = a + b > 0.05 ? 28 : a + b > 0.02 ? 16 : 8, edge = (k) => Array.from({ length: N + 1 }, (_, i) => { const w = (i / N) * Math.PI * 2, c = Math.cos(w), s = Math.sin(w), e = 2 / (2 + (Math.min(a, b) / corner) * 1.6); return [Math.sign(c) * Math.abs(c) ** e * a * k, Math.sign(s) * Math.abs(s) ** e * b * k]; });
   const z = thick / 2, B = 0.0014, ring = (k, h, c, d, s) => edge(k).map(([x, y]) => ({ p: V(x, y, h).applyMatrix4(m).toArray(), part: [s + d * 0.9, ...paint(c)] })), k1 = 1 - B / a;
   out.grid(out.smooth([ring(0.001, z, front, dull[0], slot[0]), ring(k1 * 0.97, z, front, dull[0], slot[0])]), false, 0, 1);
   out.grid(out.smooth([ring(k1 * 0.97, z, back, dull[1], slot[1]), ring(k1, z, back, dull[1], slot[1]), ring(1, z - B, back, dull[1], slot[1]), ring(1, B - z, back, dull[1], slot[1]), ring(k1, -z, back, dull[1], slot[1]), ring(0.001, -z, back, dull[1], slot[1])]), false, 0, 1);
@@ -278,7 +278,7 @@ function* combed(out, { thick, front, wide, n }, reach, edge, r) {
 function* waves(out, { n, long }, reach, chest, r) {
   for (let i = 0, N = few(n); i < N; i++) {
     if (i % 20 === 19) yield;
-    const s = i % 2 ? 1 : -1, a = ((i * 0.618034) % 1) ** 1.25, al = lerp(0.86, 3.05, a), layer = r(), n1 = SMALL ? 12 : 22, w = lerp(0.0065, 0.0105, r()), pts = [], away = [], end = -long + 0.05 * (r() - 0.5) - 0.05 * a, turn = al * 2.2 + r() * 0.7, out1 = lerp(0.004, 0.020, layer);
+    const s = i % 2 ? 1 : -1, a = ((i * 0.618034) % 1) ** 1.25, al = lerp(0.86, 3.05, a), layer = r(), n1 = SMALL ? 12 : 17, w = lerp(0.0065, 0.0105, r()), pts = [], away = [], end = -long + 0.05 * (r() - 0.5) - 0.05 * a, turn = al * 2.2 + r() * 0.7, out1 = lerp(0.004, 0.020, layer);
     const root = V(lerp(0.074, -0.05, a), lerp(0.060, 0.10, sm(0, 0.4, a)), s * 0.0035).normalize(), leave = V(Math.cos(al) * 0.95, -0.22, s * Math.sin(al)).normalize(), angle = Math.acos(root.dot(leave));
     for (let k = 0; k <= n1; k++) {
       const q = k / n1, up = Math.min(1, q / 0.42), d = root.clone().multiplyScalar(Math.sin((1 - up) * angle)).addScaledVector(leave, Math.sin(up * angle)).divideScalar(Math.sin(angle)), R = reach(d) + 0.0015 + (out1 + 0.008 + 0.013 * sm(0.45, 0, Math.abs(al - 1.45)) * sm(0.5, 0.85, up)) * sm(0, 0.35, up) + 0.004 * layer, p = d.clone().multiplyScalar(R).add(MIDDLE), o = d.clone();
@@ -306,7 +306,7 @@ function* fur(out, P, N, tris, thick, r, left, collar, open, above, arm) {
     const way = n.clone().addScaledVector(fall, 0.45 + 0.6 * r()).add(V((r() - 0.5) * 0.7, 0, (r() - 0.5) * 0.7)).normalize(), w = wide * lerp(0.8, 1.2, r()), away = n.clone().add(V(0, 0.35, 0)).normalize();
     lock(out, [0, 0.45, 1].map((k) => p.clone().addScaledVector(way, long * k).addScaledVector(n, 0.006 * Math.sin(k * 3)).add(V(0, -0.007 * k * k, 0))), [away], (k) => w * (1 + 0.25 * k), { kind: FUR, tone: r(), shade: (k) => 0.35 + 0.65 * k, seed: r(), along: 0, lift });
   };
-  for (let i = 0, M = few(2100); i < M; i++) {
+  for (let i = 0, M = few(1800); i < M; i++) {
     if (i % 100 === 99) yield;
     const at = ((i + r()) / M) * all;
     let lo = 0, hi = area.length - 1;
@@ -315,14 +315,14 @@ function* fur(out, P, N, tris, thick, r, left, collar, open, above, arm) {
     p.set(0, 0, 0), n.set(0, 0, 0);
     T.forEach((q, k) => { const w = [1 - u, u * (1 - v), u * v][k]; p.addScaledVector(V().fromArray(P, q * 3), w), n.addScaledVector(V().fromArray(N, q * 3), w); });
     n.normalize(), p.addScaledVector(n, thick * 0.6);
-    tuft(lerp(0.020, 0.034, r()), 0.0062, goes(left.get(T[0])));
+    tuft(lerp(0.020, 0.034, r()), 0.0067, goes(left.get(T[0])));
   }
   yield;
   // the collar: a sausage of it round the neck, that comes forward to the opening
   const C = collar[0].length, ring = Array.from({ length: C }, (_, c) => { const q = collar.map((row) => row[c]).find((q) => above(q.p) < 0) || collar.at(-1)[c]; return [V(...q.p), V(...q.n).setY(0).normalize()]; });
   const place = (a, w) => { const c = a * C, k = Math.floor(c), [p0, o0] = ring[k % C], [p1, o1] = ring[(k + 1) % C], o = o0.clone().lerp(o1, c - k).normalize(), big = 0.021 * (0.6 + 0.4 * sm(0.05, 0.16, Math.min(a, 1 - a))), e = o.clone().multiplyScalar(Math.cos(w)).add(V(0, Math.sin(w), 0)); return [p0.clone().lerp(p1, c - k).addScaledVector(o, 0.018).add(V(0, 0.006, 0)).addScaledVector(e, big), e]; };
   out.grid(out.smooth(Array.from({ length: 41 }, (_, i) => Array.from({ length: 11 }, (_, k) => ({ p: place(lerp(0.055, 0.945, i / 40), (k / 10) * 6.2832)[0].toArray(), part: [CUFF, 0.8, 0, 0] })))), false, 0.1);
-  for (let i = 0, M = few(620); i < M; i++) {
+  for (let i = 0, M = few(520); i < M; i++) {
     const [at, e] = place(lerp(0.052, 0.948, r()), lerp(-1.4, 3.6, r()));
     p.copy(at).addScaledVector(e, -0.002), n.copy(e);
     tuft(lerp(0.018, 0.030, r()), 0.006, 0);
