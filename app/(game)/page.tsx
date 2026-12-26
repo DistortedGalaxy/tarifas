@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { type Asked, goOn, opened } from '@/lib/cities';
 import { friendly } from '@/lib/friends';
-import { ABOUT, NAME, PICTURES, SITE, shared } from '@/lib/site';
+import { ABOUT, NAME, SITE } from '@/lib/site';
+import { PICTURES, shared } from '@/app/shared';
 import { SIGNS } from '@/src/cities/signs.js';
 import { PAGE } from '@/src/game/follow.js';
 import { Game } from './game';

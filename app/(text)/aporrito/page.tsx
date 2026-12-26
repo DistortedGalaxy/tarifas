@@ -6,7 +6,8 @@ import { mails } from '@/lib/mail';
 import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { sells } from '@/lib/pay';
 import { settled } from '@/lib/settings';
-import { MAIL, shared } from '@/lib/site';
+import { MAIL } from '@/lib/site';
+import { shared } from '@/app/shared';
 import { CHANGED, Us } from '../us';
 import { Choice, Copy, Forget } from './yours';
 

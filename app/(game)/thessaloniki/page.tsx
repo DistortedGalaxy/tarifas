@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { type Asked, cities, leadTo, opened } from '@/lib/cities';
-import { NAME, PICTURES, about, shared } from '@/lib/site';
+import { NAME, about } from '@/lib/site';
+import { PICTURES, shared } from '@/app/shared';
 import { CITIES } from '@/src/cities/all.js';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { Game } from '../game';
