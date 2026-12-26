@@ -171,6 +171,10 @@ export class Fares {
   get fresh() {
     return this.done < 2;
   }
+  /** Nobody has got in yet in this city: neither on a first shift nor, for somebody who knows another city well, on the first one here. The first passenger comes soon then. */
+  get stranger() {
+    return !this.done || (!this.shift && !this.lately.length);
+  }
   /** What is left until the next rank. */
   get next() {
     const r = RANKS[this.rank + 1];
@@ -515,7 +519,7 @@ export class Fares {
     const wetNow = weather.rain > 0.12;
     if (this.bound && Math.hypot(this.bound.x - car.x, this.bound.z - car.z) > 2 * AROUND) this.bound = null;
 
-    const W = this.done >= EASY ? SCARCE : this.done ? SPARSE : FIRST, quiet = this.done ? Math.max(this.level.quiet, W.least || 0) : FIRST.quiet, rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
+    const W = this.stranger ? FIRST : this.done >= EASY ? SCARCE : SPARSE, quiet = this.stranger ? FIRST.quiet : Math.max(this.level.quiet, W.least || 0), rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
     for (const p of [...this.hail]) {
       const d = Math.hypot(p.x - car.x, p.z - car.z);
       p.umbrella = wetNow;
