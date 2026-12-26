@@ -94,6 +94,11 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
   .door[data-look=choice] .go { margin-top: 8px; padding-block: 12px; }
   .door[data-look=choice] .also { margin-top: 8px; padding-block: 9px; }
 }
+@media (max-width: 480px) and (max-height: 600px) {
+  .door[data-look=choice] { padding-block: 6px; }
+  .door[data-look=choice] .says { margin-top: 7px; gap: 5px; font-size: 14px; line-height: 1.29; }
+  .door .agree { padding: 3px 0; }
+}
 @media (max-height: 520px) {
   .door[data-look=choice] .sign { font-size: 21px; }
   .door[data-look=choice] h2 { font-size: 23px; }
@@ -160,15 +165,15 @@ const keep = (since, on, agreed = on) => {
     localStorage.setItem(STORE, JSON.stringify({ since, on, ...(agreed && { rules: RULES }) }));
   } catch {}
 };
-/** What has to be read and ticked before it opens, also only to hear it: at the wheel, in the queue and on the menu. The rules are those that a strike is for (lib/talk/referee.ts), a line for each. */
+/** What has to be read and ticked before it opens, also only to hear it: at the wheel, in the queue and on the menu. The rules are those that a strike is for (lib/talk/referee.ts), each of them in one of the lines. */
 export const page = ({ touch, pad }) => ({
   sign: '18+', head: 'Ο ασύρματος είναι μόνο για ενήλικες.',
   says: [
     `Όσο οδηγείτε και κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.`,
+    'Παρακαλούμε να μιλάτε όπως ένας πραγματικός ταρίφας στη βάρδια του.',
     [
       'Μην απειλείτε και μην επιτίθεστε σε άλλον παίκτη.',
-      'Μην κάνετε ρατσιστικά, σεξιστικά ή ομοφοβικά σχόλια.',
-      'Μη λέτε ακραίες χυδαιότητες.',
+      'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
     'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
