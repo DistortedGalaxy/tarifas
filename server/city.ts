@@ -462,6 +462,11 @@ export class City {
     this.settle(true);
   }
 
+  /** For /admin: the taxi ranks where a cab or a passenger waits now. cabs: their numbers, the first in line first. folk: how many passengers stand there. */
+  get ranks(): { key: string; cabs: number[]; folk: number }[] {
+    const now = this.io.now(), all = [...this.stands.live].map(([key, { cabs, folk }]) => ({ key, cabs: cabs.map((q: { id: string }) => this.people.get(q.id)?.licence || 0), folk: folk.filter((f: { at: number }) => f.at <= now).length }));
+    return all.filter((r) => r.cabs.length || r.folk);
+  }
   /** The taxi ranks, twice a second: who stands at one, who waits there and whose turn it is. Whoever waits for a passenger is at the wheel, also if they touch nothing. */
   queues() {
     const now = this.io.now(), on = this.all('drive').filter((p) => p.stands && p.at && !p.lost && now - p.atTime < T.still);
