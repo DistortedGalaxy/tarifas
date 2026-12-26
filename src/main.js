@@ -601,7 +601,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   keys.add(e.code);
   if (e.code === 'Backquote' || e.key === '`') return void technical();
-  if (e.key === '?' || e.code === 'Slash') return hud.help();
+  if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
   if (!playing) return;
   if (e.code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
