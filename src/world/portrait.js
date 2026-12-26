@@ -8,7 +8,7 @@ function between(A, B, base = [0, 0]) {
   const len = Math.hypot(A[0] - B[0], A[1] - B[1]), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]];
   return { len, r, n, N3: [n[0], 0, n[1]], R3: [r[0], 0, r[1]], at: (u, o = 0, y = 0) => [B[0] + r[0] * u + n[0] * o + base[0], y, B[1] + r[1] * u + n[1] * o + base[1]] };
 }
-/** Gives a house of the map the outline, the storeys and the fronts of its portrait. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
+/** Gives a house of the map the outline, the storeys and the fronts of its portrait. What `flats` says of the balconies that the game makes ({ rail: 'wall', 'bars', 'ornate', 'glass' or 'none', iron: colour, cloth: colour or false, stripes }) holds for the whole house, and what a part of a front says for that part. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
 export function pose(b, p, ox, oz) {
   const ring = p.ring.map(([x, z, sort]) => [x + p.at[0] - ox, z + p.at[1] - oz, sort, 0]), n = ring.length, frames = {};
   for (const [name, f] of Object.entries(p.frames)) {
@@ -23,7 +23,7 @@ export function pose(b, p, ox, oz) {
     const { at, len } = between(A, ring[(i + 1) % n]);
     for (let k = parts.length - 1; k >= 0; k--) {
       const [to, kind, more] = parts[k], from = k ? parts[k - 1][0] : 0, [x, , z] = at(to), bays = Math.max(1, Math.round((Math.min(to, len) - from) / 3.1)), flats = kind === 'flats';
-      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ...more }]);
+      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ...p.flats, ...more }]);
     }
   });
   Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: p.style ?? 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });

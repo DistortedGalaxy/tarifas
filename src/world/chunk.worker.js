@@ -831,12 +831,17 @@ function facadeProps(P, b, ox, oz, c) {
   GROUND.folk?.ready(b, c, (p) => toKerb(c, p), Q);
   const wall = b.tint;
   const slab = 0xd9d5cb;
-  const { look } = b, railKind = look.rail ? { wall: 0, bars: 0.5, glass: 0.9 }[look.rail] : rnd(b.seed, 60);
-  const railCol = look.iron ?? (look.rail === 'wall' ? wall : railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)]);
-  const railLayer = railKind < 0.35 ? L.plain : railKind < 0.82 ? L.bars : L.glass;
-  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], awnCol = look.cloth ?? cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
-  const awnings = b.style === 0 && !b.portrait?.sun && (look.cloth !== undefined || rnd(b.seed, 63) < 0.72), empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
-  const awnLayer = look.cloth === undefined && b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5 ? L.stripes : L.canvas;
+  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], empty = forsaken(b), hidden = FINE && works(b);
+  /** The railings and awnings of its balconies: as `look` has them, and for the rest by chance. */
+  const dress = (look) => {
+    const railKind = look.rail ? { wall: 0, bars: 0.5, ornate: 0.5, none: 0.5, glass: 0.9 }[look.rail] : rnd(b.seed, 60);
+    const railCol = look.iron ?? (look.rail === 'wall' ? wall : railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)]);
+    const railLayer = look.rail === 'none' ? null : look.rail === 'ornate' ? L.ornate : railKind < 0.35 ? L.plain : railKind < 0.82 ? L.bars : L.glass;
+    const low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
+    const awnCol = look.cloth ?? cloths[Math.floor(rnd(b.seed, 62) * cloths.length)], striped = look.stripes ?? (look.cloth === undefined && b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5);
+    return { railCol, railLayer, low, awnCol, awnLayer: striped ? L.stripes : L.canvas, awnings: b.style === 0 && look.cloth !== false && !look.bare && (look.cloth !== undefined || rnd(b.seed, 63) < 0.72), sure: look.cloth !== undefined, none: look.cloth === false };
+  };
+  const bare = (own) => b.portrait?.sun && own?.cloth === undefined, common = dress({ ...b.look, ...b.portrait?.flats, bare: bare(b.portrait?.flats) });
   for (const ring of b.rings)
     for (let i = 0; i < ring.length; i++) {
       const A = ring[i], B = ring[(i + 1) % ring.length];
@@ -891,7 +896,7 @@ function facadeProps(P, b, ox, oz, c) {
       if (b.folk && !hidden && ring === b.rings[0]) GROUND.folk.timber(P, b, { i, len, flag: w.flag, at, R: [rx, rz], F: [nx, nz], N3, R3, LL, UP, DN, fine: FINE, ground: (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; } });
       if (w.b1 > w.b0) {
         const u0 = w.b0 * bay + 0.12, u1 = w.b1 * bay - 0.12, D = w.deep ? w.deep : b.style === 1 ? 0.85 : w.flag === 1 ? 1.25 : 1.0, homes = b.style === 1 ? [[w.b0, w.b1]] : flats(b, i, w);
-        const S = { b, i, bay, at, N3, R3, D, awnings, awnLayer, awnCol, fine: FINE, u0, u1, last: w.b1 };
+        const { railLayer, railCol, low, ...awning } = w.own ? dress({ ...b.look, ...w, bare: bare(w) }) : common, S = { b, i, bay, at, N3, R3, D, ...awning, fine: FINE, u0, u1, last: w.b1 };
         const rl = b.style === 1 ? L.ornate : railLayer, rc = b.style === 1 ? 0x2e3133 : railCol, rh = rl === L.plain ? low : 1.02, reps = (u1 - u0) / 2;
         for (let f = w.own ? b.portrait.first : 1; f < last; f++) {
           const y = b.y + b.gf + (f - 1) * b.fh;
@@ -902,9 +907,11 @@ function facadeProps(P, b, ox, oz, c) {
           P.quad(at(u1, D, y), at(u1, 0, y), at(u1, 0, y + 0.17), at(u1, D, y + 0.17), R3, L.plain, slab);
           P.quad(at(u0, 0, y), at(u0, D, y), at(u0, D, y + 0.17), at(u0, 0, y + 0.17), LL, L.plain, slab);
           const e = D - 0.05, yr = y + 0.17;
-          P.quad(at(u0, e, yr), at(u1, e, yr), at(u1, e, yr + rh), at(u0, e, yr + rh), N3, rl, rc, reps, 1);
-          P.quad(at(u1, e, yr), at(u1, 0, yr), at(u1, 0, yr + rh), at(u1, e, yr + rh), R3, rl, rc, 0.6, 1);
-          P.quad(at(u0, 0, yr), at(u0, e, yr), at(u0, e, yr + rh), at(u0, 0, yr + rh), LL, rl, rc, 0.6, 1);
+          if (rl !== null) {
+            P.quad(at(u0, e, yr), at(u1, e, yr), at(u1, e, yr + rh), at(u0, e, yr + rh), N3, rl, rc, reps, 1);
+            P.quad(at(u1, e, yr), at(u1, 0, yr), at(u1, 0, yr + rh), at(u1, e, yr + rh), R3, rl, rc, 0.6, 1);
+            P.quad(at(u0, 0, yr), at(u0, e, yr), at(u0, e, yr + rh), at(u0, 0, yr + rh), LL, rl, rc, 0.6, 1);
+          }
           if (rh < 1) P.quad(at(u0, e, yr + 0.94), at(u1, e, yr + 0.94), at(u1, e, yr + 1), at(u0, e, yr + 1), N3, L.plain, 0x4a4d50);
           if (b.style === 1 && FINE) for (const u of [u0 + 0.25, u1 - 0.25]) P.quad(at(u, 0, y - 0.55), at(u, D * 0.8, y - 0.06), at(u, D * 0.8, y), at(u, 0, y), R3, L.plain, 0xf1eadb); // marble brackets
           if (!empty && !hidden) lived(P, S, f, y, homes);
@@ -957,7 +964,7 @@ function facadeProps(P, b, ox, oz, c) {
         }
     }
   if (b.portrait) portrait.build(P, L, b);
-  retire(P, b, { railLayer, railCol, awnLayer, awnCol });
+  retire(P, b, common);
   if (b.tiled) GROUND.folk.above(P, b, FINE);
   if (NEW && waits(b, ox + b.rings[0][0][0], central(ox + b.rings[0][0][0], oz + b.rings[0][0][1]))) waiting(P, b, FINE);
   // rooftop: stair house, solar water heaters, aerials
@@ -1020,14 +1027,14 @@ function hedge(P, b, w, i, len, at, { R, F, N3, R3, LL, UP }, c, ox, oz) {
 }
 
 /** What people make of the terraces round the top floors: a railing, awnings from wall to rail, pots, now and then a pergola. */
-function retire(P, b, { railLayer, railCol, awnLayer, awnCol }) {
+function retire(P, b, { railLayer, railCol, awnLayer, awnCol, none }) {
   const N0 = [0, -1, 0], UP = [0, 1, 0];
   b.up.forEach((ring, k) => {
     const y = b.eave + k * b.fh, below = k ? b.up[k - 1] : b.rings[0], low = b.railed ? 0.16 : b.parapet;
     open(below, ring).forEach(([A, B, front], i) => {
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]), r = [-(B[0] - A[0]) / l, -(B[1] - A[1]) / l], n = [(B[1] - A[1]) / l, -(B[0] - A[0]) / l], N3 = [n[0], 0, n[1]];
       const at = (u, o, h) => [B[0] + r[0] * u + n[0] * o, y + h, B[1] + r[1] * u + n[1] * o];
-      if (b.railed) P.quad(at(0, -0.06, low), at(l, -0.06, low), at(l, -0.06, 1.08), at(0, -0.06, 1.08), N3, railLayer, railCol, l / 2, 1);
+      if (b.railed) railLayer !== null && P.quad(at(0, -0.06, low), at(l, -0.06, low), at(l, -0.06, 1.08), at(0, -0.06, 1.08), N3, railLayer, railCol, l / 2, 1);
       else {
         // the top of the wall and its inner side
         P.quad(at(0, 0.02, low), at(l, 0.02, low), at(l, -0.2, low), at(0, -0.2, low), UP, L.plain, 0xd9d5cb);
@@ -1052,7 +1059,7 @@ function retire(P, b, { railLayer, railCol, awnLayer, awnCol }) {
       P.quad(at(0, 0, e - 0.16), at(l, 0, e - 0.16), at(l, out, e - 0.16), at(0, out, e - 0.16), N0, L.plain, 0xb9b5ab);
       P.quad(at(0, out, e - 0.16), at(l, out, e - 0.16), at(l, out, e), at(0, out, e), N3, L.plain, 0xd9d5cb);
       P.quad(at(0, out, e), at(l, out, e), at(l, 0, e), at(0, 0, e), UP, L.plain, 0xc9c4b8);
-      if (q < 0.5) {
+      if (q < 0.5 && !none) {
         const h = b.fh - 0.22, drop = 0.75, s = Math.hypot(D, drop), an = [(n[0] * drop) / s, D / s, (n[1] * drop) / s], u0 = q < 0.2 ? l * 0.5 : 0.15, u1 = l - 0.15;
         P.quad(at(u0, D, h - drop), at(u1, D, h - drop), at(u1, 0.02, h), at(u0, 0.02, h), an, awnLayer, awnCol, (u1 - u0) / 2.4, 1);
         P.quad(at(u0, D, h - drop - 0.2), at(u1, D, h - drop - 0.2), at(u1, D, h - drop), at(u0, D, h - drop), N3, awnLayer, awnCol, (u1 - u0) / 2.4, 0.2);

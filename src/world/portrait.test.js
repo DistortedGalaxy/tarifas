@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CORNERS } from '../cities/athens/portraits/index.js';
+import { CORNERS, portraitsOf } from '../cities/athens/portraits/index.js';
 import { build, forced, glows, pose, UNLIT, walls, write } from './portrait.js';
 
 const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
@@ -61,4 +61,28 @@ test('a board can lean, and lie on the awning under it', () => {
   assert.ok(Math.abs(cloth[9] - 0.8) < 1e-9 && Math.abs(out(cloth) - (0.02 + 0.6 + 0.045)) < 0.01, `${cloth[9]} ${out(cloth)}`); // the middle of it is 0.3 below the edge at the wall
   assert.ok(own[9] === 0.4 && Math.abs(out(own) - 0.6) < 1e-9);
   for (const [, p] of all) for (const [f, u0, u1, , , , pic, , lean] of p.boards) if (lean === 'cloth') assert.ok((p.cloths || []).some(([g, a, z]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2), `${p.name} ${pic}: no awning there`);
+});
+
+// the worker without a page, as in houses.test.js
+const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? (s) => ({ width: s.length * 12 }) : `${String(k)}`.startsWith('create') ? () => ({ addColorStop() {} }) : (t[k] ?? (() => {}))), set: (t, k, v) => ((t[k] = v), true) });
+globalThis.ImageBitmap ??= class {};
+globalThis.OffscreenCanvas ??= class { getContext() { return ctx; } transferToImageBitmap() { return new ImageBitmap(); } };
+globalThis.fetch = async (u) => new Response(readFileSync(new URL(`../../public${new URL(u, 'http://x').pathname}`, import.meta.url)));
+const { work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
+await ask({ type: 'init', height: new Uint8Array(readFileSync(new URL('../../public/map/height.bin', import.meta.url))).buffer, look: true, squares: 3, fine: true });
+/** The piece of a corner while something of the portraits on it is changed. */
+const PLACE = [16, 21], sits = Object.values((await portraitsOf(PLACE.join('_'))));
+const piece = async (type, change = {}) => {
+  const old = sits.map((p) => ({ ...p })); sits.forEach((p) => Object.assign(p, change));
+  const { r, error } = await ask({ type, i: PLACE[0], j: PLACE[1] }); sits.forEach((p, k) => { for (const key in change) old[k][key] === undefined ? delete p[key] : (p[key] = old[k][key]); });
+  assert.ok(!error, error);
+  return r;
+};
+const coloured = ({ props: { col } }, hex) => { let n = 0; for (let k = 0; k < col.length; k += 16) n += ((col[k] << 16) | (col[k + 1] << 8) | col[k + 2]) === hex; return n; };
+
+test('a portrait can say what railings and awnings its flats have, and that they have none', async () => {
+  const plain = await piece('detail'), [made, bare, cloth, none] = await [{ rail: 'bars', iron: 0x123456 }, { rail: 'none' }, { cloth: 0x654321 }, { cloth: false }].reduce(async (all, flats) => [...(await all), await piece('detail', { flats })], []);
+  assert.ok(!coloured(plain, 0x123456) && coloured(made, 0x123456) > 20);
+  assert.ok(made.props.lay.length - bare.props.lay.length >= 4 * 3 * 7, 'three sides of each');
+  assert.ok(coloured(cloth, 0x654321) > 10 && !coloured(plain, 0x654321) && none.props.lay.length < cloth.props.lay.length);
 });
