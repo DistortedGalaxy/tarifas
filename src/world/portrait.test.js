@@ -60,7 +60,7 @@ test('a board can lean, and lie on the awning under it', () => {
   const out = (a) => a[1] * n[0] + a[3] * n[1] - (b.portrait.frames.N.at(0)[0] * n[0] + b.portrait.frames.N.at(0)[2] * n[1]);
   assert.ok(Math.abs(cloth[9] - 0.8) < 1e-9 && Math.abs(out(cloth) - (0.02 + 0.6 + 0.045)) < 0.01, `${cloth[9]} ${out(cloth)}`); // the middle of it is 0.3 below the edge at the wall
   assert.ok(own[9] === 0.4 && Math.abs(out(own) - 0.6) < 1e-9);
-  for (const [, p] of all) for (const [f, u0, u1, , , , pic, , lean] of p.boards) if (lean === 'cloth') assert.ok((p.cloths || []).some(([g, a, z]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2), `${p.name} ${pic}: no awning there`);
+  for (const [, p] of all) for (const [f, u0, u1, , , , pic, , lean] of p.boards || []) if (lean === 'cloth') assert.ok((p.cloths || []).some(([g, a, z]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2), `${p.name} ${pic}: no awning there`);
 });
 
 // the worker without a page, as in houses.test.js
@@ -133,7 +133,8 @@ test('how worn a front is reaches its walls and nothing else', async () => {
   const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from && p.storeys[p.frames[f].wall]), b = house({ plain: [['N', 0, 4, 0, 4, 0, 1], ['N', 4, 8, 0, 4, 0, 1, 0.2]], panes: [['N', 1, 2, 1, 2, 0.1, 7, 15]], worn: { N: 0.6 } }), got = [];
   walls(b, (...q) => got.push(q[7])); assert.deepEqual([got, b.rings[0][0][4].ware], [[0.6, 0.2, undefined], [0, 0, 0, 153]]);
   const marked = ({ ware, info }) => { const seeds = new Set(); let n = 0; for (let k = 0; k < ware.length; k += 4) if (ware[k + 3] === 128 && !ware[k]) n++, seeds.add(info[k]); return [n > 0, [...seeds]]; };
-  assert.deepEqual([marked((await piece('base')).bld)[0], marked((await piece('base', { worn: { [front]: 128 / 255 } })).bld)], [false, [true, [p.seed & 255]]]);
+  const [now, seeds] = marked((await piece('base', { worn: { [front]: 128 / 255 } })).bld), theirs = sits.map((q) => q.seed & 255); // every measured house of the piece is told so
+  assert.deepEqual([marked((await piece('base')).bld)[0], now, seeds.includes(p.seed & 255), seeds.filter((s) => !theirs.includes(s))], [false, true, true, []]);
 });
 
 test('a picture is clipped at its edges, and leaves the canvas as it was', () => {

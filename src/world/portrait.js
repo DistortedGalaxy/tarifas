@@ -147,7 +147,7 @@ function on({ cloths = [] }, f, u0, u1, y0, y1) {
 }
 /** What is written on it. want and flat: see signsMesh. A board leans when its upper edge is `lean` metres nearer to the wall than the lower one, which is o out; 'cloth': it lies on the awning that is there. */
 export function write(b, want, flat) {
-  const { frames, boards, pictures, name } = b.portrait;
+  const { frames, boards = [], pictures, name } = b.portrait;
   for (const [f, u0, u1, y0, y1, o, pic, lit = 0, lean = 0] of boards) {
     const [o1, back] = lean === 'cloth' ? on(b.portrait, f, u0, u1, y0, y1) : [o, lean], { at, r } = frames[f], [x, , z] = at((u0 + u1) / 2, o1 - back / 2), [w, h, draw] = pictures[pic];
     flat(want(`${name} ${pic}`, w, h, (g) => within(g, w, h, draw)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit || UNLIT, undefined, back);
