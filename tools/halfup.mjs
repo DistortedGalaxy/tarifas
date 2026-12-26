@@ -286,7 +286,13 @@ export function halfUp(nav = whole(), town = new Town()) {
   for (let look = cornered(empty); look.length; ) {
     const now = new Flow(nav, 0), tight = look.filter((e) => least(nav, now, town, e) < was.get(e) - 0.02);
     for (const e of tight) cars.delete(e), park(e);
-    look = cornered(tight);
+    empty.push(...tight), (look = cornered(tight));
+  }
+  // and a lane leans over to the one that goes on from it, so those that go on into such a street lie a little elsewhere too. None of them stands quite straight, hence the 4 cm
+  const last = new Flow(nav, 0);
+  for (const e of cornered(empty)) {
+    const lanes = [1, -1].flatMap((dir) => all(last, e, dir).flatMap(points));
+    cars.set(e, cars.get(e).filter(([x, z, h]) => clear(lanes, PASS - 0.04, x, z, Math.cos(h), Math.sin(h))));
   }
   return { nav, cars, town, painted };
 }
