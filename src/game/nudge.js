@@ -80,7 +80,7 @@ export class Nudge {
     if (now - this.looked > 5 * S) this.trail.length = 0; // the page was asleep
     this.looked = now;
     if (air.theirs || air.mine) this.silent = now;
-    if (!air.marks) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said
+    if (!air.marks || air.seat.only) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said, or they may only listen
     this.see(now);
     if (lit) return air.mine ? this.out(true) : now > lit.until ? (this.keep({ missed: (this.kept.missed || 0) + 1 }), this.out()) : this.known(lit) || !air.on ? this.out() : undefined;
     const { met } = this, left = met && now - met.at;

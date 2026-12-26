@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
-const { default: Wireless, Listener, asks } = await import('./wireless.js');
+const { default: Wireless, Ear, Listener, asks, page } = await import('./wireless.js');
 const { KEYS, MORE } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
@@ -157,6 +157,18 @@ test('the button says how many would hear it, and nothing as long as nobody know
   assert.deepEqual([look(12, { theirs: 7 }), look(12, { on: false, g: { touch: {}, fares: { done: 1 } } })], ['Ταξί 7|', 'Ασύρματος|']); // but not beside the number of a cab, nor when it is closed
   assert.deepEqual([null, 0, 1, 12].map((n) => look(n, { mine: 1 })), ['στον αέρα', 'στον αέρα', 'σας ακούει 1', 'σας ακούν 12'].map((s) => `Είστε το ταξί 23|${s}`));
 });
+test('who may only listen for now sees it on the button, and reads one line when they press it: no microphone is asked for', async () => {
+  const parts = {}, part = (q) => (parts[q] ??= {}), said = [], asked = [], used = [], line = { say: (m) => asked.push(m) };
+  const w = Object.setPrototypeOf({ e: { dataset: {}, querySelector: part }, on: true, agreed: true, key: { querySelector: part }, hush() {}, click() {}, spoken() {}, seat: { ears: 12, number: 23, started: true, only: 'paid', air() {}, line }, g: { hud: { toast: (t) => said.push(t) }, record: { use: (u) => used.push(u) }, sound: {}, fares: { done: 1, talk: { air() {}, mic: { allow: () => asked.push('microphone') } } } } }, Wireless.prototype), look = () => (w.show(), [w.e.dataset.only, parts.small.textContent]);
+  assert.deepEqual(look(), ['paid', 'ταξί 23 · μόνο ακούτε']);
+  await w.press(), w.seat.only = 'closed', await w.press();
+  assert.deepEqual([said, asked, used], [['Τώρα μιλούν μόνο όσοι αγόρασαν πάσο.', 'Τώρα μιλάει μόνο το κέντρο.'], [], ['air only', 'air only']]);
+  w.asking = true, w.hear({ t: 'busy' }); // it was changed while they pressed
+  w.mine = 1, w.hear({ t: 'air', licence: null }); // or while they spoke
+  assert.deepEqual([said.slice(2), w.mine, w.asking], [['Τώρα μιλάει μόνο το κέντρο.', 'Τώρα μιλάει μόνο το κέντρο.'], false, false]);
+  w.on = false, w.asked = true, assert.deepEqual(look(), [undefined, 'κλειστός']);
+  w.on = true, w.seat.only = undefined, assert.deepEqual(look(), [undefined, 'ταξί 23 · 12 ακούν']);
+});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);
@@ -194,9 +206,49 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
-test('the page before the first word promises nothing about recording: an admin may have what is said written down', () => {
-  const page = (touch) => Object.setPrototypeOf({ g: { touch } }, Wireless.prototype).page.says.join(' ');
-  for (const touch of [null, {}]) assert.match(page(touch), /ζωντανά/), assert.doesNotMatch(page(touch), /ηχογραφ|κείμενο|AI/);
+test('the page before the first word says who hears it, and right above the mark that it is written down and checked by an AI', () => {
+  for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
+    const { says } = page(g);
+    assert.match(says[0], /ζωντανά/);
+    assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
+    assert.doesNotMatch(says.flat().join(' '), /ηχογραφ/);
+  }
+});
+test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {
+  const read = (file) => readFileSync(new URL('../../lib/' + file, import.meta.url), 'utf8'), kinds = read('talk/referee.ts').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), { says } = page({}), at = says.findIndex(Array.isArray), rules = says[at];
+  const SAYS = { attack: /απειλείτε.*επιτίθεστε/, hate: /ρατσιστικά, σεξιστικά, ομοφοβικά/, filth: /ακραία χυδαία/, contact: /τηλέφωνα, διευθύνσεις/ };
+  assert.deepEqual(Object.keys(SAYS).sort(), [...kinds].sort());
+  for (const k of kinds) assert.equal(rules.filter((r) => SAYS[k].test(r)).length, 1, k);
+  assert.ok(rules.every((r) => kinds.some((k) => SAYS[k].test(r))), 'and there is no rule that nobody gets a strike for');
+  assert.ok(says[at + 1].includes(read('moderate.ts').match(/CUTS = \[\{ mins: \d+, is: '([^']+)'/)[1]));
+});
+test('nobody has the wireless on, or hears it in the queue or on the menu, before they have agreed to the rules', () => {
+  const kept = {}, real = globalThis.localStorage, was = (v) => (kept['tarifas-air-2'] = JSON.stringify(v)), now = () => JSON.parse(kept['tarifas-air-2'] || '{}');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) } });
+  const el = () => ({ style: {}, dataset: {}, append() {}, addEventListener() {}, querySelector: () => el() }), doc = globalThis.document, win = globalThis.window;
+  globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
+  try {
+    let asked = null; // what the page leads to, while it is there
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    let w = make();
+    w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
+    w.press(), assert.ok(asked && !w.on);
+    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false }]);
+    asked = null, w.turn(true), assert.ok(asked && !w.on, 'who said no has not agreed');
+    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: 1 }]);
+    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 1 }]);
+    w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
+    was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');
+    was({ since: 5, on: false }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'and who had it off is left alone');
+    w.listen(), assert.ok(asked && !w.on, 'the queue');
+    was({ since: 4, on: true, rules: 1 }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
+    const ear = Object.assign(Object.create(Ear.prototype), { on: false, since: 5, agreed: false, g: { licence: { explain: (_, then) => (asked = then) } } });
+    asked = null, ear.turn(true), assert.ok(asked && !ear.on, 'the menu');
+    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false }]);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+    (globalThis.document = doc), (globalThis.window = win);
+  }
 });
 test('a strike says for how long, what it was for and what the next one brings', () => {
   const said = [], signs = [], w = { drop() {}, scold: (text) => signs.push(text), g: { record: { use() {} }, hud: { toast: (text) => said.push(text) } } };

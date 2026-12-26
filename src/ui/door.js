@@ -35,23 +35,24 @@ export class Door {
     root.append(this.e);
     const at = (s) => this.e.querySelector(s);
     Object.assign(this, { sign: at('.sign'), head: at('h2'), text: at('.says'), ear: at('.ear'), map: at('.athens'), go: at('.go'), now: at('.now'), also: at('.also'), other: at('.also b'), live: at('.also small'), back: at('.back'), towns: at('.town') });
-    this.go.onclick = () => this.onGo?.(false);
-    this.also.onclick = () => this.onGo?.(true);
+    this.go.onclick = () => (this.chosen || this.onGo)?.(false);
+    this.also.onclick = () => (this.chosen || this.onGo)?.(true);
     at('.fine').onclick = () => this.onBuy?.({ fine: true, cents: this.fine?.cents });
     this.towns.onclick = () => this.onTown?.();
     this.back.onclick = () => this.onBack?.(this.to);
     this.back.before((this.code = codeForm((text) => this.onCode?.(text))));
     this.open = false;
   }
-  /** look: which of the parts are there. to: another city, to which the last button leads. */
+  /** look: which of the parts are there. says: a list in it is one with numbers. to: another city, to which the last button leads. */
   show(look, { sign = '', head, says = [], go = '', also = '', back = '', to = '' }) {
     if (!this.open) this.title = document.title;
     this.open = true;
+    this.chosen = null;
     this.e.dataset.look = look;
     this.e.classList.add('on');
     this.sign.textContent = sign;
     if (this.head.textContent !== head) this.head.textContent = head;
-    this.text.innerHTML = says.filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+    this.text.innerHTML = says.filter(Boolean).map((s) => (Array.isArray(s) ? `<ol>${s.map((r) => `<li>${r}</li>`).join('')}</ol>` : `<p>${s}</p>`)).join('');
     this.go.hidden = !go;
     this.second(also);
     this.town(null);
@@ -96,6 +97,7 @@ export class Door {
   }
   close() {
     this.open = false;
+    this.chosen = null;
     this.e.classList.remove('on');
     setTimeout(() => {
       if (!this.open) for (const e of [this.sign, this.head, this.text, this.go, this.other, this.live]) e.textContent = '';
@@ -155,9 +157,15 @@ export class Door {
       go: 'Πάμε',
     });
   }
-  /** A page with a choice on it, of whatever has been switched on. */
-  choice(page) {
+  /** A page with a choice on it, of whatever has been switched on. tick: what they have to put a mark at before the first button works. A button of its own, so that a controller finds it. chosen(also): which one they have pressed; only there as long as this page is. */
+  choice({ tick, ...page }, chosen) {
     this.show('choice', page);
+    this.chosen = chosen;
+    const e = this.text.appendChild(Object.assign(document.createElement('button'), { className: 'agree', textContent: tick })), mark = (on) => (e.setAttribute('aria-checked', on), (this.go.disabled = !on));
+    e.setAttribute('role', 'checkbox');
+    e.onclick = () => mark(this.go.disabled);
+    mark(false);
+    if (!document.body.classList.contains('touch')) e.focus({ preventScroll: true });
   }
   /** secs: until the licence goes to the next one, or null while nobody wants it. */
   hurry(secs) {
