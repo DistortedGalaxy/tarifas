@@ -17,6 +17,17 @@ const write = (what) => {
     what ? sessionStorage.setItem(OPEN, JSON.stringify(what)) : sessionStorage.removeItem(OPEN);
   } catch {}
 };
+const SAME = 'tarifas-shift';
+/** The shift that the page before this one has left to it: { visit, session, secs: how long that had been open, at }. */
+const before = (() => {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(SAME));
+    sessionStorage.removeItem(SAME);
+    return Date.now() - was.at < 120e3 ? was : null;
+  } catch {
+    return null;
+  }
+})();
 const EVERY = 30e3; // ms between two reports
 const ROUTINE = new Set(['trail', 'used', 'speed']); // notes that come by the clock: nothing has happened
 const MOST = 3000, BATCH = 500, LETTERS = 14e3; // notes in a shift; notes and letters in a report
@@ -39,7 +50,7 @@ export class Record {
     this.secs = this.km = this.at = 0;
     this.thinned = {}; // of these seconds, those on a lower level of detail than the shift began with
     this.input = performance.now(); // when somebody last touched anything
-    this.visit = uuid(); // this one time that the page is open
+    this.visit = before?.visit ?? uuid(); // this one time that the page is open, with all its pages if they choose other graphics
     this.log = []; // what happened and has not been sent yet
     this.uses = {};
     this.trail = [];
@@ -49,7 +60,7 @@ export class Record {
     this.total = 0;
     this.since = Date.now();
     const by = came();
-    quiet(send('open', by));
+    if (!before) quiet(send('open', by));
     this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
     if (killed) this.note('killed', killed);
     this.alive();
@@ -90,10 +101,20 @@ export class Record {
   // ---- notes for whoever tunes the game. lib/log.ts says what each one means. Never what somebody said: that has its own place.
   /** Something happened. */
   note(what, more = null) {
-    if (this.notes++ < MOST) this.log.push([Math.round(performance.now() / 100) / 10, what, more]);
+    if (this.notes++ < MOST) this.log.push([Math.round(this.now * 10) / 10, what, more]);
     if (ROUTINE.has(what)) return;
     this.last = more?.is ? `${what} ${more.is}` : what; // how far they were with paying
     if (this.marked) this.mark(this.marked); // only the time is new: in the middle of something is no moment to ask the game how it is
+  }
+  /** Seconds since the page was opened. */
+  get now() {
+    return (before?.secs ?? 0) + performance.now() / 1000;
+  }
+  /** The page is about to start over because they have chosen other graphics: to us that is still the same visit and the same shift. On 26 Dec 2026 half of all shifts on computers were people trying one level after the other. */
+  goesOn() {
+    try {
+      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, secs: this.now, at: Date.now() }));
+    } catch {}
   }
   /** Something went wrong. */
   fault(where, e) {
@@ -133,11 +154,12 @@ export class Record {
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
   }
-  /** car: where it is goes along with every word about the shift. */
-  async start(data, car) {
+  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). */
+  async start(data, car, again) {
     this.car = car;
     this.note('start', { hour: data.hour, weather: data.weather });
-    for (const pause of [1000, 3000, 0]) {
+    this.session = again ? before?.session : undefined;
+    for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
         this.session = (await send('start', { ...data, ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
         break;
@@ -162,7 +184,7 @@ export class Record {
     if (this.level) this.thinned[this.level] = (this.thinned[this.level] || 0) + dt;
     this.km += metres / 1000;
     if (dt > 0.05) this.slow++;
-    if (now - this.trailAt > 5e3) (this.trailAt = now), this.trail.push([Math.round(now / 1000), Math.round(this.car.x), Math.round(this.car.z), Math.round(Math.abs(this.car.v) * 3.6)]), this.alive();
+    if (now - this.trailAt > 5e3) (this.trailAt = now), this.trail.push([Math.round(this.now), Math.round(this.car.x), Math.round(this.car.z), Math.round(Math.abs(this.car.v) * 3.6)]), this.alive();
     if (now - this.at > EVERY) this.beat();
   }
   beat(last) {

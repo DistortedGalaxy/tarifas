@@ -34,10 +34,10 @@ import { FIRST_CARS, paintOf, TAXI, Vehicles } from './actors/vehicles.js';
 import { Traffic } from './actors/traffic.js';
 import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
-import { TOO_MUCH } from './ui/graphics.js';
+import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, noFilm, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without } from './level.js';
+import { APPLE, BELOW, choose, chosen, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, meant, noFilm, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -123,6 +123,7 @@ hud.onGraphics = (to) => {
   record.note('graphics', { to: to ?? 'auto', was: LEVEL });
   if ((to ? to === LEVEL : found()) && picture.hold(!!to)) return;
   picture.keep();
+  record.goesOn();
   restart('graphics', onWay());
 };
 listen(() => record.use('full screen'));
@@ -283,13 +284,21 @@ view.onThin = () => {
   record.thin(about, view.scale);
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
-picture.hold = (on) => about === LEVEL && (view.pace.hold(on), true); // not where something has been taken out of it since
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
 let asked = false;
 view.onSlow = () => {
   if (asked) return;
   asked = true; // once
   record.note('graphics', { slow: true });
-  hud.toast(TOO_MUCH, 9);
+  if (!meant()) hud.toast(TOO_MUCH, 9);
+};
+// Nobody can drive like that, and most do not find out by themselves what it comes from. Without loading the page anew: what was built for the level stays, with less of it in the picture
+view.onHeavy = () => {
+  const to = yields(card);
+  record.note('graphics', { to: 'auto', was: LEVEL, slow: true });
+  while (about !== to && BELOW[about]) view.thin();
+  view.take(LEVELS[to]);
+  hud.toast(GAVE_UP(LEVEL), 9);
 };
 /** As far as the level says while somebody waits for the city, and further once it is there. Not on a machine that has to draw fewer pixels as it is, and no longer on one that has to from now on. */
 const NEAR = Q.radius, sees = (far) => { if (about === LEVEL) Q.radius = far && Q.further && view.scale >= 0.8 ? Q.further : NEAR; };
@@ -595,7 +604,7 @@ const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
 const gaze = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 };
 let playing = false, wasReady = false;
 picture.keep = () => playing && last.keep();
-hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, fps: playing && 1000 / stats.ms });
+hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, short: view.scale < 0.95, fps: playing && 1000 / stats.ms });
 addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (/^(Arrow|Space)/.test(e.code) && playing && !hud.card) e.preventDefault();
@@ -775,7 +784,7 @@ async function go(spot, place) {
 function begin(again) {
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car);
+  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();

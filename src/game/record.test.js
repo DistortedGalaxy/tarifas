@@ -68,3 +68,23 @@ test('a report says how long there was less in the picture than the shift began 
   play(5);
   assert.deepEqual(last().thinned, { least: 5 });
 });
+
+test('a page that starts over for other graphics is still the same visit and the same shift', async () => {
+  const car = { x: 0, z: 0, v: 0 }, asked = () => sent.filter((b) => 'touch' in b).length;
+  const r = new Record({ ms: 30 });
+  await r.start({ touch: true }, car);
+  r.session = 'x';
+  const n = asked(), { now } = r;
+  r.goesOn();
+  const { Record: Next } = await import('./record.js?next'), next = new Next({ ms: 30 });
+  assert.equal(next.visit, r.visit);
+  await next.start({ touch: true }, car, true);
+  assert.deepEqual([next.session, await next.ready, asked()], ['x', true, n], 'nobody is told of another one');
+  assert.ok(next.log.every(([at]) => at >= Math.floor(now)), 'and its clock goes on');
+  const { Record: Later } = await import('./record.js?later'), later = new Later({ ms: 30 });
+  assert.notEqual(later.visit, r.visit, 'once');
+  r.goesOn();
+  const { Record: New } = await import('./record.js?new'), anew = new New({ ms: 30 });
+  await anew.start({ touch: true }, car);
+  assert.deepEqual([anew.session, asked()], [undefined, n + 1], 'whoever starts from nothing begins another');
+});
