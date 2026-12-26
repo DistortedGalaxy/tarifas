@@ -108,6 +108,7 @@ hud.onPress = (fit) => {
 const follow = new Follow(record, (on) => hud.follow(on));
 hud.follows = !follow.opened;
 const updates = new Updates(record, (what) => hud.update(what), !!was);
+record.onFriends = () => updates.tell({ id: 'friends', title: 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.', page: '/filoi' }); // lib/friends.ts
 hud.onUpdate = () => {
   const { late } = updates.on || {};
   updates.open();
@@ -522,7 +523,7 @@ const volume = (by, to) => {
 hud.onVolume = (to) => volume(0, to);
 /** With thumbs there is one button for all of it: the first press shows what is on and how loud, the next ones change the station. */
 const radioButton = () => (!station?.st || hud.tuner ? nextStation() : tuner());
-const light = () => (tips.used('smoke'), smoke.ask() || hud.toast('Τσιγάρο, μόλις αδειάσει το χέρι σας'));
+const light = () => (tips.used('smoke'), smoke.ask() || hud.toast(`${bought.cigars ? 'Πούρο' : 'Τσιγάρο'}, μόλις αδειάσει το χέρι σας`));
 const sip = () => {
   const now = freddo.ask();
   if (freddo.empty) hud.toast(HINT, 6);
@@ -594,13 +595,14 @@ hud.options.switches = () => {
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
   ];
 };
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => onGps(e, FINGER) && pressGps() });
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
 const last = new Last(game);
 hud.onVisit = () => onair.opened();
 hud.note.onclick = () => (tips.used('address'), fares.repeat());
+hud.onKick = () => fares.kick('button');
 const input = { gas: 0, brake: 0, steer: 0, hand: false };
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
@@ -629,6 +631,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'Space') fares.talk.press();
   if (e.code === 'KeyR') fares.repeat();
   if (e.code === 'KeyT') fares.arrow();
+  if (e.code === 'KeyY') fares.kick('key');
   if (/^(Digit|Numpad)[12]$/.test(e.code)) fares.answers.give(e.code.at(-1) - 1, 'key');
   if (e.code === 'KeyK') voices(); // far from the keys one drives with: on V, next to the space bar, people switched them off without noticing
   if (e.code === 'KeyM') map.toggle();
@@ -658,6 +661,7 @@ addEventListener('blur', () => (keys.clear(), sound.horn(false), fares.talk.rele
 // Looking around: click once and the mouse turns your head, click again (or Esc) to let go. Dragging works too.
 let drag = null, idle = 0;
 const FINGER = 10; // pixels that a finger may miss by
+const STRIP = [5, 16]; // and a mouse and a finger the strip of blue lights, which is thin
 const turnHead = (dx, dy) => {
   gaze.ty = THREE.MathUtils.clamp(gaze.ty - dx * 0.0036, -2.3, 2.3);
   gaze.tp = THREE.MathUtils.clamp(gaze.tp - dy * 0.003, -0.95, 0.6);
@@ -673,16 +677,19 @@ const setLook = (on) => {
 };
 document.addEventListener('pointerlockchange', () => !document.pointerLockElement && gaze.free && setLook(false));
 map.onOpen = () => gaze.free && setLook(false); // the mouse is for the map now
-/** The GPS is switched off and on by a press on it. more: pixels around it, for a finger. */
-const onGps = ({ clientX, clientY }, more = 0) => {
-  if (!own.gps || !playing || map.open) return false;
+/** The GPS and the blue lights are switched off and on by a press on them. more: pixels around them, for a finger. */
+const onIt = (it, { clientX, clientY }, more = 0) => {
+  if (!it || !playing || map.open) return false;
   const { left, top, width, height } = canvas.getBoundingClientRect();
-  return own.gps.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
+  return it.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
 };
+const onGps = (e, more) => onIt(own.gps, e, more), onLights = (e, more) => onIt(own.dress, e, STRIP[more ? 1 : 0]);
+const presses = (e, more) => (onGps(e, more) ? (pressGps(), true) : onLights(e, more) && own.dim());
 const pressGps = () => own.press() && (tips.used('gps'), canvas.title && over(true));
-const over = (on) => {
-  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (G)` : '';
-  if (title !== canvas.title) (canvas.title = title), (canvas.style.cursor = on ? 'pointer' : '');
+const over = (on, strip) => {
+  const title = on ? `${bought.off ? 'Άνοιγμα' : 'Σβήσιμο'} (G)` : '', hand = on || strip ? 'pointer' : '';
+  if (title !== canvas.title) canvas.title = title;
+  if (hand !== canvas.style.cursor) canvas.style.cursor = hand;
 };
 canvas.addEventListener('pointerdown', (e) => {
   if (map.open) return map.toggle(false);
@@ -690,13 +697,13 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!gaze.free) hold(canvas, e);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (drag && drag.far < 6 && !gaze.free && onGps(e, e.pointerType === 'mouse' ? 0 : FINGER)) pressGps(), rest();
+  if (drag && drag.far < 6 && !gaze.free && presses(e, e.pointerType === 'mouse' ? 0 : FINGER)) rest();
   else if (playing && drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free), over(false);
   else if (!gaze.free) rest();
   drag = null;
 });
 canvas.addEventListener('pointermove', (e) => {
-  if (e.pointerType === 'mouse' && !drag) over(!gaze.free && onGps(e));
+  if (e.pointerType === 'mouse' && !drag) over(!gaze.free && onGps(e), !gaze.free && onLights(e));
   // iPhones with iOS 16 do not say how far a finger has moved, and a head that turns by an unknown angle sees black for good
   const dx = e.movementX ?? (drag ? e.clientX - drag.x : 0), dy = e.movementY ?? (drag ? e.clientY - drag.y : 0);
   if (drag) (drag.x = e.clientX), (drag.y = e.clientY);
