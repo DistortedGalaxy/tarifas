@@ -70,10 +70,11 @@ test('with hardly anybody at the wheel it says nothing, nor when a new day begin
   assert.deepEqual([s.at(null, null, 0).go(600), s.at(1, null, 1).go(600)], [[], []]);
 });
 test('whoever goes in and out all evening does not hear it all evening', () => {
-  const s = set(), said = [];
+  const s = set(), said = []; // the minutes
   s.at(20, 20).go(40);
-  for (let min = 0; min < 240; min += 2) said.push(...s.at(min % 4 ? 14 : 7, min % 8 < 4 ? 14 : 2).go(120));
-  assert.ok(said.length >= 4 && said.length <= 16, `${said.length} in four hours`);
+  for (let min = 0; min < 240; min += 2) said.push(...s.at(min % 4 ? 14 : 7, min % 8 < 4 ? 14 : 2).go(120).map(() => min));
+  assert.ok(said.length >= 4 && said.length <= 8, `${said.length} in four hours`);
+  assert.ok(said.filter((min) => min < 60).length <= 3, `at ${said} minutes`);
 });
 test('the page marks our own line, also below the ten, and tells whoever is not on it how to get there', () => {
   const l = { name: 'Εισπράξεις', what: 'Από τις 6', shown: (n) => `${n} €`, none: 'Μπαίνετε με την πρώτη κούρσα.' }, ten = Array.from({ length: 10 }, (_, i) => [i + 40, 100 - i]);
