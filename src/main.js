@@ -4,7 +4,7 @@ import { LOOK } from '#look';
 import { remember } from './cities/signs.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
-import { makeMaterials, U } from './world/materials.js';
+import { cascades, makeMaterials, U } from './world/materials.js';
 import { Sky } from './world/sky.js';
 import { City } from './world/city.js';
 import { ended } from './world/hills-shape.js';
@@ -63,6 +63,7 @@ import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
 import { MBPS, PHOTOS } from './world/photo.js';
 import { Street } from './street/index.js';
+import { STANDS } from './game/stands.js';
 import { Smoke } from './cab/smoke.js'; // smoking
 import { Dial } from './cab/dial.js';
 import { Freddo } from './cab/freddo.js';
@@ -87,7 +88,7 @@ hand.catch(() => {}); // heard further down
 
 const stats = { ms: 16, page: 0, card: 0, dots: 0, draw: 0, calls: 0, triangles: 0 }, record = new Record(stats); // first of all, so that it hears of it when the rest does not start
 const root = document.getElementById('ui');
-let stage = 'pictures'; // what the start is waiting for ...
+let stage = 'cabin'; // what the start is waiting for ...
 const took = { ...(MBPS < 1e6 && { mbps: +MBPS.toFixed(1) }) }; // ... and how many ms each of them has taken
 let since = performance.now();
 const stood = observe(), built = {};
@@ -171,6 +172,7 @@ for (const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 
 hud.waits();
 // asked for now, while the card has nothing to do: later the page would stand still until it has finished what it has
 for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', ...(SMALL ? [] : ['EXT_disjoint_timer_query_webgl2'])]) renderer.extensions.has(n);
+renderer.capabilities.getMaxAnisotropy();
 // Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. Half of them try that since 26 Dec 2026 (?late, ?late=0)
 const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE && half('late');
 const made = says && !APPLE && timed(renderer);
@@ -223,11 +225,10 @@ record.full = onCard;
 const scene = new THREE.Scene();
 scene.matrixAutoUpdate = false; // or all that stands in it counts as moved, in every picture
 const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, 40000);
-const mats = await got(makeMaterials(scene, camera, Q.shadow)), photos = got(handEarly(renderer, mats.large));
-next('cabin');
-const view = new View(renderer, scene, camera, Q, mats.csm);
+const csm = cascades(scene, camera, Q.shadow), making = got(makeMaterials(csm)); // the cab is built while the photographs of the street come down
+const view = new View(renderer, scene, camera, Q, csm);
 if (view.eyes) view.eyes.onOdd = (all, at) => (record.fault('picture', all ? 'not a number' : 'not a number, for a moment'), at && record.note('dot', at)); // one such dot spreads: the picture stays black, or a part of it flashes
-const sky = new Sky(renderer, scene, mats.csm);
+const sky = new Sky(renderer, scene, csm);
 view.sky = sky;
 sky.waits = true; // after the first light, until the shaders are there: whatever is drawn in between waits for all of them, and the page with it
 const headlights = new Headlights(scene);
@@ -236,8 +237,8 @@ const behind = few && (says ? (was?.spot ? [] : BEHIND) : !was?.spot && SLOWLY),
 await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   if (APPLE) return;
   sky.set(clock.hour, 0), cabin.refreshEnv(sky); // the first light: no shader can be made without it, and later it would wait for all of them
-  const asked = performance.now();
-  void foremost(renderer, view.current, scene, camera, ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n)).map((n) => mats[n])).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
+  const asked = performance.now(), first = ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n));
+  void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
 const lean = LEAN && lighter(cabin.scene, 0.0007); // less than a pixel, at arm's length
 hud.onDriver = (woman) => cabin.dress(woman);
@@ -247,6 +248,8 @@ view.resize();
     Not on iPhones: one after another lost its graphics half way, with the shaders and the map at the same time. Android phones save six seconds and more. */
 const shaders = () => APPLE || (ahead(renderer, view.cab, cabin.scene, cabin.camera, later), ahead(renderer, view.current, scene, camera, later));
 shaders();
+next('pictures');
+const mats = await making, photos = got(handEarly(renderer, mats.large));
 
 const city = new City(scene, mats, Q, clock.moment);
 city.sky = sky;
@@ -337,6 +340,7 @@ if (TOUCH) root.append(hud.graphics.button('fold level', true)); // phones have 
 const game = { record, updates, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
+map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
 record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
 next('life');
@@ -893,7 +897,7 @@ function look(dt, now, car, gaze) {
   view.rearCabCam.position.copy(REAR);
   view.rearCabCam.quaternion.copy(back);
 
-  if (now - sunAt > 90) (sunAt = now), (sunlit = car.checkSun(mats.csm.lightDirection.clone().negate()));
+  if (now - sunAt > 90) (sunAt = now), (sunlit = car.checkSun(csm.lightDirection.clone().negate()));
   const lights = U.night.value > 0.2 || weather.rain > 0.1;
   cabin.update(dt, {
     wheelAngle: car.steer * 5.2 * (1 + Math.abs(car.v) * 0.05), accel: car.accel, lateral: car.lateral, push: car.springs.push, rain: weather.felt, quat: car.quat,
@@ -911,7 +915,7 @@ function look(dt, now, car, gaze) {
   headlights.update(car, lights ? Math.max(U.night.value, 0.1) : 0);
 }
 function sunlight() {
-  mats.csm.update();
+  csm.update();
   if (NEW && warm) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
 }
 function tick(dt, now) {
