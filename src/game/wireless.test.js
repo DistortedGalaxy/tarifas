@@ -184,7 +184,7 @@ test('whoever has held the key for nothing reads why they have to wait, and a mi
   await hold(0, 3), assert.ok(w.mine), await w.release();
   await hold(0, 5), assert.equal(w.mine, false);
   w.asking = true, w.hear({ t: 'busy', mum: 28 }), w.hear({ t: 'busy', mum: 1 }), w.hear({ t: 'busy' });
-  assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται λέξη. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται λέξη. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
+  assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
 });
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };

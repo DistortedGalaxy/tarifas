@@ -20,14 +20,15 @@ beforeEach(async () => {
   await settle({ quiet: {}, radio: 5, moderate: true, thanks: 'on', guard: 'on' });
 });
 const coder = new Coder(), voice = (secs: number) => Array.from({ length: secs * 10 }, () => coder.code(Int16Array.from({ length: 1600 }, (_, i) => 9000 * Math.sin(i / 6))) as Uint8Array);
+const finer = new Coder(true), noise = (secs: number, loud: number) => Array.from({ length: secs * 10 }, () => finer.code(Int16Array.from({ length: 1600 }, () => 32767 * loud * (2 * Math.random() - 1))) as Uint8Array); // of a room
 
 /** Says things one after the other. The words come with them: 'bad' is a strike, 'odd' makes only Jev wonder, 'worst' makes it as good as sure, 'teasing' is none for the large one, 'rude' is an insult, unless they laugh about it, 'rain' is what a cabbie would say. */
-function radio({ jev = true, now = Date.now, report, words }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean; words?: (id: string, n: number, secs: number) => void } = {}) {
+function radio({ jev = true, now = Date.now, report, held }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void } = {}) {
   const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [], read: string[] = [], kind: [string, number][] = [], alarms: string[] = [], packs: string[][] = [], shouted: string[] = [];
   let gang = { target: 0, lines: [] as number[] }; // what the large one says about several against one
   let next: string | Error = '', again: string | Error | null = null; // again: the second time, if not the same
   const m = new Moderator({
-    now, told: (id, s) => void ('young' in s ? kind.push([id, s.secs / 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report, words,
+    now, told: (id, s) => void ('young' in s ? kind.push([id, s.secs / 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report, held,
     ears: {
       async words(file, _, how) { const w = how ? (again ?? was.get(file)!) : next; if (!how) was.set(file, next); if (w instanceof Error) throw w; return w; },
       async doubt(text, ask) { if (!jev) throw new Error('Jev 500'); const n = text.includes('worst') ? 0.95 : /bad|odd|mild/.test(text) ? 0.3 : text.includes('rude') ? 0.2 : 0.02; return { doubt: { attack: n, hate: 0, filth: 0, contact: 0 }, role: ask ? (text.includes('rain') ? 0.9 : 0.2) : null }; },
@@ -50,7 +51,7 @@ function radio({ jev = true, now = Date.now, report, words }: { jev?: boolean; n
       },
     },
   });
-  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: voice(secs) }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: typeof secs === 'number' ? voice(secs) : secs }));
   return { say, told, claude, large, thanks, read, kind, alarms, packs, shouted, gang: (target: number, ...lines: number[]) => void (gang = { target, lines }) };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -60,10 +61,11 @@ test('what somebody said is a file that anybody can read, and what is broken in 
   assert.deepEqual([text(0), text(8), text(36), v.getUint32(24, true), v.getUint32(40, true), file.length, secs], ['RIFF', 'WAVE', 'data', 8000, 24000, 24044, 1.5]);
   assert.ok(Math.max(...Array.from({ length: 4000 }, (_, i) => v.getInt16(44 + 2 * (8000 + i), true))) > 8000);
 });
-test('the city learns how many words there were, but not when nobody could listen, and not of an admin', async () => {
-  const got: [string, number, number][] = [], r = radio({ words: (...w) => void got.push(w) }), at = Date.now();
-  await r.say(A, 7, at, 'Καλησπέρα σε όλους'), await r.say(A, 7, at + 1, '', 4), await r.say(A, 7, at + 2, new Error('ElevenLabs 500')), await r.say(BASE, BASE, at + 3, '', 4);
-  assert.deepEqual(got, [[A, 3, 2], [A, 0, 4]]);
+test('the city learns who has held the key for nothing, but not when nobody could listen, and not of an admin', async () => {
+  const got: [boolean, number][] = [], m = radio({ held: (_, ...what) => void got.push(what) }), at = Date.now(), hiss = noise(8, 0.01);
+  await m.say(A, 7, at, 'Καλησπέρα σε όλους'), await m.say(A, 7, at + 1, '', 8), await m.say(A, 7, at + 2, new Error('ElevenLabs 500'), 8), await m.say(BASE, BASE, at + 3, '', 8);
+  await m.say(A, 7, at + 4, '', hiss), await m.say(A, 7, at + 5, 'Ταξί!', hiss), await m.say(A, 7, at + 6, 'Με ακούει κανείς;', hiss);
+  assert.deepEqual(got, [[false, 2], [false, 8], [true, 8], [true, 8], [false, 8]]); // a tone is something, and one word in eight seconds of hiss is a mistake
 });
 test('it is written down by ElevenLabs, with our key and without what is no word', async () => {
   const real = globalThis.fetch, used: [string, number][] = [];

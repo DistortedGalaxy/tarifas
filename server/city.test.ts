@@ -647,20 +647,20 @@ function radio() {
 const SOME = new Uint8Array(404);
 /** Others who wait and listen. */
 const crowd = (c: ReturnType<typeof radio>, ids: string) => { for (const id of ids) c.city.join(id), c.city.radio(id, true); };
-test('whoever holds the key again and again without a word lets the others speak in between', () => {
-  const c = radio(), hold = (secs: number, words: number) => {
+test('whoever holds the key again and again for nothing lets the others speak in between', () => {
+  const c = radio(), hold = (secs: number, nothing = true) => {
     c.city.talk('a');
     const got = c.got.a.at(-1)!;
     if (got.t !== 'air' || got.licence !== 1) return got;
     for (let i = 0; i < secs; i++) c.city.sound('a', SOME), c.wait(1);
-    return c.city.over('a'), c.city.heard('a', words, secs), c.wait(2), 'spoke';
+    return c.city.over('a'), c.city.held('a', nothing, secs), c.wait(2), 'spoke';
   };
-  assert.deepEqual([hold(14, 0), hold(2, 0), hold(14, 1)], ['spoke', 'spoke', 'spoke']); // two seconds count for nothing, and what sounds like one word in fourteen is none
-  assert.deepEqual(hold(9, 0), { t: 'busy', mum: 28 });
+  assert.deepEqual([hold(14), hold(2), hold(14)], ['spoke', 'spoke', 'spoke']); // two seconds do not count
+  assert.deepEqual(hold(9), { t: 'busy', mum: 28 });
   c.city.talk('b'), assert.equal(c.air('d'), 2), c.city.over('b');
-  c.wait(28), assert.equal(hold(9, 0), 'spoke');
-  c.wait(28), assert.deepEqual(hold(9, 0), { t: 'busy', mum: 30 });
-  c.wait(30), assert.deepEqual([hold(5, 1), hold(9, 0), hold(9, 20)], ['spoke', 'spoke', 'spoke']); // a word is enough to begin anew
+  c.wait(28), assert.equal(hold(9), 'spoke');
+  c.wait(28), assert.deepEqual(hold(9), { t: 'busy', mum: 30 });
+  c.wait(30), assert.deepEqual([hold(1, false), hold(9), hold(9)], ['spoke', 'spoke', 'spoke']); // a word is enough to begin anew
 });
 test('one speaks at a time, to those who want to hear it, the queue included', () => {
   const c = radio();

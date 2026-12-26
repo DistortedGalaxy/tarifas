@@ -11,7 +11,7 @@ import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
 import { APART as QUIET, type Guard, HARD, READ, WITHIN, childish, crowded, hunters } from './shield';
 import { behind, retire } from './strikes';
-import { KEEP, drop as dropTapes, sheet, tape, wav, young } from './tapes';
+import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
 import type { Services } from './talk/services';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
@@ -31,6 +31,7 @@ const YOUNG = 7 * 86400_000; // off the air, for whoever has said that they are 
 const HUNTED = 600_000; // after several have gone for somebody: so long what they shout back is no strike
 const LATE = 120_000; // when something was wrong for a while: a warning that comes later than this is about nothing any more
 const LEAST = 0.4; // seconds: a slip of the finger
+const SLOWEST = 6; // seconds: one word in so long is as good as none. What writes them down hears one in a noise now and then
 export const NOISE = 2; // seconds: what is longer and has no word in it is written down as well if it is recorded. Somebody may have shouted, or played something
 
 export type Kind = Exclude<Ruling['verdict'], 'none'>;
@@ -46,8 +47,8 @@ export type Young = { secs: number; young: true };
 export type Alarm = 'young' | 'pack' | 'contact';
 /** rude: it may be an insult. hard: it may be a word against somebody. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
 type Line = Heard & { id: string | null; at: number; rude: boolean; hard: boolean; row?: string; strike?: Kind; twice?: true };
-/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). words: so many words there were in it, before anybody has judged them. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; words?: (id: string, n: number, secs: number) => void; now?: () => number };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -73,7 +74,7 @@ export class Moderator {
     const { file, secs } = wav(s.pieces), last = this.turns.get(s.id);
     if (secs < LEAST) return last ?? Promise.resolve();
     const words = this.o.ears.words(file, secs).then((text) => ({ text, trouble: null }), (e) => ({ text: '', trouble: why(e) }));
-    if (s.licence !== BASE) void words.then((w) => w.trouble || this.o.words?.(s.id, w.text.split(/\s+/).filter(Boolean).length, secs));
+    if (s.licence !== BASE) void words.then((w) => w.trouble || this.o.held?.(s.id, w.text.split(/\s+/).filter(Boolean).length * SLOWEST < secs && silent(s.pieces), secs)).catch((e) => console.warn('[wireless]', why(e)));
     const before = (this.order = this.order.then(() => words).then((w) => this.note(s, w.text))) as Promise<{ line: Line; before: Line[] }>;
     const turn = Promise.all([words, before, last]).then(([w, b]) => this.weigh(s, file, secs, w, b)).catch((e) => console.warn('[wireless]', why(e)));
     this.turns.set(s.id, turn);
