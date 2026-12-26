@@ -1,7 +1,8 @@
 // What the workers lay over the map of Athens, for them, the tools and the tests: shared code knows it as GROUND from '#ground'. Whoever drives never needs it as a whole, so the page does not load it.
 import * as airfield from './airfield.js';
 import * as delta from './delta.js';
-import { ARROWS, CINEMAS, OVER, WAYS } from './avenues-map.js';
+import { ARROWS, CINEMAS, ENDS, GUIDES, OVER, WAYS } from './avenues-map.js';
+import { MARCHES, MARKETS } from './closed.js';
 import { RAILS } from './dividers.js';
 import * as garden from './garden.js';
 import { GONE } from './gone.js';
@@ -13,16 +14,21 @@ import { RIM } from './rim-map.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
+import { STANDS } from './stands-map.js';
 
 export default {
+  /** Taxi ranks, where nobody parks (tools/stands.mjs). */
+  stands: STANDS,
   /** By piece of the map: houses that a famous building stands in for (tools/more.mjs), houses whose sort the map does not have right (tools/known.mjs), and houses at its rim that it was made without (tools/rim.mjs). */
   gone: GONE, known: KNOWN, rim: RIM,
   /** Are the quarters with an advert of their own (src/world/posters.js) in this city? And second lines on shop signs that say something else here than in signs.js. */
   quarters: true, says: {},
   /** Pieces that have been made once more, with their bridges and underpasses, and lie in levels/ (tools/levels.mjs). */
   levels: PIECES,
+  /** Streets that are closed at times: no bins stand down on the road there (src/world/kerbs.js). */
+  shut: [...MARKETS, ...MARCHES],
   /** Guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
-  rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, cinemas: CINEMAS,
+  rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   works: {
     ...works,
     /** What is printed on the hoardings: a promise, and what is left of it. The first only where there was a square. */

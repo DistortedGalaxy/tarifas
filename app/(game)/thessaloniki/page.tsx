@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { type Asked, cities, leadTo, opened } from '@/lib/cities';
-import { NAME, about, shared } from '@/lib/site';
+import { NAME, about } from '@/lib/site';
+import { PICTURES, shared } from '@/app/shared';
 import { CITIES } from '@/src/cities/all.js';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { Game } from '../game';
@@ -16,7 +17,7 @@ const { is, path } = SIGNS.thessaloniki, ABOUT = about(is), COLOURS = Object.fro
 
 export async function generateMetadata(): Promise<Metadata> {
   if (!(await opened()).includes('thessaloniki')) return { robots: { index: false, follow: false } };
-  return { ...shared(`${NAME}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path), title: `${NAME}: το παιχνίδι που σας κάνει ταξιτζή στη ${is}` };
+  return { ...shared(`${NAME}: οδηγείτε ταξί στην αληθινή ${is}`, ABOUT, path, PICTURES.thessaloniki), title: `${NAME}: το παιχνίδι που σας κάνει ταξιτζή στη ${is}` };
 }
 
 /** Thessaloniki. While it is closed its address is the ordinary start page, as with the short one (app/to): a link from the hours in which it was open still leads somewhere. */

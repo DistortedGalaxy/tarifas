@@ -1,5 +1,5 @@
 // Somebody who comes to the driver's window while the cab stands still and nobody has anything important to say, and goes again: children with carols in kalanta.js,
-// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, and in coffee.js whoever makes the coffee. They belong to this cab alone, like the people who hail it.
+// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, in coffee.js whoever makes the coffee, and in kiosk.js whoever sits in the kiosk. They belong to this cab alone, like the people who hail it.
 import { walk } from '../actors/gait.js';
 import { means } from '../game/answers.js';
 import { ALONE, beware } from '../game/carols.js';
@@ -12,6 +12,7 @@ const INSIDE = 0.45; // and how far behind that wall they begin, where nobody se
 const CLOSE = 3.6, SILL = [0.12, 0, -0.15, -0.3]; // metres from the cab to a shop out of whose window they can reach it, and from its wall to where they stand then, the first that is not under the cab
 const OVER = [2.4, 3.2, 0.8, 4.2, -0.4, -1.8, 5.4, -3.2, 6.8, -4.6, 8.2, -6]; // how far ahead of the middle of the cab such a one tries to get through between those who have parked
 
+const MEANT = 3.5; // seconds that a cab with a passenger has to stand before it is taken for more than a stop on the way
 const AGAIN = 40; // seconds until anybody may come to the window again when the last one did not get there; else as long as carols.js says (ALONE)
 
 export class Caller {
@@ -27,13 +28,13 @@ export class Caller {
   }
   /** What else the driver has to do, or '': a question to answer, something to read or in the hand, somebody else at the window. Not that the passenger talks, that a turn is near or that there is a hint in the corner. */
   get engaged() {
-    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, souvlaki, coffee, washer, police } = this.st;
+    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, souvlaki, coffee, kiosk, washer, police } = this.st;
     if (hud.full || map.open) return 'reads';
     if (fares.talk.busy) return 'talks';
     if (fares.asking || fares.ride?.waiting) return 'is asked';
     if (cabin.smoker?.on || cabin.rightBusy) return 'hand';
     if (police?.holds) return 'police';
-    if ([kalanta, seller, nuts, souvlaki, coffee, washer].some((c) => c && c !== this && c.step)) return 'somebody there';
+    if ([kalanta, seller, nuts, souvlaki, coffee, kiosk, washer].some((c) => c && c !== this && c.step)) return 'somebody there';
     return nav.shut.on.length && nav.shut.has(nav.nearest(car.x, car.z, 20)?.e) ? 'march' : ''; // nor against its drum
   }
   /** What has to do with whether anybody may come now. */
@@ -44,6 +45,13 @@ export class Caller {
       busy: fares.hush > -0.5 || !!fares.queue.length || fares.turning || hud.busy || this.engaged,
       alone: this.st.t - (this.st.visited ?? -Infinity), state: fares.state, ride: R?.t ?? 0, left: R ? Math.min(at(R.dest), Math.hypot(R.dest.px - car.x, R.dest.pz - car.z)) : 1e9, hailer: Math.min(1e9, ...fares.hail.map(at)),
     };
+  }
+  /** The same for those before whose own door or fire it has stopped: whoever does that is in no hurry to take a turn, and what is being said will be over when they get there. */
+  get here() { return { ...this.facts, busy: this.engaged }; }
+  /** Is it the driver who wants to stand here? With a passenger in the back a cab stands at every light and in every queue as well, and then nobody comes out of a shop to it. */
+  get meant() {
+    const { fares } = this.g, { ride: R } = fares;
+    return !R || (this.still > MEANT && !R.repair && !R.quits && !fares.stuck());
   }
 
   update(dt, playing) {
@@ -103,7 +111,7 @@ export class Caller {
     const found = this.clearest(ways.map(([slots, way]) => [[slots.find((p) => this.free(...this.at(...p))) || slots[0]], way]));
     return found && [...found.way, found.to[0]];
   }
-  /** The doors of a kind (cafes, hatches: chunk.worker.js) within so many metres, the nearest first: [{ x, z, and which way the wall looks: nx, nz }]. */
+  /** The doors of a kind (cafes, hatches, and the middle of the kiosks: chunk.worker.js) within so many metres, the nearest first: [{ x, z, and which way the wall looks: nx, nz }]. */
   doors(kind, near) {
     const { city, car } = this.g, out = [];
     for (const { detail, d } of city.around(car.x, car.z, near)) {

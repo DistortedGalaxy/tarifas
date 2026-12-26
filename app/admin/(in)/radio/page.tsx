@@ -1,12 +1,14 @@
 import type { Metadata } from 'next';
-import { requireAdmin } from '@/lib/admin';
-import { shown } from '@/lib/cities';
-import { onAir, type OnAir } from '@/lib/city';
+import { requireReader } from '@/lib/admin';
+import { built, onAir, type OnAir } from '@/lib/city';
 import { aired, daily, KEPT, radioAdverts, type RadioAd } from '@/lib/radio';
 import { brief } from '@/src/game/onair.js';
 import { settled } from '@/lib/settings';
+import { SIGNS } from '@/src/cities/signs.js';
 import { dropRadio } from '../../actions';
 import { Fresh } from '../city/forms';
+import { Head } from '../head';
+import { Only } from '../only';
 import { Sure } from '../stories/sure';
 import { Breaks, Listen, Now, Switch, Upload } from './forms';
 
@@ -31,30 +33,28 @@ const Item = ({ a }: { a: RadioAd }) => (
       <p className="soft small">{a.secs.toLocaleString('el', { maximumFractionDigits: 1 })} δευτερόλεπτα{a.last ? `. Τελευταία φορά ${when(a.last)}` : '. Δεν έχει βγει ακόμα'}</p>
       {a.times > 0 && <p>Βγήκε {times(a.times)}. Ακούστηκε ολόκληρη <b>{times(a.heard)}</b>, από {drivers(a.people)}.{(!!a.link || a.opened > 0) && <> Ο σύνδεσμος άνοιξε <b>{times(a.opened)}</b>{a.opened > 0 && `, από ${drivers(a.openers)}`}.</>}</p>}
     </div>
-    <div className="act"><Listen hash={a.hash} gain={a.gain} /><Now id={a.id} /><Switch id={a.id} name={a.name} on={a.on} /></div>
-    <details>
+    <div className="act"><Listen hash={a.hash} gain={a.gain} /><Only><Now id={a.id} /></Only><Switch id={a.id} name={a.name} on={a.on} /></div>
+    <Only><details>
       <summary>Αλλάξτε την</summary>
       <Upload key={a.hash + a.name + a.link} ad={a} />
       <form action={dropRadio}><input type="hidden" name="id" value={a.id} /><Sure ask={`Να σβηστεί η «${a.name}», μαζί με όσα έχουν μετρηθεί για αυτή;`}>Σβήστε την</Sure></form>
-    </details>
+    </details></Only>
   </li>
 );
 
 export default async function Page() {
-  await requireAdmin();
-  const [all, last, days, now, { breaks }] = await Promise.all([radioAdverts(), aired(), daily(), onAir(await shown()), settled()]), on = all.filter((a) => a.on), secs = Math.round(on.reduce((n, a) => n + a.secs + 0.5, 0)), name = (id: string) => all.find((a) => a.id === id)?.name;
+  await requireReader();
+  const ids = built(), [all, last, days, airs, { breaks }] = await Promise.all([radioAdverts(), aired(), daily(), Promise.all(ids.map(onAir)), settled()]), on = all.filter((a) => a.on), secs = Math.round(on.reduce((n, a) => n + a.secs + 0.5, 0)), name = (id: string) => all.find((a) => a.id === id)?.name;
   return (
     <>
-      <div className="head">
-        <h1>Διαφημίσεις στο ραδιόφωνο</h1>
-        <p className={now?.radios ? 'live' : 'live none'} role="status">{!now ? 'Ο διακομιστής της πόλης δεν απαντάει' : now.radios === 1 ? '1 ταξί έχει ανοιχτό το ραδιόφωνο' : `${now.radios || 'Κανένα'} ταξί ${now.radios ? 'έχουν' : 'δεν έχει'} ανοιχτό το ραδιόφωνο`}</p>
-      </div>
+      <Head title="Περιεχόμενο" />
       <section>
-        <p style={{ maxWidth: '66ch' }}>Όσοι έχουν ανοιχτό το ραδιόφωνο του ταξί ακούνε το ίδιο διάλειμμα την ίδια στιγμή. Ο σταθμός χαμηλώνει, παίζουν όλες οι ανοιχτές διαφημίσεις η μία μετά την άλλη, κάθε φορά με άλλη τυχαία σειρά, και ο σταθμός ξαναδυναμώνει. Όταν δεν ακούει κανείς, δεν γίνεται διάλειμμα.</p>
-        {now && all.length > 0 && <p style={{ marginTop: 10 }}><b>{status(now, name)}</b>{on.length > 0 && ` Έχει ${on.length === 1 ? '1 διαφήμιση' : `${on.length} διαφημίσεις`} και κρατάει περίπου ${secs} δευτερόλεπτα.`}</p>}
+        <header><h2>Διαφημίσεις στο ραδιόφωνο</h2><span className="soft">{on.length ? `${on.length === 1 ? '1 ανοιχτή' : `${on.length} ανοιχτές`}, το διάλειμμα κρατάει περίπου ${secs} δευτερόλεπτα` : 'καμία ανοιχτή'}</span></header>
+        <p style={{ maxWidth: '86ch' }}>Όσοι έχουν ανοιχτό το ραδιόφωνο του ταξί ακούνε το ίδιο διάλειμμα την ίδια στιγμή. Ο σταθμός χαμηλώνει, παίζουν όλες οι ανοιχτές διαφημίσεις η μία μετά την άλλη, κάθε φορά με άλλη τυχαία σειρά, και ο σταθμός ξαναδυναμώνει. Όταν δεν ακούει κανείς, δεν γίνεται διάλειμμα.</p>
+        <div role="status" style={{ marginTop: 10 }}>{ids.map((id, i) => { const now = airs[i]; return <p key={id}>{ids.length > 1 && <b>{SIGNS[id].is}: </b>}{!now ? 'Ο διακομιστής της πόλης δεν απαντάει.' : <>{now.radios === 1 ? '1 ταξί έχει ανοιχτό το ραδιόφωνο' : `${now.radios || 'Κανένα'} ταξί ${now.radios ? 'έχουν' : 'δεν έχει'} ανοιχτό το ραδιόφωνο`}.{all.length > 0 && ` ${status(now, name)}`}</>}</p>; })}</div>
         {all.length > 0 && <ul className="list" style={{ marginTop: 18 }}>{all.map((a) => <Item key={a.id} a={a} />)}</ul>}
       </section>
-      <div className="forms">{all.length < KEPT && <Upload />}<Breaks now={breaks} /></div>
+      <div className="forms">{all.length < KEPT && <Only><Upload /></Only>}<Breaks now={breaks} /></div>
       {last.length > 0 && (
         <div className="two">
           <section>

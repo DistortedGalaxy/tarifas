@@ -31,9 +31,9 @@ const COLOURS = {
 export const shine = (col) => (parseInt(COLOURS[col][0].slice(3, 5), 16) > 175 ? 0.42 : 1.05);
 
 // words | second line | colours | fronts it suits | how common | what hangs out over the pavement | letters, see letters.js
-/** What a second line says elsewhere: GROUND.says of the city. */
+/** What a second line says elsewhere: GROUND.says of the city. Asked only when a board is made: the bundler may run this file before there is a city (on 26 Dec 2026 no street came up because of that). */
 const here = (sub) => GROUND.says[sub] ?? sub;
-const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub: here(sub), cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
+const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub, cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
 const TRADES = trades([
   ['ΦΑΡΜΑΚΕΙΟ', 'φάρμακα · καλλυντικά', 'green green leaf', 'wb', 5, 'cross', 'plain soft tight'],
   ['ΦΟΥΡΝΟΣ|ΑΡΤΟΠΟΙΕΙΟ|ΑΡΤΟΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'ψωμί · κουλούρια · πίτες', 'brown cream yellow orange', 'wt', 6, 'loaf', 'brush soft slab didot lady'],
@@ -175,7 +175,7 @@ export function trade(on, r, not, part) {
   let q = r(1) * fit.reduce((s, t) => s + t.often, 0);
   const t = fit.find((t) => (q -= t.often) < 0) || fit[0], who = pick(FAMILIES, r(2)), a = pick(LETTERS, r(3));
   const word = pick(t.words, r(4)), firm = r(5) < 0.3 ? `Αφοί ${who.slice(0, -1)}` : r(5) < 0.45 ? `${a}. ${who} & Υιοί` : `${a}. ${who}`;
-  const sub = t.sub === '*' ? pick(GIRLS, r(6)) : r(6) < 0.4 ? t.sub : r(6) < 0.85 ? firm : '';
+  const sub = t.sub === '*' ? pick(GIRLS, r(6)) : r(6) < 0.4 ? here(t.sub) : r(6) < 0.85 ? firm : '';
   return { t, word, sub, col: pick(t.cols, r(7)), face: pick(t.faces, r(8)), out: t.out, room: roomOf(word) };
 }
 
@@ -340,6 +340,18 @@ export function paintPlate(g, S, kind, value) {
   } else if (kind === 9) fill(BLUE), (g.strokeStyle = PALE), (g.lineWidth = S * 0.03), g.beginPath(), g.arc(c, c, c * 0.95, 0, 7), g.stroke(), g.save(), g.translate(c, c), g.rotate(Math.PI * 0.75), shape(PALE, [0, -0.36], [0.23, -0.08], [0.085, -0.08], [0.085, 0.34], [-0.085, 0.34], [-0.085, -0.08], [-0.23, -0.08]), g.restore();
 }
 
+/** Where an avenue leaves the map: yellow, like all that is only there for the time being. */
+export function paintEnd(g, W, H) {
+  const low = H * 0.76;
+  (g.fillStyle = '#15171a'), g.fillRect(0, 0, W, H), (g.fillStyle = '#f2b91d'), g.fillRect(5, 5, W - 10, low - 5);
+  (g.fillStyle = '#15171a'), (g.textAlign = 'center');
+  line(g, 'ΤΕΛΟΣ ΔΡΟΜΟΥ', W / 2, H * 0.32, 38, W - 24, 'plain');
+  line(g, 'Η συνέχεια', W / 2, H * 0.51, 24, W - 24, 'plain', 500), line(g, 'σε επόμενη εργολαβία', W / 2, H * 0.68, 24, W - 24, 'plain', 500);
+  g.save(), g.beginPath(), g.rect(5, low + 4, W - 10, H - low - 9), g.clip(), (g.fillStyle = PALE), g.fillRect(0, low, W, H - low), (g.fillStyle = RED);
+  for (let x = -H; x < W; x += 44) g.beginPath(), g.moveTo(x, H), g.lineTo(x + 22, H), g.lineTo(x + 22 + H - low, low), g.lineTo(x + H - low, low), g.fill();
+  g.restore();
+}
+
 /** The big blue ones: an arrow and a place on each line, Greek above, Latin below. */
 export function paintWay(g, W, H, lines) {
   g.fillStyle = '#ffffff', g.fillRect(0, 0, W, H);
@@ -349,7 +361,7 @@ export function paintWay(g, W, H, lines) {
     const y = 5 + row * k, right = dir === 'r', x = right ? W - 36 : 36, s = right ? 1 : -1;
     g.fillStyle = '#ffffff';
     if (k) g.fillRect(5, y - 1.5, W - 10, 3);
-    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : 0), g.beginPath();
+    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : dir === 'l' ? -Math.PI / 2 : 0), g.beginPath();
     for (const [a, b] of [[0, -25], [17, -5], [6, -5], [6, 25], [-6, 25], [-6, -5], [-17, -5]]) g.lineTo(a, b);
     g.fill(), g.restore();
     g.textAlign = right ? 'right' : 'left';

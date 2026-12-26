@@ -47,7 +47,7 @@ test('three quarters: every car is there once, goes over the borders without a j
       const P = c.route[c.i], { e, dir } = P.lane ? P : P.from, w = was.get(c.n), t = (s as any).seen.get(c.n);
       assert.ok(((all[c.at].flow as any).part as Part).mine(e as never, dir) || c.boxes?.length, 'it is in the wrong quarter');
       if (w && whose.get(c.n) !== c.at) over++, assert.ok(Math.hypot(w.x - t.x, w.z - t.z) < Math.max(w.v, t.v, 1) * 0.45 + 2.5, `it has jumped from ${w.x}, ${w.z} to ${t.x}, ${t.z}`);
-      const n = c.v < 0.5 && c.why === 'junction border' ? (waited.get(c.n) || 0) + 1 : 0;
+      const n = c.v < 0.5 && !c.halt && c.why === 'junction border' ? (waited.get(c.n) || 0) + 1 : 0; // a bus at its stop keeps the reason that it had before
       waited.set(c.n, n), whose.set(c.n, c.at), assert.ok(n < 50, 'nobody lets it over the border');
     }
     many.push(now.length), was.clear();
@@ -107,7 +107,7 @@ test('whoever runs into a car stops it, whichever quarter it is in', async () =>
     const seen = (s as any).seen.get(d.c.n), { v } = d.c;
     s.hit(d.d.id, seen.id);
     await go(1.5);
-    const c = cars().find((c) => c.n === d.c.n);
+    const c = [...cars(), ...(s as any).come.flat()].find((c) => c.n === d.c.n); // one that goes over a border just now is with neither of the two
     assert.ok(c.struck > 0 && c.v < Math.max(1, v - 10), `${at}: ${c.struck}, from ${v} to ${c.v}`); // 9 m/s less in a second
     Object.assign(d.d, { x, z });
   }

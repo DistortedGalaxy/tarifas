@@ -11,14 +11,20 @@ export const file = (path) => {
 };
 
 /** There are two ways to the server: whatever is asked for without cookies gets a connection of its own. A connection can go silent without breaking, and a browser goes on
-    asking over it for half a minute and more, so that a second try gets no further than the first. Then we take the other way, with all that comes after. */
-const WAYS = [{}, { credentials: 'omit' }], heard = [0, 0]; // and when a byte last came over each, of anything
+    asking over it for half a minute and more, so that a second try gets no further than the first. Then we take the other way, with all that comes after.
+    With HTTP/3 both can be silent for minutes while the line itself is well (26 Dec 2026: no street for 2:40, and the wireless as clear as ever). So at www there is a third way:
+    the name without it. It has the same files, and never offers HTTP/3 (deploy/caddy/Caddyfile). */
+const HERE = globalThis.location?.origin || '', BARE = HERE.replace('//www.', '//'), SHARED = /^\/(_next\/static|map|levels|south|pieces|photo|voices|cars|thessaloniki)\//; // the same list as there
+const WAYS = [{}, { credentials: 'omit' }, ...(BARE === HERE ? [] : [{ credentials: 'omit', from: BARE }])], heard = WAYS.map(() => 0); // and when a byte last came over each, of anything
+const under = new Set(); // what is on its way
 let way = 0, turns = 0;
+/** Where a file is on one of the ways. at: an address, or the URL of a file beside the code. */
+const over = ({ from }, at) => { const url = String(at), path = url.startsWith(HERE) ? url.slice(HERE.length) : url; return from && SHARED.test(path) ? from + path : url; };
 /** All of what is at an address. After so many ms without a byte we give up: fetch would wait for ever.
     On a slow line the files wait for one another, sixty of them at the start of the game, and one that has not had its turn is not silent: as long as something
     comes the same way, whatever it belongs to, we wait. Not for ever: a file can also be stuck alone. */
 export async function whole(url, how = {}, silence = 8e3) {
-  const stop = new AbortController(), parts = [], by = way;
+  const stop = new AbortController(), parts = [], by = way, mine = { url };
   let t, own = performance.now();
   const wait = (ms) => {
     const due = performance.now() + ms;
@@ -27,13 +33,14 @@ export async function whole(url, how = {}, silence = 8e3) {
       if (now - due > 1000) return wait(silence); // the page was asleep or busy, and what has come meanwhile has not been looked at
       const left = Math.min(last + silence, own + 8 * silence) - now;
       if (left > 0) return wait(left);
-      if (way === by && now - last >= silence) (way = 1 - by), turns++;
+      if (way === by && now - last >= silence) (way = (by + 1) % WAYS.length), turns++;
       stop.abort();
     }, ms);
   };
+  under.add(mine);
   try {
     wait(silence);
-    const r = await fetch(url, { ...WAYS[by], ...how, signal: stop.signal });
+    const { credentials } = WAYS[by], r = await fetch(over(WAYS[by], url), { ...(credentials && { credentials }), ...how, signal: stop.signal });
     if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
     for (const from = r.body.getReader(); ; ) {
       const { done, value } = await from.read();
@@ -43,13 +50,13 @@ export async function whole(url, how = {}, silence = 8e3) {
   } catch (e) {
     throw stop.signal.aborted ? new Error(`silent for ${silence / 1000} s`) : e;
   } finally {
-    clearTimeout(t);
+    under.delete(mine), clearTimeout(t);
   }
 }
 
 /** How it goes: when a byte last came, how much of what was asked for ahead is here, 0 to 1, how many times a connection went silent, and which way we go now. A worker is told
-    the way that the page has found. */
-export const arriving = { get at() { return Math.max(...heard); }, get share() { return sent ? come / sent : 1; }, get turns() { return turns; }, get way() { return way; }, set way(w) { way = w; } };
+    the way that the page has found. names: the first few of the files that are on their way. */
+export const arriving = { get names() { return [...under].slice(0, 6).map(({ url }) => String(url).split(/[?#]/)[0].split('/').pop()); }, get at() { return Math.max(...heard); }, get share() { return sent ? come / sent : 1; }, get turns() { return turns; }, get way() { return way; }, set way(w) { way = w; } };
 
 const ahead = new Map(), line = [], MOST = 10; // at a time, so that on a slow line the first ones do come first
 let busy = 0, sent = 0, come = 0;
