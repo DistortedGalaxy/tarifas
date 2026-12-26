@@ -75,7 +75,12 @@ export class Record {
   alive() {
     if (document.hidden) return;
     const { stage, rides } = this.look?.() ?? {};
-    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...this.full?.() });
+    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.() });
+  }
+  /** Whether the film of a ride is being drawn, which has been too much for some phones (FILMS in level.js). */
+  filming(on) {
+    this.films = on;
+    if (this.marked) this.alive();
   }
   mark(what) {
     this.marked = what;
