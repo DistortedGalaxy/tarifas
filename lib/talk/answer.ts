@@ -2,7 +2,8 @@ import { ABROAD } from '../../src/game/tales.js';
 import { LOST, astray, type Question } from './ask';
 import type { Quick, Services, Voice } from './services';
 
-export const late = <T,>(ms: number, v?: T) => new Promise<T | undefined>((ok) => setTimeout(ok, ms, v));
+/** For races. unref: whoever has lost one should not keep a process that has nothing else to do. */
+export const late = <T,>(ms: number, v?: T) => new Promise<T | undefined>((ok) => void setTimeout(ok, ms, v).unref());
 
 /** Whether a recorded word is all the answer that is needed. It costs next to nothing, and the driver can go on at once. */
 export function enough(q: Question, quick: Quick) {
