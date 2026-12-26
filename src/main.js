@@ -523,7 +523,7 @@ const volume = (by, to) => {
 hud.onVolume = (to) => volume(0, to);
 /** With thumbs there is one button for all of it: the first press shows what is on and how loud, the next ones change the station. */
 const radioButton = () => (!station?.st || hud.tuner ? nextStation() : tuner());
-const light = () => (tips.used('smoke'), smoke.ask() || hud.toast('Τσιγάρο, μόλις αδειάσει το χέρι σας'));
+const light = () => (tips.used('smoke'), smoke.ask() || hud.toast(`${bought.cigars ? 'Πούρο' : 'Τσιγάρο'}, μόλις αδειάσει το χέρι σας`));
 const sip = () => {
   const now = freddo.ask();
   if (freddo.empty) hud.toast(HINT, 6);

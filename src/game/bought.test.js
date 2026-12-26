@@ -7,7 +7,7 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const kept = {}, CITIES = Object.values(ALL);
 globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { Bought, bought, NAMES, PRICES } = await import('./bought.js'), { Fares } = await import('./fares.js');
+const { Bought, bought, CIGARS, NAMES, PRICES } = await import('./bought.js'), { Fares } = await import('./fares.js');
 const { may, offers, SAY, WARES } = await import('./seller.js'), { could, deal, DONE, HINT, LINES, OFFER, OWNERS, PARTS, REPLY, wonders, Workshop } = await import('./workshop.js'), { agrees, Answers } = await import('./answers.js'), dealer = await import('./dealer.js');
 const { Car, PARTS: BETTER, TUNES } = await import('../cab/drive.js');
 
@@ -32,6 +32,15 @@ test('it is there the next time as well, and gone when somebody starts all over'
   for (const odd of ['{', 'null', '{"has":["yacht","tree"]}']) (kept['tarifas-bought'] = odd), assert.ok([...new Bought().has].every((id) => PRICES[id]));
   again.clear();
 });
+test('a box of cigars lasts as long as there is one in it, also over shifts, and then he sells the next', () => {
+  const b = new Bought();
+  assert.equal(b.light(), false, 'a cigarette, for those who bought none');
+  b.add('cigar');
+  assert.deepEqual([b.cigars, b.light(), new Bought().cigars, b.has.has('cigar')], [CIGARS, true, CIGARS - 1, true]);
+  for (let i = 1; i < CIGARS; i++) assert.equal(b.light(), true);
+  assert.deepEqual([b.light(), b.cigars, b.has.has('cigar'), new Bought().has.has('cigar'), offers({ money: 16, hour: 12 }, b)], [false, 0, false, false, 'cigar']);
+  b.clear();
+});
 
 const calm = { red: true, ware: 'tree', hour: 12, rain: 0, still: 4, since: 1e9, refused: 0, shift: 500, done: 2, learning: false, busy: false, state: 'free', ride: 0, left: 1e9, hailer: 1e9 };
 test('the seller comes when nothing else is going on, and less often to somebody who says no', () => {
@@ -43,7 +52,7 @@ test('the seller comes when nothing else is going on, and less often to somebody
   assert.equal(may({ ...calm, since: 1201, refused: 40 }), '', 'he never stays away for good');
 });
 test('there is something to say for everything, the price is the true one, and it is short', () => {
-  const words = { 3: 'Τρία', 5: 'Πέντε', 10: 'Δέκα', 12: 'Δώδεκα', 15: 'Δεκαπέντε', 20: 'Είκοσι', 30: 'Τριάντα', 40: 'Σαράντα', 60: 'Εξήντα' };
+  const words = { 3: 'Τρία', 5: 'Πέντε', 8: 'Οκτώ', 10: 'Δέκα', 12: 'Δώδεκα', 15: 'Δεκαπέντε', 20: 'Είκοσι', 30: 'Τριάντα', 40: 'Σαράντα', 60: 'Εξήντα' };
   for (const id of WARES) assert.ok(SAY[id][0].includes(words[PRICES[id]] + ' ευρώ') && SAY[id + '_sold'] && NAMES[id], id);
   assert.ok(SAY.her[0].includes('μαμά') && SAY.her[0].includes('Πέντε ευρώ'));
   for (const [id, of] of [['brakes', 'brakes'], ['tyres', 'tyres'], ['tyres', 'wet']]) assert.ok(OFFER[of][0].includes(words[PRICES[id]] + ' ευρώ') && DONE[id] && NAMES[id], of);
