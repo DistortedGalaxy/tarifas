@@ -3,9 +3,10 @@ import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import { BUS, COACH, Flow, HALF, LENS, MOTO, POLICE, TROLLEY, USUAL } from './flow.js';
 import { Nav, lightState } from './nav.js';
+import { ready } from './ready.js';
 
 const read = (f) => JSON.parse(readFileSync(new URL(`../../public/map/${f}.json`, import.meta.url), 'utf8'));
-const nav = new Nav().read(read('graph'), null).serve(read('stops')), wired = nav.edges.some((e) => e.wire);
+const nav = ready(new Nav().read(read('graph'), null).serve(read('stops'))), wired = nav.edges.some((e) => e.wire);
 // the same run every time
 let seed = 1;
 before(() => (Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647));

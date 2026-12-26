@@ -3,10 +3,11 @@ import { test } from 'node:test';
 import { apart, fromBits, liftAt, onLevel } from '../src/game/decks.js';
 import { BUS, Flow, LENS } from '../src/game/flow.js';
 import { FROM, LINES } from '../src/game/lines.js';
+import { ready } from '../src/game/ready.js';
 import { DECK, LIT, pack, REACH, unpack } from '../src/game/wire.js';
 import { type Driver, Streets, streets } from './traffic';
 
-const nav = streets();
+const nav = ready(streets());
 const at = (x: number, z: number) => nav.nearest(x, z, 400, (e: { main: boolean; cls: number }) => e.main && e.cls < 4)!;
 const driver = (id: string, x: number, z: number, o: Partial<Driver> = {}): Driver => ({ id, ...(({ x, z }) => ({ x, z }))(at(x, z)), h: 0, v: 0, here: true, ...o });
 /** A page that only listens. */
