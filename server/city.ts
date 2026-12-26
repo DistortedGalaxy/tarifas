@@ -128,7 +128,7 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   waited?(place: number, eta: Eta, minutes: number): void; // somebody's turn has come: what they were told, and what it was
 };
 
-type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'tape' | 'thanks' | 'guard' | 'banned' | 'members'> & Partial<Pick<Settings, 'speak' | 'tape' | 'thanks' | 'banned' | 'members'>>;
+type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'tape' | 'thanks' | 'guard' | 'banned' | 'members' | 'full' | 'least'> & Partial<Pick<Settings, 'speak' | 'tape' | 'thanks' | 'banned' | 'members' | 'full' | 'least'>>;
 
 export class City {
   people = new Map<string, Person>();
@@ -206,9 +206,11 @@ export class City {
   private wanted(p: Person, waiting: Person[]) {
     return !this.vip(p) && this.free > 0 && waiting.some(this.ready);
   }
-  /** How many may drive for nothing. Nobody while the city is for those with a pass alone: whoever is at the wheel when theirs ends stays there, as everywhere, and is one more than there should be. */
+  /** How many may drive for nothing: what an admin says, and fewer once so many drive with a pass that the city would be fuller than the machine carries. Nobody is put out for it, a place that comes free is just not given again.
+      Nobody while the city is for those with a pass alone: whoever is at the wheel when theirs ends stays there, as everywhere, and is one more than there should be. */
   private get free() {
-    return this.settings.members ? 0 : this.settings.licences;
+    const { members, licences, full = LAST, least = FREE } = this.settings;
+    return members ? 0 : Math.min(licences, Math.max(least, full - this.all('drive', 'offer').filter(this.vip).length));
   }
   /** How many can drive with a code: the numbers that the free ones leave, of whom there may soon be FREE again. All of them while there are no free ones. */
   private get places() {
@@ -440,7 +442,7 @@ export class City {
     if (!this.free) return; // nobody gets in by waiting
     if (!queue.length || (!due && (ago < T.soon || queue.every((p) => p.eta !== undefined)))) return;
     this.guessed = now;
-    const told = etas(this.usual.map((p) => (p.state === 'drive' ? (now - p.started) / 60_000 : 0)), queue.length, this.settings.licences, this.shifts, this.io.chance);
+    const told = etas(this.usual.map((p) => (p.state === 'drive' ? (now - p.started) / 60_000 : 0)), queue.length, this.free, this.shifts, this.io.chance);
     queue.forEach((p, i) => {
       if (!due && p.eta !== undefined) return;
       p.eta = told[i] || null;

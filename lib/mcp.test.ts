@@ -283,7 +283,7 @@ test('codes', async () => {
 });
 test('the city', async () => {
   const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { free_licences: 9, full_at: 100, free_licences_at_least: 20, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -314,6 +314,9 @@ test('another city has free licences of its own, and everything else is as in th
   assert.deepEqual([now.city, now.open_to, now.free_licences, now.driver_radio], ['thessaloniki', 'nobody', 31, true]);
   assert.deepEqual([(await settled()).licences, (await settled('thessaloniki')).licences, (await good('get_city', { city: 'thessaloniki' })).settings.free_licences], [9, 31, 31]);
   assert.equal(now.wireless_mode, 'open'); // the first one is on `paid` since before
+  assert.match((await good('change_settings', { city: 'thessaloniki', full_at: 45, free_licences_at_least: 20 })).ok, /45.*20/);
+  assert.deepEqual((await Promise.all([settled(), settled('thessaloniki')])).map((s) => [s.full, s.least, s.licences]), [[100, 20, 9], [45, 20, 31]]);
+  await bad('change_settings', { full_at: 101 }, /nvalid|big/);
   assert.match((await good('change_settings', { city: 'thessaloniki', wireless_mode: 'closed' })).ok, /Θεσσαλονίκη.*κανένας/);
   assert.deepEqual([(await settled()).speak, (await settled('thessaloniki')).speak, (await good('get_city')).settings.wireless_mode, (await good('get_city', { city: 'thessaloniki' })).settings.wireless_mode], ['paid', 'closed', 'paid', 'closed']);
   await bad('change_settings', { wireless_mode: 'pass' }, /nvalid/), await good('change_settings', { wireless_mode: 'open' });

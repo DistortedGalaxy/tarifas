@@ -17,6 +17,8 @@ export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const Settings = z.object({
   licences: z.number().int().min(1).max(MOST).catch(FREE),
+  full: z.number().int().min(1).max(LAST).catch(LAST), // how many the machine carries in this city with its streets full: with more than that at the wheel there are fewer licences for nothing, one for each who drives with a pass (server/city.ts)
+  least: z.number().int().min(1).max(MOST).catch(FREE), // but never fewer than these, or somebody new would not get in any more
   fine: z.boolean().catch(true), // whether the finer pass is for sale (src/game/fine.js). Whoever has one keeps it
   radio: z.number().catch(0), // when it was switched on, or 0: everybody is asked again after each time
   speak: z.enum(MODES).catch('open'), // who may speak on it in this city: everybody who drives, only who drives with a pass that was paid for, or nobody but an admin. Everybody hears it all the same (server/city.ts)
@@ -34,7 +36,7 @@ export const Settings = z.object({
 });
 export type Settings = z.infer<typeof Settings>;
 /** What each city has for itself. All the rest is the same everywhere: whoever is kept out of one is kept out of all of them. */
-const OWN: readonly string[] = ['licences', 'members', 'speak'];
+const OWN: readonly string[] = ['licences', 'full', 'least', 'members', 'speak'];
 /** Under which name it is written down. That of the first city is as it was before there were others. */
 const named = (key: string, city: string) => (city === FIRST || !OWN.includes(key) ? key : `${key}@${city}`);
 export const DEFAULTS: Settings = Settings.parse({});

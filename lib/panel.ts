@@ -120,6 +120,12 @@ export async function license(n: number, city: string = FIRST): Promise<Told> {
   await settle({ licences: n }, city);
   return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες.` };
 }
+/** How many drive in a city at the most before those with a pass take from the free licences, and how many of these are left in any case (server/city.ts). */
+export async function roomFor({ full, least }: Partial<Pick<Settings, 'full' | 'least'>>, city: string = FIRST): Promise<Told> {
+  await settle({ ...(full !== undefined && { full }), ...(least !== undefined && { least }) }, city);
+  const s = await settled(city);
+  return { ok: `Πάνω από ${s.full} οδηγούς μαζί, όσοι έχουν πάσο παίρνουν από τις δωρεάν άδειες, αλλά μένουν τουλάχιστον ${Math.min(s.least, s.licences)}.` };
+}
 /** Not before there is a server for it: nobody would get a licence. */
 export async function openCity(id: Id, to: Doors): Promise<Told> {
   const { open } = await settled(), { is } = SIGNS[id];
