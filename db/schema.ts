@@ -355,7 +355,7 @@ export const invites = pgTable('invites', {
   createdAt: now('created_at'),
   opened: integer().notNull().default(0), // how many times somebody came to the game by it
   passId: text('pass_id').unique(), // what they got for it, one of `passes`
-  toldAt: timestamp('told_at', { withTimezone: true }), // when they heard of that in the cab
+  toldAt: timestamp('told_at', { withTimezone: true }), // when the last thing happened that they have heard of in the cab: a friend counts, or the pass is there
 });
 
 /** And whoever came by it, before their first ride was over. A row stays with its sender, under a number that is nobody's, when a friend who has counted has everything about them deleted. */

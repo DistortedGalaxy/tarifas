@@ -2,14 +2,13 @@
 import { sql } from 'drizzle-orm';
 import { talks } from '../db/schema';
 import { rows } from './db';
-import { today } from './guard';
+import { TODAY, period } from './period';
 
-const day = (t: ReturnType<typeof sql>) => sql`(${t} at time zone 'Europe/Athens')::date`;
-/** Some strikes, as counts by day. Each driver is counted with the last one of theirs on that day, so that a day of which half is deleted has nobody in it twice. void: they do not count, because they came too soon after another one or an admin has taken them back. */
-const sums = (those: ReturnType<typeof sql>) => sql`
-  select ${day(sql`t.at`)} as day, 'strikes:' || k as key, count(*)::int as n from ${those} t cross join lateral (
+/** Some strikes, as counts by day, or by the hour. Each driver is counted with the last one of theirs on that day, so that a day of which half is deleted has nobody in it twice. void: they do not count, because they came too soon after another one or an admin has taken them back. */
+const sums = (those: ReturnType<typeof sql>, { of } = period(TODAY)) => sql`
+  select ${of('t.at')} as day, 'strikes:' || k as key, count(*)::int as n from ${those} t cross join lateral (
     select case when t.counts then t.strike else 'void' end as k
-    union all select 'drivers' where t.counts and not exists (select 1 from talks l where l.player_id = t.player_id and l.strike is not null and l.counts and (l.at, l.id) > (t.at, t.id) and ${day(sql`l.at`)} = ${day(sql`t.at`)})) k
+    union all select 'drivers' where t.counts and not exists (select 1 from talks l where l.player_id = t.player_id and l.strike is not null and l.counts and (l.at, l.id) > (t.at, t.id) and ${of('l.at')} = ${of('t.at')})) k
   group by 1, 2`;
 
 /** Deletes those that are older than so many days, and keeps how many there were. */
@@ -20,13 +19,14 @@ export const retire = (days: number) => rows(sql`
 export const KINDS = talks.strike.enumValues;
 /** n: those that count, and of: for what they were. drivers: different ones. since: the day of the first one of all, or null. */
 export type Given = { since: string | null; days: { day: string; n: number; drivers: number; void: number; of: Record<(typeof KINDS)[number], number> }[]; hours: { at: number; n: number; drivers: number }[] };
-/** The last days, today included, and the last 24 hours one by one. */
+/** The last days, today included, and the last 24 hours one by one; for 1 those are in `days` too, up to this minute (lib/period.ts). */
 export async function given(days: number): Promise<Given> {
-  const all = sql`(select day, key, n from usage where key like 'strikes:%' union all ${sums(sql`(select * from talks where strike is not null)`)})`;
+  const p = period(days), all = sql`(select day, key, n from usage where key like 'strikes:%' union all ${sums(sql`(select * from talks where strike is not null)`)})`;
+  const those = p.hourly ? sql`(${sums(sql`(select * from talks where strike is not null and at >= ${p.start})`, p)})` : all;
   const [list, hours, [{ since }]] = await Promise.all([
     rows<{ day: string; key: string | null; n: number }>(sql`
-      select to_char(g.d, 'YYYY-MM-DD') as day, substr(a.key, 9) as key, coalesce(sum(a.n), 0)::int as n
-      from generate_series(${today} - ${days - 1}::int, ${today}, interval '1 day') g(d) left join ${all} a on a.day = g.d::date group by 1, 2 order by 1`),
+      select ${p.name('g.at')} as day, substr(a.key, 9) as key, coalesce(sum(a.n), 0)::int as n
+      from ${p.each} g left join ${those} a on a.day = g.at group by 1, 2 order by 1`),
     rows<Given['hours'][number]>(sql`
       select (extract(epoch from h) * 1000)::float8 as at, count(t.id)::int as n, count(distinct t.player_id)::int as drivers
       from generate_series(date_trunc('hour', now()) - interval '23 hours', date_trunc('hour', now()), interval '1 hour') h left join talks t on t.strike is not null and t.counts and date_trunc('hour', t.at) = h group by h order by h`),

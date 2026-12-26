@@ -54,7 +54,7 @@ import { BOTH } from './game/flow.js';
 import { Follow } from './game/follow.js';
 import { Last, recall, revive } from './game/last.js';
 import { Tips } from './game/tips.js';
-import { Updates } from './game/updates.js';
+import { Updates, brought } from './game/updates.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { Record } from './game/record.js';
@@ -108,7 +108,8 @@ hud.onPress = (fit) => {
 const follow = new Follow(record, (on) => hud.follow(on));
 hud.follows = !follow.opened;
 const updates = new Updates(record, (what) => hud.update(what), !!was);
-record.onFriends = () => updates.tell({ id: 'friends', title: 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.', page: '/filoi' }); // lib/friends.ts
+record.onFriends = (news) => updates.tell(brought(news));
+hud.onRead = (ids) => updates.read(ids);
 hud.onUpdate = () => {
   const { late } = updates.on || {};
   updates.open();
@@ -1033,7 +1034,11 @@ function tick(dt, now) {
   moutza.update(dt, playing);
   sound.update(car, input.gas, weather.felt, weather.wet);
 
-  street.update(dt, playing);
+  try {
+    street.update(dt, playing);
+  } catch (e) { // whatever goes wrong at the kerb, the driver still has to see the road
+    record.fault('street', `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
+  }
   sunlight();
   if (!warm || ((door.open || covered()) && wasReady)) return; // nobody sees it
   renderer.info.reset();

@@ -3,7 +3,7 @@ import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import type { Friend, State } from '@/lib/friends';
 import { Cab } from './cab';
 
-const LONG = 10, ROOM = 3, MORE = 12; // minutes that each has to drive for longer than; seats; and how many others are listed under them
+const LONG = 10, ROOM = 3, MORE = 12, EVERY = 20e3; // minutes that each has to drive for longer than; seats; how many others are listed under them; and ms between two looks at how far they are
 const post = (what: string, body: object) => fetch(`/play/${what}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
 const copy = (text: string) => navigator.clipboard?.writeText(text).then(() => true, () => false) ?? Promise.resolve(false);
@@ -29,9 +29,9 @@ export function Friends() {
   }, []);
   useEffect(() => {
     look();
-    const back = () => void (document.hidden || look()); // they have looked at something else, and somebody may have driven meanwhile
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
+    const again = () => void (document.hidden || look()), timer = setInterval(again, EVERY); // somebody may be driving right now
+    document.addEventListener('visibilitychange', again);
+    return () => (clearInterval(timer), document.removeEventListener('visibilitychange', again));
   }, [look]);
 
   if (s === null) return <Name><h1>Αυτή η προσφορά έχει κλείσει.</h1><p>Οδηγείτε όπως πάντα, δωρεάν. <a href="/">Στο παιχνίδι</a></p></Name>;
@@ -50,7 +50,8 @@ export function Friends() {
     <>
       <Name>
         <h1>{pass?.is === 'over' ? 'Το πάσο που κερδίσατε τελείωσε.' : done ? 'Οδήγησαν και οι τρεις. Το πάσο είναι δικό σας.' : 'Φέρτε τρεις φίλους, πάρτε πάσο για τρεις μέρες.'}</h1>
-        <p>{pass?.is === 'over' ? 'Κερδίζεται μία φορά. Οδηγείτε δωρεάν, όπως πριν.' : late ? 'Τα πάσα της ημέρας τελείωσαν. Το δικό σας έρχεται αύριο, σε αυτή τη σελίδα.' : done ? 'Μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.' : 'Με το πάσο μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.'}</p>
+        <p>{pass?.is === 'over' ? 'Κερδίζεται μία φορά. Οδηγείτε δωρεάν, όπως πριν.' : late ? 'Τα πάσα της ημέρας τελείωσαν. Το δικό σας έρχεται τις επόμενες μέρες, σε αυτή τη σελίδα.' : done ? 'Μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.' : 'Με το πάσο μιλάτε με τους πελάτες και μπαίνετε χωρίς ουρά.'}</p>
+        {s?.fresh && !done && <p className="fresh" role="alert"><b>Από εδώ δεν έχετε οδηγήσει ποτέ.</b> Ανοίξτε το <b>tarifas.cab/filoi</b> στη συσκευή και στον browser όπου παίζετε, για να έρθει εκεί το πάσο.</p>}
       </Name>
       <section className="seats" aria-label="Οι φίλοι σας">
         <Cab friends={seated} />

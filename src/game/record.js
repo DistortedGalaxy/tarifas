@@ -153,8 +153,8 @@ export class Record {
   /** Something went wrong. */
   fault(where, e) {
     const why = String(e?.message || e);
-    if (where !== 'page') console.warn(`[${where}]`, why);
     if (this.known.has(why)) return this.use('again: ' + why.slice(0, 60)); // sixty times a second is still one thing
+    if (where !== 'page') console.warn(`[${where}]`, why);
     this.known.add(why);
     if (this.known.size <= 40) this.note('fault', { where, why: why.slice(0, 200) });
   }
@@ -233,11 +233,11 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log };
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log, ...(!last && { hear: true }) };
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};
-    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.());
+    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.(r.friends));
   }
   get place() {
     return { x: this.car.x, z: this.car.z };
