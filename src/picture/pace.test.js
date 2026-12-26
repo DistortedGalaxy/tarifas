@@ -88,6 +88,9 @@ test('a strong card behind a slow processor keeps its pixels, however the street
     between(share(seeds.map((seed) => how(seed)), 'sharp'), 0.85, 1, `share of the time with all its pixels, page ${page}, screen ${beat}`);
     between(share(seeds.map((seed) => how(seed, { scale: 0.67 })), 'scale'), 0.92, 1, `and gets back those that it has given up on an earlier visit, page ${page}, screen ${beat}`);
   }
+  // Firefox and Safari do not say how long the card takes
+  const hidden = [1, 2, 3, 4, 5, 6, 7].map((seed) => drive({ beat: 16.67, most: 1, page: 19, uneven: 1.2, needs: card(2, 1.5, 2), seed, scale: 0.67 }));
+  between(share(hidden, 'scale'), 0.82, 1, 'where the browser does not tell what the card does');
   const slow = { beat: 16.67, most: 1, page: 24, needs: card(10, 12, 18) };
   between(drive({ ...slow, dots: (k) => 9 * k * k }).scale, 0.66, 0.81, 'our own code seems to take most of it, but only because it waits for the card');
   // as on 26 Dec 2026: an Intel UHD at 1.16 with 24 of 120 ms our own, whose dots are cheap once the street stands
