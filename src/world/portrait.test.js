@@ -90,9 +90,18 @@ test('a portrait can say what railings and awnings its flats have, and that they
 test('a corner can take away what the map has before its houses: trees, poles, walls and what lies about', () => {
   const at = (x, z) => [x * 50, z * 50], row = (...xs) => xs.flatMap((x) => [...at(x, -2), 0, 100]), felled = [];
   const c = () => ({ ox: 0, oz: 0, portraits: { street: [{ ...house().portrait, frames: { N: { wall: 0 } }, street: [['clear', 'N', 3, 2, 1]] }] }, s: { trees: Int16Array.from(row(1, 5, 7, 9)), stuff: Int16Array.from(row(6.5, 7.5, 9)), fences: Int16Array.from([...at(6, -2), ...at(8, -2), 20, 0, ...at(0, -2), ...at(4, -2), 20, 0]) } });
-  const all = c(); tend(all, (ox, oz, gone) => felled.push(gone(7.4, -2.3), gone(8.4, -2)));
+  const all = c(); tend(all, 250, (ox, oz, gone) => felled.push(gone(7.4, -2.3), gone(8.4, -2)));
   assert.deepEqual([[...all.s.trees].filter((_, k) => k % 4 === 0), all.s.stuff.length, all.s.fences.length, felled], [[50, 250, 450], 4, 6, [true, false]]); // u runs from the right end of this wall as the map has it: 3 is at x = 7
-  const some = c(); some.portraits.street[0].street = [['clear', 'N', 3, 2, 1, 'tree']]; tend(some, () => assert.fail('no pole was meant'));
+  const some = c(); some.portraits.street[0].street = [['clear', 'N', 3, 2, 1, 'tree']]; tend(some, 250, () => assert.fail('no pole was meant'));
   assert.deepEqual([some.s.trees.length, some.s.stuff.length, some.s.fences.length], [12, 12, 12]);
-  tend({ portraits: null }), tend({ portraits: {} });
+  tend({ portraits: null }, 250), tend({ portraits: {} }, 250);
+});
+
+test('and it can put there what the photographs show: a kiosk, trees, a bench', async () => {
+  const c = { ox: 0, oz: 0, kiosks: [], portraits: { street: [{ ...house().portrait, frames: { N: { wall: 0 } }, at: [100, 100], street: [['kiosk', 'N', 2, 4, 3], ['palm', 'N', 5, 3, 0.8], ['bench', 'N', 6, 1, 90], ['clear', 'N', 5, 3, 2]] }] }, s: {} };
+  tend(c, 250, () => {});
+  assert.deepEqual([[...c.s.trees], [...c.s.stuff], c.kiosks], [[5250, 4850, 4, 80], [5200, 4950, -1571, 5], [[5400, 4800, 3142, 300]]]);
+  tend({ ...c, portraits: { street: c.portraits.street.map((p) => ({ ...p, at: [300, 100] })) } }, 250, () => {}), assert.equal(c.kiosks.length, 1);
+  const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
+  for (const [, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
 });

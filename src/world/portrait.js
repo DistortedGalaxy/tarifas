@@ -35,13 +35,18 @@ export function pose(b, p, ox, oz) {
 }
 
 const near = (l, x, z, r) => (l.x - x) ** 2 + (l.z - z) ** 2 < r * r;
+/** What else can stand there: trees by their number in props.js, and small things by theirs in tools/chunk-worker.mjs. */
+const TREES = { orange: 0, mulberry: 1, pine: 2, cypress: 3, palm: 4, plane: 5, bush: 6, thicket: 7, fan: 8 }, THINGS = { scooter: 0, planter: 2, cabinet: 3, bench: 5, bollard: 6, basket: 7, lamp: 8 };
 /** What the photographs show on the pavement before the houses of a corner, in the lists of a piece of the map: `street` of a portrait, u and o as everywhere in it. Before anything has been made of them.
-    ['clear', front, u, o, metres round it, 'tree', 'pole', 'fence' or 'stuff' if not all of the four]. fell: see poles.js. */
-export function tend(c, fell) {
-  for (const p of c.portraits?.street || []) {
-    const { frames } = sites(p, c.ox, c.oz);
-    for (const [what, front, u, o, ...more] of p.street) {
-      const [x, , z] = frames[front].at(u, o);
+    ['clear', front, u, o, metres round it, 'tree', 'pole', 'fence' or 'stuff' if not all of the four], ['kiosk', front, u, o, how wide, turned by], [one of TREES, front, u, o, size], [one of THINGS, front, u, o, turned by].
+    Nothing is turned that looks away from the houses; the angle is in degrees, to the right as seen from the street. size: of the piece, fell: see poles.js. */
+export function tend(c, size, fell) {
+  const all = (c.portraits?.street || []).flatMap((p) => { const { frames } = sites(p, c.ox, c.oz); return p.street.map((s) => [frames[s[1]], s]); });
+  // first all that goes, or one house would take away what the next one has put there
+  for (const go of [true, false]) {
+    for (const [{ at, r }, [what, , u, o, ...more]] of all) {
+      const [x, , z] = at(u, o);
+      if ((what === 'clear') !== go) continue;
       if (what === 'clear') {
         const [far = 1.5, only] = more, gone = (kind) => !only || only === kind, by = (list, four, place) => { if (list?.length) { const stay = []; for (let k = 0; k < list.length; k += four) if (!near(place(k, list), x, z, far)) stay.push(...list.slice(k, k + four)); if (stay.length < list.length) return list.constructor.from(stay); } return list; };
         const spot = (k, l) => ({ x: l[k] * Q, z: l[k + 1] * Q });
@@ -49,7 +54,13 @@ export function tend(c, fell) {
         if (gone('stuff')) c.s.stuff = by(c.s.stuff, 4, spot);
         if (gone('fence')) c.s.fences = by(c.s.fences, 6, (k, l) => ({ x: ((l[k] + l[k + 2]) / 2) * Q, z: ((l[k + 1] + l[k + 3]) / 2) * Q }));
         if (gone('pole')) fell(c.ox, c.oz, (X, Z) => near({ x: X - c.ox, z: Z - c.oz }, x, z, far));
+        continue;
       }
+      if (x < 0 || z < 0 || x >= size || z >= size) continue; // the next piece has it
+      const place = [Math.round(x / Q), Math.round(z / Q)], heading = (turn = 0) => Math.round((Math.atan2(r[1], r[0]) - (turn * Math.PI) / 180) * 1000), add = (list, ...one) => Int16Array.from([...(list || []), ...place, ...one]);
+      if (what === 'kiosk') c.kiosks = [...(c.kiosks || []), [...place, heading(more[1]), Math.round((more[0] ?? 2.8) * 100)]];
+      else if (what in TREES) c.s.trees = add(c.s.trees, TREES[what], Math.round((more[0] ?? 1) * 100));
+      else if (what in THINGS) c.s.stuff = add(c.s.stuff, heading((more[0] ?? 0) + (what === 'bench' ? 180 : 0)), THINGS[what]); // the back of a bench is to the right of its heading, which is the street
     }
   }
 }

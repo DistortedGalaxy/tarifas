@@ -78,7 +78,7 @@ async function load(i, j, from = 'map') {
     for (const s of sites) s.tend?.(c, i, j, FINE);
     metro.tend(c, i, j);
     greens.tend(c, i, j, FINE);
-    portrait.tend(c, fell);
+    portrait.tend(c, CHUNK, fell);
     arrows(c, c.ox, c.oz);
     last(c, c.ox, c.oz);
     front(c, i, j);
