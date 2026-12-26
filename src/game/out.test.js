@@ -147,7 +147,7 @@ test('nobody is asked on the first ride, while the driver can still refuse, or w
 test('said again before the cab stands, it costs what it did the first time', async () => {
   for (const [step, stars] of [['may', []], [null, [1]]]) {
     const { f, go, left } = ride({ x: 700 });
-    (f.refusal.step = step), (f.refusal.end = () => (f.refusal.step = null)), f.out('voice'), await go(1, { v: 8 }), f.out('voice');
+    (f.refusal.step = step), Object.assign(f.refusal, { end: () => (f.refusal.step = null), gone: () => false }), f.out('voice'), await go(1, { v: 8 }), f.out('voice');
     await go(3, { until: left }), assert.deepEqual(f.stars, stars);
   }
 });

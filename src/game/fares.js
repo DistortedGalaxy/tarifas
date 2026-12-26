@@ -826,12 +826,12 @@ export class Fares {
   kick(by) {
     return kick(this, by);
   }
-  /** The driver has told them to get out. They do as soon as the cab stands, and pay only if they are where they wanted to go. Told so far from it they leave one star as well, except on the first ride of all, or while the driver is refusing it (refuse.js). by: key, button or voice. */
+  /** The driver has told them to get out. They do as soon as the cab stands, and pay only if they are where they wanted to go. Told so far from it they leave one star as well, except on the first ride of all. While the driver can still refuse them it counts as that (refuse.js). by: key, button or voice. */
   out(by = 'voice') {
     const R = this.ride;
     if (!R || (this.state !== 'ride' && this.state !== 'paying')) return;
     this.g.record.note('out', { by, near: this.here, left: Math.round(R.left) });
-    if (!R.out) R.thrown = !(this.here || R.first || R.quits || this.refusal.step); // what it costs is settled by the first word: the cab may still be rolling when they say it again
+    if (!R.out) R.thrown = this.refusal.step ? this.refusal.gone() : !(this.here || R.first || R.quits); // what it costs is settled by the first word: the cab may still be rolling when they say it again
     this.leaving(R, !this.here);
   }
   /** The passenger wants to get out, whatever the driver says: as soon as the cab stands, wherever that is, and without paying. It is never forgotten.
@@ -857,7 +857,7 @@ export class Fares {
   }
   /** Far from where they wanted to go: they leave, and keep their money. */
   putOut() {
-    const R = this.ride, { hud, record } = this.g, star = R.thrown && !R.quits, { line, what, toast } = R.quits || { line: pick(PUTOUT), what: 'put out', toast: `Ο πελάτης κατέβηκε χωρίς να πληρώσει${star ? ' και σας έβαλε ένα αστέρι' : ''}` };
+    const R = this.ride, { hud, record } = this.g, star = R.thrown && (!R.quits || R.quits.what === 'refused'), { line, what, toast } = R.quits || { line: pick(PUTOUT), what: 'put out', toast: `Ο πελάτης κατέβηκε χωρίς να πληρώσει${star ? ' και σας έβαλε ένα αστέρι' : ''}` };
     if (star) this.stars.push(STAR), this.save();
     record.note(what, { ...this.progress(R), ...(star && { stars: STAR, rating: +this.rating.toFixed(2) }) });
     this.freeAt = this.t;

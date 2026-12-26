@@ -1,5 +1,5 @@
 // «Κατεβείτε εδώ.» The driver wants a passenger out who has not arrived. A key or the button on their note only asks whether that is meant, with the two buttons of answers.js: a slip of the finger throws nobody out.
-// Far from where they wanted to go they pay nothing and leave one star. That is also what a spoken «κατέβα» costs (out.js). «Δεν πάω» to somebody who has just said where to costs nothing: see refuse.js.
+// Far from where they wanted to go they pay nothing and leave one star. That is also what a spoken «κατέβα» costs (out.js). «Δεν πάω» to somebody who has just said where to costs nothing the first time, and the same from the second passenger in a row: see refuse.js.
 import { means } from './answers.js';
 import { sends } from './out.js';
 
@@ -10,6 +10,8 @@ const shown = (n) => n.toFixed(1).replace('.', ',');
 
 /** What the stars of the driver would come to with one more of these. */
 export const after = (stars) => (stars.reduce((a, b) => a + b, 0) + STAR) / (stars.length + 1);
+/** The same for a button of the driver f (fares.js). */
+export const price = (f) => `★ ${shown(f.rating)} → ${shown(after(f.stars))}`;
 
 /** Asks the driver f (fares.js) whether they mean it. by: key, button or voice. False if there is nothing to ask: nobody is in the cab, they are getting out already, or something else has to be answered first. On the first ride of all, which is a lesson, neither key nor button does it. */
 export function kick(f, by) {
@@ -19,7 +21,7 @@ export function kick(f, by) {
   record.note('kick', { by, near });
   f.sign(sign, 1e3);
   const q = (f.sure = answers.ask({
-    to: 'kick', own: true, says: [near ? 'Να κατεβεί' : `Να κατεβεί, ★ ${shown(f.rating)} → ${shown(after(f.stars))}`, 'Όχι'], silent: 1, secs: SURE,
+    to: 'kick', own: true, says: [near ? 'Να κατεβεί' : `Να κατεβεί, ${price(f)}`, 'Όχι'], silent: 1, secs: SURE,
     hears: (text, says) => sends(text, f.here) || yes(text, says),
     give: (i, how) => {
       f.sure = null;
