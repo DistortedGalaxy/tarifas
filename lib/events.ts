@@ -3,12 +3,12 @@
 import { sql } from 'drizzle-orm';
 import { events, type Note } from '../db/schema';
 import { db, rows } from './db';
-import { today } from './guard';
+import { period } from './period';
 
 /** What there is to meet. Each: what /admin calls it, what get_stats calls it, and what people made of it, as far as that is worth telling. */
 export const KINDS = {
   kalanta: ['Κάλαντα στο παράθυρο', 'carols', { coin: 'έδωσαν κέρμα', free: 'δεν είχαν ψιλά', no: 'είπαν όχι ή τίποτα', left: 'έφυγαν στη μέση', gone: 'έφυγαν πριν απαντήσουν' }],
-  seller: ['Πλανόδιος στο φανάρι', 'street_seller', { tree: 'πήραν δεντράκι', magnet: 'πήραν μαγνητάκι', dog: 'πήραν σκυλάκι', fringe: 'πήραν κρόσσια', leopard: 'πήραν τιμόνι λεοπάρ', lights: 'πήραν μπλε φωτάκια', doily: 'πήραν σεμεδάκι', nuts: 'πήραν κάστανα', souvlaki: 'πήραν σουβλάκι', coffee: 'πήραν φρέντο', no: 'είπαν όχι ή τίποτα', left: 'έφυγαν πριν απαντήσουν' }],
+  seller: ['Πλανόδιος στο φανάρι', 'street_seller', { tree: 'πήραν δεντράκι', magnet: 'πήραν μαγνητάκι', dog: 'πήραν σκυλάκι', fringe: 'πήραν κρόσσια', leopard: 'πήραν τιμόνι λεοπάρ', lights: 'πήραν μπλε φωτάκια', doily: 'πήραν σεμεδάκι', nuts: 'πήραν κάστανα', souvlaki: 'πήραν σουβλάκι', coffee: 'πήραν φρέντο', cigar: 'πήραν πούρα', no: 'είπαν όχι ή τίποτα', left: 'έφυγαν πριν απαντήσουν' }],
   washer: ['Τζαμάς στο φανάρι', 'windscreen_washer', { paid: 'έδωσαν το ευρώ', no: 'είπαν όχι ή τίποτα', left: 'έφυγαν με τους αφρούς' }],
   repair: ['Πελάτης με συνεργείο', 'mechanic', { brakes: 'έφτιαξαν φρένα', tyres: 'έβαλαν λάστιχα', yes: 'είπαν ναι', no: 'είπαν όχι ή τίποτα' }],
   gps: ['Πελάτης που πουλάει GPS', 'gps_dealer', { yes: 'το αγόρασαν', no: 'είπαν όχι ή τίποτα', soon: 'δεν είχαν αρκετά, το άκουσαν μόνο' }],
@@ -25,7 +25,8 @@ export const KINDS = {
   nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση' }],
   told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση' }],
   stand: ['Πιάτσα ταξί', 'taxi_rank', { found: 'βρήκαν κάποιον εκεί', got: 'πήραν πελάτη', left: 'έφυγαν χωρίς κανέναν' }],
-  refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', deal: 'έδωσε παραπάνω και πήγαν' }],
+  refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', star: 'δεύτερος στη σειρά, άφησε ένα αστέρι', deal: 'έδωσε παραπάνω και πήγαν' }],
+  putout: ['Κατέβασαν τον πελάτη στη μέση', 'put_out', { star: 'πήραν ένα αστέρι' }],
   smoke: ['Τσιγάρο', 'cigarette', {}],
   freddo: ['Φρέντο', 'freddo', {}],
   palm: ['Μούντζα', 'open_palm', {}],
@@ -36,11 +37,12 @@ export type Kind = keyof typeof KINDS;
 /** The same for whoever reads get_stats. */
 export const DID = {
   carols: 'coin: let them sing and paid. free: let them sing and had no money yet. no: said no, or nothing. left: let them sing and drove off in the middle. gone: drove off while they asked; until 24 Dec 2026, 20:30 a few of these are under left', alcohol_test: 'blew: took it. again: waved through, they had just been at another one. left: drove off in the middle. ran: did not stop',
-  street_seller: 'comes at a red light once the driver can pay for something they do not have. tree, magnet, dog, and since 25 Dec 2026 fringe, leopard (a cover for the wheel), lights and doily (over the dashboard): bought it, with the money of the game. nuts: chestnuts, from somebody with a fire on the pavement beside whom they stopped. souvlaki: from a grill with its spit outside, beside which they stopped. coffee: a new freddo, brought out of a café before which they stopped. no: said no, or nothing. left: drove off while he asked',
+  street_seller: 'comes at a red light once the driver can pay for something they do not have. tree, magnet, dog, and since 25 Dec 2026 fringe, leopard (a cover for the wheel), lights and doily (over the dashboard): bought it, with the money of the game. nuts: chestnuts, from somebody with a fire on the pavement beside whom they stopped. souvlaki: from a grill with its spit outside, beside which they stopped. coffee: a new freddo, brought out of a café before which they stopped. cigar: a box of three cigars, since 26 Dec 2026, from him or out of a kiosk beside which they stopped, and until the last one is lit the driver smokes those. no: said no, or nothing. left: drove off while he asked',
   windscreen_washer: 'comes at a red light and washes in any case. paid: gave him a euro of the game. no: said no, or nothing. left: drove off before he was done, with foam on the glass',
   mechanic: 'a passenger who owns a workshop. yes, no: what the driver said to the offer; no is also nothing. brakes, tyres: paid for at the end of that ride, so each of these is one of the yes',
   gps_dealer: 'a passenger who sells a GPS for 90 € of the game, to whoever has them. yes: bought it. no: said no, or nothing. soon: had less, and only heard that there is one',
-  ride_refused: 'left: the driver would not go there and the passenger got out. deal: they promised more and the driver took them',
+  ride_refused: 'left: the driver would not go there and the passenger got out. star: of those, everyone after the first in a row, who left one star, since the evening of 26 Dec 2026. deal: they promised more and the driver took them',
+  put_out: 'told a passenger to get out far from where they wanted to go, with the key, the button or in words, and they did. star: and got one star for it, which is always so since the evening of 26 Dec 2026, except on the first ride of all',
   thanked_on_wireless: 'saw the message because they had talked like real cabbies. star: and got half a star on the worst of their last 30 rides. full: all of these had five already',
   asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed or jam. told_the_news of these with asked: told it',
   told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed or jam as well',
@@ -74,7 +76,8 @@ export function found(items: Note[]): Row[] {
     else if (what === 'stand') at && add('stand', Number(m.there) > 0 ? 'found' : 'came', undefined, at);
     else if (what === 'board') at && add('stand', 'got', took(m.queue), at);
     else if (what === 'rank') at && add('stand', 'left', undefined, at);
-    else if (what === 'refused' || what === 'deal') add('refuse', what === 'deal' ? 'deal' : 'left');
+    else if (what === 'refused' || what === 'deal') add('refuse', what === 'deal' ? 'deal' : 'left'), m.stars && add('refuse', 'star');
+    else if (what === 'put out') add('putout', m.stars ? 'star' : 'out');
     else if (what === 'used') {
       if (m['air heard']) add('air', 'heard');
       if (m.smoke) add('smoke', 'lit');
@@ -91,12 +94,12 @@ export async function note(visit: string, items: Note[]) {
 }
 
 export type Met = { what: Kind; players: number; times: number; wait: number | null; since: number; how: { how: string; players: number; times: number }[]; days: { day: string; players: number; times: number }[] };
-/** How many met each of them in the last days, today included. since: the first time in those days. wait: seconds, for half of them it was less. */
+/** How many met each of them in the last days, today included, or in the last 24 hours (lib/period.ts). since: the first time in those days. wait: seconds, for half of them it was less. */
 export async function met(days: number): Promise<Met[]> {
-  const list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; wait: number | null; since: number }>(sql`
+  const { of, name, start } = period(days), list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; wait: number | null; since: number }>(sql`
     with e as (
-      select e.what, e.how, e.secs, e.at, s.player_id as who, to_char(e.at at time zone 'Europe/Athens', 'YYYY-MM-DD') as day from events e join sessions s on s.visit = e.visit
-      where e.at >= ((${today} - ${days - 1}::int)::timestamp at time zone 'Europe/Athens'))
+      select what, how, secs, at, who, ${name('slot')} as day from (
+        select e.what, e.how, e.secs, e.at, s.player_id as who, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start}) m)
     select what, how, day, count(distinct who)::int as players, count(*)::int as times, (percentile_cont(0.5) within group (order by secs))::float as wait, (extract(epoch from min(at)) * 1000)::float8 as since
     from e group by grouping sets ((what), (what, how), (what, day)) order by day desc, players desc`);
   return (Object.keys(KINDS) as Kind[]).flatMap((what) => {
@@ -107,24 +110,25 @@ export async function met(days: number): Promise<Met[]> {
   });
 }
 
-/** Who speaks on the wireless. people: different ones, times: how often somebody pressed the key, minutes: of the five-minute stretches in which two or more spoke, so that somebody was answered. back: of the people of a day, those who had spoken on a day before it. since: when the first of all was noted. again: how many of `people` spoke on more than one day. */
+/** Who speaks on the wireless. people: different ones, times: how often somebody pressed the key, minutes: of the five-minute stretches in which two or more spoke, so that somebody was answered. back: of the people of a day, those who had spoken on a day before it. since: when the first of all was noted. again: how many of `people` spoke on more than one of these days, or for the last 24 hours on more than one ever. */
 export type Talk = { since: number | null; people: number; heard: number; again: number; days: { day: string; people: number; back: number; times: number; minutes: number }[]; hours: { at: number; people: number; times: number }[] };
-/** The last days, today included, and the last 24 hours one by one. A report brings what was said in the half minute before it, so the times are that exact. */
+/** The last days, today included, and the last 24 hours one by one; for 1 those are in `days` too, up to this minute (lib/period.ts). A report brings what was said in the half minute before it, so the times are that exact. */
 export async function talk(days: number): Promise<Talk> {
-  const said = sql`select e.how, e.at, e.at at time zone 'Europe/Athens' as t, s.who from events e join lateral (select player_id as who from sessions where visit = e.visit limit 1) s on true where e.what = 'air'`, start = sql`((${today} - ${days - 1}::int)::timestamp at time zone 'Europe/Athens')`;
+  const said = sql`select e.how, e.at, e.at at time zone 'Europe/Athens' as t, s.who from events e join lateral (select player_id as who from sessions where visit = e.visit limit 1) s on true where e.what = 'air'`, { each, hourly, name, of, start } = period(days);
   const [byDay, hours, [all], [first]] = await Promise.all([
     rows<Talk['days'][number]>(sql`
-      with e as (${said} and e.how = 'spoke' and e.at >= ${start}), five as (select t::date as d, floor(extract(epoch from t) / 300) as n from e group by 1, 2 having count(distinct who) > 1),
-           f as (select who, min(t::date) as d from (${said} and e.how = 'spoke') a group by 1)
-      select to_char(g.d, 'YYYY-MM-DD') as day, count(distinct e.who)::int as people, count(distinct e.who) filter (where f.d < g.d::date)::int as back, count(e.who)::int as times, (select count(*) * 5 from five where five.d = g.d::date)::int as minutes
-      from generate_series(${today} - ${days - 1}::int, ${today}, interval '1 day') g(d) left join e on e.t::date = g.d::date left join f on f.who = e.who group by g.d order by g.d`),
+      with e as (${said} and e.how = 'spoke' and e.at >= ${start}), five as (select ${of('at')} as d, floor(extract(epoch from at) / 300) as n from e group by 1, 2 having count(distinct who) > 1),
+           f as (select who, min(${of('at')}) as d from (${said} and e.how = 'spoke') a group by 1)
+      select ${name('g.at')} as day, count(distinct e.who)::int as people, count(distinct e.who) filter (where f.d < g.at)::int as back, count(e.who)::int as times, (select count(*) * 5 from five where five.d = g.at)::int as minutes
+      from ${each} g left join e on ${of('e.at')} = g.at left join f on f.who = e.who group by g.at order by g.at`),
     rows<Talk['hours'][number]>(sql`
       with e as (${said} and e.how = 'spoke' and e.at > now() - interval '25 hours')
       select (extract(epoch from h) * 1000)::float8 as at, count(distinct who)::int as people, count(who)::int as times
       from generate_series(date_trunc('hour', now()) - interval '23 hours', date_trunc('hour', now()), interval '1 hour') h left join e on date_trunc('hour', e.at) = h group by h order by h`),
     rows<{ people: number; heard: number; again: number }>(sql`
-      with e as (${said} and e.at >= ${start}), p as (select who, bool_or(how = 'heard') as heard, count(distinct t::date) filter (where how = 'spoke') as days from e group by who)
-      select count(*) filter (where days > 0)::int as people, count(*) filter (where heard)::int as heard, count(*) filter (where days > 1)::int as again from p`),
+      with e as (${said} and e.at >= ${start}), p as (select who, bool_or(how = 'heard') as heard, bool_or(how = 'spoke') as spoke from e group by who),
+           d as (select who, count(distinct t::date) as days from ${hourly ? sql`(${said})` : sql`e`} a where how = 'spoke' group by who)
+      select count(*) filter (where spoke)::int as people, count(*) filter (where heard)::int as heard, count(*) filter (where spoke and days > 1)::int as again from p left join d using (who)`),
     rows<{ since: number | null }>(sql`select (extract(epoch from min(at)) * 1000)::float8 as since from events where what = 'air'`),
   ]);
   return { ...first, ...all, days: byDay, hours };

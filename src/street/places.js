@@ -117,7 +117,7 @@ export class Places {
   /** Those who roast chestnuts near enough to be there. */
   get fires() { return [...this.bags.values()].flatMap((b) => (b.fire?.man ? [b.fire] : [])); }
   put(bag, name, x, y, z, h, o) {
-    const t = this.st.things.put(name, x, y, z, h, o);
+    const t = this.st.things.spare(name, x, y, z, h, o);
     if (t) bag.things.push(t);
     return t;
   }
@@ -288,8 +288,8 @@ export class Places {
   /** Cats: on warm bonnets and roofs, and along the walls. */
   cat(bag, x, y, z, h, lie, tint, size = 1) {
     const plain = tint.r < 0.1 || tint.r > 0.7, s = size * (0.95 + Math.random() * 0.12);
-    const body = this.st.things.put((lie ? 'catLie' : 'catSit') + (plain ? 'Plain' : ''), x, y, z, h, { tint, s, far: 55, blob: SHADE });
-    const head = body && this.st.things.put('catHead' + (plain ? 'Plain' : ''), x, y, z, h, { tint, s, far: 55 });
+    const body = this.st.things.spare((lie ? 'catLie' : 'catSit') + (plain ? 'Plain' : ''), x, y, z, h, { tint, s, far: 55, blob: SHADE });
+    const head = body && this.st.things.spare('catHead' + (plain ? 'Plain' : ''), x, y, z, h, { tint, s, far: 55 });
     if (!head) return this.st.things.drop(body), null;
     const cat = { x, y, z, h, p: 0, s, body, head, turn: 0, idle: 0, lie, low: low(y, this.y(x, z)) };
     pose(cat, this.st.things);

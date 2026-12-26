@@ -200,7 +200,7 @@ export function coat(mats, sign, SIGNS) {
         ${WHEEL_GLSL}
         ${SEATS_GLSL}
         ${PLATE_GLSL}
-        ${MAKES_GLSL(0, SIGNS.rows, SIGNS.width)}`)
+        ${MAKES_GLSL(SIGNS.rows, SIGNS.width)}`)
       .replace('#include <color_fragment>', `
         vec3 p = vLoc, n = normalize(vNor);
         float says = floor(vState.w + .5), licence = floor(says / 32.);
