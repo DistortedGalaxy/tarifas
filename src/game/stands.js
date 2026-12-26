@@ -40,7 +40,7 @@ export class Stands {
       @param {{ now: () => number, chance?: () => number, closed?: (x: number, z: number) => boolean, list?: typeof STANDS }} o */
   constructor({ now, chance = Math.random, closed = () => false, list = STANDS }) {
     Object.assign(this, { now, chance, closed, list });
-    /** By key, those that somebody is near: { cabs: [{ id, since, seen }] in line, folk: [{ n, seed, at }]: who waits or is on the way there and when they arrive, given: [{ id, n, seed, x, z, until }]: who walks to which cab, next: when the next one sets out, or 0, soon: because a cab waits for them, seen: when somebody was last near } */
+    /** By key, those that somebody is near: { cabs: [{ id, since, seen }] in line, folk: [{ n, seed, at }]: who waits or is on the way there and when they arrive, given: [{ id, n, seed, x, z, until }]: who walks to which cab, next: when the next one sets out, or 0, soon: because a cab waits for them, seen: when somebody was last near, held: see hold() } */
     this.live = new Map();
     this.n = 0;
   }
@@ -58,7 +58,7 @@ export class Stands {
         this.live.set(s.key, (L = { cabs: [], folk: [], given: [], next: 0, soon: false, seen: now }));
         if (this.chance() < THERE[s.busy]) this.come(L, now - T.walk);
       }
-      if (near.length) L.seen = now;
+      if (near.length || now < L.held) L.seen = now;
       else if (now - L.seen > T.after) { this.live.delete(s.key); continue; }
       this.play(s, L, near, now);
     }
@@ -85,7 +85,7 @@ export class Stands {
     const waits = (id) => L.cabs.some((q) => q.id === id) || L.given.some((g) => g.id === id);
     const front = (c) => (c.x - s.x) * Math.cos(s.places[0].h) + (c.z - s.z) * Math.sin(s.places[0].h), come = near.filter((c) => !c.ride && Math.abs(c.v) < STILL && !waits(c.id) && within(s, c));
     for (const c of come.sort((a, b) => front(b) - front(a))) L.cabs.push({ id: c.id, since: now, seen: now }); // of two at once the one in front
-    if (!L.cabs.length && !near.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < SEEN)) L.folk = L.folk.filter((f) => now < f.at + T.stay[0] + ((f.seed % 1000) / 1000) * (T.stay[1] - T.stay[0]));
+    if (!L.cabs.length && !(now < L.held) && !near.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < SEEN)) L.folk = L.folk.filter((f) => now < f.at + T.stay[0] + ((f.seed % 1000) / 1000) * (T.stay[1] - T.stay[0]));
     if (this.closed(s.x, s.z)) return void (L.folk = L.folk.filter((f) => f.at <= now)); // nobody comes any more. Those who are there may still get away
     // somebody sets out for every cab, and when there is none now and then all the same
     const many = L.cabs.length, draw = () => now + (many ? (this.between(T.next) * HASTE[s.busy]) / (1 + CROWD * (many - 1)) : this.between(T.quiet) * HASTE[s.busy]);
@@ -104,6 +104,16 @@ export class Stands {
   waits(id) {
     for (const L of this.live.values()) if (L.cabs.some((q) => q.id === id) || L.given.some((g) => g.id === id)) return true;
     return false;
+  }
+  /** How many stand there and have no cab in line. */
+  spare(key) {
+    const L = this.live.get(key), now = this.now();
+    return L ? Math.max(0, L.folk.filter((f) => f.at <= now).length - L.cabs.length) : 0;
+  }
+  /** Somebody has told the others of those who wait there (server/reports.ts): until then they do not give up, and the rank is not forgotten. */
+  hold(key, until) {
+    const L = this.live.get(key);
+    if (L) L.held = until;
   }
   /** What a driver at this place gets to see: [[key, the cabs in line, [n, seed, when they arrive] of those who wait, [cab, n, seed] of those who walk to one]]. of(id): what a cab is called there. */
   near(x, z, of = (id) => id) {
