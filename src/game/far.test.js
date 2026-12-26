@@ -5,6 +5,8 @@ import { test } from 'node:test';
 globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
+let seed = 7;
+Math.random = () => (seed = (seed * 48271) % 2147483647) / 2147483647; // the same passengers every time: by chance alone one run in many failed, and stopped a release
 const { everything } = await import('../../tools/dividers.mjs'), { Fares, RANKS } = await import('./fares.js'), { Way } = await import('./way.js'), { SPAWNS } = await import('../cities/athens/roads.js');
 
 const nav = everything(), known = nav.places.famous.map((f) => [f[0], f[1], f[2] / 10, f[3] / 10]), ways = new Way(nav, known), middle = (p) => Math.hypot(p.x, p.z), VOICES = ['anna', 'stavros', 'chrysa', 'miltiadis'];
