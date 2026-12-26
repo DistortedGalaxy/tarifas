@@ -1,7 +1,7 @@
 // «Κατεβείτε εδώ.» The driver wants a passenger out who has not arrived. A key or the button on their note only asks whether that is meant, with the two buttons of answers.js: a slip of the finger throws nobody out.
 // Far from where they wanted to go they pay nothing and leave one star. That is also what a spoken «κατέβα» costs (out.js). «Δεν πάω» to somebody who has just said where to costs nothing the first time, and the same from the second passenger in a row: see refuse.js.
 import { means } from './answers.js';
-import { sends } from './out.js';
+import { doubts, sends } from './out.js';
 
 const SURE = 6; // seconds to say so. Nothing said is a no
 export const STAR = 1; // what they leave, as after the worst of rides: 5,0 becomes 4,0 with three rides behind one, and 4,9 with thirty
@@ -22,7 +22,7 @@ export function kick(f, by) {
   f.sign(sign, 1e3);
   const q = (f.sure = answers.ask({
     to: 'kick', own: true, says: [near ? 'Να κατεβεί' : `Να κατεβεί, ${price(f)}`, 'Όχι'], silent: 1, secs: SURE,
-    hears: (text, says) => sends(text, f.here) || yes(text, says),
+    hears: (text, says) => sends(text, f.here) || (yes(text, says) ?? (doubts(text, true) || undefined)),
     give: (i, how) => {
       f.sure = null;
       if (f.asking === q) f.asking = null;
