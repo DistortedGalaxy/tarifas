@@ -2,6 +2,16 @@
 /** The pieces of the map that a corner has houses on, and its file. */
 export const CORNERS = {
   'palme-papagou': [['28_25', '27_25'], () => import('./palme-papagou.js')],
+  'chafteia': [['15_23', '16_23'], () => import('./chafteia.js')],
+  'omonoia-septemvriou': [['15_22'], () => import('./omonoia-septemvriou.js')],
+  'syntagma-stadiou': [['17_26'], () => import('./syntagma-stadiou.js')],
+  'vas-sofias-panepistimiou': [['18_26'], () => import('./vas-sofias-panepistimiou.js')],
+  'stadiou-kolokotroni': [['17_26', '17_25'], () => import('./stadiou-kolokotroni.js')],
+  'athinas-evripidou': [['15_24', '15_25'], () => import('./athinas-evripidou.js')],
+  'monastiraki': [['14_26', '15_26'], () => import('./monastiraki.js')],
+  'acharnon-marni': [['15_21'], () => import('./acharnon-marni.js')],
+  'patision-alexandras': [['16_19'], () => import('./patision-alexandras.js')],
+  'alexandras-panormou': [['25_21', '26_21'], () => import('./alexandras-panormou.js')],
 };
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here. */
 export async function portraitsOf(piece) {
