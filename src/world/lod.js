@@ -95,7 +95,7 @@ export class Lod {
     for (const s of this.steps) (this.sorts[s.of] ??= []).push(s);
   }
 
-  /** mesh: light version standing in a chunk whose corner is (ox, oz); data: its values for each extra. From now on its instances lie in whatever order is best: where they are is in `src`, which stays as it was. */
+  /** mesh: light version standing in a chunk whose corner is (ox, oz); data: its values for each extra. From now on its instances lie in whatever order is best: where they are is in `src`, which stays as it was and which the mesh takes along in its userData. */
   add(mesh, ox, oz, data = {}, which = null) {
     const src = mesh.instanceMatrix.array.slice(), n = src.length / 16;
     let most = 0;
@@ -103,6 +103,7 @@ export class Lod {
     // to: which step stands in for it, from 1 on. in: in which of the pictures it is
     const g = { mesh, ox, oz, which, src, hid: false, stale: true, to: new Uint8Array(n), in: new Uint8Array(n), all: -1, r: Math.max(this.wide, wide(mesh.geometry)) * most + STRIDE, ball: mesh.boundingSphere,
       more: this.extras.map(([name, size]) => ({ name, size, src: data[name].slice(), a: name === 'color' ? mesh.instanceColor : mesh.geometry.attributes[name] })) };
+    mesh.userData.src = src;
     lies(mesh);
     for (const { a } of g.more) a.setUsage(THREE.DynamicDrawUsage);
     this.groups.add(g);
