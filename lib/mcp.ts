@@ -47,6 +47,8 @@ import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, give
 import { DEAL, DEAR, DRIVEN, PLAIN } from './passes';
 import { sales, sells, testing } from './pay';
 import { LAST24 } from './period';
+import { BACK } from './kept';
+import { restore } from './saves';
 import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
@@ -312,6 +314,8 @@ export const TOOLS: Record<string, Tool> = {
         }),
         ...(p.known.of && { same_address: { players: p.known.of, last: p.known.near.map((o) => ({ driver: o.id.slice(0, 8), last_seen: when(o.last), ...brief({ kept_out: o.banned }) })) } }),
         ...(p.friends.brought && { brought_friends: p.friends.brought }), ...(p.friends.by && { sent_by: { driver: p.friends.by.player.slice(0, 8), code: p.friends.by.code } }),
+        ...(p.moves.length && { moved: { means: 'Everything they have went to another device by a code from the menu, and there they got a new short name (lib/moves.ts)', times: p.moves.map((m) => ({ at: when(m.at), ...brief({ came_from: m.from?.slice(0, 8), went_to: m.gone ? undefined : m.to?.slice(0, 8), wiped_for: m.gone ? m.to?.slice(0, 8) : undefined }) })) } }),
+        ...(p.before && { before_a_new_game: { euros: n1(p.before.money, 2), rides: p.before.done, until: when(p.before.at) } }),
         strikes: p.strikes, said_in_48_hours: p.lines, from_players: p.said.map((t) => ({ at: when(t.at, 19), ...brief({ said: t.text, trouble: t.trouble, strike: t.strike }) })),
       };
     },
@@ -392,7 +396,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_codes: tool({
     title: 'Codes', reads: true,
-    about: 'The codes that let somebody into the city at once, given or paid for, 50 at a time: who each is for, who has it now (driver, for get_player), whether it is good and until when, how many answers it had, about what these cost and what is left of its price (cost_euros, profit_euros), and the same for all of a kind together, on all pages (all_together). Whoever sees a code can use it, so a reader does not get to see them.',
+    about: 'The codes that let somebody into the city at once, given or paid for, 50 at a time: who each is for, who has it now (driver, for get_player), whether it is good and until when, how often it went to another browser because somebody typed it in there (changed_browser, since 27 Dec 2026: three times a day at most, and often three may mean that friends share it), how many answers it had, about what these cost and what is left of its price (cost_euros, profit_euros), and the same for all of a kind together, on all pages (all_together). Whoever sees a code can use it, so a reader does not get to see them.',
     takes: z.strictObject({ kind: z.enum(['paid', 'friend', 'press', 'gift', 'prize', 'test', 'referral']).optional().describe('referral: earned by bringing three friends, nobody gives it by hand'), page: Page }),
     async run({ kind, page }, { who }) {
       const [all, each] = await Promise.all([everyCode(500, kind), answer()]), { list, ...rest } = part(all, page, 50);
@@ -403,7 +407,7 @@ export const TOOLS: Record<string, Tool> = {
           means: `Estimates. cost_euros: the answers of a code times euros_per_answer, which is what Claude and ElevenLabs took in the last ${LATELY} days at list prices, by all answers of those days; null: nobody was answered then, and nothing is counted as cost. profit_euros: the price without ${VAT * 100}% VAT and what Stripe keeps (${FEE.each} and ${FEE.part * 100}%), without that cost. A code that nobody paid for, or whose money went back, has only its cost. The server is not in it. all_together: of the codes on all pages`,
           euros_per_answer: n1(each, 4), all_together: kind ? sum(all) : { ...sum(all), by_kind: Object.fromEntries(Object.entries(Object.groupBy(all, (c) => c.kind)).map(([k, those]) => [k, sum(those!)])) },
         },
-        codes: list.map((c) => ({ ...(c.kind !== 'paid' && { id: c.id }), code: who.role === 'admin' ? c.code && shown(c.code) : HIDDEN, kind: c.kind, ...brief({ finer: c.fine, for: c.name, driver: c.player?.slice(0, 8) }), ...(c.kind === 'paid' && { euros: euro(c.cents) }), made: when(c.at), state: { new: `not used yet, good for ${c.hours} hours from the first time`, good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
+        codes: list.map((c) => ({ ...(c.kind !== 'paid' && { id: c.id }), code: who.role === 'admin' ? c.code && shown(c.code) : HIDDEN, kind: c.kind, ...brief({ finer: c.fine, for: c.name, driver: c.player?.slice(0, 8) }), ...(c.kind === 'paid' && { euros: euro(c.cents) }), made: when(c.at), state: { new: `not used yet, good for ${c.hours} hours from the first time`, good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], ...(c.moved > 0 && { changed_browser: { times: c.moved, most_in_a_day: c.most } }), answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
       };
     },
   }),
@@ -621,6 +625,15 @@ export const TOOLS: Record<string, Tool> = {
     async run({ driver: name, out, for: term }) {
       await ban(await anybody(name), out ? until(term) : 0);
       return { ok: out ? `Δεν μπαίνει στην πόλη ${LONG_IS[term]}.` : 'Ξαναμπαίνει στην πόλη.' };
+    },
+  }),
+  bring_progress_back: tool({
+    title: 'Give back what a new game has deleted', does: ['bringBack'],
+    about: `Gives a player back the money, rides, stars and things in the cab that they had before they pressed «Νέο παιχνίδι» (before_a_new_game in get_player, kept for ${BACK} days). What they have now takes its place there, so a second call undoes it. Their browser gets it when the page opens the next time; whoever drives right now should be told to load the page again.`,
+    takes: z.strictObject({ driver: Driver.describe('The short name from get_city, get_player or read_wireless') }),
+    async run({ driver: name }) {
+      if (!(await restore(await anybody(name)))) throw new Refused('Δεν υπάρχει τίποτα από πριν γι’ αυτόν τον παίκτη.');
+      return { ok: 'Τα έχει μόλις ανοίξει ξανά τη σελίδα.' };
     },
   }),
   read_wireless: tool({

@@ -1,5 +1,6 @@
 // The pages over the street: the menu, and a pass that is bought in the middle of a shift, the same as on the first page. Meanwhile the cab stands and the passenger waits, and afterwards the ride goes on with somebody who hears what one says.
 import { codePage } from '../ui/code.js';
+import { gives } from '../ui/move.js';
 import { news } from '../ui/news.js';
 import { top } from '../ui/top.js';
 import { buy } from '../ui/pay.js';
@@ -36,7 +37,7 @@ export class Shop {
   menu(from, { can, home }) {
     this.hold();
     this.opened = null;
-    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread, top: this.g.top.last && ((b) => this.top(b)) }));
+    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread, top: this.g.top.last && ((b) => this.top(b)), move: (b) => this.move(b) }));
   }
   /** What is new in the game, out of the menu. The ride waits for this as well. */
   news(from) {
@@ -49,6 +50,13 @@ export class Shop {
   top(from) {
     const { hud, licence, top: is } = this.g, e = top(this.sheets, from, is, () => licence.number);
     hud.onUse?.('menu top');
+    e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    this.quiet(e);
+  }
+  /** On to another device, out of the menu. */
+  move(from) {
+    const { hud } = this.g, e = gives(this.sheets, from, hud.moves, (what) => hud.onUse?.(what));
+    hud.onUse?.('menu move');
     e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
     this.quiet(e);
   }

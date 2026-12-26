@@ -9,12 +9,14 @@ import { sketch } from '../street/onward.js';
 import { anew } from './anew.js';
 import { CREST, bare, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
+import { moving } from '../game/moves.js';
 import { codePage } from './code.js';
+import { gets, gives, why } from './move.js';
 import { news } from './news.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { TOUCH } from './touch.js';
-import { DEAF, beforehand, chrome, elsewhere, friend, leave, posted, sentWord, stay } from './where.js';
+import { DEAF, beforehand, chrome, elsewhere, friend, handed, leave, posted, sentWord, stay } from './where.js';
 
 /** Whose game it is, at the foot of it. */
 const MAIL = 'hello@tarifas.cab', TWITTER = 'christosporios';
@@ -262,16 +264,26 @@ export class Menu {
     this.at('.friends').hidden = !brings && !friends?.pass;
     this.at('[data-page=code]').hidden = !!paid || DEAF;
     if (DEAF) this.at('.chrome').href = chrome();
-    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.', moved: MOVED }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
+    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.', moved: MOVED, came: 'Ήρθαν όλα εδώ. Συνεχίζετε από εκεί που ήσασταν.' }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
     this.label();
     this.letter(paid);
   }
   /** Somebody has opened the link in the letter with their code: the page for it, where one press brings the pass here. Not if it is here already. */
   letter(paid) {
-    const code = posted();
-    if (!code || DEAF) return; // there the way to Chrome takes it along
-    history.replaceState(history.state, '', location.pathname + location.search);
-    if (!this.gone && !this.sheets.e && paid?.code !== code) this.page('code', this.at('.start'), code);
+    const code = posted(), move = handed();
+    if (!(code || move) || DEAF) return; // there the way to Chrome takes it along
+    const u = new URL(location);
+    u.searchParams.delete('move');
+    history.replaceState(history.state, '', u.pathname + u.search);
+    if (this.gone || this.sheets.e) return;
+    if (move) void this.comes(this.at('.start'), move).then((wrong) => wrong && (this.need.textContent = wrong));
+    else if (paid?.code !== code) this.page('code', this.at('.start'), code);
+  }
+  /** What they have on another device is to come here, by its code: the page that asks once more. Or it says why not. */
+  async comes(from, code) {
+    const { hud, sheets } = this, was = sheets.e, is = await hud.moves.see(code);
+    if (is.is === 'ok' && sheets.e === was && !this.gone) hud.onUse?.('move see'), gets(sheets, from, hud.moves, (what) => hud.onUse?.(what), code, is);
+    return why(is);
   }
   /** What they have paid for, or were given: until when, and the code that brings it to another device. */
   pass(paid, think) {
@@ -282,7 +294,7 @@ export class Menu {
     e.classList.toggle('fine', !!name);
     e.innerHTML = `<p><b>${name ? CREST + esc(name) : think ? 'Παίζετε με κουβέντα' : 'Παίζετε χωρίς ουρά'}</b><span>ως ${till(name ? fine : until)}</span></p>
       ${name && until - fine > 60e3 ? `<p class="then">Μετά συνεχίζετε με το απλό πάσο, ως ${till(until)}.</p>` : ''}
-      ${code ? `<div><span>Κωδικός για άλλη συσκευή</span><strong>${esc(code)}</strong><button>Αντιγραφή</button></div>` : ''}`;
+      ${code ? `<div><span>Πάσο για άλλη συσκευή</span><strong>${esc(code)}</strong><button>Αντιγραφή</button></div>` : ''}`;
     const b = e.querySelector('button');
     if (b) b.onclick = async () => {
       if (!(await navigator.clipboard?.writeText(code).then(() => true, () => false))) return void prompt('Ο κωδικός σας:', code);
@@ -317,14 +329,15 @@ export class Menu {
     if (kind === 'how') return void this.sheets.show('how', from, HOW).querySelector('ol').after(keyList());
     if (kind === 'options') return this.options(from);
     if (kind === 'news') return void news(this.sheets, from, (ids) => hud.onRead?.(ids));
+    if (kind === 'move') return void gives(this.sheets, from, hud.moves, (what) => hud.onUse?.(what), DEAF ? null : (b) => this.page('code', b));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
-    const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);
+    const e = codePage(this.sheets, from, async (text) => (moving(text) ? this.comes(from, text) : (await hud.heard, hud.onCode(text))), code);
     e.querySelector('.page').append(el('p', 'small', 'Οι πελάτες απαντούν και με δικά σας κλειδιά Anthropic και ElevenLabs. <button type="button">Βάλτε τα εδώ</button>'));
     e.querySelector('.small button').onclick = () => this.page('own', from);
   }
   /** What one sets once (options.js). Whoever has keys of their own takes them out here. Without them the way there is on the page for codes. */
   options(from) {
-    const page = this.hud.options.show(this.sheets, from).querySelector('.page'), { gone } = this.sheets;
+    const page = this.hud.options.show(this.sheets, from, null, (b) => this.page('move', b)).querySelector('.page'), { gone } = this.sheets;
     if (this.can?.own) page.append(el('p', 'small', '<button>Τα κλειδιά σας</button>')), (page.lastChild.firstChild.onclick = (e) => this.page('own', e.currentTarget));
     if (this.was) this.sheets.gone = () => (gone(), (this.at('.old .rank').textContent = this.was.rank)); // it has a word for him and one for her
   }

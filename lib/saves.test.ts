@@ -24,7 +24,7 @@ class Browser {
   async open() {
     this.use();
     this.playing = false;
-    this.page = new Client({ still: () => !this.playing, onTake: (moved: boolean) => this.told.push(moved ? 'moved' : 'took'), onMoved: () => this.told.push('gone') }, async (data: object) => {
+    this.page = new Client({ still: () => !this.playing, onTake: (why: string) => this.told.push(why === 'save' ? 'took' : why), onMoved: () => this.told.push('gone') }, async (data: object) => {
       const q = JSON.parse(JSON.stringify(data)); // as it goes over the line
       this.sent.push({ keys: Object.keys({ ...q.items, ...q.streets }), open: q.open });
       if (!this.line) throw new Error('offline');
@@ -155,7 +155,17 @@ test('what somebody had before a new game stays with us for two weeks, and the m
   assert.deepEqual([(await kept(b.who!)).items, await had()], [{ tarifas: state(0, 0) }, { tarifas: state(90, 13), 'tarifas-bought': '{"has":["gps"]}' }]);
   await b.set('tarifas', state(9, 1)).bring(), await b.set('tarifas', state(0, 0)).bring(), assert.equal(JSON.parse((await had())!.tarifas).done, 13); // and again
   await b.open(), assert.deepEqual([b.money, b.told], [0, []], 'nobody gets it by themselves');
+  const { at: _, ...was } = (await S.before(b.who!))!;
+  assert.deepEqual([was, await S.restore(randomUUID()), await S.restore(b.who!)], [{ money: 90, done: 13 }, false, true]);
+  await b.open(), assert.deepEqual([b.money, b.told, b.all.get('tarifas-bought')], [90, ['took'], '{"has":["gps"]}'], 'somebody has given it back');
+  await S.restore(b.who!), await b.open(), assert.equal(b.money, 0), b.told = [];
   await (await db()).update(saves).set({ beforeAt: new Date(Date.now() - 15 * 86400e3) }), await prune(), assert.equal(await had(), null);
+});
+test('a new game is one with us as well, also if the page was closed before it could say so', async () => {
+  const b = await new Browser().set('tarifas', state(87, 12)).set('tarifas-bought', '{"has":["gps"]}').open();
+  b.line = false, await b.set('tarifas', state(0, 0)).set('tarifas-bought', '{"has":[]}').bring({ leaves: true });
+  b.line = true, await b.open();
+  assert.deepEqual([b.money, b.told, await money(b.who!), JSON.parse((await kept(b.who!)).before!.tarifas).money], [0, [], 0, 87]);
 });
 test('a row that is gone comes back whole', async () => {
   const b = await new Browser().set('tarifas', state(33)).set('tarifas-bought', '{"has":["dog"]}').open();

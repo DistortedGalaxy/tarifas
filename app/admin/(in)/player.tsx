@@ -2,13 +2,13 @@
 // A player, the same wherever they stand in /admin: <Who> is their number plate or name, which opens <Card>, the panel at the side with all there is to know about them, and <Acts> is what an admin can do to them. A reader only sees what was done.
 import Link from 'next/link';
 import { unstable_isUnrecognizedActionError as gone, useRouter } from 'next/navigation';
-import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { KINDS, SPANS } from '@/lib/kinds';
 import type { Pass, Player } from '@/lib/player';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { EVER, MINOR, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
-import { ban, expel, silence } from '../actions';
+import { ban, bringBack, expel, silence } from '../actions';
 import { Columns, Gauge } from './charts';
 import { useEdits } from './only';
 import { CLOCK, at, cents, dayName, n1 } from './say';
@@ -183,6 +183,8 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         {p.answers > 0 && <><dt>Κουβέντες</dt><dd>{many(p.answers, 'απάντηση', 'απαντήσεις')} σε πελάτες</dd></>}
         {p.friends.brought && <><dt>Έφερε</dt><dd><Link href={`/admin/players/friends?open=${p.friends.brought.code}`} onClick={small}>{many(p.friends.brought.came, 'φίλο', 'φίλους')}</Link>, {p.friends.brought.counted === 1 ? 'μετράει ο ένας' : `μετράνε ${n1(p.friends.brought.counted)}`}</dd></>}
         {p.friends.by && <><dt>Τον έφερε</dt><dd><Who id={p.friends.by.player}>{p.friends.by.player.slice(0, 8)}</Who></dd></>}
+        {p.moves.map((m) => <Fragment key={m.at}><dt>{m.from ? 'Ήρθε από' : m.gone ? 'Σβήστηκε' : 'Πήγε σε'}</dt><dd>{m.gone ? 'για όσα έφερε ο ' : 'άλλη συσκευή, '}<Who id={(m.from || m.to)!}>{(m.from || m.to)!.slice(0, 8)}</Who>, {when(m.at)}</dd></Fragment>)}
+        {p.before && <><dt>Πριν το νέο παιχνίδι</dt><dd>{cents(p.before.money)}, {many(p.before.done, 'κούρσα', 'κούρσες')}, ως {when(p.before.at)} <Before id={p.id} done={again} /></dd></>}
         <dt>Κωδικός παίκτη</dt><dd>{p.id.slice(0, 8)}</dd>
         {p.known.addresses.length > 0 && <><dt>Διεύθυνση IP</dt><dd>{p.known.addresses.map((a) => a.ip).join(', ')}</dd></>}
       </dl>
@@ -194,6 +196,18 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
       <Acts id={p.id} licence={p.here && p.taxi} quiet={p.quiet} banned={p.banned} done={again} />
     </>
   );
+}
+/** Gives them back what they had before a new game. What they have now goes there instead, so it can be undone. */
+function Before({ id, done }: { id: string; done: () => void }) {
+  const edits = useEdits(), [is, set] = useState('');
+  if (!edits) return null;
+  const go = async () => {
+    set('Μια στιγμή…');
+    const r = await bringBack(id).catch(() => ({ error: 'Δεν έγινε. Δοκιμάστε ξανά.' }));
+    set(r?.error || 'Τα έχει μόλις ανοίξει ξανά τη σελίδα.');
+    done();
+  };
+  return is ? <span role="status">{is}</span> : <button type="button" className="plain" onClick={go}>Δώστε τα πίσω</button>;
 }
 /** One of their passes: what it is, what it left, since when and until when, and how much of its time is still to come. */
 function Owned({ c, now }: { c: Pass; now: number }) {

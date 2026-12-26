@@ -37,7 +37,7 @@ const send = async (data, keepalive) => {
 };
 
 export class Save {
-  /** still(): whether the page may still start over, because nobody drives yet. onTake(moved): something else is in the browser now than the page has read. onMoved(): what they had has just gone to another device. */
+  /** still(): whether the page may still start over, because nobody drives yet. onTake(why): something else is in the browser now than the page has read: 'save' because it was old, 'moved' because it has gone to another device, 'came' because it has come from one. onMoved(): what they had has just gone to another device. */
   constructor({ still, onTake, onMoved }, post = send) {
     Object.assign(this, { still, onTake, onMoved, post, me: uuid(), off: false, asked: false, busy: null, streetsAt: 0, at: 0, life: parse(read(MARK)).life });
   }
@@ -61,22 +61,28 @@ export class Save {
   /** Another page of this browser has got something else than this one has read, and whatever this one writes is from before. */
   stale() {
     this.off = true;
-    this.onTake(false);
+    this.onTake('save');
   }
   /** What is new since we have heard of it. */
   fresh(names, sent) {
     return Object.fromEntries(names.flatMap((k) => { const is = read(k); return sum(is) === sent[k] ? [] : [[k, is]]; }));
   }
-  /** One after the other, but a page that goes away does not wait. now: also the streets, however lately they went. */
-  async bring({ leaves = false, now = false } = {}) {
+  /** One after the other, but a page that goes away does not wait. now: also the streets, however lately they went. ask: also if there is nothing new. */
+  async bring({ leaves = false, now = false, ask = false } = {}) {
     if (this.off || (this.busy && !leaves)) return this.busy;
-    const is = this.go(leaves, now).catch((e) => void console.warn('[save]', e.message)); // the next time, then
+    const is = this.go({ leaves, now, ask }).then(() => true, (e) => void console.warn('[save]', e.message)); // the next time, then
     if (leaves) return is;
     this.busy = is;
-    await is;
+    this.well = await is;
     this.busy = null;
   }
-  async go(leaves, now, all = false) {
+  /** Brings all that there is, and says whether it has got there. */
+  async safe() {
+    await this.busy;
+    await this.bring({ now: true, ask: true });
+    return !!this.well && !this.off;
+  }
+  async go({ leaves, now, ask }, all = false) {
     const { v = [], sent = {}, life } = parse(read(MARK));
     if (life !== this.life) return (this.life = life), this.mark([], {}), this.stale(); // it may have written already: ours counts
     const open = !this.asked, whole = all || !Object.keys(sent).length, at = Date.now();
@@ -88,7 +94,7 @@ export class Save {
     if (leaves && JSON.stringify(streets).length > LIGHT) streets = {};
     const news = Object.keys({ ...items, ...streets });
     if (whole && !worth({ ...items, ...streets }) && !open) return;
-    if (!open && !news.length && (leaves || at - this.at < STILL)) return;
+    if (!open && !news.length && (leaves || (!ask && at - this.at < STILL))) return;
     const pages = news.length && !v.includes(this.me) ? [...v, this.me] : v;
     if (pages !== v && !this.mark(pages, sent)) return void (this.off = true); // written down first: whoever closes the page now never hears the answer
     this.at = at;
@@ -96,14 +102,24 @@ export class Save {
     if (is.off) return void (this.off = true);
     if (is.old) return (this.off = true), is.moved && this.onMoved?.();
     this.asked = true;
-    if (is.all) return all ? undefined : this.go(leaves, now, true);
+    if (is.all) return all ? undefined : this.go({ leaves, now, ask }, true);
     if (is.take) return this.take(is);
     if (!is.v) return;
     this.mark([is.v], { ...(whole ? {} : sent), ...Object.fromEntries(Object.entries({ ...items, ...streets }).map(([k, t]) => [k, sum(t)])) });
   }
-  /** Ours is newer: it goes over what is here. The page has read that already, so it starts over. In the middle of a shift it does not, and the next page takes it. */
+  /** Ours is newer. The page has read what is here already, so it starts over. In the middle of a shift it does not, and the next page takes it. */
   take({ v, take, moved }) {
     if (!this.still()) return (this.off = true), moved && this.onMoved();
+    if (this.put(v, take, moved)) this.onTake(moved ? 'moved' : 'save');
+  }
+  /** Something has come from another device, and the page starts over with it. If there is no room for it here, the next page asks for it again. */
+  arrive({ v, take }) {
+    this.put(v, take);
+    this.off = true;
+    this.onTake('came');
+  }
+  /** Ours goes over what is here. Says whether it was another one. */
+  put(v, take, moved) {
     const names = [...ITEMS, ...STREETS], was = Object.fromEntries([...names, ...LAST].flatMap((k) => { const is = read(k); return is === null ? [] : [[k, is]]; }));
     const same = names.every((k) => (was[k] ?? null) === (take[k] ?? null));
     try {
@@ -115,7 +131,7 @@ export class Save {
       return void (this.off = true); // no room for it. The next page tries again
     }
     if (!same) this.life = uuid();
-    if (this.mark([v], Object.fromEntries(Object.entries(take).map(([k, t]) => [k, sum(t)]))) && !same) this.onTake(!!moved);
+    return this.mark([v], Object.fromEntries(Object.entries(take).map(([k, t]) => [k, sum(t)]))) && !same;
   }
 }
 /** Everything about them is to go, on this device as well. */
