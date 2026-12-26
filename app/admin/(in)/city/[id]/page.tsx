@@ -58,7 +58,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
       <div className="board">
         <section className="cap">
           <div><span>Οδηγούν</span><b>{city ? n1(cabs.length) : '–'}</b><div className="split" aria-hidden="true"><i style={{ flex: usual }} /><i style={{ flex: extra }} /></div><small>{!city ? 'δεν ξέρουμε, όσο ο διακομιστής δεν απαντάει' : cabs.length ? `${n1(usual)} με δωρεάν άδεια · ${n1(extra)} με πάσο` : 'κανείς αυτή τη στιγμή'}</small></div>
-          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`} /></div>
+          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : (gives < licences ? `δίνει ${n1(gives)} τώρα, γιατί είναι πολλοί με πάσο · ` : '') + (usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`)} /></div>
           <div><span>Στην ουρά</span><b>{city ? n1(city.waiting) : '–'}</b><small>{today.wait !== null ? `σήμερα περίμεναν γύρω στα ${long(today.wait * 60)}` : members ? 'όποιος έχει πάσο μπαίνει αμέσως' : 'κανείς δεν περίμενε σήμερα'}</small></div>
           <div><span>Μπαίνουν τώρα</span><b>{city ? n1(city.offered) : '–'}</b></div>
           {id === FIRST

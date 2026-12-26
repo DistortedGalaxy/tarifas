@@ -123,6 +123,7 @@ The rules:
 - **The pages that sell say little** (`src/ui/sale.js`): the name, the price, how long, one line, the button. How many answers a pass is good for stands only in `/oroi`, as fair use, so no page may promise that there is no limit.
 - Everybody else drives for nothing at any hour, and their passengers only say what was recorded: nothing is transcribed, written or spoken for them.
 - 20 play for nothing at the same time. In `/admin/city` that can be anything from 1 to 80. Whoever has a code does not count, bought or given.
+- **When the city is full, those with a code take from the free licences.** `full` says how many drivers the machine carries in a city with its streets full, and `least` how many free licences there are in any case (`lib/settings.ts`, for each city; `full_at` and `free_licences_at_least` in `change_settings`). With 60 free licences and `full` at 75, 25 drivers with a code leave 50, and the 60 are back when they have left. Nobody is put out for it: a place that comes free is not given again. Until somebody sets `full` it is 100, all the numbers there are, and changes nothing.
 
 Nothing on the page mentions it unless both keys of Stripe are there.
 
