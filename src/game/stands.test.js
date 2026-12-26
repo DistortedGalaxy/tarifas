@@ -120,6 +120,19 @@ test('who was first in the lane beside keeps the place when somebody drives into
   assert.deepEqual(c.see.line, ['a', 'b']);
   assert.equal(c.next()[0], 'a');
 });
+test('whoever somebody has told of stays, also with no driver around', () => {
+  const see = (hold) => {
+    const c = rank([0, 0.5]), { key } = HERE, spare = [];
+    c.put('a', 'by'), c.wait(1), spare.push(c.q.spare(key));
+    if (hold) c.q.hold(key, c.t + 300_000);
+    c.cabs.clear();
+    for (const secs of [200, 90, 200]) c.wait(secs), spare.push(c.q.spare(key));
+    return spare;
+  };
+  assert.deepEqual([see(true), see(false)], [[1, 1, 1, 0], [1, 0, 0, 0]]);
+  const c = rank([0, 0.5]);
+  c.put('a', 0), c.q.step([...c.cabs.values()]), assert.deepEqual([c.q.live.get(HERE.key).cabs.length, c.q.spare(HERE.key), c.q.spare('nowhere')], [1, 0, 0]); // a cab is there for them
+});
 
 // ---- the places themselves
 const { graph, places, stops } = whole(), nav = new Nav().read(graph, places).serve(stops);

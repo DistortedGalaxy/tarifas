@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { cityOf } from '@/lib/city';
 import { LONG, STEPS, type Step, friendly, numbers } from '@/lib/friends';
 import { type Brought, ORDERS, type Order, type Referral, broughtBy, referrals, worth } from '@/lib/referrals';
@@ -56,7 +56,7 @@ const Cells = ({ r, lit }: { r: Referral; lit: (o: Order) => string }) => (
 
 /** Three friends for a pass: what came of it in these days, every code that has brought somebody with its friends, then day by day from the page to the pass, and its switch. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/friends'>) {
-  await requireAdmin();
+  await requireReader();
   const p = await searchParams, days = pick(p.days, SPANS, 14), by = ORDERS.find((o) => o === p.by) || 'counted', page = Math.max(0, Math.floor(Number(p.page)) || 0), open = friendly(String(p.open || ''));
   const [list, s, is, codes, friends, more] = await Promise.all([numbers(days), settled(), worth(days), referrals({ by, page, most: ROWS }), open ? broughtBy(open, MOST) : [], tabs()]), sum = (k: Step | 'fresh') => list.reduce((n, d) => n + d[k], 0), fresh = sum('fresh');
   if (open && !codes.list.some((r) => r.code === open)) codes.list.unshift(...(await referrals({ code: open })).list); // from a player's card: it is on another page of the list, and comes first

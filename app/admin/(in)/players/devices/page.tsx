@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import type { Level } from '@/lib/levels';
 import { PAUSE } from '@/lib/shifts';
 import { Back, Head } from '../../head';
@@ -17,7 +17,7 @@ const part = (v: number | null) => (v ? (v < 0.005 ? '<1%' : Math.round(v * 100)
 
 /** On what they play and how it runs there: computers beside phones, and how much of the time was played on each level of detail. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/devices'>) {
-  await requireAdmin();
+  await requireReader();
   const days = pick((await searchParams).days, SPANS, 14), [s, more] = await Promise.all([sums(days), tabs()]), { levels, fell, hours } = s.quality, most = Math.max(...levels.map((l) => l.of[0] || 0), 0.01), all = s.machines.reduce((n, m) => n + m.shifts, 0);
   return (
     <>

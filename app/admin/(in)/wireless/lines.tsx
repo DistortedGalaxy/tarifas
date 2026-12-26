@@ -7,6 +7,7 @@ import { EVER } from '@/lib/terms';
 import { DAILY, ENOUGH, type Outcome } from '@/lib/thanks';
 import { BASE } from '@/src/game/wire.js';
 import { forgive, mark as correct } from '../../actions';
+import { Only } from '../only';
 import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
 import { KIND } from '../words';
@@ -22,7 +23,7 @@ function Role({ t, all }: { t: Talk; all?: boolean }) {
   return (
     <span className={all ? 'role all' : 'role'}>
       {t.thanks && (t.thanks === 'sent' || t.thanks === 'told' ? <b>★ {CAME[t.thanks]}</b> : <span title={CAME[t.thanks]} aria-label={CAME[t.thanks]}>★</span>)}{t.amiss && <span>Σημειωμένο λάθος</span>}
-      <form action={correct}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="to" value={t.amiss ? 'off' : 'on'} /><button>{t.amiss ? 'Τελικά σωστό' : t.thanks ? 'Λάθος' : 'Λάθος, μιλάει σαν ταρίφας'}</button></form>
+      <Only><form action={correct}><input type="hidden" name="id" value={t.id} /><input type="hidden" name="to" value={t.amiss ? 'off' : 'on'} /><button>{t.amiss ? 'Τελικά σωστό' : t.thanks ? 'Λάθος' : 'Λάθος, μιλάει σαν ταρίφας'}</button></form></Only>
     </span>
   );
 }
@@ -53,7 +54,7 @@ export const Strikes = ({ list, town }: { list: (Talk & { nth: number; off: stri
       <span className="act">
         {t.nth > 0 && <span className="soft">{t.nth}η, {t.off}</span>}{town && <span className="soft">{town(t.city)}</span>}
         {t.text && <Link href={around(t)}>Η κουβέντα</Link>}
-        {t.counts && <form action={forgive}><input type="hidden" name="id" value={t.id} /><button>Πάρτε την πίσω</button></form>}
+        {t.counts && <Only><form action={forgive}><input type="hidden" name="id" value={t.id} /><button>Πάρτε την πίσω</button></form></Only>}
       </span>
     </Line>
   ))}</ul>

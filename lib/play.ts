@@ -11,6 +11,7 @@ import { db } from './db';
 import { alone } from './hours';
 import { LEVELS } from './levels';
 import { Log } from './log';
+import { settled } from './settings';
 import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
 import { VOICE } from './talk/voices';
@@ -118,7 +119,7 @@ export async function unlog(player: string) {
 export async function forget(player: string) {
   const d = await db();
   await unlog(player);
-  const nobody = randomUUID();
+  const { quiet, banned } = await settled(), nobody = Math.max(quiet[player] || 0, banned[player] || 0) > Date.now() ? player : randomUUID(); // who is off the air or kept out is still so, and what we keep for that is this number: with another one the code would bring them back as if nothing had been
   await alone((t) => t.update(passes).set({ playerId: nobody }).where(eq(passes.playerId, player))); // the books only say that somebody paid. All that they had stays together: the code from the menu still brings it back
   await forgetFriends(player); // before their shifts are gone
   await d.delete(players).where(eq(players.id, player));

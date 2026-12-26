@@ -332,6 +332,7 @@ export const talks = pgTable('talks', {
   strike: text({ enum: ['attack', 'hate', 'filth', 'contact'] }), // null: nothing wrong with it
   why: text().notNull().default(''), // for the admin, in Greek
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
+  carried: text().array().notNull().default([]), // of a strike: the passes that have gone to another browser since then, by their ids. It counts there as well: see follow() in lib/strikes.ts
   trouble: text(), // why it was not written down, or not checked
   role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
   thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
@@ -379,9 +380,26 @@ export const connectors = pgTable('connectors', {
   usedAt: timestamp('used_at', { withTimezone: true }), // when the admin last let it in
 });
 
-/** What the admin has let in: whoever holds its token can do all that the panel can. It ends with its row. */
+/** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
+export const accounts = pgTable('accounts', {
+  id: text().primaryKey(),
+  email: text().notNull().unique(), // in small letters
+  role: text({ enum: ['admin', 'reader'] }).notNull(),
+  createdAt: now('created_at'),
+  seenAt: timestamp('seen_at', { withTimezone: true }), // when they last came in with a link
+});
+
+/** The links that were sent to them, only as hashes. Each goes with its first use. */
+export const links = pgTable('links', {
+  hash: text().primaryKey(),
+  accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  until: timestamp({ withTimezone: true }).notNull(),
+}, (t) => [index('links_account').on(t.accountId)]);
+
+/** What was let in to /mcp: whoever holds its token can do what the one can who let it in. It ends with its row. */
 export const connections = pgTable('connections', {
   id: text().primaryKey(),
+  accountId: text('account_id').references(() => accounts.id, { onDelete: 'cascade' }), // who let it in. Null: somebody with the password, who may do everything
   client: text().notNull(), // the program: an id from `connectors`, or the address of its own description
   name: text().notNull(),
   host: text().notNull(), // where the answer was sent

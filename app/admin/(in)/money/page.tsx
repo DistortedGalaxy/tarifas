@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built } from '@/lib/city';
 import { moment } from '@/lib/crowd';
 import { RATE, total, type Day } from '@/lib/money';
@@ -29,7 +29,7 @@ const Row = ({ d, name }: { d: Day; name: string }) => (
 
 /** What the players paid and what is left of it: where it goes, what sells, when they buy, and whether a queue makes them. */
 export default async function Page({ searchParams }: PageProps<'/admin/money'>) {
-  await requireAdmin();
+  await requireReader();
   const days = pick((await searchParams).days, SPANS, 14), now = Date.now(), [cash, today, list, spans, who, came] = await Promise.all([earned(days), answered(), sales(days), waits(days), payers(days), arrived(days)]);
   const sum = total(cash.list), known = cash.list.filter((d) => cash.since && d.day >= cash.since), of = (d: Day, n: number) => (cash.since && d.day >= cash.since ? Math.round(n * 100) / 100 : null), most = [...COSTS].sort((a, b) => sum[b[0]] - sum[a[0]])[0][0];
   const sold = sorts(list), best = Math.max(...sold.map((s) => s.paid), 0.01), hourly = days === 1, names = along(cash.list), starts = [...new Set(cash.list.map((d) => d.day.slice(0, 10)))].map((d) => moment(`${d} 00:00`)!), r = rate(list, spans, hourly ? now - 24 * HOUR : starts[0], now), bins = played(list), top = Math.max(...bins, 1);
