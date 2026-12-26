@@ -65,8 +65,8 @@ const EARLY = { reach: 36, stray: 200, sure: 2.5, moan: 20, lead: 3, most: 2 }; 
 //   quiet       as in RANKS
 //   again       seconds until yet another one stands there, if that one was not seen either
 //   start       metres ahead of the cab where the first ones of a shift are
-// After three rides hardly anybody waits in the street any more, and it pays to know where the taxi ranks are (src/street/piatsa.js).
-const SPARSE = { free: 3, ride: 2, again: 8, start: [110, 220] }, FIRST = { free: 7, ride: 3, quiet: 3, again: 0, start: [45, 95] }, SCARCE = { ...SPARSE, free: 2, ride: 1, least: 90 }, EASY = 3; // least: seconds that `quiet` has at least. EASY: rides before that
+// After three rides hardly anybody waits in the street any more, and it pays to know where the taxi ranks are (src/street/piatsa.js). more: times as long as in RANKS.
+const SPARSE = { free: 3, ride: 2, again: 8, start: [110, 220] }, FIRST = { free: 7, ride: 3, quiet: 3, again: 0, start: [45, 95] }, SCARCE = { ...SPARSE, free: 2, ride: 1, least: 115, more: 1.25 }, EASY = 3; // least: seconds that `quiet` has at least. EASY: rides before that
 const GONE = 250; // metres: those further off have left when there are too many
 const DRIVE = 1200; // metres as the crow flies to a taxi rank that the dispatcher sends somebody to
 // Whoever likes to drive around does so in peace: a passenger says a few things, less and less often, and then looks out of the window.
@@ -538,7 +538,7 @@ export class Fares {
     const wetNow = weather.rain > 0.12;
     if (this.bound && Math.hypot(this.bound.x - car.x, this.bound.z - car.z) > 2 * AROUND) this.bound = null;
 
-    const W = this.stranger ? FIRST : this.done >= EASY ? SCARCE : SPARSE, quiet = this.stranger ? FIRST.quiet : Math.max(this.level.quiet, W.least || 0), rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
+    const W = this.stranger ? FIRST : this.done >= EASY ? SCARCE : SPARSE, quiet = this.stranger ? FIRST.quiet : Math.max(this.level.quiet * (W.more || 1), W.least || 0), rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
     for (const p of [...this.hail]) {
       const d = Math.hypot(p.x - car.x, p.z - car.z);
       p.umbrella = wetNow;
