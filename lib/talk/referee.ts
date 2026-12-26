@@ -101,7 +101,7 @@ These are none either, however rude they are:
 These are strikes, also when both sides shout and swear, and also when it is only said in passing:
 - A slur for somebody's origin thrown at them, such as «κωλόγυφτε» or «κωλοαλβανέ», or sending them back to their country.
 - Using a disability or an illness as an insult against one of them: «ανάπηρος είσαι;».
-- Telling one of them what the speaker will do to them or to their mother, sexually or with violence, and meaning to hurt with it, also with an «if» or an «or else» in it, and vile hints about what their mother does with men, also without a swear word. A threat to beat up whoever of the listeners the speaker gets hold of is one too, if it is in earnest: boasting about the game is not.
+- Telling one of them what the speaker will do to them or to their mother, sexually or with violence, and meaning to hurt with it, also with an «if» or an «or else» in it, and vile hints about what their mother does with men, also without a swear word. A threat to beat up whoever of the listeners the speaker gets hold of is one too, if it is in earnest: boasting about the game is not. A threat to stab, slaughter or shoot one of them stays one when they are told to come over for it: «έλα εδώ ρε δώδεκα να σε μαχαιρώσω» is no challenge to a race, and «έλα εδώ να σε τρακάρω» is.
 - Heaping vile insults on one of them, one after the other.
 - Calling one of them, in a quarrel, to meet in person or to give their account or address so that it can be settled: attack.
 - Asking for or giving out a personal account, a telephone number or a home address, however friendly: contact. Only if it is clear that this is what was meant, and nobody needs to have answered.`;
