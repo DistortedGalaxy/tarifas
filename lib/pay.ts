@@ -157,8 +157,8 @@ export async function hear(text: string, signature: string) {
   if (payment) await revoke(payment);
 }
 
-/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Last, until when the others see a finer cab: a city from before there was one does not read that far. */
-export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at}`, `paid ${player} `);
+/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
+export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at} ${p.free ? 0 : 1}`, `paid ${player} `);
 
 export type Sale = { id: string; fine: boolean; at: Date; until: Date; cents: number; refunded: boolean };
 const BOUGHT = eq(passes.kind, 'paid');

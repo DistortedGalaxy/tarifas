@@ -38,13 +38,13 @@ import { GUIDE, counts, shifts, visits } from './log';
 import { CUTS, DOUBT, KEEP, ONLY, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
-import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, stories, turnQuestion, type Told } from './panel';
+import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
 import { DEAL, DEAR, DRIVEN, PLAIN } from './passes';
 import { sales, sells, testing } from './pay';
 import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
-import { MOST, settled } from './settings';
+import { MODES, MOST, settled } from './settings';
 import { NAME } from './site';
 import { SLOW, smooth } from './smooth';
 import { QUEUE, heed, latest, sofar, type Heed, type Item, type SoFar } from './sofar';
@@ -106,7 +106,7 @@ const For = z.enum(['day', 'week', 'ever']).default('day').describe('For how lon
 const ends = (t: number) => (t >= EVER ? 'for good' : when(t));
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
-const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string; licence: number | null }) => ({ driver: t.player.slice(0, 8), taxi: t.licence });
+const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
 const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours`;
 const wrong = (t: Talk) => (t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : {});
 const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
@@ -226,7 +226,7 @@ export const TOOLS: Record<string, Tool> = {
       const now = Date.now(), hour = hourAt(now), today = dayAt(now), all = city && heads(city), moved = city?.handover;
       return {
         ...(built().length > 1 && { this_city: id, cities: (await towns(run)).list.map((t) => ({ city: t.id, open_to: OPEN_TO[t.doors], driving: t.now && t.now.free + t.now.paid, waiting: t.now && t.now.waiting, players_today: t.players, rides_completed_today: t.rides })) }),
-        settings: { free_licences: s.licences, free_licences_at_most: MOST, finer_pass_for_sale: s.fine, prices: [...PLAIN, DEAR].map((p) => ({ pass: p.fine ? FINER : 'plain', euros: euro(p.cents), hours: p.hours })), once_for_who_has_driven: { hours_driven: DRIVEN / 3600, euros: euro(DEAL.cents), hours: DEAL.hours }, driver_radio: !!s.radio, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks },
+        settings: { free_licences: s.licences, free_licences_at_most: MOST, finer_pass_for_sale: s.fine, prices: [...PLAIN, DEAR].map((p) => ({ pass: p.fine ? FINER : 'plain', euros: euro(p.cents), hours: p.hours })), once_for_who_has_driven: { hours_driven: DRIVEN / 3600, euros: euro(DEAL.cents), hours: DEAL.hours }, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks },
         ...(city ? {
           waiting: city.waiting, getting_in: city.offered, driving: city.drivers.length, of_them: { for_nothing: all!.free, with_a_code: all!.paid, not_at_the_wheel_or_cut_off: all!.left },
           ...(city.traffic && { other_cars: { now: city.traffic.cars, percent_of_the_usual_number: full(city.traffic.thin, 1) } }),
@@ -430,7 +430,7 @@ export const TOOLS: Record<string, Tool> = {
         const [id, o] = Array.isArray(s) ? [s[0], { ...s[1], notes: own(s[1].notes) }] : [s.id, { ...s, ...(only && { rides: quiet(s.rides) }), notes: own(s.notes) }];
         let one: object = o, size = JSON.stringify(o).length;
         if (size > LONG) { // one that alone is too much
-          one = { ...o, ...('rides' in o && { rides: quiet(o.rides) }), notes: o.notes.slice(0, 200), cut: `only 200 of ${o.notes.length} notes, and rides without what was said: read_story has that` };
+          one = { ...o, ...('rides' in o && { rides: quiet(o.rides) }), notes: [...o.notes.slice(0, 1), ...o.notes.slice(-199)], cut: `only the first and the last 199 of ${o.notes.length} notes, and rides without what was said: read_story has that` };
           size = JSON.stringify(one).length;
         }
         if (list.length && size > left) {
@@ -499,14 +499,15 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   change_settings: tool({
-    title: 'Settings of the city', does: ['license', 'opens', 'finer', 'wireless', 'breaks', 'moderate', 'thank'], ends: true, again: true,
+    title: 'Settings of the city', does: ['license', 'opens', 'finer', 'wireless', 'speaks', 'breaks', 'moderate', 'thank'], ends: true, again: true,
     about: `Changes one or more settings, at once and for everybody; what is left out stays as it is. get_city shows how they are now.`,
     takes: z.strictObject({
-      city: Where.describe('For free_licences and open_to. All the other settings are for all cities'),
+      city: Where.describe('For free_licences, open_to and wireless_mode. All the other settings are for all cities'),
       open_to: z.enum(['nobody', 'pass_holders', 'everybody']).optional().describe('Who can drive in this city. nobody: only the admin gets there, with a button in the panel, and no player hears of it. A city that closes again lets those who drive there finish and gives no free licences, so the admin needs a code there. pass_holders, for the first hours of a new city: its road sign stands on everybody\'s start page, but its city server lets in only whoever has a pass or a code that is good now; the others read at its door that it is only with a pass for now, with the buttons to buy one, and whoever is at the wheel when their pass ends drives on. everybody: the free licences count there as well. Not for athens, which is always open'),
       free_licences: z.number().int().min(1).max(MOST).optional().describe('How many play for nothing at the same time. Whoever is driving already goes on'),
       finer_pass_for_sale: z.boolean().optional().describe(`Whether players can buy ${FINER}. Those who have it keep it`),
-      driver_radio: z.boolean().optional().describe('Whether drivers can talk to each other. Off cuts it for all at once'),
+      driver_radio: z.boolean().optional().describe('Whether there is a radio between drivers at all, in any city. Off cuts it for all at once, and nothing in the game mentions it any more. To let them listen but not speak, or for one city only, use wireless_mode'),
+      wireless_mode: z.enum(MODES).optional().describe('Who may speak on the drivers\' radio in this city, while driver_radio is on. Everybody goes on hearing it, and the admin can always speak. It counts at once, also for whoever is speaking. open: everybody who drives. paid: only who drives with a pass that was paid for with money and is good now; codes given away, presents and prizes do not count. closed: no driver. Whoever may not speak sees a small struck out microphone on the button, and one line when they press it'),
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street or a jam gets a star. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
@@ -517,9 +518,10 @@ export const TOOLS: Record<string, Tool> = {
       if (i.free_licences !== undefined) say(await license(i.free_licences, city));
       if (i.open_to !== undefined) say(await openCity(city, DOORS.find((d) => OPEN_TO[d] === i.open_to)!));
       if (i.finer_pass_for_sale !== undefined || i.driver_radio !== undefined || i.wireless_moderation !== undefined || i.wireless_thanks !== undefined) await change({ ...(i.finer_pass_for_sale !== undefined && { fine: i.finer_pass_for_sale }), ...(i.driver_radio !== undefined && { radio: i.driver_radio }), ...(i.wireless_moderation !== undefined && { moderate: i.wireless_moderation }), ...(i.wireless_thanks !== undefined && { thanks: i.wireless_thanks }) });
+      if (i.wireless_mode !== undefined) say(await speaks(i.wireless_mode, city));
       if (i.minutes_between_radio_breaks !== undefined) say(await breaks(i.minutes_between_radio_breaks));
       const s = await settled(city);
-      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks } };
+      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks } };
     },
   }),
   silence_driver: tool({
@@ -542,7 +544,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_wireless: tool({
     title: 'What drivers said on the radio', reads: true,
-    about: `What drivers said to each other in the last ${KEEP} hours, word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street or a jam). Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street or a jam). Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({ driver: Driver.optional().describe('Only this one, by the short name'), city: In, page: Page }),
     async run({ driver: name, city, page }) {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
@@ -563,7 +565,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   search_wireless: tool({
     title: 'Search what drivers said on the radio', reads: true,
-    about: `Looks for something in what drivers said to each other in the last ${KEEP} hours: by words, driver or time, or all that was said around a strike. With around or at the lines come in the order in which they were said, 40 before that moment and 40 after it. Otherwise the latest first, 100 at a time. After ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `Looks for something in what drivers said to each other in the last ${KEEP} hours, and an admin to them (speaker: admin): by words, driver or time, or all that was said around a strike. With around or at the lines come in the order in which they were said, 40 before that moment and 40 after it. Otherwise the latest first, 100 at a time. After ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({
       text: z.string().max(80).optional().describe('Every one of these words, whatever their accents and capitals'), driver: Driver.optional().describe('Only this one, by the short name'), city: In,
       only: z.enum(ONLY).optional().describe('unchecked: what could not be written down or checked. in_role: talk of a real cabbie, thanked or not'),
