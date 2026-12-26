@@ -76,12 +76,14 @@ export function build(P, L, b) {
     }
   }
 }
+/** Of a board without light of its own. All other signs shine a little, so that one can read them between two lamps: a pane or a dark board that did so stood out of its wall at night. See `sign` in materials.js. */
+export const UNLIT = -0.01;
 /** What is written on it. want and flat: see signsMesh. */
 export function write(b, want, flat) {
   const { frames, boards, pictures, name } = b.portrait;
   for (const [f, u0, u1, y0, y1, o, pic, lit = 0] of boards) {
     const { at, r } = frames[f], [x, , z] = at((u0 + u1) / 2, o), [w, h, draw] = pictures[pic];
-    flat(want(`${name} ${pic}`, w, h, (g) => draw(g, w, h)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit);
+    flat(want(`${name} ${pic}`, w, h, (g) => draw(g, w, h)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit || UNLIT);
   }
 }
 /** Light that falls out of its shops. */

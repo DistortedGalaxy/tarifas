@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CORNERS } from '../cities/athens/portraits/index.js';
-import { build, forced, glows, pose, walls, write } from './portrait.js';
+import { build, forced, glows, pose, UNLIT, walls, write } from './portrait.js';
 
 const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
 const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
@@ -41,4 +41,15 @@ test('the wall shader does as it is told where a portrait says what is in a bay'
   const glsl = readFileSync(new URL('./materials.js', import.meta.url), 'utf8');
   assert.equal(forced(0), 200);
   assert.ok(glsl.indexOf('if (vBal.w > 199.5) return int(vBal.w + .5) - 200;') < glsl.indexOf('if (style == 4) return mod('));
+});
+
+/** A house of ten by ten metres whose front looks north, with whatever else is given. */
+const house = (more = {}) => { const b = { seed: 1, rings: [] }; pose(b, { name: 'x', at: [0, 0], seed: 1, levels: 3, gf: 4, fh: 3, back: 0, first: 1, paint: 0xffffff, ring: [[0, 0, 1], [10, 0, 0], [10, 10, 0], [0, 10, 0]], frames: { N: { wall: 0 } }, storeys: { 0: [[10, 'flats']] }, plain: [], panes: [], boards: [], pictures: {}, ...more }, 0, 0); b.y = 0; return b; };
+/** What it has written on it: the arguments of every call of flat. */
+const written = (b) => { const out = []; write(b, (key, w, h, draw) => ({ key, w, h, draw }), (...a) => out.push(a)); return out; };
+
+test('a board without light is told apart from the signs that shine a little by themselves', () => {
+  const b = house({ boards: [['N', 1, 3, 1, 2, 0.1, 'a'], ['N', 1, 3, 1, 2, 0.1, 'a', 0], ['N', 1, 3, 1, 2, 0.1, 'a', 0.4]], pictures: { a: [10, 10, () => {}] } });
+  assert.deepEqual(written(b).map((a) => a[7]), [UNLIT, UNLIT, 0.4]);
+  assert.ok(readFileSync(new URL('./materials.js', import.meta.url), 'utf8').includes('abs(vGlow.x - ${UNLIT.toFixed(2)}) < .005 ? 0. : .16'));
 });

@@ -18,6 +18,7 @@ import { SHELTERS, STEP } from './posters.js';
 import { FRONTS, HOMELY, OLD, PIC } from './quarters.js';
 import { adverts, hangAdverts } from './ads.js';
 import { PLATE } from './plates.js';
+import { UNLIT } from './portrait.js';
 import { COLD } from './rooms.js';
 import { SEEN_GLSL } from './seen.js';
 import { roundU, ROUND_GLSL } from './round.js';
@@ -1144,7 +1145,7 @@ export async function makeMaterials(csm) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uNight; varying vec2 vGlow;')
         .replace('#include <alphatest_fragment>', DOTS('vGlow.y'))
-        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uNight * (.16 + max(vGlow.x, 0.) * 1.25);
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uNight * ((abs(vGlow.x - ${UNLIT.toFixed(2)}) < .005 ? 0. : .16) + max(vGlow.x, 0.) * 1.25);
           #if NUM_SPOT_LIGHTS > 0
             fThrown = 1. + max(-vGlow.x, 0.); // the sheet of a traffic sign throws the headlights back
           #endif`);
