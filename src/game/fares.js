@@ -84,7 +84,7 @@ const REST = 9, WALLET = 5; // seconds: the longest that a passenger goes on tal
 const CLOSE = 150, ORDER = 60, AGAIN = 12; // metres from the destination within which whoever is told to get out pays; seconds until such a word is forgotten, and until a passenger who wants to get out says so again
 const PAPER = 8; // seconds that a receipt stays for whoever goes on standing there, once the next passenger may come
 const SOON = 60, LATER = 200; // seconds: nobody waits in a street that closes that soon, or wants to go to one
-const LATELY = kept('tarifas-lately'), REMEMBER = 24; // destinations
+const LATELY = kept('tarifas-lately'), REMEMBER = 24, APART = 12; // destinations, and how many others lie between two rides to one of ROADS.haunts
 const AROUND = 400; // metres that a cab may have moved on, and the next passenger still goes where it was settled
 const CLOSER = 70; // ... and by how much closer it may get to that by then
 const SOUTHWARD = 1 / 12; // one passenger in so many goes to the southern suburbs, a long ride
@@ -449,7 +449,7 @@ export class Fares {
     };
     // to where a city goes at this hour, from a good way off too: ROADS.haunts, [english name, from, to, one ride in how many]
     const haunt = () => {
-      const on = (ROADS.haunts || []).filter(([en, from, to, one]) => (this.g.clock.hour > from || this.g.clock.hour < to) && this.lately.at(-1) !== en && Math.random() * one < 1).map(([en]) => en);
+      const on = (ROADS.haunts || []).filter(([en, from, to, one]) => (this.g.clock.hour > from || this.g.clock.hour < to) && !this.lately.slice(-APART).includes(en) && Math.random() * one < 1).map(([en]) => en);
       return [on.length ? P.famous.filter((f) => on.includes(f[1]) && ok(f[2], f[3], f[4], 1, [span[0], Math.max(span[1] * 1.6, this.done && FAR[1])])) : [], known, 2];
     };
     const landmark = () => {
