@@ -1,5 +1,5 @@
 // The money inside the game: what the rides bring, what the passengers keep of it, what the drivers buy and what stays in their pockets. None of it is real: what the players pay us is in lib/money.ts.
-// What somebody has in their pocket is only in their own browser. Here it is what their rides brought less what they were seen to pay, of as many days as those notes are kept.
+// What somebody has in their pocket stands in `saves` since 27 December 2026, as their browser says it (lib/saves.ts). Here it is, for all of the time before as well, what their rides brought less what they were seen to pay, of as many days as those notes are kept.
 import { type SQL, sql } from 'drizzle-orm';
 import { PRICES } from '../src/game/bought.js';
 import { rows } from './db';

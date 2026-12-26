@@ -409,6 +409,19 @@ export const connectors = pgTable('connectors', {
   usedAt: timestamp('used_at', { withTimezone: true }), // when the admin last let it in
 });
 
+/** What a driver has: money, rides, stars, what is in the cab, the streets they know. The one copy that counts: the browser keeps another to play with (src/game/save.js). See lib/saves.ts. */
+export const saves = pgTable('saves', {
+  playerId: uuid('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  v: uuid().notNull(), // the page that has written last. A browser that does not know it has an old copy, or somebody else's
+  items: jsonb().$type<Record<string, string>>().notNull().default({}), // as the browser keeps them, by the same names (src/game/saved.js)
+  streets: jsonb().$type<Record<string, string>>().notNull().default({}), // of each city, and apart from the rest because they are long and seldom new
+  moved: boolean().notNull().default(false), // it has gone to another browser, and here is nothing yet
+  before: jsonb().$type<Record<string, string>>(), // the items as they were before a new game, for two weeks: whoever did not mean it can be helped
+  beforeAt: timestamp('before_at', { withTimezone: true }),
+  createdAt: now('created_at'),
+  savedAt: now('saved_at'),
+}, (t) => [index('saves_v').on(t.v)]);
+
 /** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
 export const accounts = pgTable('accounts', {
   id: text().primaryKey(),

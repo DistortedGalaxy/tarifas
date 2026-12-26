@@ -1,5 +1,5 @@
 // What a driver has bought with what the passengers paid. There is no shop: somebody comes to the window at a red light (seller.js), or sits in the back and
-// owns a workshop (workshop.js), or one stops beside somebody who roasts chestnuts (chestnuts.js), or beside a grill (souvlaki.js), or a café (coffee.js), or a kiosk (cigars.js). Like the money it is kept in this browser alone, and goes with it when somebody starts all over.
+// owns a workshop (workshop.js), or one stops beside somebody who roasts chestnuts (chestnuts.js), or beside a grill (souvlaki.js), or a café (coffee.js), or a kiosk (cigars.js). Like the money it is kept in the browser, goes to our server from there (save.js), and is gone when somebody starts all over.
 const STORE = 'tarifas-bought';
 /** In euros of the game. */
 export const PRICES = { tree: 3, magnet: 5, dog: 10, brakes: 40, tyres: 60, nuts: 2, gps: 90, souvlaki: 4, fringe: 12, leopard: 15, lights: 20, doily: 30, coffee: 5, cigar: 8 };
