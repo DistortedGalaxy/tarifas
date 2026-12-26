@@ -13,7 +13,7 @@ import { seal, today, type Paid } from './guard';
 import { FINER, HOUR, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
-import { DEAL, DRIVEN, OLD, type Pass } from './passes';
+import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
 import { follow } from './strikes';
@@ -40,7 +40,7 @@ export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|l
 /** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
 export async function soon(player: string): Promise<number | null> {
   const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,
-    exists (select from passes where player_id = ${player} and kind = 'paid' and hours = ${DEAL.hours} and cents < ${DEAL.was} and refunded_at is null) as had`);
+    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and refunded_at is null) as had`);
   return had ? null : Math.max(0, DRIVEN - secs);
 }
 
@@ -159,8 +159,8 @@ export async function hear(text: string, signature: string) {
   if (payment) await revoke(payment);
 }
 
-/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Last, until when the others see a finer cab: a city from before there was one does not read that far. */
-export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at}`, `paid ${player} `);
+/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
+export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at} ${p.free ? 0 : 1}`, `paid ${player} `);
 
 export type Sale = { id: string; fine: boolean; at: Date; until: Date; cents: number; refunded: boolean };
 const BOUGHT = eq(passes.kind, 'paid');

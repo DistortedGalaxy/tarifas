@@ -75,7 +75,12 @@ export class Record {
   alive() {
     if (document.hidden) return;
     const { stage, rides } = this.look?.() ?? {};
-    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...this.full?.() });
+    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.() });
+  }
+  /** Whether the film of a ride is being drawn, which has been too much for some phones (FILMS in level.js). */
+  filming(on) {
+    this.films = on;
+    if (this.marked) this.alive();
   }
   mark(what) {
     this.marked = what;
@@ -123,7 +128,7 @@ export class Record {
   pack() {
     if (this.trail.length) this.note('trail', this.trail.splice(0));
     if (Object.keys(this.uses).length) this.note('used', this.uses), (this.uses = {});
-    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }) }), (this.slow = 0);
+    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }), ...(this.stats.card > 0 && { card: [this.stats.card, this.stats.dots].map((ms) => Math.round(ms * 10) / 10) }) }), (this.slow = 0);
     let size = 0, n = 0;
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;

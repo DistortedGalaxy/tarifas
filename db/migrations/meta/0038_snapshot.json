@@ -1,5 +1,5 @@
 {
-  "id": "1ad557c4-35ee-4d99-8ddf-268a28fed084",
+  "id": "16777fc9-f534-48ea-9169-6d6a028e13a9",
   "prevId": "dfaad268-1722-411b-9efd-a4110c183c97",
   "version": "7",
   "dialect": "postgresql",
@@ -2040,13 +2040,13 @@
           "name": "player_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "licence": {
           "name": "licence",
           "type": "integer",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "city": {
           "name": "city",
@@ -2093,13 +2093,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
-        },
-        "carried": {
-          "name": "carried",
-          "type": "text[]",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'"
         },
         "trouble": {
           "name": "trouble",

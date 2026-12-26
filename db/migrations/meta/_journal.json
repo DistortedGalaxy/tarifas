@@ -271,8 +271,15 @@
     {
       "idx": 38,
       "version": "7",
-      "when": 1798293514468,
-      "tag": "0038_strikes_carried",
+      "when": 1798295662774,
+      "tag": "0038_talks_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798300264491,
+      "tag": "0039_strikes_carried",
       "breakpoints": true
     }
   ]

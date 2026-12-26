@@ -1119,6 +1119,7 @@ function fronts(c, ox, oz) {
     }
     for (let k = s.from; k < s.to; k++) s.W.rooms[k] = s.room;
     if (s.t.menu) (s.W.b.menus ??= new Set()).add(s.W.i * 50 + s.from);
+    if (s.t.menu === 'dishes') s.dishes = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
     before = s.word;
   }
   for (const s of out) if (sells(s) || pours(s)) s.lit = true;
@@ -1199,8 +1200,7 @@ function signsMesh(c, ox, oz, P, shops) {
       // a board with today's dishes, or the stand with everything a visitor may have forgotten to buy
       const e = u0 + 0.45, [mx, mz] = at(e, 0.5), g = H(ox + mx, oz + mz) + KERB, put = (u, o, v) => { const [x, z] = at(u, o); return [x, v, z]; };
       if (s.t.menu === 'dishes') {
-        const lines = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
-        both(want('d' + lines, 88, 128, (g) => paintDishes(g, 88, 128, lines, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
+        both(want('d' + s.dishes, 88, 128, (g) => paintDishes(g, 88, 128, s.dishes, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
         for (const v of [-0.3, 0.3]) P.box(put(e + v, 0.5, g), r, n, 0.02, 0.02, 0.14, L.plain, 0x6e4c30);
       } else rack(P, put, e + 0.2, g, r, n, [n[0], 0, n[1]], FINE);
     }

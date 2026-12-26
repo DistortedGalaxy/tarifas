@@ -1,5 +1,6 @@
 import { CITY } from '#here';
 import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
+import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
@@ -7,6 +8,7 @@ import { signed } from '../game/doors.js';
 import { PAGE } from '../game/follow.js';
 import { brief } from '../game/onair.js';
 import { pageOf } from '../game/updates.js';
+import { APPLE } from '../level.js';
 
 export const FONT = 'Commissioner, "Helvetica Neue", Arial, sans-serif'; // --text of style.css
 const BROKEN = {
@@ -24,6 +26,8 @@ const FLAT = (to) => `<p>Ο browser σας δεν χρησιμοποιεί τη�
   <li>Ενεργοποιήστε εκεί την επιτάχυνση γραφικών (graphics acceleration).</li>
   <li>Κλείστε όλα τα παράθυρα του browser και ξαναμπείτε. Αν ήταν ήδη ενεργή, φτάνει αυτό.</li></ol>`;
 
+/** What the receipt's button offers. A phone that keeps only the way draws a map of six seconds: «το βίντεο της κούρσας» on it was taken for one that did not come out (26 Dec 2026). */
+const SENDS = { clip: 'Στείλτε το βίντεο της κούρσας', way: 'Στείλτε τη διαδρομή στον χάρτη', slip: 'Στείλτε την σε φίλο' };
 const LOUD = '<svg class="loud" viewBox="0 0 20 16" aria-hidden="true"><path class="box" d="M1 5.5h3L8.5 1.5v13L4 10.5H1Z"/><path d="M11.5 5q2.2 3 0 6"/><path d="M14.5 2.7q4 5.3 0 10.6"/></svg>';
 export class Hud {
   constructor(root) {
@@ -34,11 +38,14 @@ export class Hud {
     this.pr = el('div', 'prompt');
     this.st = el('div', 'stats');
     this.rc = el('div', 'receipt');
-    this.kb = el('div', 'keys', `<button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
+    this.graphics = new Graphics(root, (level) => this.onGraphics?.(level));
+    this.kb = el('div', 'keys', `<div class="corner"><button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button></div><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
       `<a class="onair insta" href="${PAGE}" target="_blank" rel="me noopener" hidden><kbd>O</kbd><i>Ακολουθήστε αυτό το ταξί στο <span>Instagram</span></i></a><div class="hint"></div>`);
     this.hint = this.kb.lastChild;
     this.hp = el('div', 'allkeys', `<div class="for-keys">${keyList()}</div><div class="for-pad">${buttonList()}</div>`);
-    this.kb.firstChild.onclick = () => (this.kb.firstChild.blur(), this.help());
+    const help = this.kb.querySelector('.help');
+    help.onclick = () => (help.blur(), this.help());
+    help.before(this.graphics.button('help level', true));
     this.hp.onclick = () => this.help(false);
     this.credit = el('div', 'credit', 'Χάρτης © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Microsoft, ESA WorldCover');
     this.jb = el('div', 'job'); // the passenger's note: where to, and the button for the lost
@@ -310,7 +317,7 @@ export class Hud {
   help(on = !this.helps) {
     if (this.mn) return this.mn.help();
     this.hp.classList.toggle('on', on);
-    this.kb.firstChild.setAttribute('aria-expanded', on);
+    this.kb.querySelector('.help:not(.level)').setAttribute('aria-expanded', on);
   }
   /** Something else is there to be read. */
   get busy() {
@@ -330,10 +337,10 @@ export class Hud {
       <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)}</span></div>
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
-      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${r.sends === 'clip' ? 'Στείλτε το βίντεο της κούρσας' : 'Στείλτε την σε φίλο'}</button>` : ''}`;
+      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${SENDS[r.sends]}</button>` : ''}`;
     const b = this.rc.querySelector(':scope > button'), pass = this.rc.querySelector('.charge button');
     if (b) b.onclick = () => (b.blur(), this.onSend?.());
-    if (b) this.onSoon?.(r.sends === 'clip');
+    if (b) this.onSoon?.(r.sends !== 'slip');
     this.rc.querySelector('.shut button').onclick = () => this.receipt(null); // on a phone it lies over the middle of the street
     if (pass) pass.onclick = () => this.onShop?.([pass, 'receipt']);
   }
@@ -435,9 +442,12 @@ export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [],
   // where they have driven, as far as the last passenger who paid
   g.strokeStyle = '#c8261b';
   g.lineWidth = Math.max(2.4, Math.min(4.5, k * 7));
-  g.beginPath();
-  for (const e of known) if (e && seen(e)) e.pts.forEach(([a, b], i) => (i ? g.lineTo(X(a), Z(b)) : g.moveTo(X(a), Z(b))));
-  g.stroke();
+  for (const e of known) {
+    if (!e || !seen(e)) continue;
+    g.beginPath(); // for each street: a line with thousands of corners has stopped Safari (WebKit bug 231157)
+    e.pts.forEach(([a, b], i) => (i ? g.lineTo(X(a), Z(b)) : g.moveTo(X(a), Z(b))));
+    g.stroke();
+  }
   // closed streets, as they are on a real one: red and white, with the reason
   for (const o of shut) for (const [ink, dash, more] of [['#b3261e', [], 3], ['#fff', [7, 9], 0]]) {
     g.beginPath();
@@ -526,9 +536,12 @@ export function folds(g, W, H) {
 /** A cab as it is drawn on a map, in the colours of its city, and what is written on it. */
 export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
 
-const PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
+const TOLD = '#1b3f94', PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
+/** Computers and iPhones draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had
+    happened just after the map was opened in 10 of 11 cases, and a day later on iPhones in 4 of 5. Their browser draws every canvas and the game in one process, so what stops that takes the game's graphics too. */
+const WITHOUT = { willReadFrequently: !TOUCH || APPLE };
 /** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
     from: { x, z, el }, mark: { x, z, el } where the passenger goes, here: { x, z, h } you, as long as the first page is open. */
 export class PaperMap {
@@ -538,8 +551,7 @@ export class PaperMap {
     this.pieces = pieces; // who has the whole map, as the one in /admin does, has none
     this.car = car;
     this.c = el('canvas', 'map');
-    // Computers draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had happened just after the map was opened in 10 of 11 cases
-    this.g = this.c.getContext('2d', { willReadFrequently: !TOUCH });
+    this.g = this.c.getContext('2d', WITHOUT);
     this.spot = el('div', 'spot', '<p></p><b></b><p></p><button>Πάμε</button>');
     this.spot.setAttribute('role', 'dialog');
     this.shut = el('button', 'fold', `✕ Κλείσιμο${cap('b', 'M')}`);
@@ -691,6 +703,13 @@ export class PaperMap {
     g.fillStyle = '#fff';
     g.fillText(t, a, b + 1);
   }
+  /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
+  tells({ what, licence }, a, b) {
+    const { g } = this;
+    (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
+    g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
+    this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);
+  }
   /** The other players' cabs, a few times a second while the map is open. */
   update(cabs) {
     const now = performance.now();
@@ -706,6 +725,7 @@ export class PaperMap {
     g.drawImage(this.paper, (drawn.x - x) * k + (W / 2) * (1 - by), (drawn.z - z) * k + (H / 2) * (1 - by), W * by, H * by);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    for (const m of this.marks || []) if (m.what !== 'closed') this.tells(m, (m.x - x) * k + W / 2, (m.z - z) * k + H / 2); // a closed street is on it already
     g.font = `800 13px ${FONT}`;
     for (const c of this.cabs?.values() || []) {
       const a = (c.x - x) * k + W / 2, b = (c.z - z) * k + H / 2;
@@ -808,7 +828,7 @@ export class PaperMap {
     const { paper } = (this.paper ??= document.createElement('canvas'), this);
     paper.width = this.c.width;
     paper.height = this.c.height;
-    paper.getContext('2d', { willReadFrequently: !TOUCH }).drawImage(this.c, 0, 0);
+    paper.getContext('2d', WITHOUT).drawImage(this.c, 0, 0);
     this.drawn = { x, z, k };
     void this.fetch(this.view).then((more) => more && this.open && this.draw());
     this.cost = performance.now() - began;
