@@ -693,7 +693,7 @@ export class Fares {
     if (!this.ride.first && !was) this.refusal.begin(); // the first of all is a lesson
     if (this.tape.short && (this.tape.on || this.tape.flat)) hud.onSoon?.(true); // it has the whole ride to come
     this.g.record.board(this.ride);
-    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000) }) });
+    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000), at: p.stand.key }) });
   }
 
   riding(dt, speed) {

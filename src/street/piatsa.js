@@ -76,11 +76,13 @@ export class Piatsa {
     const { car, others, fares, clock, record } = this.g, city = fares.g.licence?.line.on, me = city ? others.mine : 0; // the licence is newer than the street
     if (!city && playing) this.alone(dt);
     if (this.st.frame % 20 === 0) this.set();
-    const said = new Map(), was = this.mine;
+    const said = new Map(), was = this.mine, had = this.fare;
+    let there = 0; // passengers at the rank where we are
     this.mine = this.fare = this.next = null;
     for (const [key, cabs, folk, given] of playing ? this.at : []) {
       const stand = STANDS.find((s) => s.key === key), up = this.up.get(key), place = cabs.indexOf(me);
       if (!stand) continue; // the city knows another map
+      if (place >= 0 || given.some(([id]) => id === me)) there = folk.filter(([, , at]) => at <= clock.frame).length + given.filter(([id]) => id === me).length;
       if (place >= 0) this.mine = { stand, place, since: was?.stand === stand ? was.since : clock.frame, cabs: cabs.length };
       folk.forEach(([n, seed, at], k) => {
         const p = up && this.one(n, seed, stand, up);
@@ -99,8 +101,10 @@ export class Piatsa {
     }
     for (const [n, p] of this.folk) if (!said.has(n) && p !== fares.p) this.show(p, false), this.folk.delete(n);
     this.waiting = fares.state === 'free' && !this.mine ? [...this.folk.values()].filter((p) => p.hails && off(p, car) < TELL) : [];
-    if (was && !this.mine && !this.fare) record.note('rank', { secs: Math.round((clock.frame - was.since) / 1000), place: was.place + 1 });
-    if (this.fare && was) this.since = was.since;
+    // for /admin: who got into a queue, and left it again without anybody. Those who got a passenger are under `board`
+    if ((this.mine || this.fare) && !was && !had) record.note('stand', { at: (this.mine?.stand || this.fare.stand).key, place: (this.mine?.place || 0) + 1, there });
+    if (was && !this.mine && !this.fare) record.note('rank', { at: was.stand.key, secs: Math.round((clock.frame - was.since) / 1000), place: was.place + 1 });
+    if (this.fare && !had) this.since = was ? was.since : clock.frame; // whoever stood there already may come over at once
   }
   /** Without a city: the same queue, and nobody else in it. */
   alone(dt) {
