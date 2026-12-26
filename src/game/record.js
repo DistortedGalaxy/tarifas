@@ -1,6 +1,6 @@
 // Tells our own server how a shift goes: how long, which rides, what was said. See app/play. The game never waits for it, except
 // that nobody can talk before the shift has been written down (`ready`), and nothing goes wrong here if it fails.
-// The notes on how it went, and on the machine, are sent only by whoever has said yes to that: see allow.js.
+// The notes on how it went, and on the machine, are not taken once somebody has switched them off: see allow.js.
 import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
@@ -50,7 +50,7 @@ export class Record {
     this.hitAt = -9;
     this.total = 0;
     this.since = Date.now();
-    onAllow((yes) => (yes ? this.note('allowed') : this.clear()));
+    onAllow((yes) => yes || this.clear());
     const by = came();
     quiet(send('open', by));
     this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
@@ -91,10 +91,6 @@ export class Record {
   }
 
   // ---- notes for whoever tunes the game. lib/log.ts says what each one means. Never what somebody said: that has its own place.
-  /** Whether they are taken. Until somebody has answered they wait here and go nowhere: a yes on the receipt sends what this visit has so far, and without an answer it is gone with the page. */
-  get noting() {
-    return allowed() !== false;
-  }
   clear() {
     this.log = [];
     this.trail = [];
@@ -102,7 +98,7 @@ export class Record {
   }
   /** Something happened. */
   note(what, more = null) {
-    if (this.noting && this.notes++ < MOST) this.log.push([Math.round(performance.now() / 100) / 10, what, more]);
+    if (allowed() && this.notes++ < MOST) this.log.push([Math.round(performance.now() / 100) / 10, what, more]);
     if (ROUTINE.has(what)) return;
     this.last = more?.is ? `${what} ${more.is}` : what; // how far they were with paying
     if (this.marked) this.mark(this.marked); // only the time is new: in the middle of something is no moment to ask the game how it is
@@ -122,7 +118,7 @@ export class Record {
   }
   /** A button or key, counted. */
   use(id) {
-    if (this.noting) this.uses[id] = (this.uses[id] || 0) + 1;
+    if (allowed()) this.uses[id] = (this.uses[id] || 0) + 1;
   }
   /** A bump, once however long it scrapes. */
   hit({ force, kind, way, was, them }, car, input) {
@@ -149,12 +145,10 @@ export class Record {
   /** car: where it is goes along with every word about the shift. */
   async start(data, car) {
     this.car = car;
-    const { quality, loadMs } = data;
-    if (!allowed()) (this.began = { quality, loadMs }), (data = { ...data, quality: '', loadMs: 0 }); // told with the first report after a yes
     this.note('start', { hour: data.hour, weather: data.weather });
     for (const pause of [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
+        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
         break;
       } catch (e) {
         console.warn('[record]', e.message);
@@ -179,7 +173,7 @@ export class Record {
     if (dt > 0.05) this.slow++;
     if (now - this.trailAt > 5e3) {
       this.trailAt = now;
-      if (this.noting) this.trail.push([Math.round(now / 1000), Math.round(this.car.x), Math.round(this.car.z), Math.round(Math.abs(this.car.v) * 3.6)]);
+      if (allowed()) this.trail.push([Math.round(now / 1000), Math.round(this.car.x), Math.round(this.car.z), Math.round(Math.abs(this.car.v) * 3.6)]);
       this.alive();
     }
     if (now - this.at > EVERY) this.beat();
@@ -190,8 +184,7 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: 0, ...(allowed() && { frameMs: this.stats.ms, ...(this.level && { thinned: this.thinned }), ...this.began }), ...this.place, log };
-    if (allowed()) this.began = null;
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log };
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};

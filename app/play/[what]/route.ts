@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       if (sent && (await slip(sent))) await count({ 'share:seen': 1 });
       return ok();
     }
-    if (what === 'allow') { // whether we may take notes, src/allow.js. After a no those from before go as well
+    if (what === 'allow') { // the notes switched off or on again on /aporrito, src/allow.js. Off: those from before go as well
       const yes = q.yes === true;
       if (player && !yes) await unlog(player);
       return await count({ [`log:${yes ? 'yes' : 'no'}`]: 1 }), ok();

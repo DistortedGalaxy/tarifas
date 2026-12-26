@@ -2,7 +2,6 @@
 import { and, asc, eq, getTableColumns, inArray, isNotNull, sql } from 'drizzle-orm';
 import { addresses, answers, hearings, logs, openings, passes, players, rides, sessions, shares, talks } from '../db/schema';
 import { db, rows } from './db';
-import { today } from './guard';
 
 /** Days: for the notes on how the game went for them (lib/log.ts), and for everything else after they were last here. */
 export const NOTES = 90, GONE = 365;
@@ -16,12 +15,6 @@ export async function prune(now = Date.now()) {
   await rows(sql`delete from logs where created_at < ${before(NOTES)}`);
   await rows(sql`delete from events where at < ${before(NOTES)}`);
   await rows(sql`delete from players where seen_at < ${before(GONE)}`); // their shifts, rides and words go with them
-}
-
-/** How many said yes and how many no to the notes on how it goes for them (src/allow.js), in the last days, today included. Whoever changes their mind is in there twice. What is counted from those notes is only about the ones who said yes. */
-export async function willing(days: number) {
-  const list = await rows<{ key: string; n: number }>(sql`select key, sum(n)::int as n from usage where key in ('log:yes', 'log:no') and day > ${today} - ${days}::int group by key`), of = (key: string) => list.find((r) => r.key === key)?.n || 0;
-  return { yes: of('log:yes'), no: of('log:no') };
 }
 
 /** Everything about one player. Without the code of a pass, so that nobody gives it away with the file: it stands in the menu. */

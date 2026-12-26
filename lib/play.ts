@@ -14,7 +14,7 @@ import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
 
 const words = (max: number) => z.string().transform((s) => s.slice(0, max)), num = (max: number) => z.number().transform((n) => Math.min(max, Math.max(0, n)));
-/** What a machine is like. Whoever has not said yes to notes on that sends '' and 0 (src/allow.js), and nothing is kept. */
+/** What a machine is like. Whoever has switched the notes off sends '' and 0 (src/allow.js), and nothing is kept. */
 const maybe = <T,>(s: z.ZodType<T>) => s.transform((v) => v || null);
 /** Metres from the middle of the city. A page from before this was added does not send them. */
 const metres = z.number().transform((n) => Math.round(Math.min(EDGE, Math.max(-EDGE, n)))).optional();
@@ -26,7 +26,7 @@ export const line = z.object({ who: z.enum(['d', 'p']), text: words(1200), promp
 const ride = { session: z.uuid(), ride: z.uuid() };
 
 export const Start = z.object({ touch: z.boolean(), quality: maybe(words(10)), hour: num(24), weather: words(10), loadMs: maybe(num(600_000).transform(Math.round)), visit: z.uuid().optional(), city, ...place });
-export const Beat = z.object({ session: z.uuid(), seconds: num(120), km: num(10), frameMs: num(1000), quality: maybe(words(10)).optional(), loadMs: maybe(num(600_000).transform(Math.round)).optional(), thinned: z.partialRecord(z.enum(LEVELS), num(120)).optional().catch(undefined), log: Log.optional().catch(undefined), ...place });
+export const Beat = z.object({ session: z.uuid(), seconds: num(120), km: num(10), frameMs: num(1000), thinned: z.partialRecord(z.enum(LEVELS), num(120)).optional().catch(undefined), log: Log.optional().catch(undefined), ...place });
 export const Board = z.object({ ...ride, passenger: words(60), voice: words(20), tourist: z.boolean(), destination: words(120) });
 export const Ride = z.object({
   ...ride, outcome: z.enum(['paid', 'left']), seconds: num(20_000), km: num(200), talk: z.array(line).max(200),
@@ -52,7 +52,7 @@ export async function start(player: string | null, s: z.infer<typeof Start>) {
 export async function beat(player: string, b: z.infer<typeof Beat>) {
   const less = Object.entries(b.thinned || {}).filter(([, secs]) => secs >= 0.5), old = sql`coalesce(${sessions.thinned}, '{}')`;
   await (await db()).update(sessions).set({
-    seenAt: sql`now()`, x: b.x, z: b.z, km: sql`${sessions.km} + ${b.km}`, ...(b.frameMs && { frameMs: b.frameMs }), ...(b.quality && { quality: b.quality }), ...(b.loadMs && { loadMs: b.loadMs }), // the last two when they said yes to the notes in the middle of a shift
+    seenAt: sql`now()`, x: b.x, z: b.z, km: sql`${sessions.km} + ${b.km}`, ...(b.frameMs && { frameMs: b.frameMs }),
     seconds: sql`least(${sessions.seconds} + ${Math.round(b.seconds)}, extract(epoch from now() - ${sessions.startedAt})::int + 5)`,
     ...(less.length && { thinned: sql`${old} || jsonb_build_object(${sql.join(less.map(([level, secs]) => sql`${level}::text, coalesce((${sessions.thinned} ->> ${level}::text)::int, 0) + ${Math.round(secs)}::int`), sql`, `)})` }),
   }).where(and(eq(sessions.id, b.session), eq(sessions.playerId, player)));
@@ -107,7 +107,7 @@ export async function said(player: string, ride: string) {
 export async function judged(player: string, ride: string, v: Verdict) {
   await (await db()).update(rides).set({ ...v, score: worth(v) }).where(mine(player, ride));
 }
-/** The notes on how it went for them: after a no to those (src/allow.js), or with all the rest. */
+/** The notes on how it went for them: once they have switched those off (src/allow.js), or with all the rest. */
 export async function unlog(player: string) {
   const d = await db();
   for (const t of [logs, events]) await d.delete(t).where(inArray(t.visit, d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(eq(sessions.playerId, player), isNotNull(sessions.visit)))));

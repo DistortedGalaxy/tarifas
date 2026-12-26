@@ -14,13 +14,13 @@ const shift = (visit: string, more = {}) => Start.parse({ touch: true, quality: 
 const count = async (table: string) => (await rows<{ n: number }>(sql`select count(*)::int as n from ${sql.identifier(table)}`))[0].n;
 const machine = async (id: string) => (await rows<object>(sql`select quality, load_ms, frame_ms, thinned from sessions where id = ${id}`))[0];
 
-test('of whoever has not said yes nothing is kept about the machine', async () => {
+test('of whoever has switched the notes off nothing is kept about the machine', async () => {
   const s = await start(null, shift(VISIT(1), { quality: '', loadMs: 0 }));
   await beat(s.player, Beat.parse({ session: s.session, seconds: 5, km: 0.1, frameMs: 0 }));
   assert.deepEqual(await machine(s.session), { quality: null, load_ms: null, frame_ms: null, thinned: null });
 });
 
-test('a player gets everything there is about them and nobody else, and after a no the notes are gone and the rest is still there', async () => {
+test('a player gets everything there is about them and nobody else, and once they switch the notes off those are gone and the rest is still there', async () => {
   const [a, b] = [await start(null, shift(VISIT(2))), await start(null, shift(VISIT(3)))], ride = VISIT(9);
   for (const [who, visit] of [[a, VISIT(2)], [b, VISIT(3)]] as const) {
     await beat(who.player, Beat.parse({ session: who.session, seconds: 5, km: 0.1, frameMs: 33, thinned: { light: 4 } }));

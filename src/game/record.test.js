@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 // as much of a browser as it takes to write something down
-const store = new Map(), kept = new Map([['tarifas-log', 'yes']]), heard = {}, sent = [];
+const store = new Map(), kept = new Map(), heard = {}, sent = [];
 const on = (what, f) => (heard[what] ??= []).push(f);
 const page = { hidden: false, get visibilityState() { return this.hidden ? 'hidden' : 'visible'; }, referrer: '', addEventListener: on };
 Object.assign(globalThis, {
@@ -70,26 +70,20 @@ test('a report says how long there was less in the picture than the shift began 
   assert.deepEqual(last().thinned, { least: 5 });
 });
 
-test('nothing about the machine or the driving leaves before a yes, and nothing after a no', async () => {
-  const key = 'tarifas-log', tab = () => heard.storage.forEach((f) => f({ key })), other = (answer) => (kept.set(key, answer), tab()), ask = () => (kept.delete(key), tab());
-  const fresh = () => (ask(), sent.splice(0), new Record({ ms: 50 })), told = () => sent.filter((b) => b.url !== '/play/allow' && b.url !== 'play/open'), bare = () => told().every((b) => !b.log && !b.quality && !b.loadMs && !b.frameMs && !b.thinned);
+test('nothing about the machine or the driving is noted or sent once it is switched off, and the shift is written down all the same', async () => {
+  const key = 'tarifas-log', other = (is) => (is ? kept.set(key, is) : kept.delete(key), heard.storage.forEach((f) => f({ key })));
+  const fresh = () => (sent.splice(0), new Record({ ms: 50 })), told = () => sent.filter((b) => !/play\/(allow|open)$/.test(b.url)), bare = () => told().every((b) => !b.log && !b.quality && !b.loadMs && !b.frameMs && !b.thinned);
   const drive = async (r) => (await r.start({ quality: 'phone', loadMs: 9000, hour: 1, weather: 'dry' }, { x: 7, z: 0, v: 0 }), (r.session = 'x'), (r.at = r.trailAt = -1e9), r.tick(1, 0), r.use('horn'), r.fault('here', 'broke'), r.beat());
+  other(null);
   let r = fresh();
-  r.use('menu how'), r.beat(true);
-  assert.deepEqual([told(), r.log[0][1]], [[], 'open'], 'without an answer it waits');
   await drive(r);
-  assert.ok(bare(), 'also at the wheel, where nobody has been asked yet');
-  assert.ok(sent.some((b) => b.session === 'x' && b.x === 7), 'the shift itself is written down all the same');
-  allow(true), r.beat(), r.beat();
-  const [late, after] = told().slice(-2), had = late.log.items.map(([, what]) => what);
-  assert.deepEqual([had[0], ...['start', 'fault', 'trail', 'used', 'allowed'].map((w) => had.includes(w))], ['open', true, true, true, true, true], 'a yes on the receipt sends what this visit has so far');
-  assert.deepEqual([late.quality, late.loadMs, late.frameMs, 'quality' in after], ['phone', 9000, 50, false], 'and once how the shift began');
-  r = fresh(), allow(false), await drive(r);
-  assert.ok(bare());
-  assert.deepEqual(sent.find((b) => b.url === '/play/allow').yes, false);
-  r = fresh(), allow(true), await drive(r);
   const beats = sent.filter((b) => b.session === 'x'), notes = beats.flatMap((b) => b.log.items.map(([, what]) => what));
-  assert.deepEqual([notes[0], notes.includes('allowed'), notes.includes('trail'), notes.includes('fault'), beats[0].frameMs], ['open', true, true, true, 50], 'after a yes also what was waiting');
-  other('no'), r.note('paid');
-  assert.deepEqual(r.log, [], 'also when they have changed their mind in another tab');
+  assert.deepEqual([notes[0], notes.includes('trail'), notes.includes('fault'), beats[0].frameMs, told()[0].quality], ['open', true, true, 50, 'phone'], 'who has never touched the switch');
+  r.note('paid'), other('no');
+  assert.deepEqual([r.log, r.trail, r.uses], [[], [], {}], 'also when it was switched off in another tab');
+  r = fresh(), await drive(r), r.beat(true);
+  assert.ok(bare() && told().length > 2);
+  assert.ok(sent.some((b) => b.session === 'x' && b.x === 7));
+  allow(true), r.note('paid'), allow(false);
+  assert.deepEqual([r.log, sent.filter((b) => b.url === '/play/allow').map((b) => b.yes), kept.get(key)], [[], [true, false], 'no']);
 });

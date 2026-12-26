@@ -10,7 +10,6 @@ a { color: #123f94; }
 button { font: 600 16px "Helvetica Neue", Arial, sans-serif; background: #1b1a17; color: #fff; border: 0; border-radius: 3px; padding: 12px 20px; cursor: pointer; }
 button:focus-visible, a:focus-visible { outline: 3px solid #f2b008; outline-offset: 2px; }
 button:disabled { opacity: .55; cursor: default; }
-.pair { display: flex; flex-wrap: wrap; gap: 8px; }
 ol { margin: 0 0 14px; padding-left: 1.4em; }
 img { display: block; width: 100%; height: auto; margin: 22px 0; border-radius: 3px; }
 a.go { display: inline-block; margin: 4px 14px 4px 0; padding: 12px 22px; border-radius: 3px; background: #f2b008; color: #1b1a17; font-weight: 700; text-decoration: none; }

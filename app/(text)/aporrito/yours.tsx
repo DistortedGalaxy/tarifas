@@ -4,14 +4,14 @@ import { allow, allowed, onAllow } from '@/src/allow.js';
 import { SIGNS } from '@/src/cities/signs.js';
 import { kept } from '@/src/game/kept.js';
 
-/** The answer to the question on the receipt (src/ui/ask.js), to look at and to change. */
+/** The switch for the notes on the machine and on how they play (src/allow.js). */
 export function Choice() {
-  const [is, set] = useState<boolean | null>(null);
+  const [on, set] = useState<boolean | null>(null);
   useEffect(() => (set(allowed()), void onAllow(set)), []);
   return (
     <>
-      <p role="status"><b>{is === null ? 'Δεν έχετε απαντήσει, άρα δεν τα κρατάμε.' : is ? 'Έχετε πει ναι.' : 'Έχετε πει όχι.'}</b></p>
-      <p className="pair"><button onClick={() => allow(true)} disabled={is === true}>Ναι, κρατήστε τα</button> <button onClick={() => allow(false)} disabled={is === false}>Όχι, μην τα κρατάτε</button></p>
+      <p role="status"><b>{on === null ? '' : on ? 'Τώρα είναι ανοιχτά.' : 'Τα έχετε κλείσει σε αυτόν τον browser.'}</b></p>
+      <p><button onClick={() => allow(!on)} disabled={on === null}>{on === false ? 'Ανοίξτε τα' : 'Κλείστε τα'}</button></p>
     </>
   );
 }
