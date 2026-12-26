@@ -896,7 +896,7 @@ test('everybody at a taxi rank hears of the same queue, only when it has changed
   all(), c.city.queues(), c.city.queues(), c.city.queues();
   assert.deepEqual([r.here('a')?.[1], r.here('b')?.[1]], [[1, 2], [1, 2]]); // whoever was there first, wherever they stand
   assert.equal(r.said('a').length, 2);
-  assert.deepEqual(c.city.ranks.map((q) => [q.key, q.cabs]), [[STANDS[0].key, [1, 2]]]); // the same for /admin
+  assert.deepEqual(c.city.ranks.find((q) => q.key === STANDS[0].key)?.cabs, [1, 2]); // the same for /admin, next to other ranks where passengers wait
   assert.ok(!c.got.old.some((m) => m.t === 'stands'));
   let first = 0;
   for (let i = 0; i < 60 && !first; i++) r.go(1, all), first = r.here('a')?.[3][0]?.[0] || 0;
