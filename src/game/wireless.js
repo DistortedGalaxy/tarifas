@@ -9,6 +9,7 @@ import { BASE, RULES } from './wire.js';
 import { cap } from '../ui/bits.js';
 
 const STORE = 'tarifas-air-2'; // { since, on, rules }: what they chose, which time that it was switched on this was about, and which rules they have agreed to: RULES in wire.js. With another number everybody is asked again
+const HUSHED = 'tarifas-hushed'; // { since, of }: whom of the others this page does not hear, for as long as it is open. The city forgets it a minute after we have left
 const SOFT = 0.008; // seconds in which a sound comes and goes where nothing joins it: cut in the middle of a word it would click
 const LOUD = 1.35; // like the passenger, or a little more: whoever speaks here is only heard once
 const LONGEST = 15; // seconds at a time, as in server/city.ts
@@ -166,6 +167,19 @@ const READ = 1200; // milliseconds before the sign can be put away: a key or a t
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
 /** The small line on the sign. */
 export const strike = ({ kind, twice, pack, secs, next }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : pack ? PACK : WRONG[kind]}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}`;
+const hushed = (since) => {
+  try {
+    const was = JSON.parse(sessionStorage.getItem(HUSHED));
+    return new Set(was?.since === since ? was.of : []); // each city has a wireless of its own
+  } catch {
+    return new Set();
+  }
+};
+const hold = (since, muted) => {
+  try {
+    sessionStorage.setItem(HUSHED, JSON.stringify({ since, of: [...muted] }));
+  } catch {} // no storage: then only until the next reload
+};
 const saved = () => {
   try {
     return JSON.parse(localStorage.getItem(STORE)) || {};
@@ -345,7 +359,7 @@ export class Ear extends Listener {
 export default class Wireless {
   /** seat: the Licence. since: when an admin switched it on. */
   constructor(seat, since) {
-    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, refused: false, away: false, sign: null, marks: null });
+    Object.assign(this, { seat, g: seat.g, since, on: false, asked: true, agreed: false, refused: false, away: false, sign: null, marks: null, muted: hushed(since) });
     this.nudge = new Nudge(this);
     const was = saved();
     if (was.since === since) (this.agreed = was.rules === RULES), (this.refused = was.rules === 0), (this.want = was.on), (this.asked = was.on && !this.agreed); // whoever had it on before there were rules is asked once more
@@ -463,6 +477,7 @@ export default class Wireless {
       if (this.asking) this.drop(); // somebody was quicker: `busy` is on its way, and makes a noise of its own
       else this.click(0.1);
       this.theirs = m.licence;
+      if (this.muted?.delete(m.licence)) hold(this.since, this.muted); // we do hear them: the city has forgotten it, or somebody else drives that taxi now
       this.speaker?.fresh(m.late);
     }
     this.show();
@@ -553,13 +568,25 @@ export default class Wireless {
     const licence = this.theirs;
     if (!licence) return;
     if (this.sure !== licence) return (this.sure = licence), this.show();
-    this.seat.line.say({ t: 'mute', licence, on: true });
-    this.g.others?.mute(licence);
+    this.hushes(licence, true);
     this.g.record.use('air mute');
     this.theirs = null;
     this.speaker?.cut();
-    this.g.hud.toast(`Δεν θα ξανακούσετε το ταξί ${licence} όσο κρατάει η βάρδια του`);
+    this.g.hud.toast(`Δεν θα ακούτε το ταξί ${licence} όσο κρατάει η βάρδια του. Αν αλλάξετε γνώμη, θα το βρείτε στο μενού.`, 5);
     this.show();
+  }
+
+  /** Whether we hear somebody or not. */
+  hushes(licence, on) {
+    if (on) this.muted.add(licence);
+    else this.muted.delete(licence), this.g.record.use('air unmute');
+    hold(this.since, this.muted);
+    this.seat.line.say({ t: 'mute', licence, on });
+    this.g.others?.mute(licence, on);
+  }
+  /** For the menu: one switch for each of them. Until 27 Dec 2026 a mute could not be taken back, and drivers told each other to load the page again, which did not help. */
+  get switches() {
+    return this.on ? [...this.muted].map((n) => ({ name: `Σίγαση στο ταξί ${n}`, now: () => this.muted.has(n), turn: () => this.hushes(n, !this.muted.has(n)) })) : [];
   }
 
   // ---- hold to talk

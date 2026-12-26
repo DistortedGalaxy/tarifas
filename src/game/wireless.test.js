@@ -147,6 +147,22 @@ test('an admin is «Κέντρο» wherever the number of a cab would be, and ca
   assert.deepEqual(look(7), ['Ταξί 7', false, 'Μιλάει το ταξί 7']);
   assert.deepEqual(look(BASE), ['Κέντρο', true, 'Μιλάει το κέντρο']);
 });
+test('whoever was muted stands in the menu, and one press there lets them be heard again', () => {
+  const said = [], heard = [], used = [], toasts = [], g = { hud: { toast: (t) => toasts.push(t) }, others: { mute: (...a) => heard.push(a) }, record: { use: (u) => used.push(u) } };
+  const w = Object.setPrototypeOf({ on: true, theirs: 21, muted: new Set(), show() {}, seat: { line: { say: (m) => said.push(m) } }, g }, Wireless.prototype);
+  assert.deepEqual(w.switches, []);
+  w.mute(), assert.deepEqual([said, w.switches], [[], []], 'it asks once more first');
+  w.mute(), assert.match(toasts[0], /ταξί 21 .*μενού/);
+  const [s] = w.switches;
+  assert.deepEqual([s.name, s.now(), w.switches.length], ['Σίγαση στο ταξί 21', true, 1]);
+  s.turn(), assert.deepEqual([s.now(), w.switches], [false, []]);
+  s.turn(), assert.equal(s.now(), true, 'and while the menu is open, back again');
+  assert.deepEqual(said, [true, false, true].map((on) => ({ t: 'mute', licence: 21, on })));
+  assert.deepEqual([heard, used], [[[21, true], [21, false], [21, true]], ['air mute', 'air unmute']]);
+  w.on = false, assert.deepEqual(w.switches, [], 'with the wireless closed there is nobody to hear');
+  w.on = true, (w.click = () => {}), w.hear({ t: 'air', licence: 9 }), assert.equal(w.switches.length, 1);
+  w.hear({ t: 'air', licence: 21 }), assert.deepEqual(w.switches, [], 'whoever is heard is not muted: the city has forgotten it, or it is another driver');
+});
 test('the button says how many would hear it, and nothing as long as nobody knows', () => {
   const look = (ears, more = {}) => {
     const parts = {}, part = (q) => (parts[q] ??= {}), w = { e: { dataset: {}, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { ears, number: 23, air() {} }, g: { fares: { done: 1 } }, ...more };
@@ -196,7 +212,7 @@ test('the button stays as wide as it was when somebody comes on: a finger on its
 });
 test('«Σίγαση» asks once more, and forgets it when somebody else speaks', () => {
   const said = [], parts = {}, part = (q) => (parts[q] ??= {}), text = () => parts['.mute'].textContent;
-  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
+  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, muted: new Set(), key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
   w.show(), assert.equal(text(), 'Σίγαση');
   w.mute(), assert.deepEqual([text(), said], ['Σίγαση στο 7;', []]);
   w.theirs = null, w.show(), (w.theirs = 7), w.show(), assert.equal(text(), 'Σίγαση');
