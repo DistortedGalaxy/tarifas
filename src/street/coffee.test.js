@@ -90,7 +90,8 @@ test('with a passenger she comes as well, once the cab stands there on purpose, 
     const s = street(more);
     Object.defineProperty(s.f, 'turning', { value: true });
     s.go(3), assert.equal(s.her.who.length, more.ride ? 0 : 1, 'a stop on the way is none for her');
-    s.go(11), assert.equal(s.her.step, 'ask', Object.keys(more)[0]);
+    s.go(2), assert.ok(s.her.step === 'come' && s.f.hush > -0.7, 'and nobody in the back begins to chat while she is on her way');
+    s.go(9), assert.equal(s.her.step, 'ask', Object.keys(more)[0]);
     s.f.answers.give(0, 'key'), assert.deepEqual([s.f.money, s.cup.fills], [15, [true]]);
   }
   let queue = true;
