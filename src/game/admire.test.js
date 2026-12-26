@@ -57,6 +57,7 @@ test('the lights are seen at night, and three of the four things are no longer a
   luck(0, () => (day.a.update(day.R, 900), night.a.update(night.R, 900)));
   assert.deepEqual([day.said.length, night.about()], [0, 'lights']);
   assert.deepEqual([sight(12), sight(22)], ['', ' In the cab the passenger sees blue neon light.']);
+  bought.dim = true, assert.equal(sight(22), '', 'the driver has switched them off'), (bought.dim = false);
   for (const id of DRESS) bought.add(id);
   const all = ride({}, 22);
   luck(0.1, () => all.a.update(all.R, 900));
