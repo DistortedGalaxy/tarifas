@@ -970,7 +970,7 @@ function facadeProps(P, b, ox, oz, c) {
           P.quad(at(u0, out, yt - drop - 0.22), at(u1, out, yt - drop - 0.22), at(u1, out, yt - drop), at(u0, out, yt - drop), N3, L.canvas, col, 1.4, 0.2);
         }
     }
-  if (b.portrait) portrait.build(P, L, b);
+  if (b.portrait) portrait.build(P, { ...L, net: FINE ? PICTURES.scaffold : L.canvas }, b); // the smaller machines do not have its picture: houses.js
   retire(P, b, common);
   if (b.tiled) GROUND.folk.above(P, b, FINE);
   if (NEW && waits(b, ox + b.rings[0][0][0], central(ox + b.rings[0][0][0], oz + b.rings[0][0][1]))) waiting(P, b, FINE);

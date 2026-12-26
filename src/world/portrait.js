@@ -84,7 +84,7 @@ export function walls(b, quad) {
   }
 }
 
-/** All that stands out of the walls. L: the pictures of the props. */
+/** All that stands out of the walls. L: the pictures of the props. For a rail 'net' is the one before a scaffold, that one sees through: every second dot of its picture is empty, which costs no more than a wall. 'glass' is milky, as that of the game's own balconies. */
 export function build(P, L, b) {
   const { frames, boxes = [], cloths = [], rails = [], hedges = [], floors = [], sweeps = [], rounds = [] } = b.portrait, y = b.y;
   for (const [f, u0, u1, y0, y1, o0, o1, col, layer = L.plain] of boxes) {
@@ -105,7 +105,7 @@ export function build(P, L, b) {
   }
   for (const [f, u0, u1, y0, high, o, layer, col] of rails) {
     const { at, N3 } = frames[f], e = u1 ?? frames[f].len;
-    P.quad(at(u0, o, y + y0), at(e, o, y + y0), at(e, o, y + y0 + high), at(u0, o, y + y0 + high), N3, L[layer], col, (e - u0) / 2, 1);
+    P.quad(at(u0, o, y + y0), at(e, o, y + y0), at(e, o, y + y0 + high), at(u0, o, y + y0 + high), N3, L[layer], col, (e - u0) / 2, layer === 'net' ? Math.max(1, Math.round(high / 2)) : 1);
   }
   for (const [f, u0, u1, o, high] of hedges) for (let u = u0, k = 0; u < u1; u += 0.55, k++) for (const [a, c] of [[0.62, 0.3], [0.62, -0.3], [0.05, 0.6]]) {
     const { at } = frames[f];

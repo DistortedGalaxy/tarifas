@@ -29,7 +29,7 @@ test('a portrait goes round the way houses of the map do, and its parts fill eac
 test('everything in it can be built: no number is missing, every picture is there, and nothing floats away from the house', () => {
   const near = (b, [x, y, z]) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q) => Math.hypot(q[0] - x, q[1] - z))) < 20 && y > 58 && y < 60 + b.height + 5, `${b.portrait.name}: ${[x, y, z]}`);
   for (const [seed, p] of all) {
-    const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant'].includes(k), k); return 0; } });
+    const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant', 'glass', 'net'].includes(k), k); return 0; } });
     walls(b, (four, n, bays, storey, layer, room) => { four.forEach((q) => near(b, q)); assert.ok(bays > 0 && room < 16 && (layer === null || (Number.isInteger(layer) && forced(layer) < 256))); });
     build({ quad: (...q) => (q.slice(0, 5).forEach((v, k) => (k < 4 ? near(b, v) : assert.ok(v.every(Number.isFinite)))), { bend: (...n) => n.flat().forEach((v) => assert.ok(Number.isFinite(v))) }), box: (o, r, n, hr, hn, h) => { near(b, o); assert.ok(hr > 0 && hn > 0 && h > 0, p.name); } }, L, b);
     write(b, (key, w, h, draw) => { assert.ok(w > 0 && w <= 2048 && h > 0 && typeof draw === 'function', key); used.add(key.slice(p.name.length + 1)); }, (_, x, y, z) => near(b, [x, y, z]));
@@ -69,7 +69,8 @@ globalThis.ImageBitmap ??= class {};
 globalThis.OffscreenCanvas ??= class { getContext() { return ctx; } transferToImageBitmap() { return new ImageBitmap(); } };
 globalThis.fetch = async (u) => new Response(readFileSync(new URL(`../../public${new URL(u, 'http://x').pathname}`, import.meta.url)));
 const { work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
-await ask({ type: 'init', height: new Uint8Array(readFileSync(new URL('../../public/map/height.bin', import.meta.url))).buffer, look: true, squares: 3, fine: true });
+const start = (fine) => ask({ type: 'init', height: new Uint8Array(readFileSync(new URL('../../public/map/height.bin', import.meta.url))).buffer, look: true, squares: 3, fine });
+await start(true);
 /** The piece of a corner while something of the portraits on it is changed. */
 const PLACE = [16, 21], sits = Object.values((await portraitsOf(PLACE.join('_'))));
 const piece = async (type, change = {}) => {
@@ -117,4 +118,13 @@ test('round pillars, corners and canopies come of one line, and look round', () 
   }
   assert.equal(panes.length, 4 + 3), assert.deepEqual(panes.slice(-3).map((p) => p.slice(2, 6)), Array(3).fill([1, 1, 21, 15]));
   const [first, last] = [panes.at(-3)[1][0], panes.at(-1)[1][1]]; assert.ok(Math.abs(first[0] - n[0]) < 1e-9 && Math.abs(last[0] - r[0]) < 1e-9 && Math.abs(last[2] - r[1]) < 1e-9);
+});
+
+test('there is a net for scaffolds, and a machine without its picture gets cloth instead', async () => {
+  const p = sits[0], rails = [[Object.keys(p.frames)[0], 0, 4, 1, 6, 1, 'net', 0xabcdef]], old = p.rails;
+  const layers = ({ props: { col, lay } }) => [...lay].filter((_, k) => ((col[k * 4] << 16) | (col[k * 4 + 1] << 8) | col[k * 4 + 2]) === 0xabcdef);
+  p.rails = rails;
+  const fine = await piece('detail'); await start(false); const less = await piece('detail'); await start(true);
+  old ? (p.rails = old) : delete p.rails;
+  assert.deepEqual([layers(fine), layers(less)], [[24, 24, 24, 24], [4, 4, 4, 4]]);
 });
