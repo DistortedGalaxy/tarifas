@@ -363,7 +363,7 @@ export class Flow {
     const [, , dx, dz] = nav.at(L.e, L.e.len - 0.1, L.dir);
     let best = null, bw = 0;
     const bend = nav.nodes[L.node].deg <= 2, big = c.kind >= LORRY, rank = { 1: top - L.k, [-1]: L.k - lo }; // how many lanes from the kerb it is, and from the other side
-    const ways = this.ways(L), fork = ways.fork, round = this.ring(L.e);
+    const ways = this.ways(L), fork = ways.fork, round = this.ring(L.e), on = round && nav.at(round[(round.indexOf(L.e) + 1) % round.length], 0.1, 1); // on: where the ring goes on
     // the usual choice first; where that leads nowhere any street will do, and at a dead end one turns round if the street is wide enough
     for (let last = 0; last < 3 && !best; last++) for (const o of nav.nodes[L.node].out) {
       if (last === 2 ? o.e !== L.e || o.e.hw < 4.5 : o.e === L.e || o.e.cls > (last ? 5 : 4) || !o.e.main) continue;
@@ -395,7 +395,8 @@ export class Flow {
       if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
       w *= (0.15 + Math.random()) * (full > 0.7 ? 0.06 : 1 - full);
       if (c.shun === id(o.e, o.dir)) w *= 0.003;
-      if (round && !round.includes(o.e)) w *= LEAVE; // or they drive round and round until it is full, and then nobody gets out any more
+      // or they drive round and round until it is full, and then nobody gets out any more. Where one leaves it straight ahead and stays in it by turning, it is two avenues that cross
+      if (round && !round.includes(o.e) && !(round.length < 5 && dot > 0.75 && dx * on[2] + dz * on[3] < 0.5)) w *= LEAVE;
       if (w > bw) (bw = w), (best = { o, k: q });
     }
     return best && this.lane(best.o.e, best.o.dir, best.k);
