@@ -98,6 +98,7 @@ const ROUND = 185; // metres: round less than that is a roundabout, or a square 
 const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
+const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
 const ASIDE = 5; // seconds that a motorcycle waits beside somebody for room to get back into its lane
 const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
@@ -1225,6 +1226,7 @@ export class Flow {
     const walkers = this.people ? [...this.people.walkers, ...(this.people.others || [])].filter((w) => w.on) : [];
 
     this.eyes.spread(drivers);
+    for (const o of this.cabs) (o.slows = tick > 0 && o.sped !== undefined ? clamp((o.v - o.sped) / tick, -9, 0) : 0), (o.sped = o.v); // the page says how fast they are, not how hard they brake
     this.wary.spread(this.cabs);
     const some = (which) => (guests.length ? [...cars.filter(which), ...guests.filter(which)] : cars.filter(which));
     this.odd.spread(some((c) => Math.abs(c.side) > 0.7));
@@ -1298,6 +1300,7 @@ export class Flow {
       const w = Math.max(pull * (1 - r * r * r * r - q * q), least);
       if (w < a) (a = w), (c.why = why);
     };
+    const behind = (gap, v, a) => (v ? Math.min(a || 0, 0) : 0) - Math.max(0, c.v - v) ** 2 / (2 * Math.max(gap - 0.5, 0.15)) - EASE; // what it takes not to touch somebody who drives at v and brakes with a
     const enough = (d) => (-c.v * c.v) / (1.6 * Math.max(d - 0.3, 0.15)) - 0.5; // what it takes to stand before a line, and a quarter more
     let run = -c.s, lead = null, gapTo = 1e9, bar = null, held = false, ahead = null, room = 1e9, over = -1e9; // over: how far to the end of the tracks that it is just crossing, bar: how far to the last stop line on the way, held: the light there is red, ahead: the next in this lane, for whom rides past them
     // the tram does not stop: nobody waits on its tracks, or crosses them when it is near
@@ -1357,7 +1360,7 @@ export class Flow {
     c.pace = lead && gapTo < 20 ? lead.v : 99;
     c.front = lead;
     // somebody who comes in close in front and is no slower is no reason to stand on the brake: one falls back a little. By the formula alone it stopped dead in the middle of the road. What it takes not to touch them is what the difference in speed asks for
-    if (lead) follow(Math.max(gapTo, 0.05), lead.v, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead', (lead.v ? Math.min(lead.a, 0) : 0) - Math.max(0, c.v - lead.v) ** 2 / (2 * Math.max(gapTo - 0.5, 0.15)) - EASE);
+    if (lead) follow(Math.max(gapTo, 0.05), lead.v, lead.kind === MOTO || moto ? 1.3 : 1.9, 'lead', behind(gapTo, lead.v, lead.a));
 
     // a motorcycle that has ridden between the others goes back into its lane where there is room for it, and not into somebody's side: it falls back a little, or gets ahead of them
     if (moto) {
@@ -1374,8 +1377,12 @@ export class Flow {
       if ((c.x - o.x) ** 2 + (c.z - o.z) ** 2 > far) continue;
       let b = this.blockage(c, o, o.halt ? o.len : 4.6, reach + 6, 0.1);
       if (!b && Math.abs(o.v) > 1.5) {
-        Object.assign(soon, { x: o.x + Math.cos(o.h) * o.v * 0.7, z: o.z + Math.sin(o.h) * o.v * 0.7, h: o.h, v: o.v, deck: o.deck });
-        b = this.blockage(c, soon, 4.6, reach, -0.15);
+        // whoever goes our way finds us further on as well by then: only what is left of the speed counts. Without that, a cab that followed closely was believed to be in front of us in a moment, and got the brakes in its face
+        const ways = Math.max(0, Math.cos(o.h - c.h)), on = (o.v - c.v * ways) * AHEAD;
+        if (ways < 0.7 || (o.x - c.x) * Math.cos(c.h) + (o.z - c.z) * Math.sin(c.h) > half - 2.3) { // and one whose nose is behind ours looks out for itself
+          Object.assign(soon, { x: o.x + Math.cos(o.h) * on, z: o.z + Math.sin(o.h) * on, h: o.h, v: o.v, deck: o.deck });
+          b = this.blockage(c, soon, 4.6, reach, -0.15);
+        }
       }
       if (b && (!mine || b.gap < mine.gap)) (mine = b), (cab = o);
     }
@@ -1386,7 +1393,7 @@ export class Flow {
       else (c.over = [o]), (c.until = this.time + SQUEEZE);
       return true;
     };
-    if (mine && c.pass === null) follow(Math.max(mine.gap, 0.05), mine.v, !stands(cab) ? 2.2 : !cab.halt || !long(c.kind) ? 3.6 : c.halt ? 1.4 : 8, 'cab'); // a bus needs more room to get out from behind one at the kerb, unless it stops there as well
+    if (mine && c.pass === null) follow(Math.max(mine.gap, 0.05), mine.v, !stands(cab) ? 2.2 : !cab.halt || !long(c.kind) ? 3.6 : c.halt ? 1.4 : 8, 'cab', behind(mine.gap, mine.v, cab.slows)); // a bus needs more room to get out from behind one at the kerb, unless it stops there as well
     for (const o of odd) if (o !== c && o !== lead && !(o.halt > PULL)) {
       // of two next to each other the one in front goes, and a motorcycle lets the others go
       const u = (o.x - c.x) * Math.cos(c.h) + (o.z - c.z) * Math.sin(c.h);

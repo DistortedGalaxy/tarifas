@@ -388,8 +388,8 @@ function pair(kinds, at, v, side = 0) {
   const road = new Nav().read({ names: [['', '']], boundary: [], nodes: [[0, 0], [6000, 0]], edges: [[0, 1, 1, 0, 0, 74, 50, 1, 4, [0, 0, 6000, 0], 15, 0, 0]] }), flow = new Flow(road, 0), L = flow.lane(road.edges[0], 1, 0);
   const two = kinds.map((kind, i) => flow.make(L, 150 + i * at, { kind, think: 0, side: i * side })), least = [99, 99];
   for (const c of two) flow.plan(c), flow.add(c), (c.v = v);
-  return { two, least, step(ready = () => {}) {
-    flow.time += 0.1, ready(...two), flow.step(0.1, [{ x: 150, z: 60, h: 0, has: 0, want: 0 }], 0);
+  return { two, least, step(ready = () => {}, cabs = []) {
+    flow.time += 0.1, ready(...two), (flow.cabs = cabs), flow.step(0.1, cabs.length ? cabs : [{ x: 150, z: 60, h: 0, has: 0, want: 0 }], 0);
     two.forEach((c, i) => (least[i] = Math.min(least[i], c.v)));
   } };
 }
@@ -400,6 +400,33 @@ test('somebody who comes in close in front, no slower than the others, makes nob
     assert.ok(p.least[0] > 0.65 * v, `${kinds} with ${gap} m at ${v} m/s: down to ${p.least[0].toFixed(1)}`);
     const [a, b] = p.two;
     assert.ok(b.s - a.s - (a.len + b.len) / 2 > gap + 3, 'but it falls back');
+  }
+});
+/** One of the others on an avenue, and a cab near it. drive: where the cab goes, k tenths of a second after the start. Gives back how hard that one braked and how slow it got. */
+function near(kind, v, drive) {
+  const { two: [c], step } = pair([kind], 0, v), cab = { x: 0, z: c.z, h: 0, v, has: 0, want: 0 };
+  let hard = 0, least = v;
+  c.eager = v / c.route[0].v; // it is as fast as it wants to be
+  for (let k = 0; k < 80 && c.pass === null; k++) { // until it goes round one that has stopped
+    const was = c.v;
+    drive(cab, c, k), (cab.x += cab.v * 0.1 * Math.cos(cab.h)), (cab.z += cab.v * 0.1 * Math.sin(cab.h));
+    step(() => {}, [cab]);
+    (hard = Math.max(hard, (was - c.v) * 10)), (least = Math.min(least, c.v));
+    assert.ok(Math.abs(cab.x - c.x) > 2.3 + c.len / 2 || Math.abs(cab.z - c.z) > 0.9 + c.hw, 'they touch');
+  }
+  return { hard, least };
+}
+test('a cab that follows closely does not get the brakes in its face', () => {
+  for (const kind of [0, MOTO]) for (const v of [8, 12, 14]) for (const gap of [1.5, 3, 5, 8]) {
+    const { hard } = near(kind, v, (cab, c, k) => { if (!k) cab.x = c.x - c.len / 2 - 2.3 - gap; });
+    assert.ok(hard < 0.5, `${gap} m behind at ${v} m/s: it brakes with ${hard.toFixed(1)}`);
+  }
+});
+test('one that comes in close in front makes it fall back, and one that stops makes it stop', () => {
+  for (const kind of [0, MOTO]) for (const v of [8, 12]) for (const gap of [1, 3, 6]) {
+    const { hard, least } = near(kind, v, (cab, c, k) => { if (!k) (cab.x = c.x + c.len / 2 + 2.3 + gap), (cab.to = cab.z), (cab.z += 3); cab.h = Math.max(-0.2, Math.min(0.2, (cab.to - cab.z) * 0.25)); });
+    assert.ok(hard < 3.5 && least > v / 2, `${gap} m in front at ${v} m/s: it brakes with ${hard.toFixed(1)}, down to ${least.toFixed(1)}`);
+    near(kind, v, (cab, c, k) => { if (!k) cab.x = c.x + c.len / 2 + 5 + gap; if (k > 10) cab.v = Math.max(0, cab.v - 0.8); });
   }
 });
 test('and if that one brakes, however hard, nobody runs into it', () => {
