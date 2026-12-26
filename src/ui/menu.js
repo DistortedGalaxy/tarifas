@@ -9,6 +9,7 @@ import { sketch } from '../street/onward.js';
 import { CREST, bare, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
+import { likeButton } from './like.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { TOUCH } from './touch.js';
@@ -325,6 +326,7 @@ export class Menu {
   async news(e) {
     const list = await fetch('updates').then((r) => r.json()).catch(() => null), into = e.querySelector('.page > div');
     into.innerHTML = list?.map((u) => `<article${u.pinned ? ' class="pinned"><b>Καρφιτσωμένο</b' : ''}><time>${u.day}</time><h3>${esc(u.title)}</h3>${u.html}</article>`).join('') || '<p>Δεν ήρθαν. Ξαναδοκιμάστε σε λίγο.</p>';
+    list?.forEach((u, i) => u.id && into.children[i].append(likeButton(u)));
     for (const a of into.querySelectorAll('a')) a.target = '_blank'; // nobody leaves a page that is still loading
     into.nextSibling.hidden = !(list?.length >= 8); // here are the last eight
   }
