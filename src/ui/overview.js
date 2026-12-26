@@ -7,6 +7,7 @@ import { Nav } from '../game/nav.js';
 import { stand } from '../game/sent.js';
 import { both, SHEETS } from '../game/sheets.js';
 import { Shut } from '../game/shut.js';
+import { STANDS } from '../game/stands.js';
 import { LONG } from '../game/tram.js';
 import { FONT, LEAST, PaperMap } from './hud.js';
 
@@ -32,6 +33,7 @@ async function all() {
 export class Overview extends PaperMap {
   taxis = new Map(); // by who drives them: what the city says, x and z where they are drawn, and where they have been
   known = { on: new Set() }; // nobody's own streets
+  ranks = () => STANDS;
   /** @type {{ taxi?: string, event?: number, x?: number, z?: number, spot?: { x: number, z: number, h: number, street: string } | null } | null} what somebody has picked */
   picked = null;
   /** @type {string | null} the cab that the mouse is on, here or in the list */
