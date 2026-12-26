@@ -272,8 +272,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, business_address: 'Οδός 1, Αθήνα' });
+  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -472,6 +472,21 @@ test('an advert for the radio', async () => {
   await bad('save_radio_advert', { id: 'nothing', name: 'x' }, /Δεν υπάρχει/);
   await good('delete_item', { what: 'radio_advert', id });
   assert.deepEqual((await good('list_radio_adverts')).adverts, []);
+});
+test('who brought whom', async () => {
+  await good('change_settings', { friends_for_a_pass: 'on' });
+  const d = await db(), F = await import('./friends'), [who, friend] = [3, 4].map((n) => `0000000${n}-0000-4000-8000-000000000000`), { code } = (await F.invite(who))!;
+  assert.deepEqual((await good('list_referrals')).rows, []);
+  await d.insert(s.players).values([{ id: who }, { id: friend }]);
+  await F.bind(friend, code, 'link', new Headers({ 'user-agent': 'x' })), await F.opened(code);
+  await d.insert(s.sessions).values({ playerId: friend, seconds: 650, touch: true });
+  const { of, columns, rows: [r] } = await good('list_referrals', { order: 'hours' }), one = await good('list_referrals', { code: code.toLowerCase() }), of1 = (c: string[], row: unknown[]) => Object.fromEntries(c.map((k, i) => [k, row[i]]));
+  assert.deepEqual([of, r.length, r.slice(0, 5), one.rows], [1, columns.length, [code, '00000003', 1, 1, 0], [r]]);
+  assert.deepEqual([one.friends.rows.length, one.friends.rows[0].length], [1, one.friends.columns.length]);
+  const { driver, on, minutes, counts } = of1(one.friends.columns, one.friends.rows[0]);
+  assert.deepEqual([driver, on, minutes, counts], ['00000004', 'a phone or tablet', 10, 'not yet']);
+  await bad('list_referrals', { code: 'AAAAA' }, /κανείς/), await bad('list_referrals', { code: 'what' }, /κανείς/);
+  assert.deepEqual([(await good('get_player', { driver: '00000003' })).brought_friends, (await good('get_player', { driver: '00000004' })).sent_by], [{ code, came: 1, counted: 0 }, { driver: '00000003', code }]);
 });
 test('a story is deleted with its whole ride', async () => {
   await good('delete_item', { what: 'story', id: ride(1) });

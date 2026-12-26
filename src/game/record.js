@@ -4,7 +4,7 @@
 import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
-import { APP, came } from '../ui/where.js';
+import { APP, arrived, came } from '../ui/where.js';
 
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const send = async (what, data) => {
@@ -197,6 +197,7 @@ export class Record {
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
         this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
+        arrived();
         break;
       } catch (e) {
         console.warn('[record]', e.message);
@@ -236,14 +237,15 @@ export class Record {
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};
-    this.pass('beat', data, last);
+    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.());
   }
   get place() {
     return { x: this.car.x, z: this.car.z };
   }
-  pass(what, data, last) {
+  /** then: what to do with the answer, if there is still a page to hear it. */
+  pass(what, data, last, then) {
     if (last && navigator.sendBeacon?.('play/' + what, new Blob([JSON.stringify(data)], { type: 'application/json' }))) return;
-    quiet(send(what, data));
+    quiet(send(what, data).then(then));
   }
 
   // ---- a ride. R.key is its name on the server, R.talk what was said.
