@@ -10,7 +10,7 @@ export type Who = 'claude' | 'sonnet' | 'haiku';
 /** As the SDK says it. */
 export type Used = { input_tokens: number; output_tokens: number; cache_creation_input_tokens: number | null; cache_read_input_tokens: number | null; cache_creation?: { ephemeral_1h_input_tokens: number } | null };
 
-/** One question to Claude, as it is counted in `usage`: the tokens by price, and what it was for. for: what all of these took, in millionths of a dollar. asked: how many there were. The last two only say where the money of the first ones went, and are not to be added to them. */
+/** One question to Claude, as it is counted in `usage`: the tokens by price, and what it was for. what: line, dropped (a line begun and not needed) and verdict are the passengers', ruling, appeal, list (second insults), age and pack the wireless, news and questions the panel. for: what all of these took, in millionths of a dollar. asked: how many there were. The last two only say where the money of the first ones went, and are not to be added to them. */
 export function bill(u: Used, who: Who, what: string): Record<string, number> {
   const keep = u.cache_creation?.ephemeral_1h_input_tokens || 0;
   const by = { in: u.input_tokens, write: (u.cache_creation_input_tokens || 0) - keep, keep, read: u.cache_read_input_tokens || 0, out: u.output_tokens };

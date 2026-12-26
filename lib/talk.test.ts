@@ -157,8 +157,8 @@ test('the rules of the last word on the wireless stay for an hour too, and each 
   t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => (asked.push(JSON.parse(String(init.body))), Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: '{"verdict":"none","why":"","lines":[]}' }], stop_reason: asked.at(-1)!.model === 'claude-haiku-5-5' ? stops : 'end_turn', stop_sequence: null, usage })));
   const S = services(() => 'key', (what, n) => void (used[what] = (used[what] || 0) + n), CITIES.athens.air), of = (what: string) => Object.fromEntries(Object.entries(used).filter(([k]) => k.endsWith(':' + what)));
   await S.referee(said, []), await S.appeal(said, said.text, []), await S.insults([{ ...said, mine: true }], said.text);
-  assert.deepEqual(asked.map((a) => [a.model, a.system[0].cache_control]), [['claude-haiku-5-5', { type: 'ephemeral' }], ...[1, 2].map(() => ['claude-opus-5-6', { type: 'ephemeral', ttl: '1h' }])]);
-  assert.deepEqual([of('ruling'), of('appeal'), of('insults')], [{ 'for:ruling': 45, 'asked:ruling': 1 }, { 'for:appeal': 1200, 'asked:appeal': 1 }, { 'for:insults': 1200, 'asked:insults': 1 }]);
+  assert.deepEqual(asked.map((a) => [a.model, a.system[0].cache_control]), [['claude-haiku-5-5', { type: 'ephemeral', ttl: '5m' }], ...[1, 2].map(() => ['claude-opus-5-6', { type: 'ephemeral', ttl: '1h' }])]);
+  assert.deepEqual([of('ruling'), of('appeal'), of('list')], [{ 'for:ruling': 45, 'asked:ruling': 1 }, { 'for:appeal': 1200, 'asked:appeal': 1 }, { 'for:list': 1200, 'asked:list': 1 }]);
   stops = 'refusal'; // what the small one declines the large one gets, for the same purpose
   await S.referee(said, []);
   assert.deepEqual(of('ruling'), { 'for:ruling': 45 + 45 + 1200, 'asked:ruling': 3 });

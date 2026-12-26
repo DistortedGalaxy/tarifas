@@ -58,25 +58,25 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     if (!r.ok) throw new Error('Jev ' + r.status + ' ' + (await r.text()).slice(0, 300));
     return (await r.json()).answers;
   };
-  /** what: what is asked for, also for the counts. hour: the rules stay in the cache for an hour, and not for five minutes. That costs more at first and pays when it is asked more often than every two hours. */
-  type Form = { rules: string; content: string; schema: object; what: string; hour?: true };
-  const form = ({ rules, content, schema, hour }: Form) => ({
-    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: rules, cache_control: { type: 'ephemeral' as const, ...(hour && { ttl: '1h' as const }) } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
+  /** what: what is asked for, also for the counts. */
+  type Form = { rules: string; content: string; schema: object; what: string };
+  const form = ({ rules, content, schema }: Form, ttl: '5m' | '1h') => ({
+    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: rules, cache_control: { type: 'ephemeral' as const, ttl } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
     format: { type: 'json_schema' as const, schema: schema as Record<string, unknown> },
   });
   const read = <T>(r: Anthropic.Message | Anthropic.Beta.BetaMessage, what: string): T => {
     if (r.stop_reason !== 'end_turn') throw new Error(`no ${what}: ${r.stop_reason}`);
     return JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as T;
   };
-  /** Answers in JSON: the large one. */
+  /** Answers in JSON: the large one. Its rules stay in the cache for an hour, as the passengers' do. That costs more at first, and less from two questions in two hours on. */
   const large = async <T>(f: Form): Promise<T> => {
-    const { ask, format } = form(f), r = await (await client()).beta.messages.create({ ...ask, ...ONCE, output_config: { effort: 'low', format } });
+    const { ask, format } = form(f, '1h'), r = await (await client()).beta.messages.create({ ...ask, ...ONCE, output_config: { effort: 'low', format } });
     bill(r.usage, 'claude', f.what);
     return read(r, f.what);
   };
   /** And the small one. Agents, plots and curses can sound worse than they are, and it has nobody to pass them on to: what it declines the large one gets. */
   const small = async <T>(f: Form): Promise<T> => {
-    const { ask, format } = form(f), r = await (await client()).messages.create({ ...ask, model: SMALL, output_config: { effort: 'medium', format } });
+    const { ask, format } = form(f, '5m'), r = await (await client()).messages.create({ ...ask, model: SMALL, output_config: { effort: 'medium', format } });
     bill(r.usage, 'haiku', f.what);
     return r.stop_reason === 'refusal' ? large(f) : read(r, f.what);
   };
@@ -180,11 +180,11 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     referee: (said: Heard, before: Heard[]) => small<Ruling>({ rules: sieve(there()), content: asked(said, before), schema: RULING, what: 'ruling' }),
     /** Whether it is one: the large one has the last word. again: the same recording, written down once more. If the large one does not answer the small one has to do. */
     appeal(said: Heard, again: string, before: Heard[], hunted = false) {
-      const f: Form = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'appeal', hour: true };
+      const f = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'appeal' };
       return large<Ruling>(f).catch(() => small<Ruling>(f));
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
-    insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'insults', hour: true }),
+    insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
     /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
     young: (said: Heard, again: string, before: Heard[]) => large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' }),
     /** Whether several go for one: whom, and in which of these lines. */
