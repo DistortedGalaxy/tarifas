@@ -1,15 +1,13 @@
 import type { Metadata } from 'next';
-import Link from 'next/link';
 import { requireAdmin } from '@/lib/admin';
 import type { Level } from '@/lib/levels';
 import { PAUSE } from '@/lib/shifts';
-import { Head } from '../../head';
+import { Back, Head } from '../../head';
 import { sums } from '../../kept';
-import { n1, pick } from '../../say';
+import { SPANS, n1, pick } from '../../say';
 import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Συσκευές και εικόνα' };
-const DAYS = [7, 14, 30, 90];
 /** The levels of detail of src/level.js, and who gets them. */
 const LEVEL: Record<Level, [string, string]> = {
   ultra: ['Πολύ υψηλή', 'δυνατές κάρτες γραφικών'], high: ['Υψηλή', 'Mac και ξεχωριστές κάρτες γραφικών'], medium: ['Μεσαία', 'καινούργια γραφικά Intel'], low: ['Χαμηλή', 'παλιά ή ενσωματωμένα γραφικά'],
@@ -20,12 +18,12 @@ const part = (v: number | null) => (v ? (v < 0.005 ? '<1%' : Math.round(v * 100)
 /** On what they play and how it runs there: computers beside phones, and how much of the time was played on each level of detail. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/devices'>) {
   await requireAdmin();
-  const days = pick((await searchParams).days, DAYS, 14), [s, more] = await Promise.all([sums(days), tabs()]), { levels, fell, hours } = s.quality, most = Math.max(...levels.map((l) => l.of[0] || 0), 0.01), all = s.machines.reduce((n, m) => n + m.shifts, 0);
+  const days = pick((await searchParams).days, SPANS, 14), [s, more] = await Promise.all([sums(days), tabs()]), { levels, fell, hours } = s.quality, most = Math.max(...levels.map((l) => l.of[0] || 0), 0.01), all = s.machines.reduce((n, m) => n + m.shifts, 0);
   return (
     <>
       <Head title="Παίκτες" more={more}>
         <span className="sign all">Όλες οι πόλεις</span>
-        <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={`/admin/players/devices?days=${d}`} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
+        <Back days={days} to={(d) => `/admin/players/devices?days=${d}`} />
       </Head>
       <div className="board">
         <section className="c5">

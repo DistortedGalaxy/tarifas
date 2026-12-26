@@ -88,10 +88,11 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .pick :is(a, button) { padding: 5px 12px; border: 0; border-radius: 6px; background: none; font-weight: 600; font-size: 13.5px; color: var(--soft); white-space: nowrap; text-decoration: none; cursor: pointer; }
 .pick :is(a, button):hover { color: var(--ink); }
 .pick :is([aria-current], [aria-pressed=true]) { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.pick.spans a { padding: 5px 10px; }
 .pick.dark :is([aria-current], [aria-pressed=true]) { background: var(--ink); color: #fff; }
 .pick button:disabled { cursor: default; } .pick button:disabled:not([aria-pressed=true]) { opacity: .6; }
 .find { display: flex; }
-.find input { width: 310px; max-width: 100%; padding: 7px 12px 7px 34px; border: 1px solid #cfcabd; border-radius: 8px; font-size: 13.5px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a968c' stroke-width='2'%3E%3Cpath d='M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'/%3E%3C/svg%3E") 11px center / 15px no-repeat; }
+.find input { width: 284px; max-width: 100%; padding: 7px 12px 7px 34px; border: 1px solid #cfcabd; border-radius: 8px; font-size: 13.5px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239a968c' stroke-width='2'%3E%3Cpath d='M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4'/%3E%3C/svg%3E") 11px center / 15px no-repeat; }
 .find input::placeholder { color: var(--faint); }
 
 /* a press has arrived. Only seen where it takes longer than a moment */
@@ -793,7 +794,7 @@ section > .upload { margin-top: 30px; }
   .page { padding: 16px 14px 96px; gap: 12px; }
   h1 { font-size: 25px; }
   .head { gap: 6px 12px; } .head .right { margin-left: 0; width: 100%; }
-  .find, .find input { width: 100%; font-size: 16px; }
+  .find, .find input { width: 100%; font-size: 16px; } .pick.spans a { padding: 5px 8px; }
   .board, .stack { gap: 12px; }
   .board > *, .board > :is(.c3, .c4).half { grid-column: span 12; }
   .board > .after { order: 1; }

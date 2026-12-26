@@ -174,6 +174,8 @@ test('the first page and what the new pages show: today beside yesterday, what h
   assert.deepEqual([sold.by_pass.rows, sold.buyers, sold.played_before_paying.payments, sold.payments.rows.map((r: unknown[]) => r.slice(1)), sold.while_somebody_queued.payments, sold.while_nobody_queued.payments, sold.queues.rows], [[['older', 1, 3]], { players_in_these_days: 1, players_ever: 1, of_them_more_than_once: 0 }, [0, 0, 1, 0], [[3, 'older', 30, false]], 0, 1, []]);
   assert.deepEqual([wireless.by_day.columns.length, wireless.by_day.rows[0].length, in_the_city.columns.length, in_the_city.rows[0].length], [5, 5, 5, 5]);
   assert.deepEqual([(await good('get_stats', { days: 7, players_city: 'thessaloniki' })).who_comes.these_days.players, (await good('get_stats', { days: 7, players_city: 'athens' })).who_comes.only_in], [0, 'athens']);
+  const last = await good('get_stats', { days: 1 }); // the last 24 hours, by the hour
+  assert.deepEqual([last.days, last.by_day.rows.length, last.who_comes.by_day.rows.length, last.by_day.rows.at(-1)[0].length, last.who_comes.of_those_who_drove.page_loaded], [1, 25, 25, 16, null]);
   const first = (await good('get_stats', { days: 7, top_players_by: 'rides' })).top_players;
   assert.deepEqual([first.by, first.columns.length, first.rows.map((r: unknown[]) => r.slice(0, 8)), (await good('get_stats', { days: 7 })).top_players.by], ['rides', 9, [['00000000', 1, 3, 3, 0.5, 3, [], 'bought']], 'hours']);
 

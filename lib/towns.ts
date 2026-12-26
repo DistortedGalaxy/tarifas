@@ -5,6 +5,7 @@ import { type Headcount, type Id, built, count, everywhere } from './city';
 import { rows } from './db';
 import { type Doors, doors } from './doors';
 import { today } from './guard';
+import { TODAY } from './period';
 import { settled } from './settings';
 import { shifts } from './shifts';
 import { byCity } from './stats';
@@ -16,7 +17,7 @@ export type Towns = { list: Town[]; players: number; both: number };
 
 /** running: what the city servers say, where somebody has just asked them. */
 export async function towns(running?: Awaited<ReturnType<typeof everywhere>>): Promise<Towns> {
-  const ids = built(), [run, today, set] = await Promise.all([running || everywhere(), byCity(1), Promise.all(ids.map((id) => settled(id)))]);
+  const ids = built(), [run, today, set] = await Promise.all([running || everywhere(), byCity(TODAY), Promise.all(ids.map((id) => settled(id)))]);
   return {
     players: today.players, both: today.both,
     list: ids.map((id, i) => {

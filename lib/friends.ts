@@ -9,6 +9,7 @@ import { link, make, read, shown } from './codes';
 import { db, rows } from './db';
 import { count, sign, today } from './guard';
 import { alone } from './hours';
+import { counted, period } from './period';
 import { current, settled } from './settings';
 import { SITE } from './site';
 
@@ -208,12 +209,13 @@ export async function forget(player: string) {
 
 export const STEPS = ['page', 'link', 'sent', 'open', 'began', 'counted', 'no:home', 'no:network', 'pass'] as const;
 export type Step = (typeof STEPS)[number];
-/** Day by day: how often the page was opened, links made, sent or copied, and opened by somebody; the friends who began to drive, who count, and who do not; and the passes. fresh: all new players of that day. The first day first. */
+/** Day by day: how often the page was opened, links made, sent or copied, and opened by somebody; the friends who began to drive, who count, and who do not; and the passes. fresh: all new players of that day. The first day first. The last 24 hours by the hour (lib/period.ts). */
 export async function numbers(days: number): Promise<({ day: string; fresh: number } & Record<Step, number>)[]> {
-  const l = await rows<{ day: string; key: string; n: number }>(sql`
-    select day::text, substr(key, 9) as key, n from usage where key like 'friends:%' and day > ${today} - ${days}::int
-    union all select (created_at at time zone 'Europe/Athens')::date::text, 'fresh', count(*)::int from players where created_at > now() - ${days}::int * interval '1 day' group by 1`);
+  const { each, hourly, inside, name, of } = period(days), l = await rows<{ day: string; key: string; n: number }>(sql`
+    select ${name('at')} as day, substr(key, 9) as key, n from ${hourly ? counted : sql`(select day as at, key, n from usage where day > ${today} - ${days}::int)`} u where key like 'friends:%'
+    union all select ${name('at')}, 'fresh', n from (select ${of('created_at')} as at, count(*)::int as n from players where ${inside('created_at')} group by 1) p
+    ${hourly ? sql`union all select ${name('at')}, 'fresh', 0 from ${each} e` : sql``}`); // every hour is there, also one in which nothing was
   const none = Object.fromEntries([...STEPS, 'fresh'].map((k) => [k, 0])) as Record<Step | 'fresh', number>, all = new Map<string, Record<string, number>>();
-  for (const { day, key, n } of l) (all.get(day) || all.set(day, { ...none }).get(day)!)[key] = n;
-  return [...all].filter(([, v]) => STEPS.some((k) => v[k])).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, ...(v as Record<Step | 'fresh', number>) }));
+  for (const { day, key, n } of l) (all.get(day) || all.set(day, { ...none }).get(day)!)[key] += n;
+  return [...all].filter(([, v]) => hourly || STEPS.some((k) => v[k])).sort(([a], [b]) => (a < b ? -1 : 1)).map(([day, v]) => ({ day, ...(v as Record<Step | 'fresh', number>) }));
 }
