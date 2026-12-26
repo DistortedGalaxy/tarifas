@@ -725,7 +725,7 @@ export class Talk {
     if (answers.hears(text)) return;
     if (now?.window) return now.again();
     answers.gone = null; // from here on a yes may be one to something else
-    if (sends(text, this.f.here)) return this.f.out();
+    if (sends(text, this.f.here)) return this.f.out('voice');
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
@@ -795,7 +795,8 @@ export class Talk {
             }
             this.stop();
             if (no || m.way === 'no') return void refusal.no('voice');
-            return m.way === 'out' ? this.f.out() : this.f.ask(m.way);
+            if (m.way !== 'out') return this.f.ask(m.way);
+            return void (this.f.here || !this.f.kick('voice') ? this.f.out('voice') : 0); // the server only thinks that it was an order, and that costs stars: the driver says whether it was
           }
           if (m.theme && m.marks?.absurd > 3.5) this.g.street?.omen(m.theme); // the city has heard it too
           if (rhythm === 'alone') continue;

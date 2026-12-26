@@ -434,6 +434,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .new i:empty { display: none; }
 .new kbd { border-color: var(--ink); }
 .job .new[hidden] { display: none; }
+.job .kick { display: none; }
 /* it faces the driver, like a road sign: up is ahead, down is behind. Lying flat it could not be told which, because it hangs above the horizon */
 .arrow { --size: 90px; position: absolute; left: 50%; top: 78px; display: grid; justify-items: center; gap: 3px; translate: -50% 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
 .playing .arrow.on { opacity: 1; }
@@ -547,6 +548,9 @@ body:not(.gps) .with-gps { display: none !important; }
 .touch .job { top: 46px; left: 14px; max-width: 210px; }
 .touch .job button { padding: 9px 12px; min-height: 40px; }
 .touch .note b { font-size: 15px; }
+.touch .stats:not([hidden]) ~ .job .kick { display: grid; place-items: center; position: absolute; top: 0; right: 0; width: 44px; height: 40px; padding: 0; } /* on computers it is a key. Not before somebody has paid: until then there are no stars to lose */
+.touch .stats:not([hidden]) ~ .job .note { padding-right: 46px; }
+.kick svg { width: 20px; fill: var(--ink); opacity: .62; }
 .touch .stats { left: 14px; top: 12px; gap: 11px; font-size: 13px; }
 .touch .new b { font-size: 13.5px; }
 .touch .plate { top: 12px; padding: 7px 15px; }
