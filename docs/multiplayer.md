@@ -64,6 +64,7 @@ One droplet, Docker Compose, four containers, and twice as many of `web` and `ci
 | `radio on/off`, `mute licence` | `out {why}`, `settings` |
 | `dial on/off`, `heard at` | `ad {at, in, hash, secs, gain}` |
 | `stands` in `join`: this page knows of the taxi ranks | `stands [[which, cabs in line, who waits, who walks to which cab], …]` of those within 400 m, when something has changed |
+| `top` in `join`: this page knows of the leaderboard; `stars {n, mean}`, its own | `top {euros, stars}`, each `{list: [[licence, value], …], of, me: [place, value]}`, when something has changed |
 
 - **Who is who:** the signed `tarifas` cookie we already have. `/play/join` gives one to new players before the socket opens. The server checks `Origin`, the size of messages and how many arrive.
 - **One licence per player.** A second tab takes over from the first.
@@ -184,6 +185,15 @@ The real ones of each city (`stands-map.js`), as `stands` in the code, because `
 - **A passenger who has been sent to a cab is nobody else's.** If it drives off, or they are not in it after 20 seconds, they go to the next one.
 - **Whoever waits there is at the wheel,** also if they touch nothing: they are not put out as somebody who is away.
 - The other cars do not stop at the kerb there, and nobody parks in it (`src/game/bays.js`).
+
+## The leaderboard
+
+«Κατάταξη» in the menu: of those who drive in this city now, the ten who have taken the most money and the ten with the most stars (`server/top.ts`, `src/ui/top.js`).
+
+- **Money is what they have taken since six in the morning,** in both cities, and not what they have: that goes down when somebody buys an air freshener, and whoever has played for a week would be first for ever. **Stars are the average of the last 30 rides,** from the fifth on.
+- **It comes from the books** (`rides`), every ten seconds. The page says what a ride has brought, so that can be made up. When a ride began and ended is our own clock: nobody gets more than 45 € at once and 2.50 € a minute, and a ride of under 15 seconds is none. Of its stars a page may say 0.3 more than the books, for the thanks of colleagues are not in there.
+- **Whoever has not touched anything for three minutes is not on it,** nor who has been cut off for more than one.
+- **One line for whoever gets into the first ten or three, or drops out** (`src/game/top.js`). In an empty cab, not for one place too few, at least five minutes apart, and for the same list twice as long each time. On a pretend evening with 48 drivers that was about one an hour.
 
 ## The radio
 

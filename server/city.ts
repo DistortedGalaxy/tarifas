@@ -7,6 +7,7 @@ import type { News } from '../lib/updates';
 import { type Eta, etas } from './eta';
 import { type Around, type Mark, Reports, type What } from './reports';
 import { type Spawn, spawn } from './spawns';
+import { type Board, type Ride, type Says, board, stars, taken } from './top';
 import type { Driver as AtWheel } from './traffic';
 import { isFine } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
@@ -74,6 +75,7 @@ export type ToPlayer =
   | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'stands'; at: AtStand[] } // the taxi ranks nearby where anybody waits, all of them each time that one has changed, and an empty list where nobody does
+  | { t: 'top'; euros: Board; stars: Board } // the leaderboard (top.ts), when something in it has changed
   | { t: 'busy' } // somebody else does
   | { t: 'mine'; ears: number; fine?: true } // to an admin who has asked for it: speak, so many hear you. fine: as above
   | { t: 'said'; licence: Voice; now: number } // only to who watches from /admin: what this one has just said is in the transcript, if there was a word in it
@@ -105,6 +107,7 @@ type Person = {
   trip: Trip | null; // of whoever is in the back
   told: string; of: number; ticketAt: number; // of: how long the queue was when we last said so
   stands: boolean; line: string; // whether their page knows of the taxi ranks, and what we last said about those nearby
+  top: boolean; board: string; says: Says | null; // the same for the leaderboard, and what their page says of its own stars
 };
 type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   now(): number;
@@ -248,8 +251,8 @@ export class City {
     const until = this.settings.banned?.[id] || 0;
     return until > this.io.now() ? until : 0;
   }
-  /** stands: their page knows what to do at a taxi rank. first: the web says that they need not queue this once. */
-  join(id: string, ticket?: string, paid: Bought | null = null, stands = false, first = false) {
+  /** stands: their page knows what to do at a taxi rank. top: and with the leaderboard. first: the web says that they need not queue this once. */
+  join(id: string, ticket?: string, paid: Bought | null = null, stands = false, first = false, top = false) {
     if (this.barred(id)) return this.out(id, 'admin');
     const now = this.io.now(), old = this.people.get(id);
     if (paid && this.returned.has(paid.which)) paid = null; // the page has not heard of it yet
@@ -260,10 +263,10 @@ export class City {
     else for (const o of others) this.out(o.id, 'elsewhere'); // it has moved here
     if (old) {
       if (old.state === 'drive' && old.lost && old.lost === this.moved) this.came?.ms.push(now - this.moved);
-      Object.assign(old, { paid, paying: false, busy: 0, lost: 0, told: '', ears: -1, marks: '', ticketAt: 0, stands, first, line: '' });
+      Object.assign(old, { paid, paying: false, busy: 0, lost: 0, told: '', ears: -1, marks: '', ticketAt: 0, stands, top, first, line: '', board: '' });
       if (old.state === 'drive') Object.assign(old, { touched: now, warned: 0 }), this.io.send(id, { t: 'back', licence: old.licence, at: old.at });
     } else {
-      const p = { ...this.person(id), paid, stands, first };
+      const p = { ...this.person(id), paid, stands, top, first };
       this.restore(p, ticket);
       this.people.set(id, p);
       if (p.state === 'drive') this.io.send(id, { t: 'back', licence: p.licence, at: null });
@@ -281,7 +284,7 @@ export class City {
   /** Somebody new. */
   private person(id: string): Person {
     const now = this.io.now();
-    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '' };
+    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '', top: false, board: '', says: null };
   }
   /** After a restart people come back with what they had, signed by us. They have as long for it as if there had been none: ten minutes for a place in the queue, one for a licence,
       which after the first moments may be somebody else's. Each ticket is good once, or it would be a way past the queue. */
@@ -483,6 +486,27 @@ export class City {
       if (this.stands.waits(p.id)) p.touched = now;
       const at = this.stands.near(p.at![0], p.at![1], (id: string) => this.people.get(id)?.licence || 0) as AtStand[], line = JSON.stringify(at);
       if (line !== p.line) (p.line = line), this.io.send(p.id, { t: 'stands', at });
+    }
+  }
+
+  /** Who has a place on the leaderboard: whoever is at the wheel, also in a tunnel or while the page loads again. */
+  get playing() {
+    const now = this.io.now();
+    return this.all('drive').filter((p) => this.near(p) && now - p.touched <= T.idle);
+  }
+  /** What a page says of its own stars. */
+  stars(id: string, says: Says | null) {
+    const p = this.people.get(id);
+    if (p && says) p.says = says;
+  }
+  /** The leaderboard, to everybody who drives. rides: what the books have of those who play (past.ts). */
+  rank(rides: Map<string, Ride[]>) {
+    const on = this.playing.map((p) => ({ p, all: rides.get(p.id) || [] })), entry = (p: Person, value: number | null, all: Ride[]) => (value ? [{ licence: p.licence, value, rides: all.length }] : []);
+    const euros = board(on.flatMap(({ p, all }) => entry(p, taken(all), all))), best = board(on.flatMap(({ p, all }) => entry(p, stars(all, p.says), all)));
+    for (const p of this.all('drive')) {
+      if (!p.top || p.lost) continue;
+      const m = { t: 'top' as const, euros: euros(p.licence), stars: best(p.licence) }, said = JSON.stringify(m);
+      if (said !== p.board) (p.board = said), this.io.send(p.id, m);
     }
   }
 

@@ -208,8 +208,10 @@ export class Fares {
     const { car } = this.g;
     return !this.done && ((p.x - car.x) * Math.cos(car.h) + (p.z - car.z) * Math.sin(car.h)) * Math.sign(car.v) > 3;
   }
+  /** The average of the last thirty rides: more are not kept, and it must not change when the page is loaded again. The leaderboard counts as many (server/top.ts). */
   get rating() {
-    return this.stars.length ? this.stars.reduce((a, b) => a + b, 0) / this.stars.length : 5;
+    const kept = this.stars.slice(-30);
+    return kept.length ? kept.reduce((a, b) => a + b, 0) / kept.length : 5;
   }
 
   /** How a ride is going, for the record. */

@@ -998,3 +998,24 @@ test('the next city knows the queues, and a line that was cut for a moment costs
   const { stands: _, ...was } = c.city.save();
   assert.doesNotThrow(() => old.city.load(JSON.parse(JSON.stringify(was)))); // one from before there were ranks
 });
+test('the leaderboard goes to whoever knows what it is, when it has changed, and has only those on it who are at the wheel', () => {
+  const c = open(5), told = (id: string) => (c.got[id] || []).filter((m) => m.t === 'top'), ride = (sum: number, stars = 5) => ({ from: 0, to: 300_000, sum, stars, today: true }), five = (s: number) => Array.from({ length: 5 }, () => ride(4, s));
+  for (const id of ['a', 'b', 'c']) c.city.join(id, undefined, null, true, false, true), c.city.take(id);
+  c.drive('old'); // a page from before
+  const books = new Map([['a', [ride(12)]], ['b', five(4)], ['old', [ride(9)]]]);
+  c.city.rank(books);
+  assert.deepEqual(c.last('a', 'top'), { t: 'top', euros: { list: [[2, 20], [1, 12], [4, 9]], of: 3, me: [2, 12] }, stars: { list: [[2, 4]], of: 1 } });
+  assert.deepEqual([c.last('c', 'top')?.euros.me, told('old').length], [undefined, 0]);
+  c.city.rank(books);
+  assert.equal(told('a').length, 1);
+  c.city.stars('b', { n: 5, mean: 3.2 }), c.city.rank(books);
+  assert.deepEqual([told('a').length, c.last('a', 'top')?.stars.list], [2, [[2, 3.2]]]);
+  c.city.lost('b'), c.wait(30), c.city.rank(books);
+  assert.equal(told('a').length, 2, 'the page loads again');
+  c.wait(40), c.city.rank(books);
+  assert.deepEqual(c.last('a', 'top')?.euros.list.map(([n]) => n), [1, 4]);
+  c.city.join('a', undefined, null, true, false, true), c.city.rank(books);
+  assert.equal(told('a').length, 4, 'whoever comes back hears it again');
+  c.city.alive('c'), c.wait(170), c.city.alive('c'), c.wait(20), c.city.rank(books);
+  assert.deepEqual(c.last('c', 'top')?.euros, { list: [], of: 0 }, 'nobody who has not touched anything for minutes');
+});
