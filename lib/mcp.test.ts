@@ -33,7 +33,7 @@ globalThis.fetch = async (to, init) => {
   if (u.hostname === 'api.elevenlabs.io') return Response.json({ text: `ένα ${(init!.body as FormData).getAll('keyterms').join()}` });
   if (u.hostname === 'api.typesafe.ai') return Response.json({ answers: { ...('role' in JSON.parse(init!.body as string).questions && { role: { noul: 0.8 }, game: { noul: 0.4 } }), attack: { noul: 0.8 }, hate: { noul: 0.01 }, filth: { noul: 0.3 }, contact: { noul: 0.02 } } });
   if (u.hostname !== 'api.anthropic.com') throw new Error('nobody there');
-  if (!JSON.parse(String(init!.body)).stream) return Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: String(init!.body).includes('<talk>') ? '{"lines":[1,3],"why":"Έβρισε τον 12"}' : '{"verdict":"attack","why":"Απείλησε τον 12"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 90 } });
+  if (!JSON.parse(String(init!.body)).stream) return Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: String(init!.body).includes('"young"') ? '{"young":true,"why":"Είπε ότι είναι 13"}' : String(init!.body).includes('"target"') ? '{"target":5,"lines":[1,3,4],"why":"Κορόιδευαν τον 5"}' : String(init!.body).includes('<talk>') ? '{"lines":[1,3],"why":"Έβρισε τον 12"}' : '{"verdict":"attack","why":"Απείλησε τον 12"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 90 } });
   const events = [{ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 0 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: JSON.stringify(written) } }, { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 200 } }, { type: 'message_stop' }];
   return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
 };
@@ -282,8 +282,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { free_licences: 9, full_at: 100, free_licences_at_least: 20, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -314,6 +314,9 @@ test('another city has free licences of its own, and everything else is as in th
   assert.deepEqual([now.city, now.open_to, now.free_licences, now.driver_radio], ['thessaloniki', 'nobody', 31, true]);
   assert.deepEqual([(await settled()).licences, (await settled('thessaloniki')).licences, (await good('get_city', { city: 'thessaloniki' })).settings.free_licences], [9, 31, 31]);
   assert.equal(now.wireless_mode, 'open'); // the first one is on `paid` since before
+  assert.match((await good('change_settings', { city: 'thessaloniki', full_at: 45, free_licences_at_least: 20 })).ok, /45.*20/);
+  assert.deepEqual((await Promise.all([settled(), settled('thessaloniki')])).map((s) => [s.full, s.least, s.licences]), [[100, 20, 9], [45, 20, 31]]);
+  await bad('change_settings', { full_at: 101 }, /nvalid|big/);
   assert.match((await good('change_settings', { city: 'thessaloniki', wireless_mode: 'closed' })).ok, /Θεσσαλονίκη.*κανένας/);
   assert.deepEqual([(await settled()).speak, (await settled('thessaloniki')).speak, (await good('get_city')).settings.wireless_mode, (await good('get_city', { city: 'thessaloniki' })).settings.wireless_mode], ['paid', 'closed', 'paid', 'closed']);
   await bad('change_settings', { wireless_mode: 'pass' }, /nvalid/), await good('change_settings', { wireless_mode: 'open' });
@@ -384,7 +387,7 @@ test('what drivers said on the radio, and what came of it', async () => {
   for (const [tool, i] of [['read_wireless', {}], ['search_wireless', { text: 'κεντρο' }]] as const) { const [{ at: _, ...first }] = (await good(tool, i)).from_players; assert.deepEqual(first, { speaker: 'admin', seconds: 3, said: 'εδώ κέντρο' }); }
   await d.delete(s.talks).where(eq(s.talks.id, base.id));
   const { by_day, last_24_hours } = (await good('get_stats', { days: 7 })).wireless.strikes;
-  assert.deepEqual([by_day.rows[0].slice(1), last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [[1, 1, 1, 0, 0, 0, 0], [[1, 1]]]);
+  assert.deepEqual([by_day.rows[0].slice(1), last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [[1, 1, 1, 0, 0, 0, 0, 0], [[1, 1]]]);
   const { strikes_by_driver: by } = await good('read_wireless'), look = async (o: object) => (await good('search_wireless', o)).from_players.map((t: Got) => t.said);
   assert.deepEqual([by.drivers, by.got_another_one, by.list[0].driver, by.list[0].strikes.length, by.list[0].fine_lines_since_the_first], [1, 0, '11111111', 1, 0]);
   assert.deepEqual([await look({ text: 'ΚΑΚΟ' }), await look({ driver: '00000000' }), await look({ only: 'strikes' }), await look({ around: one.id }), await look({ at: one.at }), await look({ text: 'τίποτα' })], [['κάτι κακό'], [LINE], ['κάτι κακό'], ['κάτι κακό', LINE], ['κάτι κακό', LINE], []]);
@@ -399,6 +402,8 @@ test('what drivers said on the radio, and what came of it', async () => {
   assert.deepEqual([tried.length, tried[0].line, tried[0].doubt.attack, tried[0].claude.verdict, tried[0].last_word.verdict, tried[0].reaches_last_word], [2, 'ένα', 0.8, 'attack', 'attack', true]);
   const { tried: [again] } = await good('try_moderation', { lines: ['πάλι'], talk: [{ taxi: 7, said: 'πρώτη' }, { taxi: 12, said: 'τι;' }, { taxi: 7, said: 'άλλο' }] }), { ms: _, ...twice } = again.second_insult;
   assert.deepEqual([twice, tried[0].second_insult], [{ strike: true, lines_of_taxi_7: [1, 3], why: 'Έβρισε τον 12', asked_in_the_game: true }, undefined]);
+  const { tried: [all] } = await good('try_moderation', { guard: true, lines: ['είμαι 13'], talk: [{ taxi: 9, said: 'α' }, { taxi: 5, said: 'β' }, { taxi: 12, said: 'γ' }] }), { ms: __, ...child } = all.a_child, { ms: ___, ...many } = all.several_against_one;
+  assert.deepEqual([child, many], [{ yes: true, why: 'Είπε ότι είναι 13', asked_in_the_game: true }, { taxi: 5, taxis_that_take_part: [9, 12, 7], lines: [1, 3, 4], why: 'Κορόιδευαν τον 5', asked_in_the_game: true }]);
   // who talks like a cabbie
   const S = services(() => 'key', () => {}, CITIES.athens.air);
   assert.deepEqual([(await S.doubt('έχει κίνηση', true)).role, (await S.doubt('έχει κίνηση')).role], [0.7, null]); // the mean of how much it is in role and how little about the game

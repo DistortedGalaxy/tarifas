@@ -3,10 +3,10 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq, lt, sql } from 'drizzle-orm';
 import { accounts, links } from '../db/schema';
-import { type Me, type Role, SLOWLY, closed, eager, enough, lock, quarterly, tally } from './admin';
+import { type Me, type Role, SLOWLY, closed, eager, lock, quarterly } from './admin';
 import { db, rows } from './db';
-import { count } from './guard';
-import { FAINT, type Letter, button, carry, mails, mute, para, sheet } from './mail';
+import { count, enough, tally } from './guard';
+import { FAINT, type Letter, button, carry, mails, mute, para, sheet } from './letters';
 import type { Told } from './panel';
 import { NAME, SITE } from './site';
 import { why } from './why';

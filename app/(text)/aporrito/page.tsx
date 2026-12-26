@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { DAYS } from '@/lib/bans';
 import { GONE, NOTES } from '@/lib/kept';
-import { mails } from '@/lib/mail';
+import { mails } from '@/lib/letters';
 import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { sells } from '@/lib/pay';
 import { settled } from '@/lib/settings';
@@ -18,7 +18,7 @@ const YEAR = GONE === 365 ? 'έναν χρόνο' : `${GONE} μέρες`;
 // Every line here has to be true of the code: what is kept is in db/schema.ts, for how long in lib/kept.ts, lib/bans.ts, lib/moderate.ts and lib/tapes.ts, and what the browser remembers in src/.
 export default async function Page() {
   await connection(); // an admin may have switched something on since the last build
-  const { radio, moderate, tape, thanks, friends } = await settled().catch(() => ({ radio: 0, moderate: false, tape: false, thanks: 'off', friends: 'on' })), sold = sells(), letters = sold && mails();
+  const { radio, moderate, guard, tape, thanks, friends } = await settled().catch(() => ({ radio: 0, moderate: false, guard: 'off', tape: false, thanks: 'off', friends: 'on' })), sold = sells(), letters = sold && mails();
   const recorded = !!radio && moderate && tape;
   return (
     <main>
@@ -71,6 +71,7 @@ export default async function Page() {
           {moderate && <p><b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει τεχνητή νοημοσύνη,</b> για να μην επιτίθεται κανείς στους άλλους. Το κείμενο το γράφει η ElevenLabs και το ελέγχουν η TypeSafe και η Anthropic. Το βλέπουμε εμείς και σβήνεται σε {KEEP} ώρες. Μια αστεία ατάκα μπορεί να τη δημοσιεύσουμε ανώνυμα.</p>}
           {moderate && <p>Αν κάτι χρειαστεί για καταγγελία στις αρχές, κρατάμε εκείνο το κομμάτι{recorded && ', κείμενο και ήχο,'} όσο χρειάζεται. Αυτό δεν σβήνεται με το κουμπί.</p>}
           {moderate && <p>Για επίθεση ή επανειλημμένες προσβολές σε παίκτη, μίσος, ακραίες χυδαιότητες ή στοιχεία επικοινωνίας ο έλεγχος σας κόβει τον ασύρματο αυτόματα: για {CUTS[0].is}, τη δεύτερη φορά μέσα σε {SPAN} μέρες για {CUTS[1].is} και κάθε επόμενη για {CUTS[2].is}. Αν έγινε λάθος, γράψτε μας και το ξαναβλέπουμε εμείς. Το ότι έγινε το κρατάμε {SPAN} μέρες, και ισχύει και σε άλλον browser με το ίδιο πάσο.</p>}
+          {moderate && guard === 'on' && <p>Ο ασύρματος είναι για 18 και πάνω. Αν πείτε εκεί ότι είστε μικρότεροι, ο έλεγχος σας τον κλείνει για μία εβδομάδα και συνεχίζετε να παίζετε. Κρατάμε ότι έγινε για {SPAN} μέρες. Αν είστε ενήλικος, γράψτε μας.</p>}
           {moderate && thanks !== 'off' && <p>Η TypeSafe μάς λέει και αν μιλάτε σαν ταρίφες, για να σας ευχαριστούμε. Αν πείτε πρώτοι για μπλόκο, κλειστό δρόμο, κίνηση ή κόσμο σε πιάτσα, οι συνάδελφοι το βλέπουν στον χάρτη τους με τον αριθμό του ταξί σας.</p>}
           <p>Μπορείτε να παίξετε και χωρίς ασύρματο.</p>
         </>

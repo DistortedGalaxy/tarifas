@@ -214,6 +214,24 @@ test('fewer licences throw nobody out', () => {
   assert.equal(c.state('d'), 'offer');
 });
 const DAY = 86400_000;
+test('in a full city whoever drives with a pass takes from the free licences, down to a last few, and gives them back', () => {
+  const c = open(4), pass = (which: string) => ({ until: c.t + DAY, which }), come = (id: string) => (c.city.join(id, undefined, pass(id)), c.city.take(id));
+  c.city.change({ licences: 4, full: 5, least: 2, radio: 0, moderate: false, quiet: {} });
+  c.drive('a', 'b', 'd', 'e'), c.city.join('f'), come('p');
+  assert.deepEqual(c.city.counts, { licences: 4, driving: 5, offered: 0, waiting: 1 }); // just full
+  come('q'), come('r'), come('s');
+  assert.deepEqual(c.city.counts, { licences: 2, driving: 8, offered: 0, waiting: 1 }); // nobody is put out, and those with a pass are in at once
+  c.city.leave('a'), c.city.leave('b');
+  assert.equal(c.state('f'), 'wait');
+  c.city.leave('d');
+  assert.equal(c.state('f'), 'offer'); // one of the last two
+  c.city.take('f'), c.city.join('g'), c.city.leave('q');
+  assert.deepEqual([c.state('g'), c.city.counts.licences], ['wait', 2]);
+  c.city.leave('r');
+  assert.deepEqual([c.state('g'), c.city.counts.licences], ['offer', 3]); // and one comes back with each of them who leaves
+  c.city.change({ licences: 1, full: 5, least: 2, radio: 0, moderate: false, quiet: {} });
+  assert.equal(c.city.counts.licences, 1); // never more than an admin says
+});
 test('whoever has paid is in at once, and takes nothing from those who wait', () => {
   const c = open(1), until = c.t + DAY;
   c.drive('a');
