@@ -123,6 +123,7 @@ test('the pages that only show something', async () => {
   const purse = await good('get_economy');
   assert.deepEqual([purse.these_days.paid_rides, purse.these_days.brought_in, purse.these_days.of_that, purse.these_days.spent, purse.bought.rows, purse.by_day.rows.length], [3, 30, { fares: 15, tips: 3, stories: 12 }, 40, [['brakes', 40, 1, 1]], 7]);
   assert.deepEqual([purse.pockets.median, purse.pockets.rows[0], purse.pockets.rows.at(-1), purse.by_rank.rows[0]], [0, [0, 10, 1], [200, null, 0], ['Πρωτάρης', 0, 1, 0.5, 60]]);
+  assert.deepEqual([purse.at_the_wheel_now.drivers, purse.at_the_wheel_now.euros_in_their_pockets], [purse.at_the_wheel_now.by_city.rows.reduce((n: number, r: number[]) => n + r[1], 0), 0]);
   const now = await good('get_city');
   assert.deepEqual(now.other_cars, { now: 900, percent_of_the_usual_number: 80 });
   assert.deepEqual(now.last_new_version, { at: '2026-12-25 12:00', taken_over_in_ms: 250, were_driving: 4, back_within_3_seconds: 2, half_of_them_after_ms: 500, back_later: 1 });

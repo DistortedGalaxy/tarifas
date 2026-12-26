@@ -22,12 +22,13 @@ const nameOf = (w: Ware) => (w === 'kalanta' ? 'Κάλαντα' : w === 'washer'
 export default async function Page({ searchParams }: PageProps<'/admin/players/economy'>) {
   await requireReader();
   const q = await searchParams, days = pick(q.days, SPANS, 14), ids = built(), city = ids.length > 1 && typeof q.city === 'string' && ids.includes(cityOf(q.city)) && cityOf(q.city) === q.city ? cityOf(q.city) : undefined;
-  const [{ now, before, days: list, sales, losses, pockets, ranks }, more] = await Promise.all([purses(days, city), tabs()]), was = before.rides > 0;
+  const [{ now, before, days: list, sales, losses, round, pockets, ranks }, more] = await Promise.all([purses(days, city), tabs()]), was = before.rides > 0;
   const to = (of: { days?: number; city?: string }) => { const at = { days, city, ...of }; return `/admin/players/economy?days=${at.days}${at.city ? `&city=${at.city}` : ''}`; };
   const { at, ends } = along(list), left = now.brought - now.lost - now.spent, some = (of: Stream[]) => of.filter((s) => s.n >= 0.5), shelf = (Object.keys(SHELVES) as Shelf[]).map((k): Stream => ({ name: SHELF[k], n: sales.reduce((n, s) => n + ((SHELVES[k] as readonly Ware[]).includes(s.ware) ? s.euros : 0), 0), color: SPENT }));
   const from = some([{ name: 'Κούρσες', n: now.fare, color: KEPT }, { name: 'Φιλοδωρήματα', n: now.tip, color: KEPT }, { name: 'Ιστορίες', n: now.story, color: KEPT }, { name: 'Από πριν', n: -left, color: 'var(--cost)' }]);
   const goes = some([{ name: 'Μένουν στην τσέπη', n: left, color: KEPT }, ...shelf.sort((a, b) => b.n - a.n), ...(losses.length ? losses.map(({ why, euros }) => ({ name: LOSS[why], n: euros, color: LOST })).sort((a, b) => b.n - a.n) : [{ name: 'Κρατήσεις πελατών', n: now.lost, color: LOST }])]);
   const best = Math.max(...sales.map((s) => s.euros), 1), fast = Math.max(...ranks.map((r) => r.each || 0), 1), has = (euros: number) => pockets.bins.slice(EDGES.indexOf(euros) + 1).reduce((a, b) => a + b, 0) / pockets.drivers, all = LASTS.reduce((n, w) => n + PRICES[w as keyof typeof PRICES], 0);
+  const wheel = round.reduce((n, r) => n + r.drivers, 0), purse = round.reduce((n, r) => n + r.euros, 0), full = Math.max(...round.map((r) => r.euros), 1);
   const names = EDGES.map((e, i) => (i ? `${EDGES[i - 1]}–${e}` : `<${e}`)).concat(`${EDGES.at(-1)}+`), Was = ({ is, then, say }: { is: number; then: number; say: (v: number) => string }) => <><Change now={is} was={then} />πριν {say(then)}</>;
   return (
     <>
@@ -36,6 +37,10 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
         <Back days={days} to={(d) => to({ days: d })} />
       </Head>
       <div className="board">
+        <section className="afloat">
+          <div className="tile"><span>Κυκλοφορούν τώρα</span><b>{whole(purse)}</b><small>{wheel ? `στις τσέπες ${wheel === 1 ? 'ενός οδηγού' : `${n1(wheel)} οδηγών`}, περίπου ${whole(purse / wheel)} ο καθένας` : 'κανείς στο τιμόνι'}</small></div>
+          {round.length > 1 && <table className="bars"><tbody>{round.map((r) => <tr key={r.city}><td>{SIGNS[cityOf(r.city)].is}<br /><span className="soft small">{n1(r.drivers)} {r.drivers === 1 ? 'οδηγός' : 'οδηγοί'}</span></td><td><i className="meter" style={{ width: `${(r.euros / full) * 100}%` }} /></td><td className="n"><b>{whole(r.euros)}</b></td></tr>)}</tbody></table>}
+        </section>
         <div className="tiles t5">
           <div className="tile"><span>Έβγαλαν</span><b>{whole(now.brought)}</b><small>{was ? <Was is={now.brought} then={before.brought} say={whole} /> : now.rides ? `${cents(now.brought / now.rides)} η κούρσα` : '\u00a0'}</small></div>
           <div className="tile"><span>Ξόδεψαν</span><b>{whole(now.spent)}</b><small>{was ? <Was is={now.spent} then={before.spent} say={whole} /> : now.brought ? `${percent(now.spent / now.brought)} όσων έβγαλαν` : '\u00a0'}</small></div>

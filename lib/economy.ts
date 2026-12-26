@@ -4,6 +4,7 @@ import { type SQL, sql } from 'drizzle-orm';
 import { PRICES } from '../src/game/bought.js';
 import { rows } from './db';
 import { NOTES } from './kept';
+import { HERE } from './live';
 import { period } from './period';
 
 /** What money goes for, on five shelves. The names are those of PRICES, and of the children with carols and whoever washes the windscreen, who both get a euro. */
@@ -49,23 +50,28 @@ export type Economy = {
   losses: { why: Loss; euros: number }[];
   /** Of everybody who was paid for a ride in these days, in all cities: what half of them have more than, what one in ten has more than, and how many have as much as lies between two of EDGES. */
   pockets: { drivers: number; median: number; long: number; bins: number[] };
+  /** The same of everybody who is at the wheel at this moment, together, in each city: what goes round in the streets. */
+  round: { city: string; drivers: number; euros: number }[];
   /** What an hour at the wheel brings, by the rank that somebody had when the shift began. */
   ranks: { from: number; name: string; drivers: number; hours: number; each: number | null }[];
 };
 /** The last days, today included, or 1 for the last 24 hours (lib/period.ts), and the same time before. With a city: what was driven and bought there. */
 export async function economy(days: number, city?: string): Promise<Economy> {
   const p = period(days), kept = sql`now() - ${NOTES}::int * interval '1 day'`;
-  const [now, before, list, sold, why, [purse], ranks] = await Promise.all([
+  const [now, before, list, sold, why, [{ round, ...purse }], ranks] = await Promise.all([
     sums((c) => p.inside(c), city), sums((c) => p.inside(c, 1), city),
     rows<Economy['days'][number]>(sql`
       with r as (select ${p.of('r.at')} as d, sum(fare + tip + story) as brought, sum(cut) as lost from ${rides(city)} r where ${p.inside('r.at')} group by 1), b as (select ${p.of('b.at')} as d, sum(euros) as spent from ${buys(city)} b where ${p.inside('b.at')} group by 1)
       select ${p.name('g.at')} as day, coalesce(brought, 0)::float as brought, coalesce(lost, 0)::float as lost, coalesce(spent, 0)::float as spent from ${p.each} g left join r on r.d = g.at left join b on b.d = g.at order by g.at`),
     rows<Sale>(sql`select ware, count(*)::int as times, sum(euros)::float as euros, count(distinct who)::int as drivers from ${buys(city)} b where ${p.inside('b.at')} group by 1 order by 3 desc, 1`),
     rows<{ why: Loss; euros: number }>(sql`select e.how as why, sum(e.euros)::float as euros from events e join lateral (select city from sessions where visit = e.visit limit 1) s on true where e.what = 'cut' and ${p.inside('e.at')} ${there(city)} group by 1`),
-    rows<{ drivers: number; median: number; long: number; bins: Record<string, number> }>(sql`
+    rows<{ drivers: number; median: number; long: number; bins: Record<string, number>; round: Economy['round'] }>(sql`
       with all_of as (select who, fare + tip + story - cut as n, ${p.inside('at')} ${city ? sql`and city = ${city}` : sql``} as mine from ${rides()} r where at >= ${kept} union all select who, -euros, false from ${buys()} b where at >= ${kept}),
-           has as (select greatest(sum(n), 0)::float8 as n from all_of group by who having bool_or(mine)), bin as (select width_bucket(n, array[${sql.join(EDGES.map((e) => sql`${e}::float8`), sql`, `)}]) as b, count(*) as n from has group by 1)
-      select count(*)::int as drivers, coalesce(percentile_cont(0.5) within group (order by n), 0)::float as median, coalesce(percentile_cont(0.9) within group (order by n), 0)::float as long, (select coalesce(jsonb_object_agg(b, n), '{}') from bin) as bins from has`),
+           each as (select who, greatest(sum(n), 0)::float8 as n, bool_or(mine) as mine from all_of group by who), has as (select n from each where mine),
+           here as (select distinct on (player_id) player_id as who, city from sessions where ${HERE} order by player_id, seen_at desc), street as (select city, count(*)::int as drivers, coalesce(sum(n), 0) as euros from here left join each using (who) group by city),
+           bin as (select width_bucket(n, array[${sql.join(EDGES.map((e) => sql`${e}::float8`), sql`, `)}]) as b, count(*) as n from has group by 1)
+      select count(*)::int as drivers, coalesce(percentile_cont(0.5) within group (order by n), 0)::float as median, coalesce(percentile_cont(0.9) within group (order by n), 0)::float as long, (select coalesce(jsonb_object_agg(b, n), '{}') from bin) as bins,
+             (select coalesce(jsonb_agg(street order by euros desc, city), '[]') from street) as round from has`),
     rows<{ rank: number; drivers: number; hours: number; net: number }>(sql`
       with all_of as (select s.id as shift, s.player_id as who, s.started_at as at, s.seconds, 0 as net, 0 as good, true as mine from sessions s where ${p.inside('s.started_at')} and s.seconds >= ${SHIFT} ${there(city)}
                       union all select shift, who, at, 0, fare + tip + story - cut, (stars >= 3)::int, false from ${rides()} r),
@@ -76,6 +82,7 @@ export async function economy(days: number, city?: string): Promise<Economy> {
   return {
     now, before, days: list, sales: sold,
     losses: LOSSES.flatMap((of) => { const n = why.find((l) => l.why === of)?.euros; return n ? [{ why: of, euros: (n / told) * now.lost }] : []; }),
+    round: round.filter((r) => !city || r.city === city),
     pockets: { ...purse, bins: Array.from({ length: EDGES.length + 1 }, (_, i) => Number(purse.bins[i] || 0)) },
     ranks: RANKS.map(([from, name], i) => { const r = ranks.find((x) => x.rank === i); return { from, name, drivers: r?.drivers || 0, hours: r?.hours || 0, each: r?.hours ? r.net / r.hours : null }; }),
   };

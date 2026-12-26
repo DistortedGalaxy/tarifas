@@ -450,6 +450,7 @@ b.say { color: var(--ink); }
 .flow .ends { font-size: 12px; }
 @container (max-width: 480px) { .flow .ends span:nth-child(even) { padding-top: 14px; } .flow .ends { font-size: 11px; } }
 /* streams of money, each as wide as its sum, with their names at both ends */
+.afloat { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 44px; align-items: center; } .afloat .tile { padding: 0; border: 0; } .afloat .tile > b { font-size: 38px; }
 .streams { display: grid; grid-template: var(--deep) / max-content minmax(0, 1fr) max-content; gap: 0 12px; margin-top: 26px; font-variant-numeric: tabular-nums; }
 .streams ul { display: flex; flex-direction: column; justify-content: center; gap: 5px; list-style: none; font-size: 13.5px; }
 .streams li { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .streams ul:first-child li { justify-content: flex-end; }
@@ -460,6 +461,7 @@ b.say { color: var(--ink); }
 .streams i { position: absolute; width: 7px; border-radius: 2px; } .streams i.mid { translate: -50% 0; width: 9px; background: var(--ink); }
 .streams p { position: absolute; translate: -50% 0; font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--soft); white-space: nowrap; } .streams p b { display: block; font-size: 19px; color: var(--ink); }
 @media (max-width: 760px) { /* names over their numbers */
+  .afloat { grid-template-columns: minmax(0, 1fr); } .afloat .tile > b { font-size: 32px; }
   .streams { gap: 0 7px; } .streams ul { font-size: 12px; }
   .streams li { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-content: center; gap: 0 5px; line-height: 1.15; } .streams li span { grid-column: 1 / -1; } .streams small { font-size: 11px; } .streams p b { font-size: 16px; }
 }
