@@ -84,7 +84,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/f
                 <tr className={r.code === open ? 'open' : undefined}>
                   <td><Link className="key" href={to({ open: r.code === open ? null : r.code })} scroll={false} prefetch={false} aria-expanded={r.code === open}>{r.code}</Link></td><Cells r={r} lit={lit} />
                 </tr>
-                {r.code === open && <tr className="inside"><td colSpan={10}><Friends list={friends} of={r.came} /></td></tr>}
+                {r.code === open && <tr className="theirs"><td colSpan={10}><Friends list={friends} of={r.came} /></td></tr>}
               </Fragment>
             ))}</tbody>
           </table></div> : <p className="soft">Κανείς δεν έχει έρθει από φίλο ακόμα.</p>}
