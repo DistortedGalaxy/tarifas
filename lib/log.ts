@@ -87,7 +87,7 @@ export async function* everything(days: number): AsyncGenerator<string> {
   for await (const [, v] of visits(days)) yield line('visit', v);
 }
 /** What was counted, by day, without what is counted for one person. */
-export const counts = async (days: number) => (await db()).select().from(usage).where(and(sql`${usage.key} !~ '^(player|ip|login|paid|refund):'`, days ? sql`${usage.day} > ${today} - ${days}::int` : undefined)).orderBy(asc(usage.day));
+export const counts = async (days: number) => (await db()).select().from(usage).where(and(sql`${usage.key} !~ '^(player|ip|login|paid|refund|hour):'`, days ? sql`${usage.day} > ${today} - ${days}::int` : undefined)).orderBy(asc(usage.day));
 /** The oldest first. after: the id of one, to go on from there. minutes: only those that started since then. */
 export async function* shifts(days: number, after?: string, minutes?: number) {
   const d = await db(), at = sql<string>`${sessions.startedAt}::text`; // a Date would lose the microseconds and with them the place

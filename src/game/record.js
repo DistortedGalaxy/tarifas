@@ -153,8 +153,8 @@ export class Record {
   /** Something went wrong. */
   fault(where, e) {
     const why = String(e?.message || e);
-    if (where !== 'page') console.warn(`[${where}]`, why);
     if (this.known.has(why)) return this.use('again: ' + why.slice(0, 60)); // sixty times a second is still one thing
+    if (where !== 'page') console.warn(`[${where}]`, why);
     this.known.add(why);
     if (this.known.size <= 40) this.note('fault', { where, why: why.slice(0, 200) });
   }

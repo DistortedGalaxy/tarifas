@@ -1034,7 +1034,11 @@ function tick(dt, now) {
   moutza.update(dt, playing);
   sound.update(car, input.gas, weather.felt, weather.wet);
 
-  street.update(dt, playing);
+  try {
+    street.update(dt, playing);
+  } catch (e) { // whatever goes wrong at the kerb, the driver still has to see the road
+    record.fault('street', `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
+  }
   sunlight();
   if (!warm || ((door.open || covered()) && wasReady)) return; // nobody sees it
   renderer.info.reset();
