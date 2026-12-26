@@ -5,11 +5,10 @@ import { Coder, Gate, Queue, RATE, Stretch, decode } from './adpcm.js';
 import { Line } from './line.js';
 import { Nudge } from './nudge.js';
 import { STANDS } from './stands.js';
-import { BASE } from './wire.js';
+import { BASE, RULES } from './wire.js';
 import { cap } from '../ui/bits.js';
 
-const STORE = 'tarifas-air-2'; // { since, on, rules }: what they chose, which time that it was switched on this was about, and which rules they have agreed to
-const RULES = 1; // of page(). With another number everybody is asked again
+const STORE = 'tarifas-air-2'; // { since, on, rules }: what they chose, which time that it was switched on this was about, and which rules they have agreed to: RULES in wire.js. With another number everybody is asked again
 const SOFT = 0.008; // seconds in which a sound comes and goes where nothing joins it: cut in the middle of a word it would click
 const LOUD = 1.35; // like the passenger, or a little more: whoever speaks here is only heard once
 const LONGEST = 15; // seconds at a time, as in server/city.ts
@@ -174,14 +173,15 @@ export const page = ({ touch, pad }) => ({
     `Όσο οδηγείτε και κρατάτε το ${pad?.on ? pad.names.y : touch ? 'κουμπί του' : 'C'}, <b>σας ακούνε ζωντανά αληθινοί άνθρωποι</b>: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.`,
     'Παρακαλούμε να μιλάτε όπως ένας πραγματικός ταρίφας στη βάρδια του.',
     [
-      'Μην απειλείτε και μη βρίζετε τους άλλους παίκτες.', // who agreed on 26 Dec 2026 before 19:00 read «μην τους επιτίθεστε», which is the same, so nobody is asked again
+      'Μην απειλείτε και μη βρίζετε τους άλλους παίκτες.',
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
     'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
+    '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.', // also while an admin has that off, for the same reason as the next line
     '<b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.</b> <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has the check off: they can switch it on at any time, and nobody is asked again then
   ],
-  tick: 'Είμαι τουλάχιστον 18 ετών και δέχομαι τους κανόνες', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
+  tick: 'Είμαι τουλάχιστον 18 ετών, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
 });
 
 /** «Ακούει κανείς;» is what they ask on it. n: how many others, or null as long as the city has not said it. */
@@ -396,13 +396,13 @@ export default class Wireless {
   again() {
     this.stop();
     this.mark(null); // it says so itself, once it knows that we listen
-    if (this.on) this.seat.line.say({ t: 'radio', on: true });
+    if (this.on) this.seat.line.say({ t: 'radio', on: true, rules: RULES });
   }
   tune(on) {
     if (!on) this.stop(), this.mark(null);
     this.on = on;
     aloud('wireless', on);
-    this.seat.line.say({ t: 'radio', on });
+    this.seat.line.say({ t: 'radio', on, ...(on && { rules: RULES }) }); // nobody has it on who has not agreed: it is what allows the city to record them
     this.show();
   }
   turn(on) {

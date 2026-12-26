@@ -97,7 +97,7 @@ test('whatever the panel does a tool does as well, and nobody can add to one wit
 test('whatever a page of the panel reads a tool reads as well', () => {
   const other: Record<string, string> = { 'city.headcount': 'city.count', 'city.state': 'city.everywhere', 'stats.daily': 'stats.stats', 'stats.answered': 'stats.stats', 'log.everything': 'log.shifts', 'find.found': 'find.bare', 'updates.html': 'updates.everyUpdate' }; // the same, had in another way
   const from = (file: string, where: RegExp) => [...readFileSync(file, 'utf8').matchAll(where)].flatMap(([, names, lib]) => names.split(',').map((n) => n.trim().split(' as ')[0]).filter((n) => /^[a-z]/.test(n) && !n.startsWith('type ')).map((n) => `${lib}.${n}`));
-  const has = from('lib/mcp.ts', /^import \{(.+)\} from '\.\/([\w/]+)'/gm), pages = globSync('app/admin/**/*.{ts,tsx}').filter((f) => !/admin\/(actions|login|connect)/.test(f));
+  const has = from('lib/mcp.ts', /^import \{(.+)\} from '\.\/([\w/]+)'/gm), pages = globSync('app/admin/**/*.{ts,tsx}').filter((f) => !/admin\/(actions|login|connect|tape)/.test(f)); // no tool plays how drivers sounded, on purpose
   const lacks = pages.flatMap((f) => from(f, /^import \{(.+)\} from '@\/lib\/([\w/]+)'/gm).filter((n) => !/^(admin|cities)\.|^city\.cityOf$/.test(n) && !has.includes(other[n] || n)).map((n) => `${n} of ${f}`));
   assert.ok(pages.length > 20 && has.length > 60);
   assert.deepEqual(lacks, [], 'what a page shows has no tool in lib/mcp.ts');
@@ -282,8 +282,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -414,6 +414,27 @@ test('what drivers said on the radio, and what came of it', async () => {
   assert.deepEqual((await good('try_hearing', { recording: { base64 }, copy: 'microphone', expected: ['ταξί'] })).heard, [{ secs: 1, said: 'ένα ταξί' }, { secs: 0.5, said: 'ένα ταξί' }]);
   await bad('try_hearing', { recording: { base64: 'AAAA' } }, /WAV/);
 });
+test('what was recorded on the radio is counted, and a stretch of it is kept for longer and let go of again, but no tool plays it', async () => {
+  const d = await db(), at = new Date(Date.now() - 3 * 3600e3), clock = (minutes: number) => new Date(+at + minutes * 60e3).toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 16), { tape } = await import('./tapes'), { Coder } = await import('../src/game/adpcm.js'), coder = new Coder();
+  const [{ id }] = await d.insert(s.talks).values({ city: 'thessaloniki', playerId: ME, licence: 7, secs: 0.1, at, text: 'σε ξέρω πού μένεις' }).returning();
+  await tape(id, +at, 2, [coder.code(new Int16Array(1600).fill(5000)) as Uint8Array]);
+  const { now } = await good('change_settings', { wireless_recording: true, wireless_moderation: false });
+  assert.deepEqual([now.wireless_recording, (await good('get_city')).settings.wireless_recording, (await good('read_wireless')).recording], [true, true, true]);
+  const said = (await good('search_wireless', { text: 'ξέρω' })).from_players;
+  assert.deepEqual(said.map((l: Got) => [l.said, l.recorded]), [['σε ξέρω πού μένεις', true]]);
+  const all = await good('list_recordings');
+  assert.deepEqual([all.recording, /wireless_moderation/.test(all.but), all.now.lines, all.now.oldest, all.held], [true, true, 1, clock(0), []]);
+  const span = { city: 'thessaloniki', from: clock(-5), until: clock(5) };
+  await bad('keep_recording', span, /γιατί/), await bad('keep_recording', { ...span, until: 'μετά', reason: 'x' }, /Η ώρα/), await bad('keep_recording', { reason: 'x' }, /Η ώρα/), await bad('keep_recording', { ...span, city: 'athens', until: clock(-4), reason: 'x' }, /τίποτα/);
+  const { held } = await good('keep_recording', { ...span, reason: 'Απειλή σε παίκτη' });
+  assert.deepEqual([held.city, held.reason, held.from, held.until, held.lines, held.recorded], ['thessaloniki', 'Απειλή σε παίκτη', clock(-5), clock(5), 1, 1]);
+  await d.delete(s.talks).where(eq(s.talks.id, id));
+  const one = await good('list_recordings', { held: held.id });
+  assert.deepEqual([one.now.lines, one.held.length, one.from_players.map((l: Got) => [l.driver, l.said, l.recorded])], [0, 1, [['00000000', 'σε ξέρω πού μένεις', true]]]);
+  await good('keep_recording', { delete: held.id }), await bad('keep_recording', { delete: held.id }, /Δεν υπάρχει/), await bad('list_recordings', { held: held.id }, /Δεν υπάρχει/);
+  assert.deepEqual((await good('list_recordings')).held, []);
+  await good('change_settings', { wireless_recording: false, wireless_moderation: true });
+});
 test('a passenger answers in a made-up conversation, once for each model, and it is known what that cost', async () => {
   const scene = { name: 'Νίκος', about: 'works in an office', ride: '21:10, dry, minute 3 of the ride to Thissio', talk: ['Τι γίνεται εκεί έξω;', 'Τίποτα, κίνηση.'] }, { tried } = await good('try_passenger', { scenes: [scene, scene] });
   assert.deepEqual([tried.length, tried[0].driver_said, Object.keys(tried[0]).slice(1)], [2, 'Τίποτα, κίνηση.', ['claude-opus-5-6', 'claude-sonnet-5-6', 'claude-haiku-5-5']]);
@@ -486,14 +507,14 @@ test('an advert for the radio', async () => {
   assert.deepEqual((await good('list_radio_adverts')).adverts, []);
 });
 test('a reader has only what reads, no code of a pass, and only what they have let in themselves', async () => {
-  const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, try_passenger: { lines: ['Γεια'] } };
+  const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, list_recordings: {}, keep_recording: { from: '2026-12-26 20:00', until: '2026-12-26 20:10', reason: 'x' }, try_passenger: { lines: ['Γεια'] } };
   await d.insert(s.accounts).values([{ id: 'guest', email: 'guest@home.example', role: 'reader' }]);
   const code = (await good('list_codes')).codes[0].code, { accounts } = await good('list_accounts');
   assert.deepEqual([accounts.map((a: Got) => [a.email, a.role, a.may]), /^\w{4}-\w{4}$/.test(code)], [[['guest@home.example', 'reader', 'only read']], true]);
   claude = await connect(await letIn('A guest\'s', 'guest'));
   try {
     const { tools } = await claude.listTools(), names = tools.map((t) => t.name);
-    assert.deepEqual(names.sort(), Object.entries(TOOLS).filter(([name, t]) => t.reads && !t.world && name !== 'list_accounts').map(([name]) => name).sort());
+    assert.deepEqual(names.sort(), Object.entries(TOOLS).filter(([name, t]) => t.reads && !t.world && !['list_accounts', 'list_recordings'].includes(name)).map(([name]) => name).sort());
     assert.ok(names.length > 15 && tools.every((t) => t.annotations!.readOnlyHint));
     assert.match(claude.getInstructions()!, /change nothing/);
     for (const [name, args] of Object.entries(CHANGES)) await assert.rejects(claude.callTool({ name, arguments: args }), /not found/i, name);
