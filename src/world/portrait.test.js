@@ -135,3 +135,9 @@ test('how worn a front is reaches its walls and nothing else', async () => {
   const marked = ({ ware, info }) => { const seeds = new Set(); let n = 0; for (let k = 0; k < ware.length; k += 4) if (ware[k + 3] === 128 && !ware[k]) n++, seeds.add(info[k]); return [n > 0, [...seeds]]; };
   assert.deepEqual([marked((await piece('base')).bld)[0], marked((await piece('base', { worn: { [front]: 128 / 255 } })).bld)], [false, [true, [p.seed & 255]]]);
 });
+
+test('a picture is clipped at its edges, and leaves the canvas as it was', () => {
+  const said = [], g = new Proxy({}, { get: (_, k) => (...a) => said.push([k, ...a]) });
+  written(house({ boards: [['N', 1, 3, 1, 2, 0.1, 'a']], pictures: { a: [20, 10, (g, w, h) => g.fillRect(-5, -5, 3 * w, 3 * h)] } }))[0][0].draw(g);
+  assert.deepEqual(said, [['save'], ['beginPath'], ['rect', 0, 0, 20, 10], ['clip'], ['beginPath'], ['fillRect', -5, -5, 60, 30], ['restore']]);
+});
