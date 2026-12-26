@@ -92,7 +92,7 @@ export function lived(P, S, f, y, homes) {
     }
     if (awnings && !lamp) {
       // rolled up, half out, all the way, or let down to the rail against the low sun
-      const a = h(1), col = h(2) < 0.8 ? awnCol : CLOTHS[Math.floor(h(3) * CLOTHS.length)], r = l / 2.4, full = a < 0.3, half = a < 0.44, down = a < 0.62;
+      const a = h(1), col = h(2) < 0.8 || b.look?.cloth !== undefined ? awnCol : CLOTHS[Math.floor(h(3) * CLOTHS.length)], r = l / 2.4, full = a < 0.3, half = a < 0.44, down = a < 0.62;
       if (full || half) {
         const out = (full ? D + 0.12 : D * 0.6) + 0.2 * h(4), drop = (full ? 0.6 : 0.3) + 0.5 * h(5), s = Math.hypot(out, drop), an = [(N3[0] * drop) / s, out / s, (N3[2] * drop) / s];
         P.quad(at(u0, out, top - drop), at(u1, out, top - drop), at(u1, 0.02, top), at(u0, 0.02, top), an, awnLayer, col, r, 1);

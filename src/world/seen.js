@@ -1,16 +1,25 @@
-// What photographs of the real streets say about the ground floor of a house: the colour of its roller shutters, its front door, how much is sprayed on it and of what sort.
+// What photographs of the real streets say about a house, above all its ground floor: the colour of its roller shutters, its front door, how much is sprayed on it and of what sort.
 // tools/street-facts.json has it in words and with the photos it was seen on, `node tools/street-photos.mjs facts` makes street-facts.js of that. Whatever nobody could see goes by the dice, as in every other house.
-import { SEEN } from './street-facts.js';
 
 /** What a note may say; the first of each is that nobody knows. bare: metal without paint; iron: iron and glass; pieces: large letters or pictures. */
 export const WORDS = { shutter: ['', 'bare', 'cream', 'green', 'brown', 'blue', 'dark', 'red'], door: ['', 'iron', 'glass', 'wood'], graffiti: ['', 'none', 'few', 'some', 'many', 'covered'], kind: ['', 'tags', 'pieces', 'posters'] };
+/** What goes for the whole front, above the shops as well: the colour of its walls, of the cloth of its awnings and of the iron of its railings, '#rrggbb', and what the balconies have in front: wall, bars or glass. */
+export const LOOKS = { wall: 1, cloth: 1, iron: 1, rail: ['wall', 'bars', 'glass'] };
+/** That of a note, as the workers want it, or nothing. */
+export function lookOf(o) {
+  const out = {};
+  for (const [key, list] of Object.entries(LOOKS)) {
+    if (!(key in o)) continue;
+    if (list === 1 ? !/^#[0-9a-f]{6}$/.test(o[key]) : !list.includes(o[key])) throw new Error(`${key}: ${o[key]}?`);
+    out[key] = list === 1 ? parseInt(o[key].slice(1), 16) : o[key];
+  }
+  return Object.keys(out).length ? out : null;
+}
 /** All four in one number: 3 bits for the shutter, 2 for the door, 3 for how much, 2 for the sort. */
 export function packed(o) {
   const [s, d, g, k] = Object.entries(WORDS).map(([key, list]) => { const i = list.indexOf(o[key] ?? ''); if (i < 0) throw new Error(`${key}: ${o[key]}? ${list.slice(1).join(', ')}`); return i; });
   return s | (d << 3) | (g << 5) | (k << 8);
 }
-/** The facts about the houses of a piece of the map, by their number. */
-export const seenIn = (piece) => SEEN[piece] && new Map(SEEN[piece]);
 /** The style of a wall and what it looks out on need three bits each of their bytes in a vertex. The other five carry the facts to the wall shader, so that they cost no attribute: the door and how much with the style, the shutter and the sort with the other. */
 export const aside = (code) => [((code >> 3) & 31) << 3, ((code & 7) | (((code >> 8) & 3) << 3)) << 3];
 

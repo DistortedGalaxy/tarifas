@@ -3,7 +3,7 @@
 //   node tools/street-photos.mjs list gyzi             what each photo looks at
 //   node tools/street-photos.mjs get gyzi --n 30       downloads those that show the most houses; or the ones whose ids are given
 //   python3 tools/street-fronts.py DIR                cuts one picture per house out of those, with its number under it: that is what to look at
-//   node tools/street-photos.mjs facts                 street-facts.json -> src/world/street-facts.js, which the houses go by (src/world/seen.js)
+//   node tools/street-photos.mjs facts                 street-facts.json -> src/cities/athens/street-facts.js, which the houses go by (src/world/seen.js)
 // A place is a name from HOODS, `athens`, or west,south,east,north in degrees. --street Ευριπίδου keeps to one street, --since 2023 leaves out older photos, --to DIR says where the downloads go (data/raw/streets), --fresh asks again.
 // The photos come from Mapillary if ~/.mapillary-token has a token of its API, otherwise from Panoramax, which needs none (--panoramax: in any case).
 // No picture goes into the game or into git, only what somebody saw on it: colour, sort, how much. No people, faces, number plates or names.
@@ -13,7 +13,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as G from './geo.mjs';
 import { houses } from './more.mjs';
-import { packed } from '../src/world/seen.js';
+import { lookOf, packed } from '../src/world/seen.js';
 
 const here = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url)), { PI, abs, cos, hypot, max, min, round, sin } = Math;
 const AGENT = 'street-photos/1.0', TOKEN = path.join(os.homedir(), '.mapillary-token');
@@ -201,7 +201,7 @@ export function chosen(photos, n) {
 }
 
 // ---------------------------------------------------------------- what was seen
-/** Notes: { house: 'piece/number' } or { along: [[lon, lat], [lon, lat]], side: 'left' or 'right' for whoever goes from the first to the second }, any of WORDS in src/world/seen.js, photos: [ids], on: the day they were taken,
+/** Notes: { house: 'piece/number' } or { along: [[lon, lat], [lon, lat]], side: 'left' or 'right' for whoever goes from the first to the second }, any of WORDS and LOOKS in src/world/seen.js, photos: [ids], on: the day they were taken,
     sure: what in the picture says that it is this house. The place that a phone gives can be a street away, so a note about one house needs a number or a sign, or neighbours in the same row that have one.
     Notes about houses, and about all fronts along a stretch that nobody has looked at one by one -> { piece: [[number, facts], ...] }. netOf(box): the walls there. */
 export function table(notes, netOf = wallsIn) {
@@ -209,7 +209,7 @@ export function table(notes, netOf = wallsIn) {
   for (const o of notes) {
     if (!o.photos?.length) throw new Error(`which photo says so? ${JSON.stringify(o)}`);
     if (o.house && !o.sure) throw new Error(`how do we know that it is ${o.house}?`);
-    const code = packed(o);
+    const look = lookOf(o), code = [packed(o), ...(look ? [look] : [])];
     if (o.house) own.set(o.house, code);
     if (!o.along) continue;
     const [p, q] = o.along.map(([lon, lat]) => [G.toX(lon), G.toZ(lat)]), l = hypot(q[0] - p[0], q[1] - p[1]), d = [(q[0] - p[0]) / l, (q[1] - p[1]) / l], lon = o.along.map((k) => k[0]), lat = o.along.map((k) => k[1]);
@@ -220,7 +220,7 @@ export function table(notes, netOf = wallsIn) {
     }
   }
   const out = {};
-  for (const [house, code] of [...new Map([...along, ...own])].sort(([a], [b]) => (a < b ? -1 : 1))) { const [piece, seed] = house.split('/'); (out[piece] ??= []).push([Number(seed), code]); }
+  for (const [house, code] of [...new Map([...along, ...own])].sort(([a], [b]) => (a < b ? -1 : 1))) { const [piece, seed] = house.split('/'); (out[piece] ??= []).push([Number(seed), ...code]); }
   return out;
 }
 
@@ -229,7 +229,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const [what, place, ...rest] = process.argv.slice(2), option = (k, or) => { const i = rest.indexOf(`--${k}`); return i < 0 ? or : rest.splice(i, 2)[1]; }, flag = (k) => { const i = rest.indexOf(`--${k}`); return i >= 0 && !!rest.splice(i, 1); };
     if (what === 'facts') {
       const made = table(JSON.parse(fs.readFileSync(here('tools/street-facts.json'), 'utf8')));
-      fs.writeFileSync(here('src/world/street-facts.js'), `// Made by \`node tools/street-photos.mjs facts\` from tools/street-facts.json: [number of the house, facts], by piece of the map. src/world/seen.js says what they mean.\nexport const SEEN = ${JSON.stringify(made)};\n`);
+      fs.writeFileSync(here('src/cities/athens/street-facts.js'), `// Made by \`node tools/street-photos.mjs facts\` from tools/street-facts.json: [number of the house, facts], by piece of the map. src/world/seen.js says what they mean.\nexport const SEEN = ${JSON.stringify(made)};\n`);
       console.log(Object.values(made).flat().length, 'houses in', Object.keys(made).length, 'pieces,', JSON.stringify(made).length, 'bytes');
     } else if (['cover', 'list', 'get'].includes(what) && place) {
       const site = flag('panoramax') || !token() ? 'panoramax' : 'mapillary', fresh = flag('fresh'), since = option('since', ''), street = option('street', ''), n = Number(option('n', 20)), dir = path.resolve(option('to', here('data/raw/streets'))), box = boxOf(place), file = path.join(dir, `panoramax-${String(place).replace(/[^\p{L}\d.-]+/gu, '_')}.json`);

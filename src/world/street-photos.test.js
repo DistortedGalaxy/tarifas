@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { Hash, toLat, toLon } from '../../tools/geo.mjs';
-import { aside, packed, WORDS } from './seen.js';
-import { SEEN } from './street-facts.js';
+import { aside, lookOf, packed, WORDS } from './seen.js';
+import { SEEN } from '../cities/athens/street-facts.js';
 import { boxOf, chosen, coverage, fromPanoramax, fromTile, judged, sights, table, wallsIn } from '../../tools/street-photos.mjs';
 
 /** Two houses on the north side of a street that runs east along z = 0, eight metres from its middle. */
@@ -71,7 +71,7 @@ test('a stretch speaks for the fronts on its side, and a note about one house go
 
 test('every house in the notes is on the map, with a wall on the street', () => {
   const notes = JSON.parse(fs.readFileSync(new URL('../../tools/street-facts.json', import.meta.url), 'utf8')), fronts = new Set();
-  for (const w of new Set([...wallsIn(boxOf('psyrri')).m.values(), ...wallsIn(boxOf('gyzi')).m.values()].flat())) if (w.front) fronts.add(w.house);
+  for (const place of ['psyrri', 'gyzi', '23.762,37.978,23.765,37.981']) for (const w of new Set([...wallsIn(boxOf(place)).m.values()].flat())) if (w.front) fronts.add(w.house);
   for (const o of notes) assert.ok(fronts.has(o.house), o.house);
   assert.equal(Object.values(table(notes)).flat().length, notes.length);
 });
@@ -83,6 +83,13 @@ test('the shader gets what was seen, and the style and the sort of wall that it 
     assert.ok(y < 256 && z < 256 && (y & 7) === 7 && (z & 7) === 4);
     assert.deepEqual([at('shutter', (z >> 3) & 7), at('door', (y >> 3) & 3), at('graffiti', y >> 5), at('kind', z >> 6)], ['shutter', 'door', 'graffiti', 'kind'].map((k) => o[k] || ''));
   }
+});
+
+test('the look of a front goes along only where a note has one', () => {
+  assert.equal(lookOf({ shutter: 'red' }), null);
+  assert.deepEqual(lookOf({ wall: '#c4b288', rail: 'wall' }), { wall: 0xc4b288, rail: 'wall' });
+  assert.throws(() => lookOf({ cloth: 'orange' }), /orange/);
+  assert.throws(() => lookOf({ rail: 'wood' }), /wood/);
 });
 
 test('street-facts.js is what the notes say today', () => {

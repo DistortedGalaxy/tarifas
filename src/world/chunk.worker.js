@@ -12,7 +12,7 @@ import { cafes, pours } from './cafes.js';
 import { bakes, pies } from './pies.js';
 import { stock } from './stock.js';
 import { busStops } from './stops.js';
-import { aside as inVertex, seenIn } from './seen.js';
+import { aside as inVertex } from './seen.js';
 import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
 import { bars, clear, draw, hedges, palms } from './median.js';
@@ -68,7 +68,7 @@ async function load(i, j, from = 'map') {
   if (files.has(name)) return files.get(name);
   const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), LIST || ready(fetched, i, j), sold(fetched, from, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
-  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.seen = seenIn(k));
+  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.seen = GROUND.seen[k] && new Map(GROUND.seen[k].map(([seed, ...what]) => [seed, what])));
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
     yards.tend(c, i, j, FINE);
     plant(c, c.ox, c.oz, Q);
@@ -261,7 +261,7 @@ function* readBuildings(c) {
       }
       b.rings.push(ring);
     }
-    b.seen = c.seen?.get(b.seed) || 0; // by the number that the map gives: some change it below
+    [b.seen = 0, b.look = {}] = c.seen?.get(b.seed) || []; // by the number that the map gives: some change it below
     // what the map's tags say it is, where the map took it for flats
     const w = c.known?.find(([seed]) => seed === b.seed);
     if (w) (b.style = w[1]), (b.kept = true), w[2] && ((b.height = w[2]), (b.levels = Math.max(1, Math.round((w[2] - 1) / 3.1)))), (b.paint = w[3]);
@@ -281,7 +281,7 @@ function* readBuildings(c) {
     if (taught) (b.style = 5), (b.kept = true), (b.paint = yards.painted(b.seed)); // a school has classrooms, not shops
     b.homely = taught || !!c.homes?.has(b.seed) || homely(b, !central(c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]));
     if (b.own) lowly.settle(b, kept(b));
-    b.paint ??= paint(b);
+    b.paint = b.look.wall ?? b.paint ?? paint(b);
     // where only the height was mapped, nobody has rooms of five metres and more
     if ((b.style === 0 || b.style === 2) && b.levels > 1 && (b.height - 4.1) / (b.levels - 1) > 4.6) b.levels = Math.round((b.height - 4.1) / 3.2) + 1;
     yield b;
@@ -821,12 +821,12 @@ function facadeProps(P, b, ox, oz, c) {
   GROUND.folk?.ready(b, c, (p) => toKerb(c, p), Q);
   const wall = b.tint;
   const slab = 0xd9d5cb;
-  const railKind = rnd(b.seed, 60);
-  const railCol = railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)];
+  const { look } = b, railKind = look.rail ? { wall: 0, bars: 0.5, glass: 0.9 }[look.rail] : rnd(b.seed, 60);
+  const railCol = look.iron ?? (look.rail === 'wall' ? wall : railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)]);
   const railLayer = railKind < 0.35 ? L.plain : railKind < 0.82 ? L.bars : L.glass;
-  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], awnCol = cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
-  const awnings = b.style === 0 && rnd(b.seed, 63) < 0.72, empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
-  const awnLayer = b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5 ? L.stripes : L.canvas;
+  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], awnCol = look.cloth ?? cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
+  const awnings = b.style === 0 && (look.cloth !== undefined || rnd(b.seed, 63) < 0.72), empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
+  const awnLayer = look.cloth === undefined && b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5 ? L.stripes : L.canvas;
   for (const ring of b.rings)
     for (let i = 0; i < ring.length; i++) {
       const A = ring[i], B = ring[(i + 1) % ring.length];

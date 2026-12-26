@@ -55,5 +55,10 @@
   {"house": "16_25/2647", "shutter": "cream", "graffiti": "some", "kind": "pieces", "sure": "across from 9", "photos": ["mapillary:1571301684024655"], "on": "2025-12-18"},
   {"house": "16_25/2634", "graffiti": "few", "kind": "tags", "sure": "in the row of Ευριπίδου between houses with a number", "photos": ["mapillary:1173214894793231"], "on": "2025-12-18"},
   {"house": "16_25/2652", "graffiti": "none", "sure": "in the row of Ευριπίδου between houses with a number", "photos": ["mapillary:1173214894793231"], "on": "2025-12-18"},
-  {"house": "16_25/28123", "graffiti": "none", "sure": "in the row of Ευριπίδου between houses with a number", "photos": ["mapillary:906303583369400"], "on": "2022-03-11"}
+  {"house": "16_25/28123", "graffiti": "none", "sure": "in the row of Ευριπίδου between houses with a number", "photos": ["mapillary:906303583369400"], "on": "2022-03-11"},
+  {"house": "28_25/17493", "wall": "#e2e0da", "cloth": "#c8874c", "rail": "bars", "iron": "#3a3d40", "graffiti": "none", "sure": "the corner of Ούλωφ Πάλμε and Παπάγου with Μυλωνάς in it", "photos": ["mapillary:371442081816422", "mapillary:549279972747715"], "on": "2022-07-23"},
+  {"house": "28_25/29595", "wall": "#c4b288", "cloth": "#dca03c", "rail": "wall", "graffiti": "none", "sure": "across Παπάγου from Μυλωνάς, with the bank on its corner", "photos": ["mapillary:549279972747715", "mapillary:709264953759901"], "on": "2022-12-12"},
+  {"house": "27_25/14190", "wall": "#b3aea4", "cloth": "#a8876c", "rail": "bars", "iron": "#d4d2cb", "graffiti": "none", "sure": "across Ούλωφ Πάλμε from Μυλωνάς, alone on its corner", "photos": ["mapillary:651241359494645"], "on": "2022-01-05"},
+  {"house": "28_24/8843", "wall": "#d6b9a6", "cloth": "#dcc7a4", "rail": "bars", "iron": "#d8d4ca", "graffiti": "none", "sure": "the long front behind the little square", "photos": ["mapillary:1108174213122072"], "on": "2022-07-23"},
+  {"house": "28_24/8842", "wall": "#d8cda6", "cloth": "#dd8f3f", "rail": "bars", "iron": "#d8d4ca", "graffiti": "none", "sure": "next to the long front behind the little square", "photos": ["mapillary:1108174213122072"], "on": "2022-07-23"}
 ]

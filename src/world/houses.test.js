@@ -6,7 +6,7 @@ import { beside, church, forsaken, lived, PICTURES, scaffold, within } from './h
 import { LampLight } from './lamplight.js';
 import { housePictures } from './pictures.js';
 import { aside } from './seen.js';
-import { SEEN } from './street-facts.js';
+import { SEEN } from '../cities/athens/street-facts.js';
 
 const text = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 // the worker without a page: its files come from the disk, and its canvas swallows everything
