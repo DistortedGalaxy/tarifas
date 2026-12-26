@@ -272,8 +272,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12 });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12 });
+  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12 });
+  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12 });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -303,6 +303,10 @@ test('another city has free licences of its own, and everything else is as in th
   const { now } = await good('change_settings', { city: 'thessaloniki', free_licences: 31 });
   assert.deepEqual([now.city, now.open_to, now.free_licences, now.driver_radio], ['thessaloniki', 'nobody', 31, true]);
   assert.deepEqual([(await settled()).licences, (await settled('thessaloniki')).licences, (await good('get_city', { city: 'thessaloniki' })).settings.free_licences], [9, 31, 31]);
+  assert.equal(now.wireless_mode, 'open'); // the first one is on `paid` since before
+  assert.match((await good('change_settings', { city: 'thessaloniki', wireless_mode: 'closed' })).ok, /Θεσσαλονίκη.*κανένας/);
+  assert.deepEqual([(await settled()).speak, (await settled('thessaloniki')).speak, (await good('get_city')).settings.wireless_mode, (await good('get_city', { city: 'thessaloniki' })).settings.wireless_mode], ['paid', 'closed', 'paid', 'closed']);
+  await bad('change_settings', { wireless_mode: 'pass' }, /nvalid/), await good('change_settings', { wireless_mode: 'open' });
   await bad('change_settings', { open_to: 'nobody' }, /πάντα ανοιχτή/), await bad('change_settings', { city: 'nowhere', free_licences: 3 }, /nvalid/);
 });
 test('a new city is closed, then for those with a pass alone, then for everybody', async () => {

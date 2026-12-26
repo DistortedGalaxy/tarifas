@@ -347,7 +347,7 @@ hud.onAir = async (since, m) => {
   if (!since || ear) return;
   ear = {};
   const { Ear } = await import('./game/wireless.js').catch((e) => (console.warn('[city]', e.message), {}));
-  ear = Ear && m.isConnected && !m.classList.contains('off') ? new Ear(m, record, () => (ear = null)) : null;
+  ear = Ear && m.isConnected && !m.classList.contains('off') ? new Ear(m, game, since, () => (ear = null)) : null;
 };
 hud.onKeys = async (keys) => {
   const wrong = await fares.talk.keys(keys);

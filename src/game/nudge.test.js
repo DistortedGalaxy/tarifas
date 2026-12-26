@@ -42,7 +42,7 @@ test('whoever takes it up is asked again later, and a star that nobody asked for
 });
 test('it never talks over anybody, and only where it is of use', () => {
   for (const [why, set] of Object.entries({
-    'nobody has paid yet': (d) => (d.fares.done = 0), 'nobody would hear it': (d) => (d.air.seat.ears = 0), 'nobody writes down what is said': (d) => (d.air.marks = null), 'it is off': (d) => (d.air.on = false), 'somebody speaks': (d) => (d.air.theirs = 7),
+    'nobody has paid yet': (d) => (d.fares.done = 0), 'nobody would hear it': (d) => (d.air.seat.ears = 0), 'nobody writes down what is said': (d) => (d.air.marks = null), 'it is off': (d) => (d.air.on = false), 'they may only listen': (d) => (d.air.seat.only = 'paid'), 'somebody speaks': (d) => (d.air.theirs = 7),
     'the passenger speaks': (d) => (d.fares.hush = 2), 'they talk to the passenger': (d) => (d.fares.talk.busy = true), 'a hint is there': (d) => (d.g.hud.busy = true), 'they may not speak': (d) => (d.n.shut = 1e9), 'a colleague has told it': (d) => (d.air.marks = [{ id: 'check 5', what: 'check' }]), 'there is none': (d) => d.checks.clear(),
   })) {
     const d = drive();

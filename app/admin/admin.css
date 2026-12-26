@@ -291,6 +291,13 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .state b { display: block; margin: 3px 0 1px; font-size: 21px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .state small { display: block; font-size: 12px; line-height: 1.35; color: var(--soft); }
 .state .amber, .state a.amber:hover { background: var(--warm); }
+/* who may speak on the wireless, a line for each city */
+.modes form { display: grid; grid-template-columns: 148px auto minmax(0, 1fr); align-items: center; gap: 6px 16px; padding: 10px 0; }
+.modes form + form { border-top: 1px solid var(--rule); }
+.modes form:last-child { padding-bottom: 0; }
+.modes .sign { justify-self: start; }
+.modes small { font-size: 13px; line-height: 1.4; text-wrap: pretty; }
+.modes small:not(.bad) { color: var(--soft); }
 /* what wants to be looked at */
 .heed { border-left: 4px solid var(--queue); padding: 6px 20px 6px 18px; }
 .heed ul { list-style: none; }
@@ -783,6 +790,9 @@ section > .upload { margin-top: 30px; }
   .state > * { border-left: 0; border-top: 1px solid var(--rule); padding: 11px 14px 12px; }
   .state > :nth-child(-n+2) { border-top: 0; } .state > :nth-child(even) { border-left: 1px solid var(--rule); } .state > :last-child:nth-child(odd) { grid-column: span 2; }
   .state b { font-size: 18px; }
+  .modes form { grid-template-columns: minmax(0, 1fr); }
+  .modes .pick { display: grid; grid-template-columns: auto 1fr auto; }
+  .modes .pick button { min-height: 38px; }
   .tiles, .tiles:is(.t2, .t3, .t4, .t5) { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .tile { padding: 12px 13px; } .tile > b { font-size: 22px; }
   .heed { padding-right: 14px; } .heed li { flex-wrap: wrap; gap: 4px 10px; } .heed li > i { align-self: flex-start; margin-top: 7px; } .heed li p { flex: 1 1 80%; } .heed li .onward { margin-left: 19px; }
