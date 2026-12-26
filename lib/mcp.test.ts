@@ -275,8 +275,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, business_address: 'Οδός 1, Αθήνα' });
+  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { free_licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_thanks: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
@@ -416,7 +416,7 @@ test('a passenger answers in a made-up conversation, once for each model, and it
 });
 test('news of the game wait as a draft, go out, are corrected and taken back', async () => {
   const { id, ok } = await good('save_update', { title: ' Άνοιξε  ο Πειραιάς ', text: 'Από [εδώ](/odigos).' }), list = async () => (await good('list_updates')).updates;
-  assert.deepEqual([ok, (await list())[0]], ['Αποθηκεύτηκε, πρόχειρο.', { id, title: 'Άνοιξε ο Πειραιάς', text: 'Από [εδώ](/odigos).', state: 'draft', at: null, reload: false, pinned: false, address: `${HOME}/nea#${id}` }]);
+  assert.deepEqual([ok, (await list())[0]], ['Αποθηκεύτηκε, πρόχειρο.', { id, title: 'Άνοιξε ο Πειραιάς', text: 'Από [εδώ](/odigos).', likes: 0, state: 'draft', at: null, reload: false, pinned: false, address: `${HOME}/nea#${id}` }]);
   assert.equal((await good('save_update', { id, reload: 'true', out: true })).ok, 'Δημοσιεύτηκε.');
   const [is] = await list();
   assert.deepEqual([is.state, is.reload, is.title, /^\d{4}-\d\d-\d\d \d\d:\d\d/.test(is.at)], ['out', true, 'Άνοιξε ο Πειραιάς', true]);
@@ -435,6 +435,8 @@ test('news of the game wait as a draft, go out, are corrected and taken back', a
   await good('save_update', { id, title: 'Άλλος' }), assert.equal((await list())[0].only_in, 'thessaloniki');
   await good('save_update', { id, only_who_drove: 'true' }), assert.equal((await list())[0].only_who_drove, true), await bad('save_update', { title: 'x', only_who_drove: true }, /ποια πόλη/);
   await good('save_update', { id, only_in: 'everywhere' }), assert.equal((await list())[0].only_who_drove, undefined), assert.equal((await list())[0].only_in, undefined);
+  const { like } = await import('./updates');
+  await like(id, ride(77), true), await like(id, ride(78), true), assert.equal((await list())[0].likes, 2);
   await good('delete_update', { id });
   await bad('delete_update', { id }, /Δεν υπάρχει/);
   assert.deepEqual(await list(), []);

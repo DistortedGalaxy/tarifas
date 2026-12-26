@@ -1,61 +1,9 @@
 {
-  "id": "a931c9d2-6876-45f7-8a01-336654f74116",
+  "id": "d81478d6-813c-4804-ba5a-d2d5f63fb71d",
   "prevId": "30008908-45b6-4f0a-a21e-fbef61eccf23",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.accounts": {
-      "name": "accounts",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "role": {
-          "name": "role",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "seen_at": {
-          "name": "seen_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "accounts_email_unique": {
-          "name": "accounts_email_unique",
-          "nullsNotDistinct": false,
-          "columns": [
-            "email"
-          ]
-        }
-      },
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.addresses": {
       "name": "addresses",
       "schema": "",
@@ -616,12 +564,6 @@
           "primaryKey": true,
           "notNull": true
         },
-        "account_id": {
-          "name": "account_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "client": {
           "name": "client",
           "type": "text",
@@ -661,21 +603,7 @@
         }
       },
       "indexes": {},
-      "foreignKeys": {
-        "connections_account_id_accounts_id_fk": {
-          "name": "connections_account_id_accounts_id_fk",
-          "tableFrom": "connections",
-          "tableTo": "accounts",
-          "columnsFrom": [
-            "account_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
@@ -959,41 +887,60 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.links": {
-      "name": "links",
+    "public.invited": {
+      "name": "invited",
       "schema": "",
       "columns": {
-        "hash": {
-          "name": "hash",
-          "type": "text",
+        "player_id": {
+          "name": "player_id",
+          "type": "uuid",
           "primaryKey": true,
           "notNull": true
         },
-        "account_id": {
-          "name": "account_id",
+        "code": {
+          "name": "code",
           "type": "text",
           "primaryKey": false,
           "notNull": true
         },
-        "until": {
-          "name": "until",
+        "at": {
+          "name": "at",
           "type": "timestamp with time zone",
           "primaryKey": false,
-          "notNull": true
+          "notNull": true,
+          "default": "now()"
         },
-        "to": {
-          "name": "to",
+        "how": {
+          "name": "how",
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "counted_at": {
+          "name": "counted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refused": {
+          "name": "refused",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
-        "links_account": {
-          "name": "links_account",
+        "invited_code": {
+          "name": "invited_code",
           "columns": [
             {
-              "expression": "account_id",
+              "expression": "code",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
@@ -1006,15 +953,15 @@
         }
       },
       "foreignKeys": {
-        "links_account_id_accounts_id_fk": {
-          "name": "links_account_id_accounts_id_fk",
-          "tableFrom": "links",
-          "tableTo": "accounts",
+        "invited_code_invites_code_fk": {
+          "name": "invited_code_invites_code_fk",
+          "tableFrom": "invited",
+          "tableTo": "invites",
           "columnsFrom": [
-            "account_id"
+            "code"
           ],
           "columnsTo": [
-            "id"
+            "code"
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
@@ -1022,6 +969,91 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.invites": {
+      "name": "invites",
+      "schema": "",
+      "columns": {
+        "code": {
+          "name": "code",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "player_id": {
+          "name": "player_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device": {
+          "name": "device",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "opened": {
+          "name": "opened",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "pass_id": {
+          "name": "pass_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "told_at": {
+          "name": "told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invites_player_id_unique": {
+          "name": "invites_player_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "player_id"
+          ]
+        },
+        "invites_key_unique": {
+          "name": "invites_key_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "key"
+          ]
+        },
+        "invites_pass_id_unique": {
+          "name": "invites_pass_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "pass_id"
+          ]
+        }
+      },
       "policies": {},
       "checkConstraints": {},
       "isRLSEnabled": false
