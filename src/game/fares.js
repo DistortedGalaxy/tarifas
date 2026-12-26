@@ -831,7 +831,7 @@ export class Fares {
     const R = this.ride;
     if (!R || (this.state !== 'ride' && this.state !== 'paying')) return;
     this.g.record.note('out', { by, near: this.here, left: Math.round(R.left) });
-    R.thrown = !(this.here || R.first || R.quits || this.refusal.step);
+    if (!R.out) R.thrown = !(this.here || R.first || R.quits || this.refusal.step); // what it costs is settled by the first word: the cab may still be rolling when they say it again
     this.leaving(R, !this.here);
   }
   /** The passenger wants to get out, whatever the driver says: as soon as the cab stands, wherever that is, and without paying. It is never forgotten.

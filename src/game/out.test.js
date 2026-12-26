@@ -144,6 +144,13 @@ test('nobody is asked on the first ride, while the driver can still refuse, or w
   w.f.kick('key'), w.f.answers.ask({ to: 'seller', says: ['α', 'β'], window: true, give() {} }), await w.go(0.2);
   assert.deepEqual([w.f.sure, w.f.answers.open.length], [null, 1], 'and it is forgotten when somebody comes to the window');
 });
+test('said again before the cab stands, it costs what it did the first time', async () => {
+  for (const [step, stars] of [['may', []], [null, [1]]]) {
+    const { f, car, go, left } = ride({ x: 700 });
+    (car.v = 8), (f.refusal.step = step), f.out('voice'), await go(1, { v: 8 }), f.out('voice');
+    await go(3, { until: left }), assert.deepEqual(f.stars, stars);
+  }
+});
 test('the question goes when the passenger does, and waits for no other one', async () => {
   const r = ride({ x: 700 }), { f } = r;
   f.ride.ask = yesNo('dealer', [true, false].map(() => [['Ναι', 'Yes'], [['Ωραία', 'Good']], 0])), f.asks();
