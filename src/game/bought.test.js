@@ -152,6 +152,14 @@ test('the GPS is offered a second time in the ride if nobody said anything to it
   assert.equal(deal(), ''), assert.match(deal({ part: 'brakes', at: 9, yes: true }), /brakes for 40 euros.*agreed/);
   bought.clear();
 });
+test('whoever talks all the time hears the offer in the first quiet moment, and if there was none the log says so', () => {
+  const r = ride('gps'), never = ride('gps');
+  r.f.money = 95, r.f.talk.busy = never.f.talk.busy = true;
+  r.go(400), assert.deepEqual([r.said, r.f.workshop.waits(r.f.ride, 2000)], [[], true]);
+  (r.f.talk.busy = false), r.go(1), assert.deepEqual(r.said, [dealer.OFFER.gps[0]]);
+  never.go(400), never.f.workshop.end(never.f.ride), assert.deepEqual([never.said, never.notes], [[], [['no moment', { part: 'gps' }]]]);
+  bought.clear();
+});
 test('an offer outlives a direction or a cry, before its buttons are there and after', () => {
   const r = ride();
   while (!r.said.length) r.go(0.1);
@@ -179,9 +187,10 @@ test('the brakes are as good as those of the finer cab and no better on it, and 
 
 test('a GPS is offered to who can pay it, and mentioned once a day to who is on the way there', () => {
   const b = new Bought(), at = { money: 160, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more) => dealer.sells({ ...at, ...more }, b);
-  assert.deepEqual([is(), is({ money: 89 }), is({ money: 39 }), is({ tourist: true }), is({ done: 4 }), is({ luck: 0.6 })], [{ part: 'gps' }, { part: 'gps', soon: true }, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([is(), is({ money: 89 }), is({ money: 39 }), is({ tourist: true }), is({ done: 4 }), is({ money: 60, luck: 0.6 })], [{ part: 'gps' }, { part: 'gps', soon: true }, undefined, undefined, undefined, undefined]);
+  assert.ok(is({ luck: 0.99 }), 'whoever has the money and has never met them meets them now');
   b.call('gps', at.now - 3600e3), assert.deepEqual([is({ money: 60 }), is()], [undefined, { part: 'gps' }], 'whoever has the money by now need not wait');
-  b.call('dealer', at.now - 601e3), assert.ok(is());
+  b.call('dealer', at.now - 601e3), assert.deepEqual([is(), is({ luck: 0.6 })], [{ part: 'gps' }, undefined]);
   b.no('gps'), assert.equal(is(), undefined, 'after a no they stay away for longer');
   b.call('dealer', at.now - 1201e3), assert.ok(is());
   b.add('gps'), assert.equal(is(), undefined);

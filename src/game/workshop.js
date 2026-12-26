@@ -8,7 +8,7 @@ import * as dealer from './dealer.js';
 export const PARTS = ['brakes', 'tyres'];
 const RIDES = 4, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are from then on, while there is something to offer
 const APART = 12 * 60, PATIENT = 3; // seconds from one to the next, and longer for each no, but no longer than after so many
-const SOONEST = 14, LATEST = 40, LAST = 75, NEAR = 260; // seconds into the ride when they speak up at the earliest, without any braking, and when they let it be; metres before the end where it is too late for it
+const SOONEST = 14, LATEST = 40, NEAR = 260; // seconds into the ride when they speak up at the earliest, and without any braking; metres before the end where it is too late for it
 const ONCE_MORE = 75; // seconds after the first time
 const HARD = -4.5; // m/s² of braking that one feels in the back
 
@@ -82,9 +82,9 @@ export class Workshop {
     if (gps || part) R.repair = gps || { part };
     else if (wonders(is())) R.repair = { part: 'hint' };
   }
-  /** Whether this passenger still has that to say: small talk comes after it. d: metres to the destination. */
+  /** Whether this passenger still has that to say: small talk comes after it. However long it takes: whoever talks with them leaves them few quiet moments. d: metres to the destination. */
   waits(R, d) {
-    return !!R.repair && !R.repair.at && d > NEAR && R.t < LAST;
+    return !!R.repair && !R.repair.at && d > NEAR;
   }
   update(R, d) {
     if (this.unheard(R, d)) return this.gps(R);
@@ -144,6 +144,7 @@ export class Workshop {
   /** They have got out. */
   end(R) {
     const { at, yes, soon, part } = R.repair || {};
+    if (part && !at) return this.f.g.record.note('no moment', { part, ...(soon && { soon }) });
     if (!at || soon || yes !== undefined) return;
     this.f.g.record.note(...(part === 'gps' ? ['dealer', { yes: false, late: true }] : ['mechanic', { part, yes: false, late: true }]));
   }
