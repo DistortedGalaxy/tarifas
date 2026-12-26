@@ -16,6 +16,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { MODES, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
+import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
@@ -196,6 +197,13 @@ export async function moderate(f: FormData) {
 export async function thank(f: FormData) {
   await requireAdmin();
   await changeCity({ thanks: text(f, 'to') === 'on' ? 'on' : 'off' });
+  revalidatePath('/admin/wireless/settings');
+}
+/** Whether the check also looks after children and after one whom several go for (lib/shield.ts): not at all, only on paper, or really. */
+export async function guard(f: FormData) {
+  await requireAdmin();
+  const to = GUARDS.find((g) => g === text(f, 'to'));
+  if (to) await changeCity({ guard: to });
   revalidatePath('/admin/wireless/settings');
 }
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */

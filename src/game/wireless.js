@@ -16,6 +16,7 @@ const LONGEST = 15; // seconds at a time, as in server/city.ts
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
 const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
+const PACK = 'πολλοί μαζί εναντίον ενός οδηγού'; // also for what would pass alone
 const ONLY = { paid: 'Τώρα μιλούν μόνο όσοι αγόρασαν πάσο.', closed: 'Τώρα μιλάει μόνο το κέντρο.' }; // what somebody reads who presses to speak and may only listen, by who may (server/city.ts)
 const STAR = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-6 -6 112 112'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23fffbe0'/%3E%3Cstop offset='.45' stop-color='%23ffd52e'/%3E%3Cstop offset='1' stop-color='%23f08c00'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath d='M50 4 63.8 34.5 97 38.3 72.4 61 79 93.8 50 77.4 21 93.8 27.6 61 3 38.3 36.2 34.5Z' fill='url(%23g)' stroke='%231b1a17' stroke-width='7' stroke-linejoin='round' paint-order='stroke'/%3E%3Cpath d='M50 17 58 38 40 44 22 43 41 39Z' fill='%23fff' opacity='.8'/%3E%3C/svg%3E")`;
 const LOOKS = `
@@ -128,6 +129,8 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 /* a strike: a sign as in the old buses, over most of the street */
 .scold { position: fixed; inset: 0; z-index: 18; display: grid; place-items: center; padding: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) max(14px, env(safe-area-inset-bottom)) max(14px, env(safe-area-inset-left)); background: rgba(10,14,22,.62); }
 .scold > div { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3.4vmin, 34px); width: min(1180px, 100%); height: min(760px, 100%); padding: clamp(18px, 5vmin, 56px); border: clamp(5px, 1.1vmin, 11px) solid #fffdf4; border-radius: 20px; outline: 3px solid #16150f; background: #d3281c; color: #fff; font-family: Commissioner, "Helvetica Neue", Arial, sans-serif; text-align: center; animation: scold .22s cubic-bezier(.2,1.5,.4,1); }
+.scold.kind > div { background: #1f3a5f; }
+.scold.kind h2 { font-size: clamp(27px, min(8.6vw, 11vh), 78px); }
 .scold h2 { margin: 0; font-size: clamp(30px, min(11.4vw, 13vh), 104px); line-height: 1.06; font-weight: 800; letter-spacing: -.015em; text-wrap: balance; }
 .scold p { margin: 0; max-width: 46em; font-size: clamp(14px, 2.5vmin, 21px); line-height: 1.4; font-weight: 600; text-wrap: balance; }
 .scold button { min-height: 46px; padding: 10px 30px 11px; border: 0; border-radius: 5px; background: #fffdf4; color: #16150f; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: opacity .2s; }
@@ -153,7 +156,7 @@ const READ = 1200; // milliseconds before the sign can be put away: a key or a t
 /** So many seconds, in words. */
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
 /** The small line on the sign. */
-export const strike = ({ kind, twice, secs, next }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : WRONG[kind]}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}`;
+export const strike = ({ kind, twice, pack, secs, next }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : pack ? PACK : WRONG[kind]}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}`;
 const saved = () => {
   try {
     return JSON.parse(localStorage.getItem(STORE)) || {};
@@ -434,7 +437,7 @@ export default class Wireless {
     const { hud } = this.g;
     if (m.t === 'busy') return this.drop(), this.click(0.12), this.seat.only ? this.only() : hud.toast('Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
     if (m.t === 'quiet' && this.nudge) this.nudge.shut = performance.now() + m.secs * 1000;
-    if (m.t === 'quiet') return this.drop(), m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : 'Σας έκλεισαν τον ασύρματο'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. Ακούτε, αλλά δεν μιλάτε.`, 7);
+    if (m.t === 'quiet') return this.drop(), m.young ? this.adults(m) : m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : 'Σας έκλεισαν τον ασύρματο'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. Ακούτε, αλλά δεν μιλάτε.`, 7);
     if (m.licence === null) {
       if (this.mine) this.drop(true), this.seat.only && this.only(); // it was changed while they spoke
       else if (this.theirs) this.click(0.18, this.left), this.heard();
@@ -462,20 +465,28 @@ export default class Wireless {
     if ((this.fine &&= line.waiting < SLOW)) line.send(finer);
   }
   /** Over most of the screen, until they have put it away. They were driving, and now they see nothing: the cab stands at once, and stays where it is (main.js asks for `sign`). A cab that stands runs into nobody. */
-  scold(text) {
+  scold(text, head = 'Παρακαλώ να μιλάτε όμορφα στους συναδέλφους', kind = false) {
     const { car, record } = this.g;
-    record.use('air strike');
+    record.use(kind ? 'air young' : 'air strike');
     void this.release();
     this.sign?.remove();
     Object.assign(car, { v: 0, side: 0, yaw: 0 });
-    const e = (this.sign = Object.assign(document.createElement('div'), { className: 'scold', innerHTML: '<div role="alertdialog" aria-modal="true" aria-labelledby="scold" aria-describedby="scold-why"><h2 id="scold">Παρακαλώ να μιλάτε όμορφα στους συναδέλφους</h2><p id="scold-why"></p><button disabled>Εντάξει</button></div>' }));
+    const e = (this.sign = Object.assign(document.createElement('div'), { className: `scold${kind ? ' kind' : ''}`, innerHTML: '<div role="alertdialog" aria-modal="true" aria-labelledby="scold" aria-describedby="scold-why"><h2 id="scold"></h2><p id="scold-why"></p><button disabled>Εντάξει</button></div>' }));
     const b = e.querySelector('button');
+    e.querySelector('h2').textContent = head;
     e.querySelector('p').textContent = text;
     b.onclick = () => (e.remove(), (this.sign = null));
     document.body.append(e);
     if (document.pointerLockElement) document.exitPointerLock(); // the mouse is needed here
     this.click(0.3);
     setTimeout(() => ((b.disabled = false), b.focus()), READ);
+  }
+  /** They have said that they are a child (lib/shield.ts). Not a punishment, and it must not read like one. The wireless closes, and opens only for whoever says once more that they are an adult: to hear it, because the city lets nobody speak for so long. */
+  adults({ secs }) {
+    this.scold(`Δεν κάνατε κάτι κακό, και η βάρδια σας συνεχίζεται κανονικά. Στον ασύρματο μιλάνε άγνωστοι μεταξύ τους, γι’ αυτό τον κλείσαμε για ${long(secs)}. Είστε ενήλικος και έγινε λάθος; Γράψτε μας στο hello@tarifas.cab.`, 'Ο ασύρματος είναι για 18 και πάνω', true);
+    this.agreed = false;
+    this.choose(false);
+    this.tune(false);
   }
   /** They have spoken like a colleague, says the city (lib/moderate.ts): a good word, and half a star for the ride that needs it most. */
   thanks() {

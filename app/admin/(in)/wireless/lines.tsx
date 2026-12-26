@@ -38,7 +38,7 @@ export function Line({ t, q = '', here, apart, all, brief, town, children }: { t
       <div className="words">
         {t.text ? <span className="text">{found(t.text, q).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</span> : <span className="soft">{t.trouble ? `Δεν γράφτηκε: ${t.trouble}` : `Το κείμενο και η κουβέντα έχουν σβηστεί, κρατιούνται ${KEEP} ώρες.`}</span>}
         {t.text && t.trouble && <span className="soft"> Χωρίς απόφαση: {t.trouble}</span>}
-        {t.strike && <span className="why"><b>{KIND[t.strike]}</b> {t.why}{!t.counts && ' Δεν μετράει.'}</span>}
+        {t.strike ? <span className="why"><b>{KIND[t.strike]}</b> {t.why}{!t.counts && t.strike !== 'young' && ' Δεν μετράει.'}</span> : t.why && <span className="soft"> {t.why}</span>}
         {brief ? (t.thanks === 'sent' || t.thanks === 'told') && <span className="role"><b>★ {CAME[t.thanks]}</b></span> : (t.thanks || t.amiss || (all && t.role !== null)) && <Role t={t} all={all} />}
         {children}
       </div>
@@ -61,10 +61,10 @@ export const Strikes = ({ list, town }: { list: (Talk & { nth: number; off: stri
 );
 
 /** Who may not speak on the wireless now, until when and why, each with the button that lets them speak again. */
-export const Quiet = ({ off }: { off: { player: string; licence: number | null; until: number; ai: boolean; strikes: number }[] }) => (
+export const Quiet = ({ off }: { off: { player: string; licence: number | null; until: number; ai: boolean; young: boolean; strikes: number }[] }) => (
   <ul className="list">{off.map((o) => (
     <li key={o.player} className="item">
-      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
+      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.young ? 'είπε ότι είναι κάτω από 18' : o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
       <Acts id={o.player} quiet={o.until} only="quiet" />
     </li>
   ))}</ul>

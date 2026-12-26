@@ -2,15 +2,16 @@ import type { Metadata } from 'next';
 import { requireReader } from '@/lib/admin';
 import { built } from '@/lib/city';
 import { CUTS, KEEP, SPAN, wireless } from '@/lib/moderate';
+import { PACK, WITHIN } from '@/lib/shield';
 import { APART, DAILY, ENOUGH, thanked } from '@/lib/thanks';
-import { moderate, thank, wireless as turn } from '../../../actions';
+import { guard, moderate, thank, wireless as turn } from '../../../actions';
 import { Head } from '../../head';
 import { Only } from '../../only';
 import { dayName, n1 } from '../../say';
 
 export const metadata: Metadata = { title: 'Ρυθμίσεις του ασυρμάτου' };
 
-/** The three switches of the wireless: whether there is one at all, whether AI checks what is said on it, and whether those who talk like cabbies are thanked. */
+/** The switches of the wireless: whether there is one at all, whether AI checks what is said on it, whether it looks after children and after one whom several go for, and whether those who talk like cabbies are thanked. */
 export default async function Page() {
   await requireReader();
   const [w, days] = await Promise.all([wireless(), thanked()]), many = built().length > 1;
@@ -29,6 +30,11 @@ export default async function Page() {
           <p className="soft">{w.moderate ? '' : 'Αν τον ενεργοποιήσετε: '}Ό,τι λένε οι οδηγοί γράφεται σε κείμενο και το ελέγχει AI. Οι βρισιές περνάνε. Προειδοποίηση φέρνουν μόνο η επίθεση σε παίκτη, το μίσος και οι ακραίες χυδαιότητες. Τότε ο οδηγός ακούει αλλά δεν μιλάει: {CUTS[0].is} την πρώτη φορά, {CUTS[1].is} τη δεύτερη μέσα σε {SPAN} μέρες, {CUTS[2].is} κάθε επόμενη. Ό,τι λέτε εσείς από το κέντρο γράφεται κι αυτό, αλλά δεν ελέγχεται. Το κείμενο σβήνεται σε {KEEP} ώρες. Ήχος δεν κρατιέται.</p>
           <input type="hidden" name="to" value={w.moderate ? 'off' : 'on'} />
           <Only><button className={w.moderate ? 'plain' : 'go'}>{w.moderate ? 'Απενεργοποίηση ελέγχου' : 'Ενεργοποίηση ελέγχου'}</button></Only>
+        </form>
+        <form className="form" action={guard}>
+          <h2>Παιδιά, και πολλοί εναντίον ενός <span className="soft">{{ on: 'ενεργό', watch: 'δοκιμή', off: 'ανενεργό' }[w.guard]}</span></h2>
+          <p className="soft">Όποιος πει ότι είναι κάτω από 18 δεν μιλάει στον ασύρματο για μία εβδομάδα και συνεχίζει να παίζει. Δεν είναι προειδοποίηση, και το διαβάζει με καλό τρόπο. Όταν τουλάχιστον {PACK} οδηγοί τα βάλουν με έναν μέσα σε {WITHIN / 60e3} λεπτά, παίρνουν όλοι προειδοποίηση, ακόμα και για λόγια που ένα ένα περνάνε. Όποιον κυνηγάνε, δεν κόβεται επειδή απαντάει. Σας έρχεται και ένα σύντομο email με σύνδεσμο. Στη δοκιμή δεν κόβεται κανείς και δεν φεύγει email: γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{!w.moderate && ' Δουλεύει μόνο όσο ο έλεγχος είναι ενεργός.'}</p>
+          <Only><div className="row">{([['on', 'Ενεργοποίηση'], ['watch', 'Μόνο δοκιμή'], ['off', 'Απενεργοποίηση']] as const).filter(([to]) => to !== w.guard).map(([to, is]) => <button key={to} name="to" value={to} className={to === 'on' ? 'go' : 'plain'}>{is}</button>)}</div></Only>
         </form>
         <section className="form">
           <h2>Ευχαριστώ στους οδηγούς <span className="soft">{w.thanks === 'on' ? 'ενεργό' : 'ανενεργό'}</span></h2>
