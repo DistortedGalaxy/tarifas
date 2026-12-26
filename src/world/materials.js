@@ -793,27 +793,26 @@ export async function makeMaterials(csm) {
         }
         // Reflection of last frame's image, marched through its depth buffer.
         vec4 streetMirror(vec3 p, vec3 r, float rough) {
-          float t = .35, dt = .35, last = 0.;
+          float t = .35, dt = .35, last = 0., over = 0.; vec2 uv; bool hit = false;
           t += dt * even(5.);
           for (int i = 0; i < ${SMALL ? 15 : 26}; i++) { // phones take fewer and longer steps: lamps and cars have streaks of their own (gleam.js)
             vec4 c = prevVP * vec4(p + r * t, 1.);
             if (c.w <= 0.) break;
-            vec2 uv = c.xy / c.w * .5 + .5;
+            uv = c.xy / c.w * .5 + .5;
             if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) break;
             float d = texture2D(prevDepth, uv).r;
-            float z = clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
-            float over = c.w - z;
-            if (over > 0. && over < dt * 2.4 + .4 && d < .99999) {${MANY ? '' : `
-              // between this step and the one before, or the steps are seen as stripes
-              vec4 b = prevVP * vec4(p + r * (t - dt / ${SMALL ? '1.34' : '1.17'} * clamp(over / max(over - last, 1e-3), 0., 1.)), 1.); if (last < 0. && b.w > 0.) uv = b.xy / b.w * .5 + .5;`}
-              vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
-              return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
-            }
+            over = c.w - clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
+            hit = over > 0. && over < dt * 2.4 + .4 && d < .99999;
+            if (hit) break; // the rest comes after the loop: a compiler may write out every round of it, and older iPhones lose the picture over long shaders
             last = over;
             t += dt;
             dt *= ${SMALL ? '1.34' : '1.17'};
           }
-          return vec4(0.);
+          if (!hit) return vec4(0.);${MANY ? '' : `
+          // between this step and the one before, or the steps are seen as stripes
+          vec4 b = prevVP * vec4(p + r * (t - dt / ${SMALL ? '1.34' : '1.17'} * clamp(over / max(over - last, 1e-3), 0., 1.)), 1.); if (last < 0. && b.w > 0.) uv = b.xy / b.w * .5 + .5;`}
+          vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
+          return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
         }`.replace('#ifdef PHOTO', '#ifdef PHOTO' + (SMALL ? '\n#define LITE' : '')))
       .replace('#include <map_fragment>', `
         vec2 st = (vLayer == 9 ? vec2(vWP.x + vWP.z, vWP.y) : vWP.xz) * uScale[vLayer];
