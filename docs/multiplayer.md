@@ -218,21 +218,26 @@ Whoever plays for nothing and does not have to wait sees it only for as long as 
 
 There is a page to read, with the licence and a button, for whoever comes out of the queue, and for whoever has a pass, the first time: it has their code and a look at the microphone.
 
-The wireless has a page of its own. Nobody is on the air without having read it. A button next to the steering opens it, once the first passenger has paid:
+The wireless has a page of its own (`page` in `src/game/wireless.js`), since 26 Dec 2026 with a question about age, the rules and a mark to put. Nobody is on the air or hears it without that, also from the menu or the queue. A button next to the steering opens it, once the first passenger has paid. Whoever had the wireless on before there were rules reads it once as their next shift begins:
 
-> **ΣΤΟΝ ΑΕΡΑ**
+> **18+**
 >
-> **Στον ασύρματο σας ακούνε αληθινοί άνθρωποι.**
+> **Ο ασύρματος είναι μόνο για ενήλικες.**
 >
-> Όσο κρατάτε το C, **η φωνή σας μεταδίδεται ζωντανά** σε όλους τους οδηγούς της πόλης, σε όσους περιμένουν στην ουρά και σε όποιον τον ανοίξει από την αρχική σελίδα.
+> Όσο οδηγείτε και κρατάτε το C, **σας ακούνε ζωντανά αληθινοί άνθρωποι**: οι άλλοι οδηγοί, όσοι περιμένουν στην ουρά και όποιος τον ανοίξει από την αρχική σελίδα.
 >
-> Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram. Δεν ξέρουμε ποιος ακούει.
+> 1. Μην απειλείτε και μην επιτίθεστε σε άλλον παίκτη.
+> 2. Μην κάνετε ρατσιστικά, σεξιστικά ή ομοφοβικά σχόλια.
+> 3. Μη λέτε ακραίες χυδαιότητες.
+> 4. Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.
 >
-> Όποιον δεν θέλετε να ακούτε τον βάζετε σε σίγαση. Τον ασύρματο τον κλείνετε εντελώς όποτε θέλετε, με το X.
+> Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.
+>
+> ☐ Είμαι τουλάχιστον 18 ετών και δέχομαι τους κανόνες
 >
 > [ Με ασύρματο ]  [ Χωρίς ασύρματο ]
 
-The answer is kept in the browser until the radio is switched on anew.
+The first button works once the mark is there. The answer is kept in the browser until the radio is switched on anew, or until `RULES` in `src/game/wireless.js` gets another number: do that when a rule is added. The rules are those that a strike is for. If somebody's turn comes while they read it in the queue, that goes before it. In the notes `used`: `air rules` for each time it was shown, `air agreed` for each yes.
 
 The waiting room is the same screen with the place, the ETA and a live map of the cabs. The radio can be listened to there, off until pressed. The 3D picture is not drawn behind it, to spare batteries, but it finishes loading.
 

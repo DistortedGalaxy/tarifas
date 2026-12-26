@@ -4,7 +4,7 @@ import { test } from 'node:test';
 
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
-const { default: Wireless, Listener } = await import('./wireless.js');
+const { default: Wireless, Ear, Listener, page } = await import('./wireless.js');
 const { KEYS } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
@@ -160,8 +160,40 @@ test('no key does two things: the wireless listens for its own, beside those of 
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i), [], 'nor is it twice in the list');
 });
 test('the page before the first word promises nothing about recording: an admin may have what is said written down', () => {
-  const page = (touch) => Object.setPrototypeOf({ g: { touch } }, Wireless.prototype).page.says.join(' ');
-  for (const touch of [null, {}]) assert.match(page(touch), /ζωντανά/), assert.doesNotMatch(page(touch), /ηχογραφ|κείμενο|AI/);
+  for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) assert.match(page(g).says[0], /ζωντανά/), assert.doesNotMatch(page(g).says.flat().join(' '), /ηχογραφ|κείμενο|AI/);
+});
+test('the rules are what a strike is for, a line for each, and the shortest silence is the one that the page names', () => {
+  const read = (file) => readFileSync(new URL('../../lib/' + file, import.meta.url), 'utf8'), kinds = read('talk/referee.ts').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), { says: [, rules, else_] } = page({});
+  assert.equal(rules.length, kinds.length);
+  assert.ok(else_.includes(read('moderate.ts').match(/CUTS = \[\{ mins: \d+, is: '([^']+)'/)[1]));
+});
+test('nobody has the wireless on, or hears it in the queue or on the menu, before they have agreed to the rules', () => {
+  const kept = {}, real = globalThis.localStorage, was = (v) => (kept['tarifas-air-2'] = JSON.stringify(v)), now = () => JSON.parse(kept['tarifas-air-2'] || '{}');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) } });
+  const el = () => ({ style: {}, dataset: {}, append() {}, addEventListener() {}, querySelector: () => el() }), doc = globalThis.document, win = globalThis.window;
+  globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
+  try {
+    let asked = null; // what the page leads to, while it is there
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), hp: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    let w = make();
+    w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
+    w.press(), assert.ok(asked && !w.on);
+    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false }]);
+    asked = null, w.turn(true), assert.ok(asked && !w.on, 'who said no has not agreed');
+    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: 1 }]);
+    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 1 }]);
+    w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
+    was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');
+    was({ since: 5, on: false }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'and who had it off is left alone');
+    w.listen(), assert.ok(asked && !w.on, 'the queue');
+    was({ since: 4, on: true, rules: 1 }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
+    const ear = Object.assign(Object.create(Ear.prototype), { on: false, since: 5, agreed: false, g: { licence: { explain: (_, then) => (asked = then) } } });
+    asked = null, ear.turn(true), assert.ok(asked && !ear.on, 'the menu');
+    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false }]);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+    (globalThis.document = doc), (globalThis.window = win);
+  }
 });
 test('a strike says for how long, what it was for and what the next one brings', () => {
   const said = [], signs = [], w = { drop() {}, scold: (text) => signs.push(text), g: { record: { use() {} }, hud: { toast: (text) => said.push(text) } } };
