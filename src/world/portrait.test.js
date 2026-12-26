@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PORTRAITS } from '../cities/athens/portraits.js';
+import { build, forced, glows, pose, walls, write } from './portrait.js';
+
+const all = Object.values(PORTRAITS).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
+const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
+
+test('a portrait goes round the way houses of the map do, and its parts fill each front from end to end', () => {
+  for (const [seed, p] of all) {
+    assert.equal(+seed, p.seed);
+    const b = sit(seed, p), ring = b.rings[0];
+    assert.ok(area(ring) > 0, p.name);
+    assert.ok(Math.abs(area(ring) - area(p.ring)) < 1.5, `${p.name}: parts in one line leave the house as large as it was`);
+    for (const [i, parts] of Object.entries(p.storeys)) {
+      const A = p.ring[i], B = p.ring[(+i + 1) % p.ring.length], long = Math.hypot(A[0] - B[0], A[1] - B[1]);
+      parts.forEach(([to], k) => assert.ok(to > (k ? parts[k - 1][0] : 0), p.name));
+      assert.ok(Math.abs(parts.at(-1)[0] - long) < 0.1, `${p.name}, front ${i}: ${parts.at(-1)[0]} of ${long.toFixed(2)}`);
+    }
+  }
+});
+test('everything in it can be built: no number is missing, every picture is there, and nothing floats away from the house', () => {
+  const near = (b, [x, y, z]) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q) => Math.hypot(q[0] - x, q[1] - z))) < 20 && y > 58 && y < 60 + b.height + 5, `${b.portrait.name}: ${[x, y, z]}`);
+  for (const [seed, p] of all) {
+    const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant'].includes(k), k); return 0; } });
+    walls(b, (four, n, bays, storey, layer, room) => { four.forEach((q) => near(b, q)); assert.ok(bays > 0 && room < 16 && (layer === null || (Number.isInteger(layer) && forced(layer) < 256))); });
+    build({ quad: (...q) => q.slice(0, 5).forEach((v, k) => (k < 4 ? near(b, v) : assert.ok(v.every(Number.isFinite)))), box: (o, r, n, hr, hn, h) => { near(b, o); assert.ok(hr > 0 && hn > 0 && h > 0, p.name); } }, L, b);
+    write(b, (key, w, h, draw) => { assert.ok(w > 0 && w <= 2048 && h > 0 && typeof draw === 'function', key); used.add(key.slice(p.name.length + 1)); }, (_, x, y, z) => near(b, [x, y, z]));
+    assert.deepEqual([...used].sort(), Object.keys(p.pictures).sort(), p.name);
+    for (const g of glows(b)) assert.ok(g.length === 7 && g.every(Number.isFinite));
+  }
+});
+test('the wall shader does as it is told where a portrait says what is in a bay', () => {
+  const glsl = readFileSync(new URL('./materials.js', import.meta.url), 'utf8');
+  assert.equal(forced(0), 200);
+  assert.ok(glsl.indexOf('if (vBal.w > 199.5) return int(vBal.w + .5) - 200;') < glsl.indexOf('if (style == 4) return mod('));
+});

@@ -312,6 +312,7 @@ export async function makeMaterials(csm) {
         ${SEEN_GLSL}
         ${LOOK.folk ? 'int wareAt(float x);\n        ' : ''}int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
           if (flag == 0 || c.y < 0. || c.y >= levels) return 0;
+          if (vBal.w > 199.5) return int(vBal.w + .5) - 200; // a front from a photograph: forced in portrait.js
           float col = h21(vec2(c.x * 1.37 + seed, seed * .73 + 3.));
           float cell = h21(c * 1.31 + seed * 1.7);
           float bld = h21(vec2(seed * 1.91, 7.));
@@ -526,7 +527,7 @@ export async function makeMaterials(csm) {
           // most walls are only a little dirty; what is left to rot is mostly found where nobody has the money
           float age = layer == 23 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.);
           if (style == 1 && vBal.w > .5 && vBal.w < 1.5) age = 1.;
-          if (style == 4) age *= .3; // the parish sees to it
+          if (style == 4 || vBal.w > 199.5) age *= .3; // the parish sees to it
           #ifdef PHOTO
             // the wall itself: photographed render, concrete or stone, in the building's own colour
             vec4 wm = vec4(0., 0., .8, .5); float own = 0.;
@@ -536,6 +537,7 @@ export async function makeMaterials(csm) {
               if (plaster > .02) {
                 int face = style == 1 || style == 4 ? (pick < .6 ? 3 : 2) : style == 3 || style == 5 ? 6 : pick < .44 ? 0 : pick < .66 ? 1 : pick < .86 ? 2 : 3;
                 if (flag == 0 && style != 1 && style != 4 && h21(vec2(seed, 23.)) < .45) face = 6;
+                if (vBal.w > 199.5) face = 0; // photographed walls are rendered, and cleaner than chance would have them
                 bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .42);
                 ${FACED ? `
                 // faced from the street up: offices in stone, blocks of the seventies in brick or mosaic, ministries in bare concrete. The numbers go on from WALL in photo.js
@@ -572,7 +574,7 @@ export async function makeMaterials(csm) {
                     col = mix(col, w2, bad * .85); wm = mix(wm, m2, bad);
                   }
                   // side walls that were never rendered, because the house next door was going to hide them: hollow bricks in a frame of concrete
-                  if (flag == 0 && (style == 0 || style == 2) && vB.y > 0. && h21(vec2(seed, 29.)) < .44 * pow(clamp(rough, 0., 1.), 2.)) {
+                  if (flag == 0 && (style == 0 || style == 2) && vBal.w < 199.5 && vB.y > 0. && h21(vec2(seed, 29.)) < .44 * pow(clamp(rough, 0., 1.), 2.)) {
                     float w = max(length(qx), length(qy)), frame = max(step(abs(mod(vB.x * 3.1 + .16, 4.6) - .16), .17), step(.86, f.y));
                     vec2 br = q / vec2(.21, .115); br.x += .5 * mod(floor(br.y), 2.);
                     vec2 id = floor(br), e = (.5 - abs(fract(br) - .5)) * vec2(.21, .115);

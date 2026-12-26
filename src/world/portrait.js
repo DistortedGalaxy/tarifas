@@ -1,0 +1,88 @@
+// Houses that have been measured on photographs, front by front: where the shops, the pillars, the balconies and the walls without windows are. A city keeps them in `portraits` of its ground.js.
+// Everything is in metres. A front is seen from the street: u to the right from its left end, o out of its wall, y up from the pavement.
+const DOWN = [0, -1, 0], UP = [0, 1, 0], RAW = 200;
+/** What the wall shader takes instead of throwing dice, in place of the number of a door: see pickLayer in materials.js. */
+export const forced = (layer) => RAW + layer;
+
+function between(A, B, base = [0, 0]) {
+  const len = Math.hypot(A[0] - B[0], A[1] - B[1]), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]];
+  return { len, r, n, N3: [n[0], 0, n[1]], R3: [r[0], 0, r[1]], at: (u, o = 0, y = 0) => [B[0] + r[0] * u + n[0] * o + base[0], y, B[1] + r[1] * u + n[1] * o + base[1]] };
+}
+/** Gives a house of the map the outline, the storeys and the fronts of its portrait. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
+export function pose(b, p, ox, oz) {
+  const ring = p.ring.map(([x, z, sort]) => [x + p.at[0] - ox, z + p.at[1] - oz, sort, 0]), n = ring.length, frames = {};
+  for (const [name, f] of Object.entries(p.frames)) {
+    const whole = between(ring[f.wall], ring[(f.wall + 1) % n]);
+    if (!f.from) frames[name] = whole;
+    else { const [L, R] = [f.from, f.to].map(([u, o]) => { const [x, , z] = whole.at(u, o); return [x, z]; }); frames[name] = between(R, L); }
+  }
+  const out = [];
+  ring.forEach((A, i) => {
+    const parts = p.storeys[i];
+    if (!parts) return void out.push(A);
+    const { at, len } = between(A, ring[(i + 1) % n]);
+    for (let k = parts.length - 1; k >= 0; k--) {
+      const [to, kind, more] = parts[k], from = k ? parts[k - 1][0] : 0, [x, , z] = at(to), bays = Math.max(1, Math.round((Math.min(to, len) - from) / 3.1)), flats = kind === 'flats';
+      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ...more }]);
+    }
+  });
+  Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
+}
+
+/** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal, how many bays, storey, layer or null, room, colour) */
+export function walls(b, quad) {
+  const { frames, plain, panes } = b.portrait;
+  const four = (f, u0, u1, y0, y1, o) => [f.at(u0, o, b.y + y0), f.at(u1, o, b.y + y0), f.at(u1, o, b.y + y1), f.at(u0, o, b.y + y1)];
+  for (const [f, u0, u1, y0, y1, o, col] of plain) quad(four(frames[f], u0, u1 ?? frames[f].len, y0, y1, o), frames[f].N3, (( u1 ?? frames[f].len) - u0) / 3.1, 1, null, 0, col);
+  for (const [f, u0, u1, y0, y1, o, layer, room = 0, n = 1, storey = 0] of panes) quad(four(frames[f], u0, u1, y0, y1, o), frames[f].N3, n, storey, layer, room, b.tint);
+}
+
+/** All that stands out of the walls. L: the pictures of the props. */
+export function build(P, L, b) {
+  const { frames, boxes = [], cloths = [], rails = [], hedges = [], floors = [], sweeps = [] } = b.portrait, y = b.y;
+  for (const [f, u0, u1, y0, y1, o0, o1, col, layer = L.plain] of boxes) {
+    const { at, r, n } = frames[f];
+    P.box(at((u0 + u1) / 2, (o0 + o1) / 2, y + y0), r, n, (u1 - u0) / 2, (o1 - o0) / 2, y1 - y0, L.plain, col, layer, layer === L.plain ? col : 0xffffff);
+    if (y0 > 1.5) P.quad(at(u0, o0, y + y0), at(u1, o0, y + y0), at(u1, o1, y + y0), at(u0, o1, y + y0), DOWN, L.plain, col);
+  }
+  for (const [f, u0, u1, top, out, drop, col, o = 0.02] of cloths) {
+    const { at, n, N3 } = frames[f], s = Math.hypot(out, drop), t = y + top, wide = (u1 - u0) / 2.4;
+    P.quad(at(u0, o + out, t - drop), at(u1, o + out, t - drop), at(u1, o, t), at(u0, o, t), [(n[0] * drop) / s, out / s, (n[1] * drop) / s], L.canvas, col, wide, 1);
+    P.quad(at(u0, o + out, t - drop - 0.22), at(u1, o + out, t - drop - 0.22), at(u1, o + out, t - drop), at(u0, o + out, t - drop), N3, L.canvas, col, wide, 0.2);
+  }
+  for (const [f, u0, u1, y0, high, o, layer, col] of rails) {
+    const { at, N3 } = frames[f], e = u1 ?? frames[f].len;
+    P.quad(at(u0, o, y + y0), at(e, o, y + y0), at(e, o, y + y0 + high), at(u0, o, y + y0 + high), N3, L[layer], col, (e - u0) / 2, 1);
+  }
+  for (const [f, u0, u1, o, high] of hedges) for (let u = u0, k = 0; u < u1; u += 0.55, k++) for (const [a, c] of [[0.62, 0.3], [0.62, -0.3], [0.05, 0.6]]) {
+    const { at } = frames[f];
+    P.quad(at(u - a, o - c, y - 0.25), at(u + a, o + c, y - 0.25), at(u + a, o + c, y + high + 0.1 * (k % 3)), at(u - a, o - c, y + high + 0.1 * (k % 3)), UP, L.plant, [0x8fa57c, 0x7d936c, 0x9ab088][k % 3]);
+  }
+  for (const [f, pts, h, up, col] of floors) {
+    const q = pts.map(([u, o]) => frames[f].at(u, o, y + h));
+    P.quad(...(up ? q : [q[0], q[3], q[2], q[1]]), up ? UP : DOWN, L.plain, col);
+  }
+  for (const { path, profile, col } of sweeps) {
+    const pts = path.map(([f, u]) => { const [x, , z] = frames[f].at(u ?? frames[f].len); return [x, z]; }), ns = pts.slice(1).map((q, k) => { const p = pts[k], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [-(q[1] - p[1]) / l, (q[0] - p[0]) / l]; });
+    const out = pts.map((_, k) => { const a = ns[Math.max(0, k - 1)], c = ns[Math.min(ns.length - 1, k)], d = 1 + a[0] * c[0] + a[1] * c[1]; return [(a[0] + c[0]) / d, (a[1] + c[1]) / d]; });
+    const at = (k, [o, h]) => [pts[k][0] + out[k][0] * o, y + h, pts[k][1] + out[k][1] * o];
+    for (let k = 0; k < ns.length; k++) for (let j = 1; j < profile.length; j++) {
+      const [a, c] = [profile[j - 1], profile[j]], l = Math.hypot(c[0] - a[0], c[1] - a[1]), no = (c[1] - a[1]) / l, ny = -(c[0] - a[0]) / l;
+      P.quad(at(k, a), at(k + 1, a), at(k + 1, c), at(k, c), [ns[k][0] * no, ny, ns[k][1] * no], L.plain, col);
+    }
+    for (const [k, s] of [[0, -1], [pts.length - 1, 1]]) {
+      const side = ns[Math.min(k, ns.length - 1)], N = [side[1] * s, 0, -side[0] * s];
+      for (let j = 1; j + 1 < profile.length; j++) { const t = [at(k, profile[0]), at(k, profile[j]), at(k, profile[j + 1])]; s > 0 ? P.quad(t[0], t[1], t[2], t[2], N, L.plain, col) : P.quad(t[0], t[2], t[1], t[1], N, L.plain, col); }
+    }
+  }
+}
+/** What is written on it. want and flat: see signsMesh. */
+export function write(b, want, flat) {
+  const { frames, boards, pictures, name } = b.portrait;
+  for (const [f, u0, u1, y0, y1, o, pic, lit = 0] of boards) {
+    const { at, r } = frames[f], [x, , z] = at((u0 + u1) / 2, o), [w, h, draw] = pictures[pic];
+    flat(want(`${name} ${pic}`, w, h, (g) => draw(g, w, h)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit);
+  }
+}
+/** Light that falls out of its shops. */
+export const glows = (b) => (b.portrait.glows || []).map(([f, u, o, reach, ...colour]) => { const [x, , z] = b.portrait.frames[f].at(u, o); return [x, b.y, z, reach, ...colour]; });

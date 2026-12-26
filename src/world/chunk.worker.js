@@ -13,6 +13,7 @@ import { bakes, pies } from './pies.js';
 import { stock } from './stock.js';
 import { busStops } from './stops.js';
 import { aside as inVertex } from './seen.js';
+import * as portrait from './portrait.js';
 import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
 import { bars, clear, draw, hedges, palms } from './median.js';
@@ -68,7 +69,7 @@ async function load(i, j, from = 'map') {
   if (files.has(name)) return files.get(name);
   const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), LIST || ready(fetched, i, j), sold(fetched, from, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
-  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.seen = GROUND.seen[k] && new Map(GROUND.seen[k].map(([seed, ...what]) => [seed, what])));
+  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.portraits = GROUND.portraits?.[k]), (c.seen = GROUND.seen[k] && new Map(GROUND.seen[k].map(([seed, ...what]) => [seed, what])));
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
     yards.tend(c, i, j, FINE);
     plant(c, c.ox, c.oz, Q);
@@ -261,6 +262,7 @@ function* readBuildings(c) {
       }
       b.rings.push(ring);
     }
+    const sat = c.portraits?.[b.seed];
     [b.seen = 0, b.look = {}] = c.seen?.get(b.seed) || []; // by the number that the map gives: some change it below
     // what the map's tags say it is, where the map took it for flats
     const w = c.known?.find(([seed]) => seed === b.seed);
@@ -284,6 +286,7 @@ function* readBuildings(c) {
     b.paint = b.look.wall ?? b.paint ?? paint(b);
     // where only the height was mapped, nobody has rooms of five metres and more
     if ((b.style === 0 || b.style === 2) && b.levels > 1 && (b.height - 4.1) / (b.levels - 1) > 4.6) b.levels = Math.round((b.height - 4.1) / 3.2) + 1;
+    if (sat) portrait.pose(b, sat, c.ox, c.oz), (b.paint = sat.paint);
     yield b;
   }
 }
@@ -298,7 +301,7 @@ function layout(b, ox, oz) {
   }
   b.y = sum / b.rings[0].length + KERB; // street level of the ground floor
   b.y0 = lo - 0.4;
-  b.gf = b.levels > 1 ? (b.folk ? GROUND.folk.LOW : b.style === 7 ? 4.9 : b.low ? 3.4 : 4.1) : b.height;
+  b.gf = b.portrait ? b.portrait.gf : b.levels > 1 ? (b.folk ? GROUND.folk.LOW : b.style === 7 ? 4.9 : b.low ? 3.4 : 4.1) : b.height;
   b.fh = b.levels > 1 ? (b.height - b.gf) / (b.levels - 1) : 0;
   b.top = b.y + b.height;
   b.parapet = b.style === 1 ? 0.25 : b.style === 3 ? 0.4 : b.style === 7 ? 1.15 : b.style === 4 ? 0.25 : 0.95;
@@ -349,8 +352,8 @@ const cleared = (p, a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1]; return 
     b.up: their outlines from below; b.eave: how high the walls on the street go; b.floors: and how many floors that is. */
 function terraces(b) {
   (b.up = []), (b.floors = b.levels), (b.eave = b.top);
-  if (b.style !== 0 || b.levels < 5 || b.levels > 14 || b.area < 95 || b.rings.length > 1 || rnd(b.seed, 80) > 0.84) return;
-  const r = rnd(b.seed, 81), most = b.levels > 6 ? (r < 0.3 ? 1 : r < 0.78 ? 2 : 3) : b.levels > 5 ? (r < 0.5 ? 1 : 2) : 1;
+  if (b.style !== 0 || b.levels < 5 || b.levels > 14 || b.area < 95 || b.rings.length > 1 || (!b.portrait && rnd(b.seed, 80) > 0.84)) return;
+  const r = rnd(b.seed, 81), most = b.portrait ? b.portrait.back : b.levels > 6 ? (r < 0.3 ? 1 : r < 0.78 ? 2 : 3) : b.levels > 5 ? (r < 0.5 ? 1 : 2) : 1;
   for (let k = 0, ring = b.rings[0]; k < most; k++) {
     const d = 1.5 + rnd(b.seed, 82 + k), next = inset(ring, d) || inset(ring, 1.5);
     if (!next) break;
@@ -361,8 +364,9 @@ function terraces(b) {
   b.railed = rnd(b.seed, 86) < 0.62; // a railing round the terraces, or a wall
 }
 
-/** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. A: the corner where it begins, if there is one. */
+/** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. A: the corner where it begins, if there is one; a measured house has the plan of its wall there. */
 function wallPlan(b, w, len, up = false, A = null) {
+  if (A?.[4]?.own) return A[4];
   const flag = len < 1.7 ? 0 : w;
   const n = Math.max(1, Math.round(len / (b.folk ? GROUND.folk.BAY : 3.1)));
   if (b.folk) return GROUND.folk.wall(b, flag, n);
@@ -526,7 +530,7 @@ function buildings(c, ox, oz) {
     const seed = b.seed & 255, L = Math.min(b.levels, 250), left = forsaken(b), before = col.length;
     (part = b.q || 255), (seen = inVertex(b.seen));
     const wall = (A, B, w, y0, y1, v0, v1, lv = L) => {
-      const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, k = p.length / 3, s = b.style, f = w.flag, t = b.tint;
+      const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, k = p.length / 3, s = b.style, f = w.flag, t = w.tint ?? b.tint;
       tri(B[0], y0, B[1], nx, 0, nz, 0, v0, seed, s, f, lv, w, t);
       tri(A[0], y0, A[1], nx, 0, nz, w.n, v0, seed, s, f, lv, w, t);
       tri(A[0], y1, A[1], nx, 0, nz, w.n, v1, seed, s, f, lv, w, t);
@@ -560,13 +564,19 @@ function buildings(c, ox, oz) {
         if (b.style !== 6) {
           // the ground floor, and the rest up to the edge of the roof in one piece, unless the top floors stand back
           const whole = !b.up.length || (w.b0 === w.b1 && stays(b, i, A, B)), back = behind(b, ri, i, w, len, ox, oz);
-          if (back) hollow(b, A, B, len, w, back, seed, L);
+          if (w.own); // portrait.js has what is there
+          else if (back) hollow(b, A, B, len, w, back, seed, L);
           else (w.rooms ? shopping : wall)(A, B, w, b.y0, b.y + b.gf, (b.y0 - b.y) / b.gf, 1);
           if (whole) wall(A, B, w, b.y + b.gf, b.top + b.parapet, 1, b.levels + b.parapet / (b.fh || 3.1));
           else wall(A, B, w, b.y + b.gf, b.eave, 1, b.floors);
         }
         if (ring === b.rings[0]) col.push(ox + A[0], oz + A[1], ox + B[0], oz + B[1], A[2] === 1 ? b.eave : b.top);
       }
+    if (b.portrait) portrait.walls(b, (four, n3, n, storey, layer, room, tint) => {
+      const k = p.length / 3, bare = layer === null, plan = bare ? { ...blank, door: portrait.forced(0) } : { b0: 0, b1: 0, n, door: portrait.forced(layer), ware: [0, 0, 0, 0].fill(room * 17) };
+      four.forEach((q, i) => tri(...q, ...n3, i % 3 ? n : 0, storey + (i > 1 ? 0.999 : 0.001), seed, b.style, bare ? 0 : 1, L, plan, tint));
+      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+    });
     homes.push((col.length - before) / 5);
     // the floors that stand back, a terrace before each and a parapet round the last
     b.up.forEach((ring, k) => {
@@ -825,7 +835,7 @@ function facadeProps(P, b, ox, oz, c) {
   const railCol = look.iron ?? (look.rail === 'wall' ? wall : railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)]);
   const railLayer = railKind < 0.35 ? L.plain : railKind < 0.82 ? L.bars : L.glass;
   const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], awnCol = look.cloth ?? cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
-  const awnings = b.style === 0 && (look.cloth !== undefined || rnd(b.seed, 63) < 0.72), empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
+  const awnings = b.style === 0 && !b.portrait?.sun && (look.cloth !== undefined || rnd(b.seed, 63) < 0.72), empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
   const awnLayer = look.cloth === undefined && b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5 ? L.stripes : L.canvas;
   for (const ring of b.rings)
     for (let i = 0; i < ring.length; i++) {
@@ -844,7 +854,7 @@ function facadeProps(P, b, ox, oz, c) {
         P.quad(at(-out * 0.7, out, y), at(len + out * 0.7, out, y), at(len + out * 0.7, out, y + h), at(-out * 0.7, out, y + h), N3, L.plain, col);
         P.quad(at(-out * 0.7, out, y + h), at(len + out * 0.7, out, y + h), at(len + out * 0.7, 0, y + h), at(-out * 0.7, 0, y + h), UP, L.plain, col);
       };
-      if (w.flag === 1 && len > 2.4) {
+      if (w.flag === 1 && len > 2.4 && !w.own) {
         if (b.style === 7) {
           ledge(b.top - 0.25, 0.62, 0.32, wall), ledge(b.top - 0.6, 0.36, 0.35, wall), ledge(b.top + b.parapet - 0.12, 0.12, 0.16, wall);
           ledge(b.y + b.gf - 0.2, 0.3, 0.26, wall);
@@ -880,11 +890,12 @@ function facadeProps(P, b, ox, oz, c) {
       }
       if (b.folk && !hidden && ring === b.rings[0]) GROUND.folk.timber(P, b, { i, len, flag: w.flag, at, R: [rx, rz], F: [nx, nz], N3, R3, LL, UP, DN, fine: FINE, ground: (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; } });
       if (w.b1 > w.b0) {
-        const u0 = w.b0 * bay + 0.12, u1 = w.b1 * bay - 0.12, D = b.style === 1 ? 0.85 : w.flag === 1 ? 1.25 : 1.0, homes = b.style === 1 ? [[w.b0, w.b1]] : flats(b, i, w);
+        const u0 = w.b0 * bay + 0.12, u1 = w.b1 * bay - 0.12, D = w.deep ? w.deep : b.style === 1 ? 0.85 : w.flag === 1 ? 1.25 : 1.0, homes = b.style === 1 ? [[w.b0, w.b1]] : flats(b, i, w);
         const S = { b, i, bay, at, N3, R3, D, awnings, awnLayer, awnCol, fine: FINE, u0, u1, last: w.b1 };
         const rl = b.style === 1 ? L.ornate : railLayer, rc = b.style === 1 ? 0x2e3133 : railCol, rh = rl === L.plain ? low : 1.02, reps = (u1 - u0) / 2;
-        for (let f = 1; f < last; f++) {
+        for (let f = w.own ? b.portrait.first : 1; f < last; f++) {
           const y = b.y + b.gf + (f - 1) * b.fh;
+          if (w.own && b.portrait.slab) { const [thick, col] = b.portrait.slab; P.box(at((u0 + u1) / 2, D / 2, y - thick), [rx, rz], [nx, nz], (u1 - u0) / 2 + 0.01, D / 2 + 0.01, thick + 0.16, L.plain, col); P.quad(at(u0, 0, y - thick), at(u1, 0, y - thick), at(u1, D, y - thick), at(u0, D, y - thick), DN, L.plain, 0xa39e94); }
           P.quad(at(u0, 0, y), at(u1, 0, y), at(u1, D, y), at(u0, D, y), DN, L.plain, 0xb9b5ab);
           P.quad(at(u0, D, y + 0.17), at(u1, D, y + 0.17), at(u1, 0, y + 0.17), at(u0, 0, y + 0.17), UP, L.plain, 0xb7ab98);
           P.quad(at(u0, D, y), at(u1, D, y), at(u1, D, y + 0.17), at(u0, D, y + 0.17), N3, L.plain, slab);
@@ -907,6 +918,7 @@ function facadeProps(P, b, ox, oz, c) {
             const y = b.y + b.gf + (f - 1) * b.fh + 2.2;
             P.box(at((k + 0.04) * bay + 0.35, 0.2, y), [rx, rz], [nx, nz], 0.4, 0.16, 0.56, L.plain, 0xdedcd4, L.ac, 0xffffff, false);
           }
+      if (w.own) continue;
       if (b.own?.i === i) lowly.court(P, b, len, at, { R: [rx, rz], F: [nx, nz], N3, R3, UP }, (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; }, FINE);
       if (b.homely && b.style === 0 && !hidden) back ? lit(P, back, b, bay, at, N3) : b.own || hedge(P, b, w, i, len, at, { R: [rx, rz], F: [nx, nz], N3, R3, LL, UP }, c, ox, oz);
       if (NEW && w.flag === 1 && len > 2.4 && (b.levels > 1 || b.low) && b.style !== 7 && !back) doorway(P, b, w, i, len, at, { rx, rz, nx, nz, N3 }, ox, oz);
@@ -944,6 +956,7 @@ function facadeProps(P, b, ox, oz, c) {
           P.quad(at(u0, out, yt - drop - 0.22), at(u1, out, yt - drop - 0.22), at(u1, out, yt - drop), at(u0, out, yt - drop), N3, L.canvas, col, 1.4, 0.2);
         }
     }
+  if (b.portrait) portrait.build(P, L, b);
   retire(P, b, { railLayer, railCol, awnLayer, awnCol });
   if (b.tiled) GROUND.folk.above(P, b, FINE);
   if (NEW && waits(b, ox + b.rings[0][0][0], central(ox + b.rings[0][0][0], oz + b.rings[0][0][1]))) waiting(P, b, FINE);
@@ -1058,7 +1071,7 @@ function retire(P, b, { railLayer, railCol, awnLayer, awnCol }) {
 function fronts(c, ox, oz) {
   const walls = [], out = [];
   for (const b of eachBuilding(c)) {
-    if (b.style === 4 || b.style === 6) continue; // a modelled building has its own front, and nothing fits on it
+    if (b.style === 4 || b.style === 6 || b.portrait) continue; // a modelled building has its own front, and nothing fits on it
     layout(b, ox, oz);
     b.rings.forEach((ring, ri) => ring.forEach((A, i) => {
       const B = ring[(i + 1) % ring.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
@@ -1243,6 +1256,7 @@ function signsMesh(c, ox, oz, P, shops) {
     else both(want('b' + s.word + s.col + out + s.face, 64, 64, (g) => paintBlade(g, 64, s)), bx, by, bz, n, v, v, s.lit ? shine(s.col) : 0, SQUARE, 0.05);
   }
   for (const b of eachBuilding(c)) if (b.q === EXARCHIA) sheets(b, c, want, flat);
+  for (const b of eachBuilding(c)) if (b.portrait) portrait.write(b, want, flat);
   // traffic signs: on thin posts by the kerb, facing whoever comes along
   const back = () => want('back', 8, 8, (g) => ((g.fillStyle = '#8d9193'), g.fillRect(0, 0, 8, 8)));
   for (const [sx, sz, a, on] of c.traffic || []) {
@@ -1671,6 +1685,7 @@ function detail(c, i, j) {
   const glows = [];
   for (const [x, z] of c.kiosks) glows.push(x * Q, H(ox + x * Q, oz + z * Q) + KERB, z * Q, 3.6, 4.6, 4.5, 3.9);
   for (let k = 0; k < S0.length; k += 4) if (S0[k + 3] === 8) glows.push(S0[k] * Q, H(ox + S0[k] * Q, oz + S0[k + 1] * Q) + KERB, S0[k + 1] * Q, 3.7, 4.6, 3.4, 2.1);
+  for (const b of c.list) if (b.portrait) for (const g of portrait.glows(b)) glows.push(...g);
   const stops = busStops(P, L, c.halts, (x, z) => H(ox + x, oz + z) + KERB, ox, oz, spots, glows);
   for (const s of shops) {
     if (s.cinema && s.lit) {
