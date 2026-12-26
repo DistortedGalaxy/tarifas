@@ -13,7 +13,7 @@ import { held } from '@/lib/hours';
 import { copy, prune } from '@/lib/kept';
 import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
 import { Code, Sent, came, share, slip } from '@/lib/share';
-import { VIA, source } from '@/lib/site';
+import { SITE, VIA, source } from '@/lib/site';
 import { told } from '@/lib/updates';
 import { why } from '@/lib/why';
 
@@ -30,7 +30,7 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
     const q = raw ? JSON.parse(raw) : {};
     if (what === 'open') { // sent: the address of a receipt that a friend has sent them. friend: the code of whoever has sent them (lib/friends.ts). via: where we have put the link ourselves
       const friend = friendly(String(q.friend || ''));
-      if (friend && !q.reload) await opened(friend);
+      if (friend && !q.reload && (q.sent || q.from !== new URL(SITE).host)) await opened(friend, player); // from here is from one city to the other
       const sent = Code.safeParse(q.sent).data, via = VIA.find((v) => v === q.via), site = source(q);
       return await count({ open: 1, [`from:${site}`]: 1, ...(q.reload ? { [`reload:${site}`]: 1 } : player && { [`again:${site}`]: 1 }), ...(sent && (await came(sent)) && { 'share:came': 1 }), ...(via && { [`via:${via}`]: 1 }), ...(q.left && { [`shut:${site}:came`]: 1 }) }), ok();
     }

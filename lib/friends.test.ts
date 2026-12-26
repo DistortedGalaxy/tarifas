@@ -40,7 +40,7 @@ test('each has one link, and its code is not taken for that of a pass', async ()
   assert.match(s.code, /^[AEHKMNPTXYZ34679]{5}$/);
   assert.equal((await F.invite(s.who, at('1.0.0.1')))!.code, s.code);
   assert.deepEqual([F.friendly(` ${s.code.toLowerCase()} `), F.friendly('ΑΕΗΚΜ'), F.friendly('AEHK-MNPT'), F.friendly('AEHK')], [s.code, 'AEHKM', null, null]);
-  assert.deepEqual(await F.state({ key: s.key }), { code: s.code, link: F.linkOf(s.code), key: s.key, opened: 0, friends: [], pass: null, late: false, fresh: false });
+  assert.deepEqual(await F.state({ key: s.key }), { code: s.code, link: F.linkOf(s.code), key: s.key, opened: 0, knew: 0, friends: [], pass: null, late: false, fresh: false });
   assert.deepEqual([await F.state({ key: 'no' }), await F.state({ player: id() })], [null, null]);
 });
 test('a friend is whoever has not finished a ride yet, and stays with the first who sent them', async () => {
@@ -125,6 +125,9 @@ test('a friend goes in front of the queue on the first visit, and no private win
   assert.equal(await F.first(f, h), false); // once
   await drives(f, '5.0.0.2');
   assert.equal(await F.greeting(f, s.code, h), null); // no news to them any more
+  const old = id();
+  await drives(old, '5.0.0.3');
+  assert.deepEqual([await F.greeting(old, s.code, at('5.0.0.3')), await F.greeting(old, null, at('5.0.0.3'))], [{ is: 'old' }, null]); // sent by nobody, because they were here before
 });
 test('there are so many passes in a day, and whoever comes later gets one the next', async () => {
   const s = await sender('6.0.0.1'), had = (await rows<{ n: number }>(sql`select count(*)::int as n from passes where kind = 'referral' and created_at > now() - interval '1 day'`))[0].n;
@@ -155,6 +158,14 @@ test('a friend who has everything deleted has counted all the same, and nothing 
   assert.equal((await (await db()).select().from(invited)).filter((i) => [f, g].includes(i.playerId)).length, 0);
   await forget(s.who);
   assert.equal((await (await db()).select().from(invites)).filter((i) => i.playerId === s.who).length + (await (await db()).select().from(invited)).filter((i) => i.code === s.code).length, 0);
+});
+test('the sender who looks at their own link has not opened it, and whoever plays already is told apart', async () => {
+  const s = await sender('8.1.0.1'), old = id(), before = (await F.numbers(7)).at(-1)!;
+  await drives(old, '8.1.0.2'), await drives(s.who, '8.1.0.1');
+  for (const who of [null, id(), old, s.who]) await F.opened(s.code, who);
+  await F.opened('AAAAA', null);
+  const now = (await F.numbers(7)).at(-1)!, is = (await F.state({ player: s.who }))!;
+  assert.deepEqual([is.opened, is.knew, now.open - before.open, now['open:old'] - before['open:old'], Object.values(now).every((n) => n !== null && !Number.isNaN(n))], [3, 1, 3, 1, true]);
 });
 test('others learn how long somebody has driven in minutes, and after an hour in half hours', () => {
   assert.deepEqual([0, 59, 60, 659, 3599, 3600, 5399, 5400, 9000].map(F.about), [0, 0, 1, 10, 59, 60, 60, 90, 150]);
