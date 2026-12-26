@@ -175,3 +175,15 @@ test('an admin can stop new links, or all of it', async () => {
     Date.now = now;
   }
 });
+test('the page says early who will not count, and whether anybody has ever driven in this browser', async () => {
+  const s = await sender('9.0.0.1');
+  assert.equal((await F.state({ player: s.who }))!.fresh, true);
+  await comes(s.code, '9.0.0.1', { secs: 31, paid: false }), await comes(s.code, '9.0.0.2', { secs: 31, paid: false });
+  assert.deepEqual((await F.state({ player: s.who }))!.friends, [{ minutes: 0, counts: null }, { minutes: 0, counts: false, why: 'home' }]);
+  assert.equal((await rows(sql`select 1 from invited where code = ${s.code} and refused is not null`)).length, 0); // that is settled only when they have driven for long enough
+  await comes(s.code, '9.0.0.2'), await comes(s.code, '9.0.0.2');
+  assert.deepEqual(await reasons(s.who), [true, true, 'network', 'home']);
+  assert.equal((await F.state({ key: s.key }))!.fresh, false); // it is not their own browser, and they know
+  await drives(s.who, '9.0.0.1', { secs: 0, paid: false }), assert.equal((await F.state({ player: s.who }))!.fresh, true);
+  await drives(s.who, '9.0.0.1', { secs: 40, paid: false }), assert.equal((await F.state({ player: s.who }))!.fresh, false);
+});
