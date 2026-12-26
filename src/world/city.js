@@ -1,6 +1,7 @@
 // Streams 250 m chunks of the city around the player.
 import * as THREE from 'three';
 import { CITY } from '#here';
+import { LOOK } from '#look';
 import { beforeRings, casts, CLOSE, MIDDLE, WIDE } from './rings.js';
 import { X0, Z0, CHUNK, CELL, CENTRE, COAST, SOUTH, WHOLE, central, makeHeight, Hash, behind, TINTS, yard } from '../../tools/geo.mjs';
 import { treeKinds, lampGeometry, bracketGeometry, signalGeometry, distantScooter, tombGeometry } from './props.js';
@@ -10,7 +11,7 @@ import { LampLight } from './lamplight.js';
 import { Lod, Sight, STRIDE } from './lod.js';
 import { Runs } from './runs.js';
 import { NEW } from '../look.js';
-import { LEAN, LIGHT, SMALL } from '../level.js';
+import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
 import { COP } from './grounds.js';
 import { ambient } from './ambient.js';
@@ -68,19 +69,19 @@ export class City {
     this.moment = moment; // the time of the year is that of this moment, for as long as the page is open
     this.chunks = new Map();
     this.ready = [];
-    this.trees = treeKinds(!this.q.close, bare(moment)); // four times the triangles for round fruit
-    this.lamp = lampGeometry();
+    this.trees = treeKinds(!this.q.close, bare(moment), LOOK.privet); // four times the triangles for round fruit
+    this.lamp = lampGeometry(LOOK.bent);
     this.bracket = bracketGeometry();
-    this.signal = signalGeometry();
+    this.signal = signalGeometry(LOOK.bent);
     this.scooter = distantScooter();
-    const close = this.q.close || 62;
+    const close = this.q.close || 62 * KEEN;
     this.treeLods = this.trees.map((t) => new Lod(scene, [[t.near, close, 420]], this.m.leaves[t.leaf], {}, this.m.leafShades[t.leaf]));
     U.crown.value.set(0, 0, close * 0.4, close - STRIDE - 0.5); // whoever changes models has the form from afar already, and nobody sees it
     // one in three is an Italian one, but not on weak cards: they would have to draw twice
-    const near = this.q.near || 42, kinds = LEAN ? [['CITY']] : [['CITY', (n) => n % 3], ['ROUND', (n) => n % 3 === 0]];
+    const near = this.q.near || 42 * KEEN, kinds = LEAN ? [['CITY']] : [['CITY', (n) => n % 3], ['ROUND', (n) => n % 3 === 0]];
     this.scooterLod = new Lod(scene, [false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), this.m.gloss, { color: 3 });
     this.tombs = [0, 1, 2, 3].map((k) => tombGeometry(k, true));
-    this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), (this.q.near || 42) + 6, 260]], this.m.stone));
+    this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), near + 6, 260]], this.m.stone));
     this.wood = new Lod(scene, [], this.m.bark);
     this.lods = [...this.treeLods, this.wood, this.scooterLod, ...this.tombLods];
     this.eyes = new Sight(this.lods); // which of all these are in the picture
@@ -470,7 +471,7 @@ export class City {
     const R = this.q.radius, D = this.q.detail;
     if (!(Math.hypot(x - this.sx, z - this.sz) < 40)) { // the first time as well, when there is no last place yet
       Object.assign(this, { sx: x, sz: z });
-      this.far?.look(x, z, this.q.skyline);
+      this.far?.look(x, z, this.q.skyline, this.q.share);
       this.landmarks?.look(x, z, this.q.skyline);
       this.coast?.boats?.update(x, z, Math.min(this.q.skyline, LEAN ? 400 : 900));
     }
@@ -495,6 +496,7 @@ export class City {
     for (const [k, c] of this.chunks) {
       const d = apart(c.i, c.j, x, z);
       c.trunks?.forEach((m) => (m.away = d >= TRUNKS));
+      if (c.d?.bits) c.d.bits.visible = this.q.bits !== 0;
       if (d > Math.max(R, this.sight) + 200 && c.base === 'on' && c.detail !== 'loading') this.unload(k, c);
       else if (c.detail === 'on' && d > D + 130) this.dropDetail(k, c);
     }
@@ -617,7 +619,7 @@ export class City {
       const g = new THREE.BufferGeometry().setIndex(gone(P.idx, 1)), all = { position: gone(P.pos, 3), normal: gone(P.nrm, 4, true), uv: gone(P.uv, 2), layer: gone(P.lay, 1), tint: gone(P.col, 4, true) };
       for (const k in all) g.setAttribute(k, all[k]);
       d.built = { pos: P.pos, nrm: P.nrm, lay: P.lay }; // until places.js has read the balconies. All of P is the largest thing a phone keeps
-      const m = casts(new Runs(g, this.m.prop, P.cells), CLOSE | MIDDLE);
+      const m = casts(new Runs(g, this.m.prop, P.cells, () => this.q.nearby), CLOSE | MIDDLE);
       m.receiveShadow = true;
       d.group.add(m);
       d.own.push(g);
@@ -632,7 +634,7 @@ export class City {
       const m = new THREE.Mesh(g, this.m.litter);
       m.receiveShadow = true;
       m.renderOrder = 1;
-      d.group.add(m);
+      d.group.add((d.bits = m));
       d.own.push(g);
     }
     for (const S of [r.signs, r.stops]) if (S) {
