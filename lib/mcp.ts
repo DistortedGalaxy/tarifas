@@ -35,7 +35,7 @@ import { HEARD, lines, understood } from './hearing';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
-import { CUTS, DOUBT, KEEP, ONLY, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
+import { CUTS, DOUBT, KEEP, ONLY, RUDE, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
@@ -52,6 +52,7 @@ import { bought, buyers, kind, played, queues, rate, sorts } from './sold';
 import { byCity, done, guesses, hourly, stats, type Asked, type Shares } from './stats';
 import { KINDS as FOR, given } from './strikes';
 import { RHYTHMS } from './talk/ask';
+import { second } from './talk/referee';
 import { WRITERS, services, type Writer } from './talk/services';
 import { EVER, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
@@ -595,15 +596,19 @@ export const TOOLS: Record<string, Tool> = {
   }),
   try_moderation: tool({
     title: 'Try the referee of the radio', reads: true, world: true,
-    about: `Asks the AI that listens to the radio between drivers what it would say to made-up lines. Nobody gets a strike and nothing is written down. doubt: what Jev says, from 0 to 1; from ${DOUBT} on Claude is asked, first the small one (claude), and if that one thinks it is a strike, or the doubt is ${SURE} or more, the large one, whose verdict counts (last_word). Here both are always asked, so that they can be compared. reaches_last_word false: in the game the large one would not have been asked, and it is no strike whatever it says here.`,
-    takes: z.strictObject({ lines: z.array(z.string().min(1).max(500)).min(1).max(40), before: z.array(z.string().min(1).max(500)).max(6).default([]).describe('What another driver has said just before each of them'), city: Where }),
-    async run({ lines, before, city }) {
+    about: `Asks the AI that listens to the radio between drivers what it would say to made-up lines. Nobody gets a strike and nothing is written down. doubt: what Jev says, from 0 to 1; from ${DOUBT} on Claude is asked, first the small one (claude), and if that one thinks it is a strike, or the doubt is ${SURE} or more, the large one, whose verdict counts (last_word). Here both are always asked, so that they can be compared. reaches_last_word false: in the game the large one would not have been asked, and it is no strike whatever it says here. An insult that is no strike passes once: with talk it also says whether the line is the second one within ten minutes (second_insult), which is a strike.`,
+    takes: z.strictObject({ lines: z.array(z.string().min(1).max(500)).min(1).max(40), before: z.array(z.string().min(1).max(500)).max(6).default([]).describe('What another driver has said just before each of them'),
+      talk: z.array(z.strictObject({ taxi: z.number().int().min(1).max(999), said: z.string().min(1).max(500) })).max(40).default([]).describe('What was said in the ten minutes before each of them. Taxi 7 is the one who says the lines'), city: Where }),
+    async run({ lines, before, talk, city }) {
       const S = services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITIES[city].air), timed = async <T,>(work: Promise<T>) => { const from = Date.now(); return work.then((v) => ({ ...v, ms: Date.now() - from }), (e) => ({ error: why(e) })); };
+      const heard = talk.map((t) => ({ licence: t.taxi, text: t.said, mine: t.taxi === 7 })), own = heard.filter((t) => t.mine), n = own.length + 1;
+      const rude = (await Promise.all(own.map((t) => S.doubt(t.text).then((d) => d.doubt.attack >= RUDE, () => false)))).some(Boolean); // only then somebody asks about a second one
       return { tried: await Promise.all(lines.map(async (text) => {
-        const said = { licence: 7, text }, earlier = before.map((t) => ({ licence: 12, text: t }));
-        const [doubt, claude, last] = await Promise.all([timed(S.doubt(text, true)), timed(S.referee(said, earlier)), timed(S.appeal(said, text, earlier))]);
+        const said = { licence: 7, text }, earlier = [...heard, ...before.map((t) => ({ licence: 12, text: t }))].slice(-6);
+        const [doubt, claude, last, twice] = await Promise.all([timed(S.doubt(text, true)), timed(S.referee(said, earlier)), timed(S.appeal(said, text, earlier)), own.length ? timed(S.insults([...heard, { ...said, mine: true }], text)) : null]);
         const most = 'error' in doubt ? null : Math.max(...Object.values(doubt.doubt)), reaches = (most === null || most >= DOUBT) && grave(most, 'error' in claude ? null : claude.verdict);
-        return { line: text, last_word: last, reaches_last_word: reaches, doubt: 'error' in doubt ? doubt : { attack: n1(doubt.doubt.attack, 2), hate: n1(doubt.doubt.hate, 2), filth: n1(doubt.doubt.filth, 2), contact: n1(doubt.doubt.contact, 2), ms: doubt.ms }, claude };
+        return { line: text, last_word: last, reaches_last_word: reaches, doubt: 'error' in doubt ? doubt : { attack: n1(doubt.doubt.attack, 2), hate: n1(doubt.doubt.hate, 2), filth: n1(doubt.doubt.filth, 2), contact: n1(doubt.doubt.contact, 2), ms: doubt.ms }, claude,
+          ...(twice && { second_insult: 'error' in twice ? twice : { strike: second(twice.lines, n), lines_of_taxi_7: twice.lines, why: twice.why, asked_in_the_game: rude && !('error' in doubt) && doubt.doubt.attack >= RUDE, ms: twice.ms } }) };
       })) };
     },
   }),
