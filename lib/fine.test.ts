@@ -197,8 +197,9 @@ test('the city is told until when, after what an older one reads', async () => {
   const A = player();
   await buy(A, true);
   await buy(A, false);
-  const p = (await held(A))!, [until, which, fine, at, ...rest] = signed(seat(A, p), `paid ${A} `)!.split(' ');
-  assert.deepEqual([+until, which, +fine, +at, rest.length], [p.until, p.id, p.fine, p.at, 0]);
+  const p = (await held(A))!, [until, which, fine, at, bought, ...rest] = signed(seat(A, p), `paid ${A} `)!.split(' ');
+  assert.deepEqual([+until, which, +fine, +at, bought, rest.length], [p.until, p.id, p.fine, p.at, '1', 0]);
+  assert.ok(signed(seat(A, { ...p, free: true }), `paid ${A} `)!.endsWith(' 0')); // a present
   assert.ok(Math.abs(p.at - Date.now()) < 5000);
 });
 test('what Stripe is asked for: the price, our own name, and which of the two it is', async () => {
