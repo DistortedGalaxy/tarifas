@@ -49,10 +49,10 @@ export const OWNERS = [
     facts: ['her husband brings the coffee now', 'can guess the mileage from how a door closes', 'has never lost a screw, she says', 'writes every bill by hand, in capitals', 'sends the inspector away with a slice of cake'] },
 ];
 
-/** What a passenger who has just got in could offer, or undefined. good: the cab brakes as well as it could already, luck: from 0 to 1. */
-export function could({ money, done, now, tourist, good, luck }, has = bought) {
+/** What a passenger who has just got in could offer, or undefined. luck: from 0 to 1. */
+export function could({ money, done, now, tourist, luck }, has = bought) {
   if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(PARTS), PATIENT))) return undefined;
-  return has.next(good ? ['tyres'] : PARTS, money);
+  return has.next(PARTS, money);
 }
 
 export const wonders = ({ money, tourist }, has = bought) => !tourist && money >= FULL && !has.has.size && !['hint', 'seller', 'mechanic', 'dealer', 'gps'].some((who) => has.called[who]);
@@ -78,7 +78,7 @@ export class Workshop {
   }
   /** Somebody has got in: is it one of them? */
   board(R) {
-    const { f } = this, { clock, car } = f.g, is = () => ({ money: f.money, done: f.done, now: clock.now, tourist: R.tourist, good: car.tune.brake > 1, luck: Math.random() }), gps = dealer.sells(is()), part = !gps && could(is());
+    const { f } = this, { clock } = f.g, is = () => ({ money: f.money, done: f.done, now: clock.now, tourist: R.tourist, luck: Math.random() }), gps = dealer.sells(is()), part = !gps && could(is());
     if (gps || part) R.repair = gps || { part };
     else if (wonders(is())) R.repair = { part: 'hint' };
   }

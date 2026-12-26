@@ -55,14 +55,15 @@ test('there is something to say for everything, the price is the true one, and i
 });
 
 test('a mechanic gets in only where there is something to do that the driver can pay', () => {
-  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, good: false, luck: 0 }, is = (more) => could({ ...at, ...more }, b);
-  assert.deepEqual([is(), is({ money: 39 }), is({ tourist: true }), is({ done: 3 }), is({ luck: 0.6 }), is({ good: true }), is({ good: true, money: 60 })], ['brakes', undefined, undefined, undefined, undefined, undefined, 'tyres']);
+  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more) => could({ ...at, ...more }, b);
+  assert.deepEqual([is(), is({ money: 39 }), is({ tourist: true }), is({ done: 3 }), is({ luck: 0.6 }), is({ money: 60 })], ['brakes', undefined, undefined, undefined, undefined, 'brakes']);
   b.call('mechanic', at.now - 700e3);
   assert.equal(is(), undefined);
   b.call('mechanic', at.now - 721e3);
   assert.equal(is(), 'brakes');
   b.no('brakes');
   assert.equal(is(), undefined, 'after a no they stay away for longer');
+  b.clear(), b.add('brakes'), assert.deepEqual([is(), is({ money: 60 })], [undefined, 'tyres']);
   b.clear();
 });
 test('a yes and a no are understood as people say them, and anything else is not', () => {
@@ -176,9 +177,8 @@ function stop({ tune = 'plain', wet = 0, ...parts }) {
   for (let t = 0; t < 1200 && c.v > 0.05; t++) c.update(1 / 60, { gas: 0, brake: 1, steer: 0 }, wet, []);
   return +c.x.toFixed(1);
 }
-test('the brakes are as good as those of the finer cab and no better on it, and the tyres help only in the rain', () => {
-  assert.equal(stop({ brakes: true }), stop({ tune: 'fine' }));
-  assert.equal(stop({ brakes: true, tune: 'fine' }), stop({ tune: 'fine' }));
+test('the brakes stop any cab two metres sooner, the finer one one metre, and the tyres help only in the rain', () => {
+  assert.deepEqual([stop({}), stop({ tune: 'fine' }), stop({ brakes: true }), stop({ brakes: true, tune: 'fine' })], [10.7, 9.6, 8.6, 8.6]);
   assert.equal(stop({ tyres: true }), stop({}));
   const wet = stop({ wet: 1 }), better = stop({ wet: 1, tyres: true });
   assert.ok(wet - stop({}) > 5 && better < wet - 3 && better > stop({}) + 1, `${stop({})} m, wet ${wet}, with the tyres ${better}`);
