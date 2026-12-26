@@ -1,4 +1,4 @@
-// Whether we may write down how somebody plays and on what kind of machine: the notes of game/record.js. The menu asks once (ui/ask.js), and /aporrito changes the answer at any time.
+// Whether we may write down how somebody plays and on what kind of machine: the notes of game/record.js. The receipt of a ride asks (ui/ask.js), and /aporrito changes the answer at any time.
 // What the game cannot do without needs no yes: the cookie with the number of the player, the shift, the rides, what the browser remembers for them. Greek law 3471/2006, article 4 (5), wants
 // one for everything else that comes from somebody's machine, also when it does not say who they are, and a no may cost nobody anything.
 const KEY = 'tarifas-log', hears = new Set();

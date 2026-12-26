@@ -554,6 +554,20 @@ body:not(.gps) .with-gps { display: none !important; }
 .receipt .shut { display: none; }
 .touch .receipt .shut { display: block; position: absolute; right: 0; top: 0; }
 .touch .receipt .shut button { position: static; width: 44px; margin: 0; padding: 0; background: none; box-shadow: none; color: inherit; font: 400 24px/1 var(--text); }
+/* the question on its foot (ask.js), on a strip to tear off */
+.receipt .yesno { margin: 14px -18px -14px; padding: 12px 18px 16px; border-top: 2px dashed #8b8879; background: #f6e7ae; font: 500 13px/1.4 var(--text); }
+.receipt .yesno p { text-align: left; text-wrap: pretty; }
+.receipt .yesno a { color: inherit; white-space: nowrap; text-underline-offset: 3px; }
+.receipt .yesno div { gap: 8px; margin-top: 10px; }
+.receipt .yesno button { flex: 1; position: static; width: auto; min-height: 40px; margin: 0; padding: 8px; background: none; color: inherit; box-shadow: inset 0 0 0 2px var(--ink); font-size: 15px; }
+.receipt .yesno button:hover { background: var(--ink); color: var(--cab); }
+.touch .receipt .yesno { margin: 12px -15px -12px; padding: 10px 15px 14px; }
+.touch .receipt .yesno button { min-height: 44px; }
+@media (max-height: 520px) { /* a phone held sideways: beside the bill, where nobody has to scroll for it */
+  .touch .receipt:has(.yesno) { width: 486px; padding-right: 233px; }
+  .touch .receipt .shut { z-index: 1; }
+  .touch .receipt .yesno { position: absolute; inset: 0 0 auto auto; width: 218px; min-height: 100%; margin: 0; padding: 44px 16px 14px; border: 0; border-left: 2px dashed #8b8879; font-size: 14px; }
+}
 .touch .map { left: 3%; top: 4%; width: 94%; height: 92%; touch-action: none; }
 .touch .playing .map.on ~ .pads { display: none; } /* they would keep a third of the map from the fingers */
 .touch .playing:has(.receipt.on) .prompt { visibility: hidden; } /* first the receipt, then the next passenger */
@@ -613,7 +627,7 @@ body:not(.gps) .with-gps { display: none !important; }
   .touch .toast.tuner { top: calc(66px + min(100 * var(--said, 0px), 48px) + var(--said, 0px)); right: calc(64px - min(100 * var(--said, 0px), 50px)); } /* beside the palm, or below the lines */
   .touch .arrow { top: calc(212px + var(--said, 0px)); }
   .touch .playing:has(.arrow.on) .advice { top: calc(312px + var(--said, 0px)); }
-  .touch .receipt { top: 42%; }
+  .touch .receipt { top: 42%; max-height: 82%; }
   .touch .onair { max-width: 172px; flex-direction: column; align-items: stretch; gap: 1px; position: relative; }
   .touch .onair { padding-left: 32px; }
   .touch .onair .loud { position: absolute; left: 9px; top: calc(50% - 7px); width: 17px; height: 14px; }
@@ -788,23 +802,6 @@ body:not(.gps) .with-gps { display: none !important; }
   .city { right: auto; left: max(26px, env(safe-area-inset-left)); top: auto; bottom: 12px; } /* up there are the buttons */
   .about .lead > span { display: inline; }
 }
-/* the question about cookies and notes (ask.js), until it has been answered: a card in the street beside the blue disc, and on a phone a bar over the last lines of the page, which can be scrolled out from under it: --ask is how tall it is */
-.yesno { position: fixed; right: calc(clamp(20px, 3vw, 48px) + min(290px, 36vh) + 22px); bottom: clamp(34px, 5vh, 56px); display: flex; align-items: center; gap: 12px 18px; width: min(470px, calc(100vw - var(--edge) - 17vh - min(290px, 36vh) - clamp(20px, 3vw, 48px) - 44px)); padding: 14px 16px; background: var(--panel); color: #f3eee0; font-size: 15px; line-height: 1.4; }
-.yesno p { flex: 1; margin: 0; text-wrap: pretty; }
-.yesno a { color: inherit; white-space: nowrap; text-underline-offset: 3px; }
-.yesno div { display: flex; gap: 8px; }
-.yesno button { min-width: 62px; padding: 10px 14px 11px; border: 0; background: #f3eee0; color: #1b1a17; font-size: 16px; line-height: 1.1; font-weight: 800; cursor: pointer; }
-@media (hover: hover) { .yesno button:hover { background: #fff; } }
-@media (max-width: 1279px) { .yesno { flex-direction: column; align-items: stretch; width: 290px; } .yesno button { flex: 1; } }
-@media (min-width: 1080px) and (max-width: 1279px) and (min-height: 521px) { .yesno { right: clamp(20px, 3vw, 48px); bottom: calc(clamp(34px, 5vh, 56px) + min(290px, 36vh) + 14px); } } /* on top of the disc: beside it there is no room */
-@media (max-width: 1079px) { .yesno { right: 14px; bottom: 20px; } }
-@media (max-width: 720px), (max-height: 520px) {
-  .yesno { inset: auto 0 0; background: #14161b; flex-direction: row; align-items: center; width: auto; padding: 10px max(14px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(20px, env(safe-area-inset-left)); font-size: 13.5px; line-height: 1.35; }
-  .yesno button { min-width: 58px; min-height: 44px; }
-  .menu:has(.yesno) { padding-bottom: calc(var(--ask, 0px) + 4px); }
-}
-@media (max-width: 480px) { .yesno { gap: 12px; padding-left: 16px; font-size: 13px; } .yesno div { gap: 6px; } .yesno button { min-width: 0; padding-inline: 10px; } }
-@media (max-height: 520px) { .menu:has(.yesno) .city { margin-bottom: var(--ask, 0px); } .menu:has(.yesno) .signs { display: none; } } /* no room for the sign, until they have answered */
 /* and in the window of another app there is less of everything */
 @media (orientation: portrait) and (max-height: 600px) {
   .touch .sub { bottom: 212px !important; font-size: 16px; }

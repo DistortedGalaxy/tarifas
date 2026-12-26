@@ -72,11 +72,14 @@ test('nothing about the machine or the driving leaves before a yes, and nothing 
   const drive = async (r) => (await r.start({ quality: 'phone', loadMs: 9000, hour: 1, weather: 'dry' }, { x: 7, z: 0, v: 0 }), (r.session = 'x'), (r.at = r.trailAt = -1e9), r.tick(1, 0), r.use('horn'), r.fault('here', 'broke'), r.beat());
   let r = fresh();
   r.use('menu how'), r.beat(true);
-  assert.deepEqual([told(), r.log[0][1]], [[], 'open'], 'as long as the menu asks it waits');
+  assert.deepEqual([told(), r.log[0][1]], [[], 'open'], 'without an answer it waits');
   await drive(r);
-  assert.deepEqual([r.log, r.trail, r.uses], [[], [], {}], 'and whoever drives off without an answer has not said yes');
-  assert.ok(bare());
+  assert.ok(bare(), 'also at the wheel, where nobody has been asked yet');
   assert.ok(sent.some((b) => b.session === 'x' && b.x === 7), 'the shift itself is written down all the same');
+  allow(true), r.beat(), r.beat();
+  const [late, after] = told().slice(-2), had = late.log.items.map(([, what]) => what);
+  assert.deepEqual([had[0], ...['start', 'fault', 'trail', 'used', 'allowed'].map((w) => had.includes(w))], ['open', true, true, true, true, true], 'a yes on the receipt sends what this visit has so far');
+  assert.deepEqual([late.quality, late.loadMs, late.frameMs, 'quality' in after], ['phone', 9000, 50, false], 'and once how the shift began');
   r = fresh(), allow(false), await drive(r);
   assert.ok(bare());
   assert.deepEqual(sent.find((b) => b.url === '/play/allow').yes, false);

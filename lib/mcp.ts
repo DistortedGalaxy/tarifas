@@ -45,6 +45,7 @@ import { sales, sells, testing } from './pay';
 import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
+import { address, moveTo } from './seller';
 import { MODES, MOST, settled } from './settings';
 import { NAME } from './site';
 import { SLOW, smooth } from './smooth';
@@ -183,7 +184,7 @@ export const TOOLS: Record<string, Tool> = {
             last_24_hours: { columns: ['from', 'strikes', 'drivers'], rows: bad.hours.filter((h) => h.n).map((h) => [when(h.at), h.n, h.drivers]) },
           },
         },
-        notes_allowed: { means: 'Since the evening of 26 Dec 2026: how many said yes and how many no, in the menu or on /aporrito, to notes on their device and on how they play. on_the_road, the wireless in numbers and read_log smooth only know of those who said yes', ...said },
+        notes_allowed: { means: 'Since the evening of 26 Dec 2026: how many said yes and how many no, on the receipt of a ride or on /aporrito, to notes on their device and on how they play. on_the_road, the wireless in numbers and read_log smooth only know of those who said yes', ...said },
         on_the_road: { means: DID, list: small.map(({ what, players, times, wait, since, how, days: by }) => ({
           what: KINDS[what][1], players, times, first_in_these_days: when(since), ...(wait !== null && { median_seconds_waited: Math.round(wait) }),
           what_they_did: { columns: ['what', 'players', 'times'], rows: how.map((h) => [h.how, h.players, h.times]) }, by_day: { columns: ['day', 'players', 'times'], rows: by.map((d) => [d.day, d.players, d.times]) },
@@ -405,7 +406,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_log: tool({
     title: 'Everything that is kept', reads: true,
-    about: `What the file under «Κατεβάστε τα πάντα» has, a part at a time and the oldest first. shifts: every game with what was said, where it got stuck and what broke. visits: the page was opened and no shift was started. counts: by day, what was used. guide: what the notes mean; read it first. The notes are there only for players who said yes to them in the menu, since the evening of 26 Dec 2026; shifts and rides are there for all. smooth: how smoothly it ran on phones and on computers, counted from all of those shifts, in one table: read this and not hundreds of shifts to see whether a release made it slower. The admin can download all of it as one file at ${HOME}/admin/export?days=7.`,
+    about: `What the file under «Κατεβάστε τα πάντα» has, a part at a time and the oldest first. shifts: every game with what was said, where it got stuck and what broke. visits: the page was opened and no shift was started. counts: by day, what was used. guide: what the notes mean; read it first. The notes are there only for players who said yes to them, on the receipt of their first ride or on /aporrito, since the evening of 26 Dec 2026; shifts and rides are there for all. smooth: how smoothly it ran on phones and on computers, counted from all of those shifts, in one table: read this and not hundreds of shifts to see whether a release made it slower. The admin can download all of it as one file at ${HOME}/admin/export?days=7.`,
     takes: z.strictObject({ what: z.enum(['guide', 'shifts', 'visits', 'counts', 'smooth']), days: z.number().int().min(1).max(3650).default(1).describe('1 is today'), after: z.uuid().optional().describe('`next` of the part before'), minutes: z.number().int().min(1).max(100_000).optional().describe('Only the shifts that started in the last so many minutes, in place of days'), only: z.string().max(200).optional().describe('Only these notes, with commas between them, such as hit,unspoken,paid, and the rides without what was said: many more shifts fit in a part'), trail: z.boolean().default(false).describe('Also where the cab was, every five seconds'), by: z.enum(['all', '6h', 'day', 'build']).default('all').describe('For smooth: all of that time together, every six hours or 24 of it, counted back from now, or by the version of the game') }),
     async run({ what, days, after, minutes, only, trail, by }) {
       if (what === 'guide') return GUIDE;
@@ -513,6 +514,7 @@ export const TOOLS: Record<string, Tool> = {
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street or a jam gets a star. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
+      business_address: z.string().trim().max(120).optional().describe(`The address of the business, for everybody to read under its name at ${HOME}/oroi and ${HOME}/aporrito. Only the one that the owner has named for this, never where somebody lives. Empty: none is shown`),
     }),
     async run({ city, ...i }) {
       const done: string[] = [], wrong: string[] = [], say = (t: Told) => void (t?.error ? wrong.push(t.error) : done.push(t?.ok || ''));
@@ -522,8 +524,9 @@ export const TOOLS: Record<string, Tool> = {
       if (i.finer_pass_for_sale !== undefined || i.driver_radio !== undefined || i.wireless_moderation !== undefined || i.wireless_thanks !== undefined) await change({ ...(i.finer_pass_for_sale !== undefined && { fine: i.finer_pass_for_sale }), ...(i.driver_radio !== undefined && { radio: i.driver_radio }), ...(i.wireless_moderation !== undefined && { moderate: i.wireless_moderation }), ...(i.wireless_thanks !== undefined && { thanks: i.wireless_thanks }) });
       if (i.wireless_mode !== undefined) say(await speaks(i.wireless_mode, city));
       if (i.minutes_between_radio_breaks !== undefined) say(await breaks(i.minutes_between_radio_breaks));
+      if (i.business_address !== undefined) await moveTo(i.business_address);
       const s = await settled(city);
-      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks } };
+      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, minutes_between_radio_breaks: s.breaks, business_address: await address() } };
     },
   }),
   silence_driver: tool({

@@ -1,4 +1,5 @@
 import { CITY } from '#here';
+import { ask } from './ask.js';
 import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
 import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
@@ -341,6 +342,7 @@ export class Hud {
     if (b) this.onSoon?.(r.sends === 'clip');
     this.rc.querySelector('.shut button').onclick = () => this.receipt(null); // on a phone it lies over the middle of the street
     if (pass) pass.onclick = () => this.onShop?.([pass, 'receipt']);
+    if (!r.deal) ask(this.rc); // that offer comes once, and it is long enough
   }
 
   /** They have pressed the receipt's button, and what opens its page is still on its way: the button says so, and the receipt does not go away (fares.js). */

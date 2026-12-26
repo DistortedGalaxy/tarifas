@@ -86,9 +86,9 @@ export class Record {
   }
 
   // ---- notes for whoever tunes the game. lib/log.ts says what each one means. Never what somebody said: that has its own place.
-  /** Whether they are taken. As long as the menu asks they wait here and go nowhere. Whoever drives off without an answer has not said yes. */
+  /** Whether they are taken. Until somebody has answered they wait here and go nowhere: a yes on the receipt sends what this visit has so far, and without an answer it is gone with the page. */
   get noting() {
-    return allowed() ?? !this.car;
+    return allowed() !== false;
   }
   clear() {
     this.log = [];
@@ -144,11 +144,12 @@ export class Record {
   /** car: where it is goes along with every word about the shift. */
   async start(data, car) {
     this.car = car;
-    if (!this.noting) this.clear();
+    const { quality, loadMs } = data;
+    if (!allowed()) (this.began = { quality, loadMs }), (data = { ...data, quality: '', loadMs: 0 }); // told with the first report after a yes
     this.note('start', { hour: data.hour, weather: data.weather });
     for (const pause of [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
+        this.session = (await send('start', { ...data, ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
         break;
       } catch (e) {
         console.warn('[record]', e.message);
@@ -184,7 +185,8 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log };
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: 0, ...(allowed() && { frameMs: this.stats.ms, ...(this.level && { thinned: this.thinned }), ...this.began }), ...this.place, log };
+    if (allowed()) this.began = null;
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};

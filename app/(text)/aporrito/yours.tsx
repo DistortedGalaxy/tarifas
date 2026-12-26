@@ -4,7 +4,7 @@ import { allow, allowed, onAllow } from '@/src/allow.js';
 import { SIGNS } from '@/src/cities/signs.js';
 import { kept } from '@/src/game/kept.js';
 
-/** The answer to the question in the menu (src/ui/ask.js), to look at and to change. */
+/** The answer to the question on the receipt (src/ui/ask.js), to look at and to change. */
 export function Choice() {
   const [is, set] = useState<boolean | null>(null);
   useEffect(() => (set(allowed()), void onAllow(set)), []);

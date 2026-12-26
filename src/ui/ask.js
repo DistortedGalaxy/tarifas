@@ -1,23 +1,19 @@
-// The strip at the foot of the menu: that the game needs cookies, and whether we may also take notes on how it goes (allow.js). It stands beside the way in and never in it: whoever presses
-// start with the question open drives off, and is asked again the next time. Both buttons are the same, and a no is remembered as long as a yes.
-import { allow, allowed, onAllow } from '../allow.js';
+// Whether we may take notes on how it goes (allow.js), asked on the foot of a receipt. Not at the door: the owner wants nobody to be asked anything before they drive, and until there is an answer
+// the notes wait in the page. Once a visit, on its first receipt, and whoever drives on without a word is only asked again the next time. No key gives an answer, so that nobody gives one by
+// mistake, and both buttons are the same.
+import { allow, allowed } from '../allow.js';
 import { el } from './bits.js';
 
-/** Puts it on the menu, unless they have answered before. */
-export function ask(menu) {
-  if (allowed() !== null) return;
-  const e = el('section', 'yesno', `<p>Το παιχνίδι χρειάζεται cookies. Να κρατάμε και πώς παίζετε και σε ποια συσκευή, για να το βελτιώνουμε; <a href="/aporrito" target="_blank">Τι κρατάμε</a></p><div><button>Ναι</button><button>Όχι</button></div>`);
-  e.setAttribute('aria-label', 'Cookies');
-  const [yes, no] = e.querySelectorAll('button');
-  yes.onclick = () => allow(true);
-  no.onclick = () => allow(false);
-  menu.append(e);
-  // the menu keeps its room free under what it has itself
-  const sized = new ResizeObserver(() => menu.style.setProperty('--ask', `${e.offsetHeight}px`)), off = onAllow(() => {
-    off();
-    sized.disconnect();
-    e.remove();
-    menu.style.removeProperty('--ask');
-  });
-  sized.observe(e);
+const WHAT = '<a href="/aporrito#log" target="_blank">Τι κρατάμε</a>';
+let asked = false;
+/** Puts it on this paper, unless they have answered before or have had the question. */
+export function ask(paper) {
+  if (asked || allowed() !== null) return;
+  asked = true;
+  const e = el('section', 'yesno', `<p>Να κρατάμε στοιχεία για τη συσκευή σας και το πώς παίζετε, για να διορθώνουμε λάθη; ${WHAT}</p><div><button>Ναι</button><button>Όχι</button></div>`);
+  e.querySelectorAll('button').forEach((b, i) => (b.onclick = () => {
+    allow(!i);
+    e.innerHTML = `<p role="status">Εντάξει. Το αλλάζετε όποτε θέλετε στο ${WHAT}.</p>`;
+  }));
+  paper.append(e);
 }
