@@ -1,8 +1,9 @@
 // How many strikes the check of the wireless has given (lib/moderate.ts), for the charts on the first page of /admin and for get_stats. Who got one is known for a week. After that only how many there were on a day stays, among the counts in `usage`: nothing in it says who.
 import { sql } from 'drizzle-orm';
 import { talks } from '../db/schema';
-import { rows } from './db';
+import { type Db, rows } from './db';
 import { today } from './guard';
+import { GOOD, hold } from './settings';
 
 const day = (t: ReturnType<typeof sql>) => sql`(${t} at time zone 'Europe/Athens')::date`;
 /** Some strikes, as counts by day. Each driver is counted with the last one of theirs on that day, so that a day of which half is deleted has nobody in it twice. void: they do not count, because they came too soon after another one or an admin has taken them back. */
@@ -16,6 +17,14 @@ const sums = (those: ReturnType<typeof sql>) => sql`
 export const retire = (days: number) => rows(sql`
   with gone as (delete from talks where strike is not null and at < now() - make_interval(days => ${days}) returning id, player_id, at, strike, counts)
   insert into usage (day, key, n) ${sums(sql`gone`)} on conflict (day, key) do update set n = usage.n + excluded.n returning n`);
+
+/** What this player has said themselves, and what somebody else had when they gave them a pass that they still have. For a query about `talks`. */
+export const behind = (player: string) => sql`(player_id = ${player} or carried && array(select id from passes where player_id = ${player} and ${GOOD}))`;
+/** These passes are about to go from this player to another browser, and that may well be the same person, who has just been cut off. So whoever has one of them is off the air for as long, and has the same strikes behind them. Whoever had it before is not. until: how long this player is off the air. */
+export async function follow(passes: string[], player: string, until: number, t: Pick<Db, 'execute'>) {
+  await rows(sql`update talks set carried = array(select distinct unnest(carried || ${sql.param(`{${passes.join(',')}}`)}::text[])) where strike is not null and counts and ${behind(player)} returning id`, t);
+  if (until > Date.now()) for (const p of passes) await hold('quiet', p, until, t);
+}
 
 export const KINDS = talks.strike.enumValues;
 /** n: those that count, and of: for what they were. drivers: different ones. since: the day of the first one of all, or null. */

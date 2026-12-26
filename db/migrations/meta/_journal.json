@@ -267,6 +267,13 @@
       "when": 1798275315784,
       "tag": "0037_updates_city",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798293514468,
+      "tag": "0038_strikes_carried",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import { db } from './db';
 import { alone } from './hours';
 import { LEVELS } from './levels';
 import { Log } from './log';
+import { settled } from './settings';
 import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
 
@@ -108,7 +109,7 @@ export async function judged(player: string, ride: string, v: Verdict) {
 export async function forget(player: string) {
   const d = await db();
   for (const t of [logs, events]) await d.delete(t).where(inArray(t.visit, d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(eq(sessions.playerId, player), isNotNull(sessions.visit)))));
-  const nobody = randomUUID();
+  const { quiet, banned } = await settled(), nobody = Math.max(quiet[player] || 0, banned[player] || 0) > Date.now() ? player : randomUUID(); // who is off the air or kept out is still so, and what we keep for that is this number: with another one the code would bring them back as if nothing had been
   await alone((t) => t.update(passes).set({ playerId: nobody }).where(eq(passes.playerId, player))); // the books only say that somebody paid. All that they had stays together: the code from the menu still brings it back
   await d.delete(players).where(eq(players.id, player));
   await forgetAddresses(player);
