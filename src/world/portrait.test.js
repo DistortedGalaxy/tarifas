@@ -31,7 +31,7 @@ test('everything in it can be built: no number is missing, every picture is ther
   for (const [seed, p] of all) {
     const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant'].includes(k), k); return 0; } });
     walls(b, (four, n, bays, storey, layer, room) => { four.forEach((q) => near(b, q)); assert.ok(bays > 0 && room < 16 && (layer === null || (Number.isInteger(layer) && forced(layer) < 256))); });
-    build({ quad: (...q) => q.slice(0, 5).forEach((v, k) => (k < 4 ? near(b, v) : assert.ok(v.every(Number.isFinite)))), box: (o, r, n, hr, hn, h) => { near(b, o); assert.ok(hr > 0 && hn > 0 && h > 0, p.name); } }, L, b);
+    build({ quad: (...q) => (q.slice(0, 5).forEach((v, k) => (k < 4 ? near(b, v) : assert.ok(v.every(Number.isFinite)))), { bend: (...n) => n.flat().forEach((v) => assert.ok(Number.isFinite(v))) }), box: (o, r, n, hr, hn, h) => { near(b, o); assert.ok(hr > 0 && hn > 0 && h > 0, p.name); } }, L, b);
     write(b, (key, w, h, draw) => { assert.ok(w > 0 && w <= 2048 && h > 0 && typeof draw === 'function', key); used.add(key.slice(p.name.length + 1)); }, (_, x, y, z) => near(b, [x, y, z]));
     assert.deepEqual([...used].sort(), Object.keys(p.pictures).sort(), p.name);
     for (const g of glows(b)) assert.ok(g.length === 7 && g.every(Number.isFinite));
@@ -104,4 +104,17 @@ test('and it can put there what the photographs show: a kiosk, trees, a bench', 
   tend({ ...c, portraits: { street: c.portraits.street.map((p) => ({ ...p, at: [300, 100] })) } }, 250, () => {}), assert.equal(c.kiosks.length, 1);
   const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
   for (const [, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
+});
+
+test('round pillars, corners and canopies come of one line, and look round', () => {
+  const b = house({ rounds: [['N', 2, 1, 0.2, 0, 3, 0x111111], ['N', 5, 0, 2, 3, 3.3, 0x222222, -90, 90], ['N', 9, -1, 1, 0, 4, 0x333333, 0, 90, null], ['N', 9, -1, 1, 4, 7, 0, 0, 90, 21, 3, 15, 1]] }), { at, r, n } = b.portrait.frames.N, quads = [], panes = [];
+  build({ quad: (...q) => { const one = { q, bent: null }; quads.push(one); return { bend: (...e) => (one.bent = e) }; } }, { plain: 0 }, b), walls(b, (...q) => panes.push(q));
+  const count = (col, of) => quads.filter(({ q, bent }) => q[6] === col && !!bent === of).length;
+  assert.deepEqual([count(0x111111, true), count(0x111111, false), count(0x222222, true), count(0x222222, false)], [8, 4, 16, 16]); // a lid on the pillar, above and below on the canopy
+  for (const { q: [a, e, , , N, , col], bent } of quads) if (bent) {
+    const c = col === 0x111111 ? at(2, 1) : at(5, 0), side = [e[0] - a[0], e[2] - a[2]], away = [a[0] - c[0], a[2] - c[2]], l = Math.hypot(...away);
+    assert.ok(Math.abs(bent[0][0] * away[0] + bent[0][2] * away[1] - l) < 1e-9 && side[0] * -N[2] + side[1] * N[0] < 0); // its edges look straight away from the middle, and it is seen from outside
+  }
+  assert.equal(panes.length, 4 + 3), assert.deepEqual(panes.slice(-3).map((p) => p.slice(2, 6)), Array(3).fill([1, 1, 21, 15]));
+  const [first, last] = [panes.at(-3)[1][0], panes.at(-1)[1][1]]; assert.ok(Math.abs(first[0] - n[0]) < 1e-9 && Math.abs(last[0] - r[0]) < 1e-9 && Math.abs(last[2] - r[1]) < 1e-9);
 });

@@ -575,7 +575,8 @@ function buildings(c, ox, oz) {
       }
     if (b.portrait) portrait.walls(b, (four, n3, n, storey, layer, room, tint) => {
       const k = p.length / 3, bare = layer === null, plan = bare ? { ...blank, door: portrait.forced(0) } : { b0: 0, b1: 0, n, door: portrait.forced(layer), ware: [0, 0, 0, 0].fill(room * 17) };
-      four.forEach((q, i) => tri(...q, ...n3, i % 3 ? n : 0, storey + (i > 1 ? 0.999 : 0.001), seed, b.style, bare ? 0 : 1, L, plan, tint));
+      const [left, right] = n3[0].length ? n3 : [n3, n3];
+      four.forEach((q, i) => tri(...q, ...(i % 3 ? right : left), i % 3 ? n : 0, storey + (i > 1 ? 0.999 : 0.001), seed, b.style, bare ? 0 : 1, L, plan, tint));
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     });
     homes.push((col.length - before) / 5);
@@ -780,6 +781,11 @@ class Props {
   part(u, v, w, h) {
     const q = (this.k - 1) * 8, t = room.uv, e = 0.004;
     (t[q] = t[q + 6] = u + e), (t[q + 1] = t[q + 3] = v + e), (t[q + 2] = t[q + 4] = u + w - e), (t[q + 5] = t[q + 7] = v + h - e);
+  }
+  /** The quad just made is part of something round: where its left and its right edge look. */
+  bend(a, b) {
+    const q = (this.k - 1) * 16;
+    for (const [k, n] of [[0, a], [4, b], [8, b], [12, a]]) for (let i = 0; i < 3; i++) room.nr[q + k + i] = n[i] * 127;
   }
   /** The lamp just made is there while more homes than this share are awake. ceiling: it is the slab round the lamp, lit less and less towards its edge. */
   glow(share, ceiling = false) {

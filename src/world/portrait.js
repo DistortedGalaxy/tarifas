@@ -65,21 +65,38 @@ export function tend(c, size, fell) {
   }
 }
 
-/** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal, how many bays, storey, layer or null, room, colour) */
+/** Something round: part of an upright tube about u, o of a front, r thick, from angle a to z in degrees: 0 looks out of the wall, 90 to the right. As flat pieces, each with its angles, and `way`: where an angle looks to. */
+function round({ at, r: R, n }, [, u, o, r, , , , a = 0, z = 360, , pieces]) {
+  const some = pieces || Math.max(1, Math.ceil((z - a) / (r < 0.4 ? 45 : r < 2 ? 22.5 : 11.25))), rad = (k) => ((a + ((z - a) * k) / some) * Math.PI) / 180;
+  return { steps: Array.from({ length: some }, (_, k) => [rad(k), rad(k + 1)]), way: (t) => [n[0] * Math.cos(t) + R[0] * Math.sin(t), 0, n[1] * Math.cos(t) + R[1] * Math.sin(t)], on: (t, y, q = r) => at(u + q * Math.sin(t), o + q * Math.cos(t), y) };
+}
+/** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal or those of its left and right edge, how many bays, storey, layer or null, room, colour) */
 export function walls(b, quad) {
-  const { frames, plain, panes } = b.portrait;
+  const { frames, plain, panes, rounds = [] } = b.portrait;
   const four = (f, u0, u1, y0, y1, o) => [f.at(u0, o, b.y + y0), f.at(u1, o, b.y + y0), f.at(u1, o, b.y + y1), f.at(u0, o, b.y + y1)];
   for (const [f, u0, u1, y0, y1, o, col] of plain) quad(four(frames[f], u0, u1 ?? frames[f].len, y0, y1, o), frames[f].N3, (( u1 ?? frames[f].len) - u0) / 3.1, 1, null, 0, col);
   for (const [f, u0, u1, y0, y1, o, layer, room = 0, n = 1, storey = 0] of panes) quad(four(frames[f], u0, u1, y0, y1, o), frames[f].N3, n, storey, layer, room, b.tint);
+  for (const it of rounds) {
+    const [f, , , , y0, y1, col, , , layer, , room = 0, storey = 0] = it;
+    if (layer === undefined) continue;
+    const { steps, way, on } = round(frames[f], it), glass = layer !== null;
+    for (const [a, z] of steps) quad([on(a, b.y + y0), on(z, b.y + y0), on(z, b.y + y1), on(a, b.y + y1)], [way(a), way(z)], glass ? 1 : 0.5, glass ? storey : 1, layer, room, glass ? b.tint : col);
+  }
 }
 
 /** All that stands out of the walls. L: the pictures of the props. */
 export function build(P, L, b) {
-  const { frames, boxes = [], cloths = [], rails = [], hedges = [], floors = [], sweeps = [] } = b.portrait, y = b.y;
+  const { frames, boxes = [], cloths = [], rails = [], hedges = [], floors = [], sweeps = [], rounds = [] } = b.portrait, y = b.y;
   for (const [f, u0, u1, y0, y1, o0, o1, col, layer = L.plain] of boxes) {
     const { at, r, n } = frames[f];
     P.box(at((u0 + u1) / 2, (o0 + o1) / 2, y + y0), r, n, (u1 - u0) / 2, (o1 - o0) / 2, y1 - y0, L.plain, col, layer, layer === L.plain ? col : 0xffffff);
     if (y0 > 1.5) P.quad(at(u0, o0, y + y0), at(u1, o0, y + y0), at(u1, o1, y + y0), at(u0, o1, y + y0), DOWN, L.plain, col);
+  }
+  for (const it of rounds) {
+    const [f, u, o, , y0, y1, col, , , layer] = it, { steps, way, on } = round(frames[f], it), lid = (h, N) => { const c = frames[f].at(u, o, h); for (let k = 0; k < steps.length; k += 2) { const [a, m] = steps[k], z = (steps[k + 1] || steps[k])[1], q = [on(a, h), on(m, h), on(z, h)]; N === UP ? P.quad(c, ...q, N, L.plain, col) : P.quad(c, q[2], q[1], q[0], N, L.plain, col); } };
+    if (layer === undefined) for (const [a, z] of steps) P.quad(on(a, y + y0), on(z, y + y0), on(z, y + y1), on(a, y + y1), way((a + z) / 2), L.plain, col).bend(way(a), way(z));
+    if (y1 < 9) lid(y + y1, UP);
+    if (y0 > 1.5) lid(y + y0, DOWN);
   }
   for (const [f, u0, u1, top, out, drop, col, o = 0.02] of cloths) {
     const { at, n, N3 } = frames[f], s = Math.hypot(out, drop), t = y + top, wide = (u1 - u0) / 2.4;
