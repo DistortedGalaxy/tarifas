@@ -28,8 +28,8 @@ export type Kind = Exclude<Ruling['verdict'], 'none'>;
 export type Spoken = { id: string; licence: number; at: number; pieces: Uint8Array[] };
 /** secs: so long they are off the air. next: and so long the next time. */
 export type Strike = { secs: number; next: number; kind: Kind };
-/** city: whose channel it is. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal'>; told: (id: string, s: Strike) => void; thank?: (id: string) => void; now?: () => number };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal'>; told: (id: string, s: Strike) => void; thank?: (id: string) => void; report?: (said: Pick<Spoken, 'id' | 'licence' | 'at'>, text: string) => boolean; now?: () => number };
 
 const FULL = 0.7, FAINT = 0.02; // how loud the loudest moment is made, and the faintest that is taken for a voice
 /** As a file that anybody can read. */
@@ -88,13 +88,14 @@ export class Moderator {
     if (text && now - at > LATE) trouble = 'Άργησε, και δεν ελέγχθηκε.';
     else if (text) r = await this.rule({ licence, text }, before, thanks === 'on', () => this.o.ears.words(file, secs, { terms: [] })).catch((e) => ((trouble = why(e)), r));
     const kind = r.verdict === 'none' ? null : r.verdict, had = kind ? await strikes(id) : [], counts = !kind || !((await settled()).quiet[id] > at); // what they said before they were cut off for the last one is still the same outburst
-    const role = kind ? null : r.role, good = role !== null && role >= ENOUGH ? await due(id, at) : null; // whoever attacks somebody is not thanked for the traffic report that came with it
+    const role = kind ? null : r.role, told = !kind && !!text && thanks === 'on' && !!this.o.report?.({ id, licence, at }, text); // whoever attacks somebody is not thanked for the traffic report that came with it
+    const good = told ? { outcome: 'told' as const, first: false } : role !== null && role >= ENOUGH ? await due(id, at) : null;
     const [kept] = await rows(sql`
       insert into talks (city, player_id, licence, at, secs, text, strike, why, counts, trouble, role, thanks) select ${this.o.city ?? FIRST}, id, ${licence}::int, ${new Date(at).toISOString()}::timestamptz, ${secs}::real, ${text}, ${kind}, ${kind ? r.why : ''}, ${counts}, ${trouble}, ${role}::real, ${good && good.outcome}
       from players where id = ${id} returning id`); // whoever has had everything about them deleted is not there any more
     if (!kept) return;
     if (good?.outcome === 'sent') this.o.thank?.(id);
-    if (role !== null) await tally(good && good.outcome, !!good?.first);
+    if (role !== null || told) await tally(good && good.outcome, !!good?.first);
     if (!kind || !counts) return;
     const n = had.length + 1, { mins } = cut(n);
     await quieten(id, (this.o.now?.() ?? Date.now()) + mins * 60e3); // the city hears of it at once, and if they speak at this moment it ends there
@@ -157,9 +158,11 @@ export type Look = { city?: string; player?: string; text?: string; only?: (type
 const PAGE = 100, AROUND = 40; // before that moment, and as many after it
 const talk = sql`t.id, t.city, t.player_id as player, t.licence, (extract(epoch from t.at) * 1000)::float8 as at, t.secs, t.strike, t.counts, t.role, t.thanks, t.amiss`, fresh = sql`t.at > now() - make_interval(hours => ${KEEP})`;
 
+const from = ({ city, player, text = '', only, minutes }: Look) => sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`;
+
 /** What was said in the last 48 hours. The latest first, or around a moment in the order in which it was said. sooner, later: there is more on that side. of: how much there is, not known around a moment. */
-export async function transcript({ city, player, text = '', only, at, minutes, page = 0 }: Look = {}) {
-  const those = sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`, what = sql`${talk}, t.text, t.why, t.trouble`;
+export async function transcript({ at, page = 0, ...look }: Look = {}) {
+  const those = from(look), what = sql`${talk}, t.text, t.why, t.trouble`;
   if (at !== undefined) {
     const then = sql`${new Date(at).toISOString()}::timestamptz`;
     const [past, next] = await Promise.all([rows<Talk>(sql`select ${what} ${those} and t.at <= ${then} order by t.at desc, t.id limit ${AROUND + 1}`), rows<Talk>(sql`select ${what} ${those} and t.at > ${then} order by t.at, t.id desc limit ${AROUND + 1}`)]);
@@ -168,6 +171,16 @@ export async function transcript({ city, player, text = '', only, at, minutes, p
   const [list, [{ of }]] = await Promise.all([rows<Talk>(sql`select ${what} ${those} order by t.at desc, t.id limit ${PAGE} offset ${page * PAGE}`), rows<{ of: number }>(sql`select count(*)::int as of ${those}`)]);
   return { talks: list, sooner: of > (page + 1) * PAGE, later: page > 0, of };
 }
+
+export const QUARTER = 15 * 60e3;
+/** When it was said: how many lines there are in each quarter of an hour that is kept, the last one being the one that has just begun. since: when the first of them began. */
+export async function quarters(look: Look = {}) {
+  const now = Math.floor(Date.now() / QUARTER), n = (KEEP * 3600e3) / QUARTER, lines = Array<number>(n).fill(0);
+  for (const r of await rows<{ q: number; n: number }>(sql`select floor(extract(epoch from t.at) * 1000 / ${QUARTER}::int)::int as q, count(*)::int as n ${from(look)} group by 1`)) if (r.q > now - n && r.q <= now) lines[n - 1 - (now - r.q)] = r.n;
+  return { since: (now - n + 1) * QUARTER, lines };
+}
+/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard. */
+export const chatter = () => rows<{ city: string; lines: number; hour: number; last: number }>(sql`select t.city, count(*)::int as lines, (count(*) filter (where t.at > now() - interval '1 hour'))::int as hour, (extract(epoch from max(t.at + make_interval(secs => t.secs))) * 1000)::float8 as last from talks t where ${fresh} group by t.city`);
 
 /** One of the drivers with strikes. at: of those that count, the first one first. since: what they have said after the first one that was no strike, as far as it is still kept. */
 export type Struck = { player: string; licence: number; at: number[]; kinds: Kind[]; since: number };

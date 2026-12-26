@@ -10,17 +10,17 @@ import { BASE } from '../src/game/wire.js';
 import { STANDS, T as AT } from '../src/game/stands.js';
 
 /** A city with a clock we turn by hand. got: everything it told each player. */
-function open(licences = 2, from = 0, ready = true) {
+function open(licences = 2, from = 0, ready = true, more: Partial<ConstructorParameters<typeof City>[0]> = {}) {
   let t = from;
   const got: Record<string, ToPlayer[]> = {}, hung: string[] = [], heard: string[] = [], out: (ToPlayer | Uint8Array)[] = [], spoken: Spoken[] = [];
   const city = new City({
     now: () => t, send: (id, m) => void (got[id] ??= []).push(m), close: (id) => void hung.push(id), chance: () => 0, sound: (ids) => void heard.push(ids.join('')), outside: (m) => void out.push(m), spoke: (what) => void spoken.push(what),
-    seal: (what, id) => `${what}|${id}`, open: (k, id) => (k.endsWith(`|${id}`) ? k.slice(0, k.lastIndexOf('|')) : null),
+    seal: (what, id) => `${what}|${id}`, open: (k, id) => (k.endsWith(`|${id}`) ? k.slice(0, k.lastIndexOf('|')) : null), ...more,
   }, { licences, radio: 0, moderate: false, quiet: {} });
   const wait = (secs: number) => { for (let i = 0; i < secs; i++) (t += 1000), city.tick(); };
   if (ready) wait(T.grace / 1000);
   const last = <K extends ToPlayer['t']>(id: string, k: K) => got[id]?.findLast((m) => m.t === k) as Extract<ToPlayer, { t: K }> | undefined;
-  return { city, got, hung, heard, out, spoken, wait, last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
+  return { city, got, hung, heard, out, spoken, wait, skip: (ms: number) => (t += ms), last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
 }
 
 test('whoever comes to a full city waits, and gets the first licence that comes free', () => {
@@ -666,6 +666,28 @@ test('those who only listen, from the menu, hear all of it, and are not in the c
   c.city.talk('a'), c.city.sound('a', SOME);
   assert.equal(c.out.length, 3);
 });
+test('who tells of a check gets a star, and those who listen find it on their map', () => {
+  const check = { id: 'check 1', what: 'check' as const, x: 0, z: 0, until: 1e9 }, mark = { id: 'check 1', what: 'check', x: 0, z: 0, licence: 1 };
+  const c = open(9, 0, true, { there: (x) => (x < 40 ? [check] : []) }), on = (o: object) => c.city.change({ ...c.city.settings, radio: 1, ...o }), at = (id: string, x: number) => c.city.at(id, [x, 0, 0, 0, 0, c.t]), marks = (id: string) => c.got[id].filter((m) => m.t === 'set' && 'marks' in m).map((m) => (m as { marks: unknown }).marks);
+  on({}), c.drive('a', 'b', 'c', 'd'), at('a', 0), at('b', 900), at('c', 900);
+  for (const id of ['a', 'b', 'c']) c.city.radio(id, true);
+  c.wait(3);
+  assert.deepEqual([marks('a'), c.city.told({ id: 'a', licence: 1, at: c.t }, 'έχει μπλόκο')], [[], false], 'nobody writes down what is said: then it brings nothing');
+  on({ moderate: true }), c.wait(3);
+  assert.deepEqual([marks('a'), marks('b'), marks('d')], [[[]], [[]], []], 'now it does, for those who have it on');
+  c.city.mute('c', 1, true), c.wait(1);
+  assert.deepEqual([c.city.told({ id: 'b', licence: 2, at: c.t }, 'έχει μπλόκο'), c.city.told({ id: 'a', licence: 1, at: c.t }, 'έχει μπλόκο'), c.city.told({ id: 'a', licence: 1, at: c.t }, 'έχει μπλόκο')], [false, true, false]);
+  assert.deepEqual(c.got.a.at(-1), { t: 'set', licences: 9, radio: 1, told: { what: 'check', ears: 1 } });
+  c.wait(1);
+  assert.deepEqual([marks('a').at(-1), marks('b').at(-1), marks('c')], [[mark], [mark], [[]]], 'whoever does not want to hear them sees nothing of it');
+  const next = open(9, 0, false);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change(c.city.settings), next.city.join('b'), next.wait(1);
+  assert.deepEqual(next.got.b.filter((m) => m.t === 'set' && 'marks' in m).at(-1), { t: 'set', licences: 9, radio: 1, marks: [mark] }, 'the next city says it anew');
+  const { reports, ...old } = c.city.save();
+  assert.ok(reports), open(9, 0, false).city.load(old);
+  on({ moderate: true, thanks: 'off' }), c.wait(1);
+  assert.deepEqual(marks('b').at(-1), null);
+});
 test('nobody keeps the radio: not by speaking on, by letting go without a word, or by leaving', () => {
   const c = radio();
   c.city.talk('a');
@@ -689,6 +711,27 @@ test('at the end of it the city says how uneven it came in', () => {
   c.city.talk('a'), c.wait(1); // the first word may take its time
   c.city.sound('a', SOME), c.city.sound('a', SOME), c.wait(1), c.city.sound('a', SOME), c.city.over('a');
   assert.deepEqual(c.last('b', 'air'), { t: 'air', licence: null, late: 1000 });
+});
+test('and when the same one speaks again it says so before the first word, also after a new version, until it has gone well for a while', () => {
+  const c = radio(), says = (c: Pick<ReturnType<typeof open>, 'city' | 'wait' | 'skip' | 'last'>, gap: number) => {
+    c.wait(3), c.city.talk('a');
+    const m = c.last('b', 'air') as { late?: number };
+    c.city.sound('a', SOME), c.skip(gap), c.city.sound('a', SOME), c.city.over('a');
+    return m.late;
+  };
+  assert.deepEqual([says(c, 700), says(c, 100), says(c, 100)], [undefined, 700, 665]);
+  c.wait(3), c.city.talk('b');
+  assert.deepEqual(c.last('a', 'air'), { t: 'air', licence: 2 }); // nobody else pays for it
+  c.city.over('b'), c.wait(3), c.city.talk('a'), c.city.radio('b', false), c.city.radio('b', true);
+  assert.deepEqual([c.last('b', 'air'), c.city.speaker], [{ t: 'air', licence: 1, late: 632 }, { t: 'air', licence: 1, late: 632 }]); // to whoever begins to listen in the middle as well
+  c.city.over('a');
+  const next = open(3, c.skip(1000), false);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} });
+  for (const id of ['a', 'b']) next.city.join(id), next.city.radio(id, true);
+  assert.equal(says(next, 100), 600);
+  for (let i = 0; i < 60; i++) says(next, 100);
+  assert.equal(says(next, 1450), 100);
+  assert.equal(says(next, 100), 1200); // as long as anybody waits
 });
 test('a blow is passed on to the cab that was hit, if it stands right there', () => {
   const c = open();

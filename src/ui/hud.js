@@ -1,5 +1,6 @@
 import { CITY } from '#here';
 import { SIDES, bare, buttonList, cap, el, esc, euro, keyList, partOf, sideOf } from './bits.js';
+import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
@@ -34,11 +35,14 @@ export class Hud {
     this.pr = el('div', 'prompt');
     this.st = el('div', 'stats');
     this.rc = el('div', 'receipt');
-    this.kb = el('div', 'keys', `<button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
+    this.graphics = new Graphics(root, (level) => this.onGraphics?.(level));
+    this.kb = el('div', 'keys', `<div class="corner"><button class="help" aria-expanded="false">${cap('menu', '?')}<span class="for-keys">Πλήκτρα</span><span class="for-pad">Κουμπιά</span></button></div><a class="onair insta update" target="_blank" hidden></a><a class="onair" target="_blank" rel="noopener" hidden></a>` +
       `<a class="onair insta" href="${PAGE}" target="_blank" rel="me noopener" hidden><kbd>O</kbd><i>Ακολουθήστε αυτό το ταξί στο <span>Instagram</span></i></a><div class="hint"></div>`);
     this.hint = this.kb.lastChild;
     this.hp = el('div', 'allkeys', `<div class="for-keys">${keyList()}</div><div class="for-pad">${buttonList()}</div>`);
-    this.kb.firstChild.onclick = () => (this.kb.firstChild.blur(), this.help());
+    const help = this.kb.querySelector('.help');
+    help.onclick = () => (help.blur(), this.help());
+    help.before(this.graphics.button('help level', true));
     this.hp.onclick = () => this.help(false);
     this.credit = el('div', 'credit', 'Χάρτης © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, Microsoft, ESA WorldCover');
     this.jb = el('div', 'job'); // the passenger's note: where to, and the button for the lost
@@ -310,7 +314,7 @@ export class Hud {
   help(on = !this.helps) {
     if (this.mn) return this.mn.help();
     this.hp.classList.toggle('on', on);
-    this.kb.firstChild.setAttribute('aria-expanded', on);
+    this.kb.querySelector('.help:not(.level)').setAttribute('aria-expanded', on);
   }
   /** Something else is there to be read. */
   get busy() {
@@ -526,7 +530,7 @@ export function folds(g, W, H) {
 /** A cab as it is drawn on a map, in the colours of its city, and what is written on it. */
 export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
 
-const PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
+const TOLD = '#1b3f94', PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
 /** A taxi rank: the blue sign that stands there. From far away only its first letter. */
@@ -708,6 +712,13 @@ export class PaperMap {
     g.fillStyle = '#fff';
     g.fillText(t, a, b + 1);
   }
+  /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
+  tells({ what, licence }, a, b) {
+    const { g } = this;
+    (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
+    g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
+    this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);
+  }
   /** The other players' cabs, a few times a second while the map is open. */
   update(cabs) {
     const now = performance.now();
@@ -723,6 +734,7 @@ export class PaperMap {
     g.drawImage(this.paper, (drawn.x - x) * k + (W / 2) * (1 - by), (drawn.z - z) * k + (H / 2) * (1 - by), W * by, H * by);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
+    for (const m of this.marks || []) if (m.what !== 'closed') this.tells(m, (m.x - x) * k + W / 2, (m.z - z) * k + H / 2); // a closed street is on it already
     g.font = `800 13px ${FONT}`;
     for (const c of this.cabs?.values() || []) {
       const a = (c.x - x) * k + W / 2, b = (c.z - z) * k + H / 2;
