@@ -84,7 +84,7 @@ const moderator = new Moderator({
   city: CITY.id,
   ears: services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITY.air),
   told: (id, strike) => post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer)),
-  thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(), thanks: true } satisfies ToPlayer)),
+  thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(id), thanks: true } satisfies ToPlayer)),
   report: (said, text) => city.told(said, text),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
@@ -173,10 +173,10 @@ function ours(req: IncomingMessage) {
   return URL.canParse(from) && URL.canParse(host) && new URL(from).hostname === new URL(host).hostname;
 }
 
-/** The web knows who has paid (lib/pay.ts), with which payment, and until when their cab is a finer one. */
+/** The web knows who has paid (lib/pay.ts), with which payment, until when their cab is a finer one, and whether it was money. A page that was opened before 26 Dec 2026 does not say the last: then we know at the next look into the books. */
 function bought(paid: unknown, id: string): Bought | null {
-  const [until, which, fine, at] = ((typeof paid === 'string' && signed(paid, `paid ${id} `)) || '').split(' ');
-  return +until > Date.now() && which ? { until: +until, which, ...(+fine > Date.now() && { fine: +fine }), at: +at || 0 } : null;
+  const [until, which, fine, at, money] = ((typeof paid === 'string' && signed(paid, `paid ${id} `)) || '').split(' ');
+  return +until > Date.now() && which ? { until: +until, which, ...(+fine > Date.now() && { fine: +fine }), ...(money === '1' && { bought: true as const }), at: +at || 0 } : null;
 }
 
 /** Whether the web has signed this for /admin, a moment ago. */
@@ -197,7 +197,7 @@ const server = createServer(async (req, res) => {
     return what ? void res.writeHead(200, { 'content-type': 'application/json' }).end(what) : void res.writeHead(204).end();
   }
   await ready();
-  if (req.url === '/city/drivers') return say(200, { ...city.counts, drivers: city.drivers, handover: city.handover, traffic: traffic.state });
+  if (req.url === '/city/drivers') return say(200, { ...city.counts, drivers: city.drivers, ranks: city.ranks, handover: city.handover, traffic: traffic.state });
   if (req.url === '/city/streets') return say(200, Object.fromEntries(city.drivers.flatMap((d) => (d.at ? [[d.licence, traffic.street(...d.at)]] : []))));
   if (req.url === '/city/radio') return say(200, { radios: adverts.dials.size, air: adverts.air, next: adverts.next } satisfies OnAir);
   if (!['/city/out', '/city/till', '/city/ad'].includes(req.url || '') || req.method !== 'POST') return say(404);
@@ -254,7 +254,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       m = JSON.parse(String(data));
     } catch {}
     if (Array.isArray(m)) return void (here.get(id) === l && city.at(id, m)); // where the cab is: the only thing that comes often
-    const { t, ticket, paid, near, voice, on, licence, car, n, back, at, way, force, from, to, name } = (m || {}) as Record<'ticket' | 'paid' | 'near' | 'voice' | 'on' | 'licence' | 'car' | 'n' | 'back' | 'at' | 'way' | 'force' | 'from' | 'to' | 'name', unknown> & { t?: string };
+    const { t, ticket, paid, near, stands, voice, on, licence, car, n, back, at, way, force, from, to, name } = (m || {}) as Record<'ticket' | 'paid' | 'near' | 'stands' | 'voice' | 'on' | 'licence' | 'car' | 'n' | 'back' | 'at' | 'way' | 'force' | 'from' | 'to' | 'name', unknown> & { t?: string };
     if (t === 'join' && !l.joined) {
       const other = here.get(id);
       l.joined = true;
@@ -264,7 +264,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       adverts.dial(id, false); // the other page's: this one says so itself
       if (other) post(other, JSON.stringify({ t: 'out', why: 'elsewhere' } satisfies ToPlayer)), other.ws.close(1000);
       if (key('DATABASE_URL')) void seen(id, ip).catch((e) => console.warn('[city] address:', why(e))); // also of whoever is kept out: that is how we know them again
-      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass);
+      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass, stands === true);
       if (until < Date.now() || pass || city.barred(id) || city.people.has(id)) return come();
       return void played(id).catch(() => true).then((yes) => {
         if (closing || here.get(id) !== l) return;
@@ -286,7 +286,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       const n = city.base();
       if (n === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
       desk = l;
-      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length } satisfies ToPlayer));
+      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length, ...(city.settings.moderate && { fine: true }) } satisfies ToPlayer));
     }
     if (l === desk && t === 'over') return city.over(BASE);
     if (here.get(id) !== l) return;
@@ -324,6 +324,7 @@ setInterval(() => {
     if (!few) post(l, text);
     else if (city.people.get(id)?.state === 'drive') post(l, l.near ? few(city.nearby(id, cabs)) : text);
   }
+  if (beat % 5 === 0 && (now >= away || city.together)) city.queues();
   if (now < away && !city.together) return;
   const tell = () => {
     for (const [id, l] of on) {

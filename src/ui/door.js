@@ -35,23 +35,24 @@ export class Door {
     root.append(this.e);
     const at = (s) => this.e.querySelector(s);
     Object.assign(this, { sign: at('.sign'), head: at('h2'), text: at('.says'), ear: at('.ear'), map: at('.athens'), go: at('.go'), now: at('.now'), also: at('.also'), other: at('.also b'), live: at('.also small'), back: at('.back'), towns: at('.town') });
-    this.go.onclick = () => this.onGo?.(false);
-    this.also.onclick = () => this.onGo?.(true);
+    this.go.onclick = () => (this.chosen || this.onGo)?.(false);
+    this.also.onclick = () => (this.chosen || this.onGo)?.(true);
     at('.fine').onclick = () => this.onBuy?.({ fine: true, cents: this.fine?.cents });
     this.towns.onclick = () => this.onTown?.();
     this.back.onclick = () => this.onBack?.(this.to);
     this.back.before((this.code = codeForm((text) => this.onCode?.(text))));
     this.open = false;
   }
-  /** look: which of the parts are there. to: another city, to which the last button leads. */
+  /** look: which of the parts are there. says: a list in it is one with numbers. to: another city, to which the last button leads. */
   show(look, { sign = '', head, says = [], go = '', also = '', back = '', to = '' }) {
     if (!this.open) this.title = document.title;
     this.open = true;
+    this.chosen = null;
     this.e.dataset.look = look;
     this.e.classList.add('on');
     this.sign.textContent = sign;
     if (this.head.textContent !== head) this.head.textContent = head;
-    this.text.innerHTML = says.filter(Boolean).map((s) => `<p>${s}</p>`).join('');
+    this.text.innerHTML = says.filter(Boolean).map((s) => (Array.isArray(s) ? `<ol>${s.map((r) => `<li>${r}</li>`).join('')}</ol>` : `<p>${s}</p>`)).join('');
     this.go.hidden = !go;
     this.second(also);
     this.town(null);
@@ -96,6 +97,7 @@ export class Door {
   }
   close() {
     this.open = false;
+    this.chosen = null;
     this.e.classList.remove('on');
     setTimeout(() => {
       if (!this.open) for (const e of [this.sign, this.head, this.text, this.go, this.other, this.live]) e.textContent = '';
@@ -120,11 +122,11 @@ export class Door {
   }
 
   calling(late) {
-    this.show('calling', { head: late ? 'Η πόλη δεν απαντάει.' : 'Μπαίνουμε στην πόλη…', says: [late && 'Ξαναδοκιμάζουμε μόνοι μας, μην κλείσετε τη σελίδα.'], back: late ? 'Πίσω στο μενού' : '' });
+    this.show('calling', { head: late ? 'Η πόλη δεν απαντάει.' : 'Μπαίνουμε στην πόλη…', says: [late && 'Ξαναδοκιμάζουμε μόνοι μας, μην κλείσετε τη σελίδα.'], back: late ? 'Αρχική σελίδα' : '' });
   }
   /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). */
   waiting({ place, soon, eta, pass }, extra, sale, held, news, to) {
-    if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Πίσω στο μενού' });
+    if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Αρχική σελίδα' });
     this.code.hidden = held;
     const told = news && `<b>Νέο:</b> <a href="${pageOf(news)}" target="_blank">${esc(news.title)}</a>`;
     // a new city, in its first hours: the queue does not move, so there is no place in it to speak of
@@ -155,9 +157,15 @@ export class Door {
       go: 'Πάμε',
     });
   }
-  /** A page with a choice on it, of whatever has been switched on. */
-  choice(page) {
+  /** A page with a choice on it, of whatever has been switched on. tick: what they have to put a mark at before the first button works. A button of its own, so that a controller finds it. chosen(also): which one they have pressed; only there as long as this page is. */
+  choice({ tick, ...page }, chosen) {
     this.show('choice', page);
+    this.chosen = chosen;
+    const e = this.text.appendChild(Object.assign(document.createElement('button'), { className: 'agree', textContent: tick })), mark = (on) => (e.setAttribute('aria-checked', on), (this.go.disabled = !on));
+    e.setAttribute('role', 'checkbox');
+    e.onclick = () => mark(this.go.disabled);
+    mark(false);
+    if (!document.body.classList.contains('touch')) e.focus({ preventScroll: true });
   }
   /** secs: until the licence goes to the next one, or null while nobody wants it. */
   hurry(secs) {
@@ -167,7 +175,7 @@ export class Door {
   /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. */
   out(why, until) {
     const near = why === 'near', [head, says] = OUT[until && !near ? 'banned' : why], ends = until && !near && until - Date.now() < 366 * 86400e3 && `Μπορείτε να ξαναμπείτε ${till(until)}.`;
-    this.show('out', { head, says: [ends, says], go: until ? '' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Πίσω στο μενού' });
+    this.show('out', { head, says: [ends, says], go: until ? '' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Αρχική σελίδα' });
   }
   /** The other cabs, while somebody waits. */
   cabs(list) {

@@ -30,6 +30,7 @@ export class Licence {
     this.state = 'out'; // calling, wait, offer, drive
     this.said = this.alive = this.struck = 0;
     this.ears = null; // how many others would hear us on the wireless, if the city has said so
+    this.only = null; // who alone may speak on it for now, if we are not one of them: 'paid' or 'closed'
     this.felt = new Map(); // other cabs, and when we last felt them
     this.line = new Line((m) => this.hear(m), (b) => this.bytes(b));
     game.traffic.tell = (m) => this.line.say(m);
@@ -54,7 +55,7 @@ export class Licence {
   /** There is room in another city, or none any more. */
   room(to) {
     if (to) this.g.record.note('other city', { to: to.id, place: this.last.place, ...(to.kept ? { kept: true } : { free: to.free }) });
-    if (this.state === 'wait') this.door.town(to);
+    if (this.state === 'wait' && !this.door.chosen) this.door.town(to);
   }
   /** Out of the queue and to where there is room, at the wheel without another press. We do not say that we leave: so our place is kept. */
   hop(to) {
@@ -104,13 +105,9 @@ export class Licence {
   }
   /** also: the second of the two buttons. */
   pressed(also) {
-    const { extra } = this;
     if (this.state === 'out') return this.open();
-    if (this.state === 'wait') return also && extra?.tune(!extra.on);
+    if (this.state === 'wait') return also && this.extra?.listen();
     if (this.state === 'offer') return this.take();
-    if (extra?.asked) extra.choose(!also); // read in the middle of a shift
-    this.door.close();
-    extra?.begin();
   }
   /** Goes to pay, to be in at once. what: the finer one, { fine: true, cents }, or which of the plain ones. The city keeps the place in the queue meanwhile. */
   async pay(what) {
@@ -172,7 +169,7 @@ export class Licence {
       if (g.traffic.shared) trams()?.told(m.trams, m.now / 1000); // as long as the cars are our own, so are the trams
       return g.clock.heard(m.now), g.others.hear(m), door.cabs(m.cabs);
     }
-    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
+    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told); // in here, not as word of its own: a page from before would take that for somebody who speaks
     if (m.t === 'up') return clearTimeout(this.cutT), clearTimeout(this.lateT), this.state === 'calling' && door.calling(), g.hud.cut(false), this.paying && this.line.say({ t: 'pay', on: true }), this.extra?.again();
     if (m.t === 'down') return this.down();
     if (m.t === 'warn') return g.hud.warn(m.secs);
@@ -203,6 +200,7 @@ export class Licence {
       return door.out(m.why === 'refund' && this.g.fares.talk.can.paid?.free ? 'code' : m.why, m.until);
     }
     if (m.t === 'tail') return g.street.wheels.hear(m);
+    if (m.t === 'stands') return g.street.piatsa.hear(m);
     if (m.t === 'bump') return this.bumped(m);
     this.extra?.hear(m);
   }
@@ -210,6 +208,7 @@ export class Licence {
   async more(since) {
     if (since === this.since) return;
     this.since = since;
+    if (this.door.chosen) this.door.close(); // they were reading about it
     this.extra?.close();
     this.extra = null;
     if (since) {
@@ -218,7 +217,7 @@ export class Licence {
       this.extra = new Extra(this, since);
       if (this.started) this.extra.begin();
       this.still();
-    } else if (this.started) this.door.close(); // they may have been reading about it
+    }
     this.paint();
     if (this.state === 'offer' && this.loaded) this.ready();
   }
@@ -232,7 +231,7 @@ export class Licence {
   paint() {
     const { door, extra } = this, { talk } = this.g.fares, offer = this.state === 'offer';
     talk.check(offer && !this.knows ? door.ear : null); // time to see whether the microphone works
-    if (this.state === 'wait') return door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to);
+    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to);
     if (!offer || this.knows) return;
     door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read());
     if (!this.loaded) door.progress(this.done || 0);
@@ -245,8 +244,19 @@ export class Licence {
   air() {
     if (this.state === 'wait') this.door.air(this.extra?.waiting);
   }
-  explain() {
-    this.door.choice(this.extra.page);
+  /** A page that has to be read first, over the street, the queue or the menu. then(yes): what they have chosen. If their turn comes meanwhile that goes before it. */
+  explain(page, then) {
+    const { door, g: { record } } = this;
+    const from = performance.now();
+    record.use('air rules');
+    record.note('rules'); // with nothing after it, they have left there
+    door.choice(page, (also) => {
+      record.note('rules', { yes: !also, secs: +((performance.now() - from) / 1000).toFixed(1) });
+      if (!also) record.use('air agreed');
+      door.close();
+      this.queued();
+      then(!also);
+    });
   }
   offer({ licence, secs, spawn, until }) {
     const again = this.state === 'offer', { door, g } = this;

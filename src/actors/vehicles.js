@@ -20,7 +20,7 @@ import { curve, oval, puff, rbox, skin, sm, soften, sweep } from '../cab/kit.js'
 import { BUS, COACH, LORRY, MOTO, POLICE, REFUSE, TROLLEY, VAN } from '../game/flow.js';
 import { AMBER, dress, rail } from './coat.js';
 import { heavyMaterial, SHAPES as HEAVY } from './heavy.js';
-import { TURNS } from './sway.js';
+import { FINER, RUBBER, TURNS, WHEEL, WHEEL_GLSL } from './sway.js';
 
 const DARK = [0.012, 0.013, 0.015];
 // what a surface is: 0 plain, 3 taxi sign, 4 cabin, 5 lower body, 6 mirror housing
@@ -256,7 +256,7 @@ export class Vehicles {
 
   paint(k, I, sign) {
     const f = (v) => v.toFixed(3);
-    return this.mats.lit('car' + k, new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.05, envMapIntensity: 0.85 }), (s) => {
+    return this.mats.lit('car' + k, new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.14, envMapIntensity: 0.85 }), (s) => {
       s.uniforms.tSign = { value: sign };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
@@ -272,28 +272,31 @@ export class Vehicles {
             transformed = mix(vec3(-.1, .9, 0.), transformed, step(.5, mod(iState.w, 2.)));
           }
           ${TURNS.body}
-          vSurf = surf; vState = ${TURNS.state}; ${NO.take} vLoc = position; vNor = normal; vLin = ${NO.give};`);
+          vSurf = surf; vState = ${TURNS.state}; ${NO.take} vLoc = position; vNor = normal; vLin = ${NO.give};
+          ${TURNS.told}`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
           uniform float uNight, uWet; uniform sampler2D tNoise, tSign;
           varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying ${NO.type} vLin;
-          float fR, fCoat; vec3 fE;
+          float fR, fCoat, fMetal; vec3 fE;
           const vec2 SIGNS = vec2(11., ${f(SIGNS.rows)});
           float rr(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
           // what is thinner than a pixel gets fainter and not wider: otherwise the gaps of the doors are black stripes down the street
           float ink(float d, float w){ float soft = max(fwidth(d), .0012) * 1.2; return (1. - smoothstep(w, w + soft, abs(d))) * (2. * w + .00144) / (2. * w + soft); }
           float fill(float d){ return 1. - smoothstep(-.5, .5, d / max(fwidth(d), 1e-4)); }
+          ${WHEEL_GLSL}
           ${PLATES ? PLATE_GLSL + MAKES_GLSL(k, SIGNS.rows, SIGNS.width) : ''}`)
         .replace('#include <color_fragment>', `
           vec3 p = vLoc, n = normalize(vNor); float az = abs(p.z);
           float says = floor(vState.w + .5), licence = floor(says / 32.);
           if (mod(floor(says / 8.), 2.) > .5 && mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) > .5) discard; // a cab one can drive through is half there
-          fR = vSurf.y; fCoat = vSurf.x; fE = vec3(0.);
+          fR = vSurf.y; fCoat = vSurf.x; fMetal = 0.; fE = vec3(0.);
           int kind = int(vSurf.z + .5);
           vec3 base = mix(vColor.rgb, vPaint, vSurf.x);
 ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence < 126.5) base = ${glsl(ROOF)};` : ''}
           float dirt = texture2D(tNoise, p.xz * .35 + p.y * .2).g;
           base = mix(base, vec3(.17, .15, .125), vSurf.x * (1. - uWet * .8) * smoothstep(.72, .2, p.y) * .4 * dirt);
+          if (kind == ${WHEEL}) wheelOf(vLin.xy, vPaint.xy, vPaint.z, abs(n.z) > .9, texture2D(tNoise, vLin.xy * .9 + vState.w * .37).g, base, fR, fMetal);
           float glass = 0., trim = 0.;
           const float L0 = ${f(I.L0)}, L1 = ${f(I.L1)}, MID = ${f(I.mid)};
           if (kind == 4) {
@@ -350,7 +353,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             // grille, lower intake, fog lamps
             float gy = ${f(I.tall ? 0.7 : 0.575)};
             float gr = fill(rr(vec2(az, p.y - gy), vec2(.36, .062), .03)) * front;
-            ${!PLATES ? 'vec3 bars = mix(vec3(.006), vec3(.05), smoothstep(.35, .65, abs(fract((p.y - gy) / .024) - .5) * 2.));' : `ivec2 make = makeOf(vLin.z, vState.z > 50.);
+            ${!PLATES ? 'vec3 bars = mix(vec3(.006), vec3(.05), smoothstep(.35, .65, abs(fract((p.y - gy) / .024) - .5) * 2.));' : `ivec2 make = makeOf(vLin.z, ${FINER});
             vec2 slat = vec2(p.z / .036, (p.y - gy) / .024);
             vec3 bars = mix(vec3(.006), vec3(.05), smoothstep(.35, .65, abs(fract(make.x == ${SKODA} || make.x == ${BMW} ? slat.x : slat.y) - .5) * 2.));
             if (make.x == ${BMW}) gr *= fill(.022 - az); // two kidneys`}
@@ -379,7 +382,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
               float t = abs(u.x - .5) < .49 && abs(u.y - .5) < .45 ? 1. - textureGrad(tSign, (vec2(10., ${f(SIGNS.rows - 11)}) + u) / SIGNS, dx / SIGNS, dy / SIGNS).r : 0.;
               base = mix(base, vec3(.85), t * side);
             }`}
-            ${I.goods || I.tall ? '' : `if (vState.z > 50.) { // the finer cab: a line along its side, on yellow deep blue, because gold cannot be seen there
+            ${I.goods || I.tall ? '' : `if (${FINER}) { // the finer cab: a line along its side, on yellow deep blue, because gold cannot be seen there
               float gilt = (ink(p.y - .7, .013) + ink(p.y - .668, .0035)) * side * step(L1 + .3, p.x) * step(p.x, L0 - .35);
               base = mix(base, ${glsl(CITY.cab.line)}, gilt); fR = mix(fR, .2, gilt);
             }`}
@@ -427,16 +430,17 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             float taken = mod(floor(says / 16.), 2.);
             base = (licence > .5 ? mix(vec3(.9, .9, .86), vec3(.34, .34, .32), taken) : vec3(.95, .68, .04)) * t;
             fE += base * (licence > .5 ? (1. - taken) * (.3 + .3 * uNight) + .05 * uNight : .12 + 1.5 * uNight);
-            if (vState.z > 50.) { // and the number in a gold frame with a blue line in it
+            if (${FINER}) { // and the number in a gold frame with a blue line in it
               float d = abs(n.x) > .5 ? rr((u - .5) * vec2(.36, .125), vec2(.16, .046), .018) : 1., gilt = fill(-d);
               vec3 rim = mix(vec3(.008, .014, .1), vec3(.72, .42, .09), fill(.011 - d));
               base = mix(base, rim, gilt); fE = mix(fE, rim * (.12 + .5 * uNight), gilt); fR = mix(fR, .22, gilt);
             }
             if (licence > 126.5) base = vec3(.02, .08, .55), fE = vec3(.01, .06, .6) * (.4 + uNight);
           }
-          diffuseColor.rgb = base;`)
+          diffuseColor.rgb = base; fLampK = 1. - .6 * fMetal;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fR;')
-        .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.clearcoat *= fCoat;')
+        .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = fMetal;')
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>\nmaterial.clearcoat *= fCoat; ${RUBBER}`)
         .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fE;');
       s.grainLess = '1. - .9 * vSurf.x';
     }, { relief: [PEEL, 0.3, 0.05, 0.25], moves: true });

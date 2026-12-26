@@ -49,3 +49,15 @@ test('a motorbike that did not come leaves its place on the pavement to another,
     }
   }
 });
+test('no part of a motorbike is taken for the gap between two doors, or its wheels would come off', async () => {
+  globalThis.fetch = async (url) => new Response(readFileSync(new URL(`../../public/${String(url).replace(/^.*?cars/, 'cars').replace(/\?.*/, '')}`, import.meta.url)));
+  const { first } = await import('./models.js');
+  for (const m of await first(MOTOS)) {
+    m.wear(0), await m.finer(0);
+    for (const { attributes: { hubs } } of [m.plain, m.worn[0].g]) {
+      const met = new Set();
+      for (let i = 0; i < hubs.count; i++) met.add([hubs.getX(i), hubs.getY(i), hubs.getZ(i)].map((v) => ((v * 32767) / 8192).toFixed(2)).join());
+      assert.ok(met.delete('0.00,0.00,0.00') && met.size === 2 && [...met].every((h) => /^-?0\.\d+,0\.[23]\d,-?0\.00$/.test(h)), `${m.id}: ${[...met].join(' and ')}`);
+    }
+  }
+});
