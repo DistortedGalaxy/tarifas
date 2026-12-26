@@ -578,7 +578,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   silence_driver: tool({
     title: 'Silence a driver', does: ['silence'], ends: true, again: true,
-    about: 'Takes one player off the radio between drivers for a day, a week or for good, or lets them speak again, also somebody whom the AI took off it: then their strikes are gone too. They go on driving and listening. They need not be driving now.',
+    about: 'Takes one player off the radio between drivers for a day, a week or for good, or lets them speak again, also somebody whom the AI took off it: then their strikes are gone too. They go on driving and listening. They need not be driving now. It goes along with a pass that they take to another browser.',
     takes: z.strictObject({ driver: Driver.describe('The short name from get_city, or from read_wireless'), silent: z.boolean().default(true), for: For }),
     async run({ driver: name, silent, for: term }) {
       await silence(await anybody(name), silent ? until(term) : 0);
