@@ -54,8 +54,8 @@ export default async function Page({ searchParams }: PageProps<'/admin/players'>
           </> : <p className="soft">Κανείς δεν ήρθε πρώτη φορά τις τελευταίες {WEEK} μέρες.</p>}
         </section>
         <section className="c6">
-          <header><h2>Πόσο μακριά φτάνουν</h2><span className="soft">{city ? 'οι βάρδιες εκεί. Η σελίδα ανοίγει για όλες τις πόλεις μαζί' : 'βάρδιες'}</span></header>
-          <Steps data={[['Άνοιξαν τη σελίδα', r.opened], ['Ξεκίνησαν βάρδια', r.started], ['Πήραν πελάτη', r.boarded], ['Πληρώθηκαν για κούρσα', r.paid]]} />
+          <header><h2>Πόσο μακριά φτάνουν</h2><span className="soft">{city ? 'οι βάρδιες εκεί. Η σελίδα φορτώνει για όλες τις πόλεις μαζί' : 'βάρδιες'}</span></header>
+          <Steps data={[['Φόρτωσαν τη σελίδα', r.opened], ['Ξεκίνησαν βάρδια', r.started], ['Πήραν πελάτη', r.boarded], ['Πληρώθηκαν για κούρσα', r.paid]]} />
           <h3>Από τους {n1(r.players)} παίκτες που ξεκίνησαν βάρδια</h3>
           <Parts of={r.players} data={[['Μίλησαν στον ασύρματο', r.air], ['Ξανάρθαν άλλη μέρα', r.back], ['Μίλησαν σε πελάτη', r.spoke], ['Αγόρασαν πάσο', r.bought]]} />
           {r.aired !== null && r.others !== null && r.air >= FEW && <p className="lead">Από όσους μίλησαν στον ασύρματο ξανάρθαν <b>οι {percent(r.aired)}</b>. Από τους άλλους, οι {percent(r.others)}.</p>}
