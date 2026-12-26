@@ -189,8 +189,8 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     young: (said: Heard, again: string, before: Heard[]) => large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' }),
     /** Whether several go for one: whom, and in which of these lines. */
     pack: (talk: Heard[]) => large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' }),
-    /** A live voice. It connects at once, while the words are still being written. what: what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded). */
-    voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) {
+    /** A live voice. It connects at once, while the words are still being written. */
+    voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=${format}&language_code=${english ? 'en' : 'el'}`);
       const send = (m: object) => void (ws.readyState === 1 && ws.send(JSON.stringify(m)));
       const open = new Promise<void>((ok) => {
