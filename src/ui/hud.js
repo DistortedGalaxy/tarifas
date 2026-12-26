@@ -250,10 +250,12 @@ export class Hud {
     this.lone = on;
     this.toast(on ? 'Χάθηκαν οι άλλοι οδηγοί. Ξανασυνδεόμαστε…' : 'Οι άλλοι οδηγοί είναι ξανά εδώ.', on ? 6 : 2.6);
   }
-  prompt(t) {
-    if (t === this.last) return;
-    this.last = t;
-    if (t) this.pr.innerHTML = `<b>${esc(t)}</b>`;
+  /** The blue sign over the road. n: a number that stands large beside the words. */
+  prompt(t, n = '') {
+    if (t + n === this.last) return;
+    this.last = t + n;
+    if (t) this.pr.innerHTML = `${n && `<em aria-hidden="true">${n}</em>`}<b>${esc(t)}</b>`;
+    if (t) this.pr.classList.toggle('no', !!n);
     this.pr.classList.toggle('on', !!t);
   }
   /** What the shift has brought. Nothing before the first passenger has paid. */
