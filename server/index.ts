@@ -76,13 +76,16 @@ const city = new City({
   waited: (place, eta, minutes) => void (key('DATABASE_URL') && remember(place, eta, minutes).catch((e) => console.warn('[city] waited:', why(e)))),
   closed: (x, z) => traffic.closed(x, z),
   street: (x, z) => traffic.street(x, z),
+  there: (x, z) => traffic.there(x, z),
+  standing: (x, z) => traffic.standing(x, z),
 });
 
 const moderator = new Moderator({
   city: CITY.id,
   ears: services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITY.air),
   told: (id, strike) => post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer)),
-  thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(), thanks: true } satisfies ToPlayer)),
+  thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(id), thanks: true } satisfies ToPlayer)),
+  report: (said, text) => city.told(said, text),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
 let traffic: Streets | Quarters; // who drives the other cars: we do, or several threads on a machine that has the processors for it
@@ -170,10 +173,10 @@ function ours(req: IncomingMessage) {
   return URL.canParse(from) && URL.canParse(host) && new URL(from).hostname === new URL(host).hostname;
 }
 
-/** The web knows who has paid (lib/pay.ts), with which payment, and until when their cab is a finer one. */
+/** The web knows who has paid (lib/pay.ts), with which payment, until when their cab is a finer one, and whether it was money. A page that was opened before 26 Dec 2026 does not say the last: then we know at the next look into the books. */
 function bought(paid: unknown, id: string): Bought | null {
-  const [until, which, fine, at] = ((typeof paid === 'string' && signed(paid, `paid ${id} `)) || '').split(' ');
-  return +until > Date.now() && which ? { until: +until, which, ...(+fine > Date.now() && { fine: +fine }), at: +at || 0 } : null;
+  const [until, which, fine, at, money] = ((typeof paid === 'string' && signed(paid, `paid ${id} `)) || '').split(' ');
+  return +until > Date.now() && which ? { until: +until, which, ...(+fine > Date.now() && { fine: +fine }), ...(money === '1' && { bought: true as const }), at: +at || 0 } : null;
 }
 
 /** Whether the web has signed this for /admin, a moment ago. */
@@ -283,7 +286,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       const n = city.base();
       if (n === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
       desk = l;
-      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length } satisfies ToPlayer));
+      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length, ...(city.settings.moderate && { fine: true }) } satisfies ToPlayer));
     }
     if (l === desk && t === 'over') return city.over(BASE);
     if (here.get(id) !== l) return;

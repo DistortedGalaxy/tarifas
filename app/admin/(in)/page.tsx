@@ -20,7 +20,7 @@ import { Fresh } from './fresh';
 import { Head } from './head';
 import { earned, soon } from './kept';
 import { Who } from './player';
-import { CLOCK, at, cents, euro, n1 } from './say';
+import { CLOCK, MODE, at, cents, euro, n1 } from './say';
 import { KIND, PASSES, ago, long } from './words';
 
 const DAY = 86_400_000, clock = (t: number) => at(t, CLOCK), date = (t: number, how: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long' }) => at(t, how);
@@ -71,7 +71,8 @@ function Happened({ i }: { i: Item }) {
 export default async function Page({ searchParams }: PageProps<'/admin'>) {
   await requireAdmin();
   const ids = built(), { feed: asked } = await searchParams, chip = CHIPS.find(([key]) => key === asked) || CHIPS[0], run = await everywhere(), all = await towns(run);
-  const [today, cash, feed, things, box, last, credits, { radio }, ...crowds] = await Promise.all([soon(), earned(14), latest(run, ids, 24), heed(all), look(), lately(), left(), settled(), ...ids.map((id) => history(1, id))]);
+  const [today, cash, feed, things, box, last, credits, sets, ...crowds] = await Promise.all([soon(), earned(14), latest(run, ids, 24), heed(all), look(), lately(), left(), Promise.all(ids.map((id) => settled(id))), ...ids.map((id) => history(1, id))]);
+  const { radio } = sets[0], held = sets.flatMap((s, i) => (radio && s.speak !== 'open' ? [`${SIGNS[ids[i]].is}: ${MODE[s.speak].toLowerCase()}`] : [])); // where not everybody may speak on the wireless
   const now = Date.now(), { now: is, then: was } = today, [before, day] = cash.list.slice(-2), drive = (t: (typeof all.list)[number]) => (t.now ? t.now.free + t.now.paid : 0), sum = (of: (t: (typeof all.list)[number]) => number) => all.list.reduce((n, t) => n + of(t), 0);
   const driving = sum(drive), waiting = sum((t) => t.now?.waiting || 0), queued = all.list.filter((t) => t.now && t.now.waiting > 0), v = voice(credits, now), sold = feed.find((i) => i.what === 'buy'), ill = things.some((h) => h.what === 'machine' || h.what === 'city');
   const shown = feed.filter((i) => !chip[2].length || chip[2].includes(i.what)).slice(0, SHOWN);
@@ -86,7 +87,7 @@ export default async function Page({ searchParams }: PageProps<'/admin'>) {
           <Link href="/admin/system"><span><i className={ill ? 'dot warn' : 'dot'} />Διακομιστής</span><b>{last.cpu === null ? '–' : `${Math.round(last.cpu * 100)}%`}</b><small>επεξεργαστές · μνήμη {full(box.memory, box.memoryOf)}%</small></Link>
           <Link href="/admin/system" className={v.look === 'amber' ? 'amber' : undefined}><span><i className={v.look ? (v.look === 'bad' ? 'dot bad' : 'dot warn') : 'dot'} />Φωνή των πελατών</span><b>{v.is}</b><small>{v.more}</small></Link>
           <Link href="/admin/money"><span><i className={sells() ? 'dot' : 'dot bad'} />Πληρωμές</span><b>{sells() ? (testing() ? 'Δοκιμαστικές' : 'Ανοιχτές') : 'Κλειστές'}</b><small>{sold ? `τελευταία αγορά πριν από ${ago(now - sold.at)}` : 'καμία αγορά το τελευταίο 24ωρο'}</small></Link>
-          <Link href="/admin/wireless"><span><i className={radio ? 'dot' : 'dot off'} />Ασύρματος</span><b>{radio ? 'Ανοιχτός' : 'Κλειστός'}</b><small>{is.spoke ? `${n1(is.spoke)} μίλησαν σήμερα` : 'κανείς δεν μίλησε σήμερα'}</small></Link>
+          <Link href="/admin/wireless"><span><i className={!radio ? 'dot off' : held.length ? 'dot warn' : 'dot'} />Ασύρματος</span><b>{!radio ? 'Κλειστός' : held.length ? 'Με περιορισμό' : 'Ανοιχτός'}</b><small>{held.length ? held.join(' · ') : is.spoke ? `${n1(is.spoke)} μίλησαν σήμερα` : 'κανείς δεν μίλησε σήμερα'}</small></Link>
         </section>
         {things.length ? <section className="heed" aria-label="Τι θέλει προσοχή"><ul>{things.map((h, i) => <Heeded key={i} h={h} now={now} />)}</ul></section> : <section className="heed calm">Τίποτα δεν θέλει προσοχή αυτή τη στιγμή.</section>}
         <div className="c8 stack">
