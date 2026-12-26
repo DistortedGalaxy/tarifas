@@ -216,7 +216,7 @@ test('the page before the first word says who hears it, and right above the mark
 });
 test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {
   const read = (file) => readFileSync(new URL('../../lib/' + file, import.meta.url), 'utf8'), kinds = read('talk/referee.ts').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), { says } = page({}), at = says.findIndex(Array.isArray), rules = says[at];
-  const SAYS = { attack: /απειλείτε.*επιτίθεστε/, hate: /ρατσιστικά, σεξιστικά, ομοφοβικά/, filth: /ακραία χυδαία/, contact: /τηλέφωνα, διευθύνσεις/ };
+  const SAYS = { attack: /απειλείτε.*βρίζετε τους άλλους παίκτες/, hate: /ρατσιστικά, σεξιστικά, ομοφοβικά/, filth: /ακραία χυδαία/, contact: /τηλέφωνα, διευθύνσεις/ };
   assert.deepEqual(Object.keys(SAYS).sort(), [...kinds].sort());
   for (const k of kinds) assert.equal(rules.filter((r) => SAYS[k].test(r)).length, 1, k);
   assert.ok(rules.every((r) => kinds.some((k) => SAYS[k].test(r))), 'and there is no rule that nobody gets a strike for');
