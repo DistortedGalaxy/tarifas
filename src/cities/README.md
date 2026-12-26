@@ -30,6 +30,7 @@ Every key is explained where Athens has it. Those that are easily forgotten for 
 - `LOOK.bent` and `LOOK.metal`: lamps and traffic lights on bent pipes, and the colour of their metal (Thessaloniki: bare zinc). `LOOK.privet`: the ninth kind of tree is a privet.
 - `GROUND.trees`: how many of the map's mulberries are bitter oranges, and how many privets. Left out: two of three are bitter oranges, as in Athens.
 - `GROUND.quarters` and `GROUND.says`: adverts that name a part of Athens, and the second lines on shop signs.
+- `GROUND.stop`: the pole, the plate and the roof of its bus stops, if they are not like those of Athens (Thessaloniki: `halts.js`, `src/world/stops.js`).
 - `GROUND.works.WORDS`: what is printed on the hoardings of building sites.
 - `GROUND.folk` with `LOOK.folk`: a kind of old house that only this city has, its shape and the pictures of its walls (Thessaloniki: `upper.js`, `upper-look.js`).
 - `LOOK.setts`: which streets are laid with stones and not with asphalt, and how those look (Thessaloniki: `setts.js`).
