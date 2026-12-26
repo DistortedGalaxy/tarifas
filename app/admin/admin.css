@@ -623,6 +623,15 @@ a.plate { text-decoration: none; }
 .line .role button { border: 0; padding: 0; background: none; text-decoration: underline; cursor: pointer; }
 @media (hover: hover) { .line:not(:hover, :focus-within) .role:not(.all) form { opacity: 0; } } /* its place is kept: nothing moves under the mouse */
 .line .score { margin-right: 10px; }
+/* plays how it sounded */
+.play { display: inline-grid; place-content: center; width: 28px; height: 28px; margin: -5px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; vertical-align: middle; }
+.play:hover { background: var(--wash); color: var(--ink); } .line:hover .play:hover { background: var(--rule); }
+.play svg { width: 18px; height: 18px; fill: currentColor; }
+.play[data-now=on], .line:hover .play[data-now=on]:hover { background: var(--ok); color: #fff; }
+.play[data-now=wait] { opacity: .5; }
+.play[data-now=bad] { color: var(--bad); }
+.item .play { width: 36px; height: 36px; margin: 0; }
+.item .act a.plain { text-decoration: none; }
 .line .score.yes { color: #1c7a3d; font-weight: 700; }
 .line mark { background: #ffe08a; color: inherit; border-radius: 2px; }
 .line.apart { margin-top: 12px; }

@@ -10,7 +10,7 @@ import { type Spawn, spawn } from './spawns';
 import { type Board, type Ride, type Says, board, stars, taken } from './top';
 import type { Driver as AtWheel } from './traffic';
 import { isFine } from '../src/game/adpcm.js';
-import { BASE } from '../src/game/wire.js';
+import { BASE, TAPED } from '../src/game/wire.js';
 import { STANDS, Stands } from '../src/game/stands.js';
 
 const S = 1000;
@@ -90,6 +90,7 @@ export type Word = { was: Bought; now: Bought | 'elsewhere' | 'refund' | 'over' 
 type Person = {
   id: string; state: 'wait' | 'offer' | 'drive';
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
+  rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
   ears: number; // how many others would hear them, as we last said, or -1
   only: Only | undefined; // whether they may only listen, as we last said
   marks: string; // what colleagues have told of, as we last said, or '' for nothing at all
@@ -127,7 +128,7 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   waited?(place: number, eta: Eta, minutes: number): void; // somebody's turn has come: what they were told, and what it was
 };
 
-type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'thanks' | 'guard' | 'banned' | 'members'> & Partial<Pick<Settings, 'speak' | 'thanks' | 'banned' | 'members'>>;
+type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'tape' | 'thanks' | 'guard' | 'banned' | 'members'> & Partial<Pick<Settings, 'speak' | 'tape' | 'thanks' | 'banned' | 'members'>>;
 
 export class City {
   people = new Map<string, Person>();
@@ -513,12 +514,13 @@ export class City {
   }
 
   // ---- the radio. While it is off nothing in here ever answers
-  /** Whether they want to hear it. Until they say so they get nothing. */
-  radio(id: string, on: boolean) {
+  /** Whether they want to hear it. Until they say so they get nothing. rules: which ones they have agreed to. */
+  radio(id: string, on: boolean, rules?: number) {
     const p = this.people.get(id);
     if (!p || !this.settings.radio) return;
     if (!on) this.over(id);
     p.radio = on;
+    if (on) p.rules = rules;
     p.marks = '';
     if (on && this.speaker) this.io.send(id, this.speaker);
   }
@@ -569,7 +571,7 @@ export class City {
     if (p) (p.spoke = this.io.now()), (p.late = Math.round(Math.min(T.uneven, Math.max(late, p.late * 0.95)))); // it is the same few again and again, whose computer or line stops for a moment. Once is forgiven after some twenty times
     this.tune({ t: 'air', licence: null, ...(late && { late }) });
     this.air = null;
-    if (pieces?.length && this.settings.moderate) this.io.spoke?.({ id, licence, at, pieces: fine.length < pieces.length ? pieces : fine }); // a page from before, or a line that was too thin for both
+    if (pieces?.length && this.settings.moderate) this.io.spoke?.({ id, licence, at, pieces: fine.length < pieces.length ? pieces : fine, ...(this.settings.tape && (p?.rules || 0) >= TAPED && { agreed: p!.rules }) }); // a page from before, or a line that was too thin for both
   }
   /** Does not want to hear somebody. When ENOUGH do not, that one is off the air for a while. */
   mute(id: string, licence: number, on: boolean) {

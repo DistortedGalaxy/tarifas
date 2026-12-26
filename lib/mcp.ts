@@ -63,6 +63,7 @@ import { KINDS as FOR, given } from './strikes';
 import { RHYTHMS } from './talk/ask';
 import { second } from './talk/referee';
 import { WRITERS, services, type Writer } from './talk/services';
+import { type Held as Stretch, MOST as HOURS, allHeld, heldWords, hold, release, taped } from './tapes';
 import { EVER, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
 import { day as dayOf, towns } from './towns';
@@ -122,7 +123,9 @@ const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as con
 const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
 const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours`;
 const wrong = (t: Talk) => (t.strike === 'young' ? { said_they_are_a_child: true, reason: t.why } : t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : brief({ would_have_been: t.why }));
-const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
+const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble, recorded: t.taped }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
+const Held = z.string().regex(/^[\da-f]{12}$/), NO_STRETCH = 'Δεν υπάρχει τέτοιο κομμάτι.';
+const stretchOf = (h: Stretch) => ({ id: h.id, city: h.city, from: when(h.since), until: when(h.till), reason: h.why, kept_since: when(h.at), lines: h.lines, recorded: h.taped, minutes_of_sound: n1(h.secs / 60) });
 const File = z.strictObject({ url: z.url().max(2000).optional().describe('A public https address that leads straight to the file'), base64: z.string().max(3_000_000).optional().describe('Or the file itself. Only for small ones') });
 
 export const TOOLS: Record<string, Tool> = {
@@ -262,7 +265,7 @@ export const TOOLS: Record<string, Tool> = {
       const now = Date.now(), hour = hourAt(now), today = dayAt(now), all = city && heads(city), moved = city?.handover;
       return {
         ...(built().length > 1 && { this_city: id, cities: (await towns(run)).list.map((t) => ({ city: t.id, open_to: OPEN_TO[t.doors], driving: t.now && t.now.free + t.now.paid, waiting: t.now && t.now.waiting, players_today: t.players, rides_completed_today: t.rides })) }),
-        settings: { free_licences: s.licences, free_licences_at_most: MOST, finer_pass_for_sale: s.fine, prices: [...PLAIN, DEAR].map((p) => ({ pass: p.fine ? FINER : 'plain', euros: euro(p.cents), hours: p.hours })), once_for_who_has_driven: { hours_driven: DRIVEN / 3600, euros: euro(DEAL.cents), hours: DEAL.hours }, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, wireless_guard: s.guard, minutes_between_radio_breaks: s.breaks, friends_for_a_pass: s.friends, friend_passes_a_day: s.rewards },
+        settings: { free_licences: s.licences, free_licences_at_most: MOST, finer_pass_for_sale: s.fine, prices: [...PLAIN, DEAR].map((p) => ({ pass: p.fine ? FINER : 'plain', euros: euro(p.cents), hours: p.hours })), once_for_who_has_driven: { hours_driven: DRIVEN / 3600, euros: euro(DEAL.cents), hours: DEAL.hours }, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_recording: s.tape, wireless_thanks: s.thanks, wireless_guard: s.guard, minutes_between_radio_breaks: s.breaks, friends_for_a_pass: s.friends, friend_passes_a_day: s.rewards },
         ...(city ? {
           waiting: city.waiting, getting_in: city.offered, driving: city.drivers.length, of_them: { for_nothing: all!.free, with_a_code: all!.paid, not_at_the_wheel_or_cut_off: all!.left },
           ...(city.traffic && { other_cars: { now: city.traffic.cars, percent_of_the_usual_number: full(city.traffic.thin, 1) } }),
@@ -567,7 +570,7 @@ export const TOOLS: Record<string, Tool> = {
     },
   }),
   change_settings: tool({
-    title: 'Settings of the city', does: ['license', 'opens', 'finer', 'wireless', 'speaks', 'breaks', 'moderate', 'thank', 'bring'], ends: true, again: true,
+    title: 'Settings of the city', does: ['license', 'opens', 'finer', 'wireless', 'speaks', 'breaks', 'moderate', 'record', 'guard', 'thank', 'bring'], ends: true, again: true,
     about: `Changes one or more settings, at once and for everybody; what is left out stays as it is. get_city shows how they are now.`,
     takes: z.strictObject({
       city: Where.describe('For free_licences, open_to and wireless_mode. All the other settings are for all cities'),
@@ -577,6 +580,7 @@ export const TOOLS: Record<string, Tool> = {
       driver_radio: z.boolean().optional().describe('Whether there is a radio between drivers at all, in any city. Off cuts it for all at once, and nothing in the game mentions it any more. To let them listen but not speak, or for one city only, use wireless_mode'),
       wireless_mode: z.enum(MODES).optional().describe('Who may speak on the drivers\' radio in this city, while driver_radio is on. Everybody goes on hearing it, and the admin can always speak. It counts at once, also for whoever is speaking. open: everybody who drives. paid: only who drives with a pass that was paid for with money and is good now; codes given away, presents and prizes do not count. closed: no driver. Whoever may not speak sees a small struck out microphone on the button, and one line when they press it'),
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
+      wireless_recording: z.boolean().optional().describe(`Whether the sound of what drivers say to each other is kept for ${KEEP} hours, like the words. It only works while wireless_moderation is on, and only for drivers who have read that it is recorded and agreed. Only admins hear it, in the panel; no tool plays it. Off records nothing more, and what there is goes with its ${KEEP} hours. list_recordings shows how much there is`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street, a jam or passengers at a taxi rank gets a star. It only works while wireless_moderation is on`),
       wireless_guard: z.enum(GUARDS).optional().describe(`Whether the check also looks after children and after one driver whom several go for. on: whoever says that they are under ${ADULT} may not speak for a week, with kind words and without a strike, and when ${PACK} or more go for one driver within ${WITHIN / 60e3} minutes each of them gets a strike, also for lines that would pass one by one; whoever they go for gets none for shouting back. The first admin gets a short letter. watch: it only writes down what it would have done (search_wireless, only: guarded), and nobody notices. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
@@ -589,12 +593,12 @@ export const TOOLS: Record<string, Tool> = {
       if (!Object.keys(i).length) return { error: 'Δεν ζητήθηκε καμία αλλαγή.' };
       if (i.free_licences !== undefined) say(await license(i.free_licences, city));
       if (i.open_to !== undefined) say(await openCity(city, DOORS.find((d) => OPEN_TO[d] === i.open_to)!));
-      if (i.finer_pass_for_sale !== undefined || i.driver_radio !== undefined || i.wireless_moderation !== undefined || i.wireless_thanks !== undefined || i.wireless_guard !== undefined || i.friends_for_a_pass !== undefined || i.friend_passes_a_day !== undefined) await change({ ...(i.finer_pass_for_sale !== undefined && { fine: i.finer_pass_for_sale }), ...(i.driver_radio !== undefined && { radio: i.driver_radio }), ...(i.wireless_moderation !== undefined && { moderate: i.wireless_moderation }), ...(i.wireless_thanks !== undefined && { thanks: i.wireless_thanks }), ...(i.wireless_guard !== undefined && { guard: i.wireless_guard }), ...(i.friends_for_a_pass !== undefined && { friends: i.friends_for_a_pass }), ...(i.friend_passes_a_day !== undefined && { rewards: i.friend_passes_a_day }) });
+      if (i.finer_pass_for_sale !== undefined || i.driver_radio !== undefined || i.wireless_moderation !== undefined || i.wireless_recording !== undefined || i.wireless_thanks !== undefined || i.wireless_guard !== undefined || i.friends_for_a_pass !== undefined || i.friend_passes_a_day !== undefined) await change({ ...(i.finer_pass_for_sale !== undefined && { fine: i.finer_pass_for_sale }), ...(i.driver_radio !== undefined && { radio: i.driver_radio }), ...(i.wireless_moderation !== undefined && { moderate: i.wireless_moderation }), ...(i.wireless_recording !== undefined && { tape: i.wireless_recording }), ...(i.wireless_thanks !== undefined && { thanks: i.wireless_thanks }), ...(i.wireless_guard !== undefined && { guard: i.wireless_guard }), ...(i.friends_for_a_pass !== undefined && { friends: i.friends_for_a_pass }), ...(i.friend_passes_a_day !== undefined && { rewards: i.friend_passes_a_day }) });
       if (i.wireless_mode !== undefined) say(await speaks(i.wireless_mode, city));
       if (i.minutes_between_radio_breaks !== undefined) say(await breaks(i.minutes_between_radio_breaks));
       if (i.business_address !== undefined) await moveTo(i.business_address);
       const s = await settled(city);
-      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_thanks: s.thanks, wireless_guard: s.guard, minutes_between_radio_breaks: s.breaks, friends_for_a_pass: s.friends, friend_passes_a_day: s.rewards, business_address: await address() } };
+      return { ...(wrong.length ? { error: wrong.join(' ') } : { ok: done.filter((d, n) => d && done.indexOf(d) === n).join(' ') || 'Αποθηκεύτηκε.' }), now: { ...(city !== FIRST && { city, open_to: OPEN_TO[doors(city, s)] }), free_licences: s.licences, finer_pass_for_sale: s.fine, driver_radio: !!s.radio, wireless_mode: s.speak, wireless_moderation: s.moderate, wireless_recording: s.tape, wireless_thanks: s.thanks, wireless_guard: s.guard, minutes_between_radio_breaks: s.breaks, friends_for_a_pass: s.friends, friend_passes_a_day: s.rewards, business_address: await address() } };
     },
   }),
   silence_driver: tool({
@@ -617,12 +621,12 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_wireless: tool({
     title: 'What drivers said on the radio', reads: true,
-    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street, a jam or passengers at a taxi rank). Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street, a jam or passengers at a taxi rank). recorded: an admin can hear that line in the panel. Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({ driver: Driver.optional().describe('Only this one, by the short name'), city: In, page: Page }),
     async run({ driver: name, city, page }) {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
       return {
-        radio: w.radio, moderation: w.moderate, rules: `a strike takes them off the radio for ${CUT}`, warning: PLAYERS,
+        radio: w.radio, moderation: w.moderate, recording: w.tape, rules: `a strike takes them off the radio for ${CUT}`, warning: PLAYERS,
         may_not_speak: w.off.map((o) => ({ ...cab(o), until: ends(o.until), by: o.ai ? 'AI' : o.young ? 'AI, for a week, because they said that they are a child: no strike' : 'admin', ...brief({ strikes: o.strikes }) })),
         strikes: w.strikes.map((t) => ({ id: t.id, at: when(t.at), ...cab(t), ...wrong(t), ...brief({ from_players: t.text }) })),
         strikes_by_driver: { drivers: w.drivers.length, got_another_one: w.drivers.filter((d) => d.at.length > 1).length, list: w.drivers.map((d) => ({ ...cab(d), strikes: d.at.map((at, i) => `${when(at)} ${d.kinds[i]}`), fine_lines_since_the_first: d.since })) },
@@ -652,6 +656,36 @@ export const TOOLS: Record<string, Tool> = {
       if (then && then < Date.now() - KEEP * 3600e3) return { error: `Το κείμενο από τότε έχει σβηστεί. Κρατιέται ${KEEP} ώρες.` };
       const t = await transcript({ text, city: city || (strike ? strike.city : undefined), only, page, minutes, at: then, player: name && (await speaker(name)) });
       return { warning: PLAYERS, ...(then ? brief({ more_before: t.sooner, more_after: t.later }) : { found: t.of, ...(t.sooner && { next_page: page + 1 }) }), from_players: t.talks.map((l) => ({ ...line(l), ...(l.id === around && { this_is_the_strike: true }) })) };
+    },
+  }),
+  list_recordings: tool({
+    title: 'Recordings of the radio', reads: true, admins: true,
+    about: `How much of the radio between drivers is recorded now, and the stretches of it that an admin keeps for longer than the ${KEEP} hours after which the rest is deleted by itself, for a report to the police. With held also what was said in one of them, line by line, 200 at a time. This never plays the sound: an admin hears it at ${HOME}/admin/wireless/said and ${HOME}/admin/wireless/held, and downloads a stretch there.`,
+    takes: z.strictObject({ held: Held.optional().describe('The words of this stretch, by its id from here'), page: Page }),
+    async run({ held, page }) {
+      const [s, t, all] = await Promise.all([settled(), taped(), allHeld()]), one = held && all.find((h) => h.id === held);
+      if (held && !one) return { error: NO_STRETCH };
+      const words = one && part(await heldWords(one.id), page, 200);
+      return {
+        recording: s.tape, ...(s.tape && !s.moderate && { but: 'Nothing is recorded while wireless_moderation is off' }), now: { lines: t.n, minutes: n1(t.secs / 60), megabytes: n1(t.bytes / 1e6), oldest: when(t.oldest) },
+        held: (one ? [one] : all).map(stretchOf),
+        ...(words && { warning: PLAYERS, lines: words.of, next_page: words.next_page, from_players: words.list.map((l) => ({ at: when(l.at, 19), ...cab(l), seconds: n1(l.secs), ...brief({ said: l.text, strike: l.strike, recorded: l.taped }) })) }),
+      };
+    },
+  }),
+  keep_recording: tool({
+    title: 'Keep a stretch of the radio', does: ['hold', 'release'], ends: true,
+    about: `Keeps what was said on the radio of a city between two moments, words and sound, for longer than the ${KEEP} hours after which it is deleted by itself: until an admin lets go of it. It is for what the police may ask for, and it is about real people: only when the owner has asked for just this stretch, and no longer than needed. Without sound it keeps the words. With delete it deletes such a stretch for good, also only when the owner says so.`,
+    takes: z.strictObject({
+      city: Where, from: z.string().max(19).optional().describe('Time of Athens, as 2026-12-25 01:20'), until: z.string().max(19).optional().describe(`The same. At most ${HOURS} hours later`), reason: z.string().max(200).optional().describe('In Greek, for the list in the panel. No names'),
+      delete: Held.optional().describe('Instead of all these: the id of a stretch from list_recordings'),
+    }),
+    async run({ city, from, until: to, reason = '', delete: old }) {
+      if (old) return (await release(old)) ? { ok: 'Διαγράφηκε.' } : { error: NO_STRETCH };
+      const since = moment(from || ''), till = moment(to || '');
+      if (!since || !till) return { error: 'Η ώρα γράφεται έτσι: 2026-12-25 01:20' };
+      const h = await hold(city, since, till, reason);
+      return 'error' in h ? h : { ok: 'Κρατήθηκε.', held: stretchOf(h) };
     },
   }),
   forgive_strike: tool({

@@ -261,7 +261,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       m = JSON.parse(String(data));
     } catch {}
     if (Array.isArray(m)) return void (here.get(id) === l && city.at(id, m)); // where the cab is: the only thing that comes often
-    const { t, ticket, paid, first, near, stands, top, voice, on, licence, car, n, mean, back, at, way, force, from, to, name } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'voice' | 'on' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'force' | 'from' | 'to' | 'name', unknown> & { t?: string };
+    const { t, ticket, paid, first, near, stands, top, voice, on, licence, car, n, mean, back, at, way, force, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'voice' | 'on' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'force' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
     if (t === 'join' && !l.joined) {
       const other = here.get(id);
       l.joined = true;
@@ -301,7 +301,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
     else if (t === 'alive') city.alive(id);
     else if (t === 'leave') city.leave(id);
     else if (t === 'pay') city.pay(id, typeof on === 'boolean' ? on : undefined);
-    else if (t === 'radio') city.radio(id, on === true);
+    else if (t === 'radio') city.radio(id, on === true, Number.isInteger(rules) && (rules as number) < 1000 ? (rules as number) : undefined);
     else if (t === 'talk') city.talk(id);
     else if (t === 'over') city.over(id);
     else if (t === 'mute' && typeof licence === 'number') city.mute(id, licence, on === true);

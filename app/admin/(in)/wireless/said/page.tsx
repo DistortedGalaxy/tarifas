@@ -7,6 +7,7 @@ import { KEEP, ONLY, type Look as Asked, QUARTER, chatter, quarters, transcript,
 import { SIGNS } from '@/src/cities/signs.js';
 import { Fresh } from '../../fresh';
 import { Head } from '../../head';
+import { Only } from '../../only';
 import { at, n1 } from '../../say';
 import { Line, when } from '../lines';
 import { Airs, Live, Stream, type Town, Up } from '../live';
@@ -36,7 +37,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless/
         <header>
           <h2>Τι ειπώθηκε</h2>{city && <span className="sign">{SIGNS[city].is}</span>}
           <span className="soft" role="status">{then ? `${on ? 'γύρω από' : 'από'} ${when(then)}${on ? '' : ' και μετά'}, με τη σειρά που ειπώθηκαν` : log.of === 1 ? 'μία γραμμή' : <>{n1(log.of!)} γραμμές<i>, οι τελευταίες πρώτες</i></>}{player && `, μόνο ${taxi ? `το ταξί ${taxi}` : 'ένας παίκτης'}`}</span>
-          <span className="right">{(looking || !latest) && <Link className="plain" href={to({ city })} scroll={false}>{latest ? 'Δείξτε τα όλα' : 'Πίσω στο τώρα'}</Link>}{live && w.radio && <Up />}</span>
+          <span className="right">{(looking || !latest) && <Link className="plain" href={to({ city })} scroll={false}>{latest ? 'Δείξτε τα όλα' : 'Πίσω στο τώρα'}</Link>}{then && !gone && <Only><Link className="plain" href={`/admin/wireless/held?${new URLSearchParams({ at: String(then), ...(city && { city }) })}`}>Φυλάξτε αυτό το κομμάτι</Link></Only>}{live && w.radio && <Up />}</span>
         </header>
         <Tape since={tape.since} each={QUARTER} lines={tape.lines} look={{ ...look, at: then || 0 }} />
         <Look look={{ ...look, at: then || 0 }} kinds={ONLY.map((o) => [o, WHICH[o]])} />
