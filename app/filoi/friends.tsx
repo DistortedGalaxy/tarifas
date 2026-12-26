@@ -71,6 +71,7 @@ export function Friends() {
           <button className="send" onClick={send} disabled={!s}>{did === 'link' && !phone ? 'Αντιγράφηκε' : phone ? 'Στείλτε τον σύνδεσμό σας' : 'Αντιγραφή συνδέσμου'}</button>
           <div className="addr"><span ref={field}>{s ? s.link.replace(/^https?:\/\/(www\.)?/, '') : '\u00a0'}</span>{phone && <button onClick={() => (post('sent', {}).catch(() => {}), copied(s!.link, 'link'))}>{did === 'link' ? 'Αντιγράφηκε' : 'Αντιγραφή'}</button>}</div>
           <p>Ή πείτε τους τον κωδικό <b>{s?.code || '\u2007'.repeat(5)}</b>. Τον γράφουν στο «Έχω κωδικό» πριν από την πρώτη τους κούρσα.</p>
+          <p>Την πρώτη φορά κάθε φίλος μπαίνει μπροστά στην ουρά.</p>
         </section>
       )}
       {!done && (

@@ -124,11 +124,11 @@ export class Door {
   calling(late) {
     this.show('calling', { head: late ? 'Η πόλη δεν απαντάει.' : 'Μπαίνουμε στην πόλη…', says: [late && 'Ξαναδοκιμάζουμε μόνοι μας, μην κλείσετε τη σελίδα.'], back: late ? 'Αρχική σελίδα' : '' });
   }
-  /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). brings: three friends would bring them a pass (lib/friends.ts). */
-  waiting({ place, soon, eta, pass }, extra, sale, held, news, to, brings) {
+  /** sale: { passes, fine, plain, busy, wrong }, if one can pay to get in at once. passes: the plain one, by how long it lasts. fine: the dearer pass, if it is there. plain: the passengers do not talk to them yet. held: they have a pass already, and all its licences are taken. news: something new in the game that they have not heard of (game/updates.js). to: see town(). brings: three friends would bring them a pass (lib/friends.ts). first: a friend has sent them, so they stand in front of the others. */
+  waiting({ place, soon, eta, pass }, extra, sale, held, news, to, brings, first) {
     if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Αρχική σελίδα' });
     this.code.hidden = held;
-    const friends = brings && 'Και δωρεάν πάσο για 3 μέρες, αν <a href="/filoi" target="_blank">φέρετε τρεις φίλους</a>.';
+    const friends = first ? 'Σας έστειλε φίλος, γι’ αυτό μπήκατε μπροστά.' : brings && '<a href="/filoi" target="_blank">Φέρτε τρεις φίλους</a> και το πάσο είναι δωρεάν για 3 μέρες.';
     const told = news && `<b>Νέο:</b> <a href="${pageOf(news)}" target="_blank">${esc(news.title)}</a>`;
     // a new city, in its first hours: the queue does not move, so there is no place in it to speak of
     if (pass) this.show('waiting', {

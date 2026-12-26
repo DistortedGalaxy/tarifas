@@ -27,6 +27,7 @@ p + .send { margin-top: 12px; }
 .addr span { min-width: 0; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
 .addr button { flex: none; min-height: 32px; padding: 4px 0; border: 0; border-bottom: 2px solid; background: none; color: inherit; font: 700 15px Commissioner, sans-serif; }
 .link p, .rules { font-size: 15px; }
+.link p + p { margin-top: 6px; }
 .rules { margin-top: 22px; padding-top: 16px; border-top: 2px solid var(--ink); }
 .rules h2 { margin: 0 0 4px; font-size: 17px; font-weight: 900; }
 .rules ul { margin: 0; padding-left: 1.1em; }

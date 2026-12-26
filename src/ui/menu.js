@@ -254,6 +254,7 @@ export class Menu {
     this.offer(can);
     this.at('.pal').textContent = paid ? '' : told || sentWord(friends?.sent);
     if (friends?.pass && !told) this.at('.pal').innerHTML = 'Οδήγησαν και οι τρεις φίλοι σας. <a href="/filoi" target="_blank">Πάρτε το πάσο σας</a>';
+    if (friends?.sent?.is === 'new' && this.at('.fresh')) this.at('.fresh').hidden = true; // they have never driven, so nothing is news to them
     this.at('.friends').hidden = !brings && !friends?.pass;
     this.at('[data-page=code]').hidden = !!paid || DEAF;
     if (DEAF) this.at('.chrome').href = chrome();

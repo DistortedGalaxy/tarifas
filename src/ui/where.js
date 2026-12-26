@@ -73,8 +73,8 @@ function letter() {
 /** A word about it. sent: that somebody has sent them, as the server says (greeting() in lib/friends.ts). */
 export function sentWord(sent) {
   if (sent?.is === 'own') return 'Αυτός είναι ο δικός σας σύνδεσμος. Στείλτε τον σε φίλους.';
-  const paper = receiptWord(), gift = sent?.first ? ' Την πρώτη φορά μπαίνετε μπροστά στην ουρά.' : '';
-  return sent ? `${paper || 'Σας έστειλε φίλος.'}${gift} ${paper ? 'Όποιος την έστειλε βλέπει' : 'Βλέπει'} μόνο πόση ώρα οδηγείτε.` : paper;
+  const paper = receiptWord();
+  return sent ? `${paper ? `${paper} Όποιος την έστειλε βλέπει` : 'Σας έστειλε φίλος. Βλέπει'} πόση ώρα οδηγείτε.` : paper;
 }
 function receiptWord() {
   const r = letter();
