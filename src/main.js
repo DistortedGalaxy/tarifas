@@ -109,6 +109,7 @@ const follow = new Follow(record, (on) => hud.follow(on));
 hud.follows = !follow.opened;
 const updates = new Updates(record, (what) => hud.update(what), !!was);
 record.onFriends = () => updates.tell({ id: 'friends', title: 'Οδήγησαν και οι τρεις φίλοι σας. Έχετε πάσο για 3 μέρες.', page: '/filoi' }); // lib/friends.ts
+hud.onRead = (ids) => updates.read(ids);
 hud.onUpdate = () => {
   const { late } = updates.on || {};
   updates.open();
