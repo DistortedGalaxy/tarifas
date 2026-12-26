@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { requireAdmin } from '@/lib/admin';
 import type { Level } from '@/lib/levels';
+import { PAUSE } from '@/lib/shifts';
 import { Back, Head } from '../../head';
 import { sums } from '../../kept';
 import { SPANS, n1, pick } from '../../say';
@@ -31,7 +32,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/d
             <thead><tr><th /><th className="n">Βάρδιες</th><th className="n">Λεπτά</th><th className="n">Φόρτωση</th><th className="n">Καρέ το δευτ.</th></tr></thead>
             <tbody>{s.machines.map((m) => <tr key={String(m.touch)}><td>{m.touch ? 'Κινητό ή τάμπλετ' : 'Υπολογιστής'}{all > 0 && <><br /><span className="soft small">{part(m.shifts / all)} των βαρδιών</span></>}</td><td className="n">{n1(m.shifts)}</td><td className="n">{n1(m.minutes)}</td><td className="n">{m.load ? n1(m.load) + '″' : '–'}</td><td className="n">{m.ms ? Math.round(1000 / m.ms) : '–'}</td></tr>)}</tbody>
           </table></div>
-          <p className="under">Φόρτωση: δευτερόλεπτα ώσπου να μπορεί να παίξει. Καρέ: πόσες εικόνες το δευτερόλεπτο ζωγραφίζει η συσκευή όσο οδηγεί.</p>
+          <p className="under">Όποιος ξαναφορτώσει τη σελίδα μέσα σε {PAUSE} λεπτά συνεχίζει την ίδια βάρδια. Φόρτωση: δευτερόλεπτα ώσπου να μπορεί να παίξει. Καρέ: πόσες εικόνες το δευτερόλεπτο ζωγραφίζει η συσκευή όσο οδηγεί.</p>
         </section>
         <section className="c7" id="quality">
           <header><h2>Ποιότητα εικόνας</h2><span className="soft">μέρος του χρόνου που παίχτηκε σε κάθε επίπεδο</span></header>

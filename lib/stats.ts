@@ -7,6 +7,7 @@ import { today } from './guard';
 import { LEVELS, type Level } from './levels';
 import { heard, spent } from './money';
 import { opened, period } from './period';
+import { parts, shifts } from './shifts';
 
 const day = (col: string) => sql.raw(`(${col} at time zone 'Europe/Athens')::date`);
 
@@ -16,13 +17,13 @@ type Totals = { players: number; fresh: number; shifts: number; hours: number; m
 async function totals(days: number, back: 0 | 1): Promise<Totals> {
   const inside = (col: string) => period(days).inside(col, back);
   const [r] = await rows<Totals>(sql`
-    with s as (select * from sessions where ${inside('started_at')}),
+    with s as (select * from sessions where ${inside('started_at')}), w as (${shifts(inside('started_at'))}),
          r as (select * from rides where ${inside('started_at')})
     select (select count(distinct player_id) from s)::int as players,
            (select count(*) from players where ${inside('created_at')} and id in (select player_id from s))::int as fresh,
-           (select count(*) from s)::int as shifts,
+           (select count(*) from w)::int as shifts,
            (select coalesce(sum(seconds), 0) from s)::float / 3600 as hours,
-           (select coalesce(percentile_cont(0.5) within group (order by seconds), 0) from s)::float / 60 as median,
+           (select coalesce(percentile_cont(0.5) within group (order by seconds), 0) from w)::float / 60 as median,
            (select count(*) from r where outcome = 'paid')::int as paid,
            (select count(*) from answers where ${inside('created_at')} and theme is distinct from 'way')::int as answers,
            (select avg(score) from r where score is not null)::float as score,
@@ -97,16 +98,17 @@ export async function stats(days: number) {
     totals(days, 0), totals(days, 1),
     daily(days),
     rows<{ opened: number | null; started: number; boarded: number; spoke: number; paid: number }>(sql`
-      with s as (select id from sessions where ${recent('started_at')})
-      select ${opened(days)} as opened, (select count(*) from s)::int as started,
-             (select count(distinct session_id) from rides where session_id in (select id from s))::int as boarded,
-             (select count(distinct r.session_id) from answers a join rides r on r.id = a.ride_id where r.session_id in (select id from s))::int as spoke,
-             (select count(distinct session_id) from rides where outcome = 'paid' and session_id in (select id from s))::int as paid`),
+      with s as (${parts(recent('started_at'))})
+      select ${opened(days)} as opened, (select count(distinct shift) from s)::int as started,
+             (select count(distinct s.shift) from rides r join s on s.id = r.session_id)::int as boarded,
+             (select count(distinct s.shift) from answers a join rides r on r.id = a.ride_id join s on s.id = r.session_id)::int as spoke,
+             (select count(distinct s.shift) from rides r join s on s.id = r.session_id where r.outcome = 'paid')::int as paid`),
     rows<{ hour: number; shifts: number }>(sql`
-      select h as hour, count(s.id)::int as shifts from generate_series(0, 23) h left join sessions s on extract(hour from s.started_at at time zone 'Europe/Athens') = h and ${recent('s.started_at')} group by h order by h`),
+      select h as hour, count(s.id)::int as shifts from generate_series(0, 23) h left join (${shifts(recent('started_at'))}) s on extract(hour from s.started_at at time zone 'Europe/Athens') = h group by h order by h`),
     rows<{ touch: boolean; shifts: number; minutes: number; ms: number | null; load: number | null }>(sql`
-      select touch, count(*)::int as shifts, (percentile_cont(0.5) within group (order by seconds))::float / 60 as minutes, (percentile_cont(0.5) within group (order by frame_ms))::float as ms, (percentile_cont(0.5) within group (order by load_ms))::float / 1000 as load
-      from sessions where ${recent('started_at')} group by touch order by touch`),
+      with w as (select touch, count(*)::int as shifts, (percentile_cont(0.5) within group (order by seconds))::float / 60 as minutes from (${shifts(recent('started_at'))}) s group by touch),
+           l as (select touch, (percentile_cont(0.5) within group (order by frame_ms))::float as ms, (percentile_cont(0.5) within group (order by load_ms))::float / 1000 as load from sessions where ${recent('started_at')} group by touch)
+      select touch, shifts, minutes, ms, load from w join l using (touch) order by touch`),
     questions(days),
     answered(),
     rows<{ bin: number; n: number; median: number; long: number }>(sql`
@@ -123,11 +125,12 @@ export async function stats(days: number) {
   };
 }
 
-/** How the game has run in the last 24 hours, hour by hour: what a fix has changed shows here on the same day. load: seconds until it can be played, slow: for the worst quarter. */
-export const hourly = () => rows<{ at: string; touch: boolean; shifts: number; minutes: number; load: number | null; slow: number | null; ms: number | null }>(sql`
-  select to_char(date_trunc('hour', started_at at time zone 'Europe/Athens'), 'YYYY-MM-DD HH24:MI') as at, touch, count(*)::int as shifts, (percentile_cont(0.5) within group (order by seconds))::float / 60 as minutes,
-         (percentile_cont(0.5) within group (order by load_ms))::float / 1000 as load, (percentile_cont(0.75) within group (order by load_ms))::float / 1000 as slow, (percentile_cont(0.5) within group (order by frame_ms))::float as ms
-  from sessions where started_at > now() - interval '24 hours' group by 1, 2 order by 1, 2`);
+/** How the game has run in the last 24 hours, hour by hour: what a fix has changed shows here on the same day. shifts, minutes: of those that began in that hour. load: seconds until it can be played, each time it was loaded, slow: for the worst quarter. */
+export const hourly = () => rows<{ at: string; touch: boolean; shifts: number; minutes: number | null; load: number | null; slow: number | null; ms: number | null }>(sql`
+  with w as (select date_trunc('hour', started_at at time zone 'Europe/Athens') as h, touch, count(*)::int as shifts, (percentile_cont(0.5) within group (order by seconds))::float / 60 as minutes from (${shifts(sql`started_at > now() - interval '24 hours'`)}) s group by 1, 2),
+       l as (select date_trunc('hour', started_at at time zone 'Europe/Athens') as h, touch, (percentile_cont(0.5) within group (order by load_ms))::float / 1000 as load, (percentile_cont(0.75) within group (order by load_ms))::float / 1000 as slow, (percentile_cont(0.5) within group (order by frame_ms))::float as ms
+             from sessions where started_at > now() - interval '24 hours' group by 1, 2)
+  select to_char(h, 'YYYY-MM-DD HH24:MI') as at, touch, coalesce(shifts, 0)::int as shifts, minutes, load, slow, ms from l left join w using (h, touch) order by 1, 2`);
 
 export type Asked = { id: string; asked: number; answered: number; score: number | null };
 /** How each question does: how often it was brought up, how often somebody answered, and how good the stories were. */

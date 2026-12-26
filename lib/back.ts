@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { today } from './guard';
 import { opened, period } from './period';
+import { parts, shifts } from './shifts';
 
 const DAY = sql.raw(`(started_at at time zone 'Europe/Athens')::date`);
 const there = (city?: string) => (city ? sql`and city = ${city}` : sql``);
@@ -48,22 +49,22 @@ export async function cohorts(days = 7, city?: string): Promise<Cohort[]> {
 export async function week(days: number, city?: string): Promise<number[][]> {
   const list = await rows<{ day: number; hour: number; n: number }>(sql`
     select extract(isodow from started_at at time zone 'Europe/Athens')::int as day, extract(hour from started_at at time zone 'Europe/Athens')::int as hour, count(*)::int as n
-    from sessions where ${period(days).inside('started_at')} ${there(city)} group by 1, 2`);
+    from (${shifts(sql`${period(days).inside('started_at')} ${there(city)}`)}) s group by 1, 2`);
   return Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => list.find((r) => r.day === d + 1 && r.hour === h)?.n || 0));
 }
 
-/** How far the shifts of these days got, and what else those who drove them did. opened: how often the page was opened, in all cities (null: see lib/period.ts). shifts: begun, with a passenger, with a ride that was paid.
+/** How far the shifts of these days got, and what else those who drove them did. opened: how often the page was loaded, in all cities, also in the middle of a shift (null: see lib/period.ts). shifts: begun, with a passenger, with a ride that was paid.
     Then players: all, who spoke on the wireless, who has played on more than one day, who answered a passenger, who paid for a pass in these days. aired, others: of those who spoke on the wireless and of the rest, the part that has played on more than one day. */
 export async function reach(days: number, city?: string) {
   const { inside, start } = period(days);
   const [r] = await rows<{ opened: number | null; started: number; boarded: number; paid: number; players: number; air: number; back: number; spoke: number; bought: number; aired: number | null; others: number | null }>(sql`
-    with s as (select id, player_id from sessions where ${inside('started_at')} ${there(city)}),
+    with s as (${parts(sql`${inside('started_at')} ${there(city)}`)}),
          p as (select player_id, (select count(distinct ${DAY}) from sessions x where x.player_id = s.player_id) > 1 as back,
                       exists (select 1 from events e join sessions v on v.visit = e.visit where v.player_id = s.player_id and e.what = 'air' and e.how = 'spoke' and e.at >= ${start}) as air
                from s group by player_id)
-    select ${opened(days)} as opened, (select count(*) from s)::int as started,
-           (select count(distinct session_id) from rides where session_id in (select id from s))::int as boarded,
-           (select count(distinct session_id) from rides where outcome = 'paid' and session_id in (select id from s))::int as paid,
+    select ${opened(days)} as opened, (select count(distinct shift) from s)::int as started,
+           (select count(distinct s.shift) from rides r join s on s.id = r.session_id)::int as boarded,
+           (select count(distinct s.shift) from rides r join s on s.id = r.session_id where r.outcome = 'paid')::int as paid,
            (select count(*) from p)::int as players, (select count(*) from p where air)::int as air, (select count(*) from p where back)::int as back,
            (select count(distinct r.player_id) from answers a join rides r on r.id = a.ride_id where a.theme is distinct from 'way' and r.session_id in (select id from s))::int as spoke,
            (select count(distinct player_id) from passes where kind = 'paid' and refunded_at is null and created_at >= ${start} and player_id in (select player_id from p))::int as bought,
