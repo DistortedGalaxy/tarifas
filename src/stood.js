@@ -6,7 +6,7 @@ export class Stood {
   constructor(now = 0) {
     this.last = { page: now, picture: now };
     this.most = { page: {}, picture: {} };
-    this.stage = 'pictures';
+    this.stage = 'cabin';
   }
   /** The page had a moment, or the browser a picture. */
   beat(what, now) {
