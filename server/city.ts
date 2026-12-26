@@ -34,6 +34,7 @@ export const T = {
   hush: 1.5 * S, // no sound for this long: they have let go
   uneven: 1.2 * S, // nobody waits longer than this for their first word (MOST in src/game/adpcm.js)
   breath: 2 * S, // before the same one may speak again
+  held: 30 * S, holds: 60 * S, // the same after they have held the key twice in a row for nothing, and after more of that
   quiet: 600 * S, // off the air, when ENOUGH others do not want to hear somebody
   ticket: 180 * S, // how old a ticket may be. A new one goes out every minute
   still: 3 * S, // a cab that has not moved the wheel or sent a word for this long is a ghost to the others
@@ -42,6 +43,7 @@ export const T = {
 export const FLAG = { ride: 1, brake: 2, left: 4, right: 8, horn: 16, fine: 64, idle: 128 };
 const FASTEST = 70; // metres a second
 const LATE = 1 * S; // no place is older than this when it gets here, whatever the page says
+const HELD = 3, SLOWEST = 6; // seconds: whoever has held the key for less than this has kept nobody from speaking, and one word in so long is as good as none: what writes it down hears one in a noise now and then
 const ENOUGH = 10; // people who have muted somebody. Three until 25 Dec 2026: many of them had pressed it by accident
 const most = (id: string) => (id === BASE ? T.base : T.speech) / 100 + 10; // pieces of what somebody says at a time: a tenth of a second each, and a few that were waiting for the line
 const JUMPS = 9; // times in a row that we do not believe it
@@ -77,7 +79,7 @@ export type ToPlayer =
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'stands'; at: AtStand[] } // the taxi ranks nearby where anybody waits, all of them each time that one has changed, and an empty list where nobody does
   | { t: 'top'; euros: Board; stars: Board } // the leaderboard (top.ts), when something in it has changed
-  | { t: 'busy' } // somebody else does
+  | { t: 'busy'; mum?: number } // somebody else does. mum: not that, but they have held the key again and again without a word, and may speak in so many seconds. A page from before 27 Dec 2026 says that somebody else speaks
   | { t: 'mine'; ears: number; fine?: true } // to an admin who has asked for it: speak, so many hear you. fine: as above
   | { t: 'said'; licence: Voice; now: number } // only to who watches from /admin: what this one has just said is in the transcript, if there was a word in it
   | { t: 'quiet'; secs: number; mutes?: true; kind?: Kind; twice?: true; pack?: true; young?: true; next?: number }; // off the air for so long. mutes: ENOUGH others have muted you. kind: for what they have just said, or for a second insult (twice), or with others against one driver (pack), and the next time it is so many seconds. young: they have said that they are a child. None of these: an admin, or they press the key again
@@ -90,6 +92,7 @@ export type Word = { was: Bought; now: Bought | 'elsewhere' | 'refund' | 'over' 
 type Person = {
   id: string; state: 'wait' | 'offer' | 'drive';
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
+  mum: number; // how many times in a row they have held the key for nothing
   rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
   ears: number; // how many others would hear them, as we last said, or -1
   only: Only | undefined; // whether they may only listen, as we last said
@@ -289,7 +292,7 @@ export class City {
   /** Somebody new. */
   private person(id: string): Person {
     const now = this.io.now();
-    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '', top: false, board: '', says: null };
+    return { id, state: 'wait', hope: null, radio: false, muted: new Set(), spoke: 0, late: 0, mum: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '', top: false, board: '', says: null };
   }
   /** After a restart people come back with what they had, signed by us. They have as long for it as if there had been none: ten minutes for a place in the queue, one for a licence,
       which after the first moments may be somebody else's. Each ticket is good once, or it would be a way past the queue. */
@@ -543,7 +546,9 @@ export class City {
     const muted = this.quiet.get(id) || 0, until = Math.max(muted, this.settings.quiet[id] || 0);
     if (until > now) return this.io.send(id, { t: 'quiet', secs: Math.ceil((until - now) / S), ...(until === muted && { mutes: true }) });
     if (this.only(p)) return this.io.send(id, this.set(id)), this.io.send(id, { t: 'busy' }); // the page knows and does not ask, unless it was changed a moment ago, or it is an older one: to that somebody else is speaking
-    if (this.air || now - p.spoke < T.breath) return this.io.send(id, { t: 'busy' });
+    const wait = p.spoke + (p.mum < 2 ? T.breath : p.mum === 2 ? T.held : T.holds) - now;
+    if (p.mum > 1 && wait > 0) return this.io.send(id, { t: 'busy', mum: Math.ceil(wait / S) });
+    if (this.air || wait > 0) return this.io.send(id, { t: 'busy' });
     this.air = { id, licence: p.licence, since: now, last: 0, late: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
     this.tune({ ...this.speaker!, ...(this.air.pieces && { fine: true }) });
   }
@@ -574,6 +579,13 @@ export class City {
     this.tune({ t: 'air', licence: null, ...(late && { late }) });
     this.air = null;
     if (pieces?.length && this.settings.moderate) this.io.spoke?.({ id, licence, at, pieces: fine.length < pieces.length ? pieces : fine, ...(this.settings.tape && (p?.rules || 0) >= TAPED && { agreed: p!.rules }) }); // a page from before, or a line that was too thin for both
+  }
+  /** How many words there were in what they have just said, as soon as somebody has listened to it (lib/moderate.ts). On 26 Dec 2026 one cab held the key eight times in three and a half minutes and said nothing. Whoever does that may not even know it, but nobody else can speak meanwhile. */
+  heard(id: string, words: number, secs: number) {
+    const p = this.people.get(id);
+    if (!p) return;
+    if (words * SLOWEST >= secs) p.mum = 0;
+    else if (secs >= HELD) p.mum++;
   }
   /** Does not want to hear somebody. When ENOUGH do not, that one is off the air for a while. */
   mute(id: string, licence: number, on: boolean) {

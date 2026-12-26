@@ -171,6 +171,21 @@ test('who may only listen for now sees it on the button, and reads one line when
   w.on = false, w.asked = true, assert.deepEqual(look(), [undefined, 'κλειστός']);
   w.on = true, w.seat.only = undefined, assert.deepEqual(look(), [undefined, 'ταξί 23 · 12 ακούν']);
 });
+test('whoever has held the key for nothing reads why they have to wait, and a microphone that gives nothing at all lets go by itself', async () => {
+  const toasts = [], sent = [];
+  let piece, w;
+  const talk = { state: 'idle', mic: { node: {}, flush: async () => {} }, air: (to) => (piece = to), another: async () => false }, hold = async (level, secs) => {
+    await w.press(), w.hear({ t: 'air', licence: 3 });
+    for (let i = 0; i < secs * 10; i++) piece?.({ pcm: new Int16Array(1600), level });
+    await new Promise((ok) => setTimeout(ok, 170));
+  };
+  w = Object.setPrototypeOf({ on: true, theirs: null, kept: [], show() {}, click() {}, spoken() {}, seat: { number: 3, started: true, line: { say: (m) => sent.push(m.t), sound() {}, send() {} } }, g: { sound: {}, hud: { toast: (t) => toasts.push(t) }, record: { use() {}, note() {} }, fares: { talk } } }, Wireless.prototype), (w.send = () => {});
+  await hold(0.2, 6), assert.ok(w.mine), await w.release();
+  await hold(0, 3), assert.ok(w.mine), await w.release();
+  await hold(0, 5), assert.equal(w.mine, false);
+  w.asking = true, w.hear({ t: 'busy', mum: 28 }), w.hear({ t: 'busy', mum: 1 }), w.hear({ t: 'busy' });
+  assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται λέξη. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται λέξη. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
+});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);

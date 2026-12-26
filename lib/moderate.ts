@@ -46,8 +46,8 @@ export type Young = { secs: number; young: true };
 export type Alarm = 'young' | 'pack' | 'contact';
 /** rude: it may be an insult. hard: it may be a word against somebody. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
 type Line = Heard & { id: string | null; at: number; rude: boolean; hard: boolean; row?: string; strike?: Kind; twice?: true };
-/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; now?: () => number };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). words: so many words there were in it, before anybody has judged them. */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; words?: (id: string, n: number, secs: number) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -73,6 +73,7 @@ export class Moderator {
     const { file, secs } = wav(s.pieces), last = this.turns.get(s.id);
     if (secs < LEAST) return last ?? Promise.resolve();
     const words = this.o.ears.words(file, secs).then((text) => ({ text, trouble: null }), (e) => ({ text: '', trouble: why(e) }));
+    if (s.licence !== BASE) void words.then((w) => w.trouble || this.o.words?.(s.id, w.text.split(/\s+/).filter(Boolean).length, secs));
     const before = (this.order = this.order.then(() => words).then((w) => this.note(s, w.text))) as Promise<{ line: Line; before: Line[] }>;
     const turn = Promise.all([words, before, last]).then(([w, b]) => this.weigh(s, file, secs, w, b)).catch((e) => console.warn('[wireless]', why(e)));
     this.turns.set(s.id, turn);
