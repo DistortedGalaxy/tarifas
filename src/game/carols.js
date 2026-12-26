@@ -66,7 +66,9 @@ export function may({ carol, hour, rain, since, shift, ...now }) {
 }
 const CALM = { ride: 25, left: 260, hailer: 60 }; // seconds since the passenger got in, metres to where they get out, and to somebody who waves at an empty cab
 export const RED = { ride: 8, left: 90, hailer: 25 }; // less for those who come to a light that stays red, and who set out before anybody has time for them: with CALM there is hardly such a light
-/** Whether anybody at all may come to the window now, or why not. alone: seconds since the last one went. most: RED for those who are content with less than CALM. */
+/** And for those before whose own door or fire the driver has stopped: it is them that the driver wants, whoever waves further on. Those who wave near enough get in, and then the cab is not empty any more. */
+export const THERE = { ride: 8, left: 0, hailer: 0 };
+/** Whether anybody at all may come to the window now, or why not. alone: seconds since the last one went. most: RED or THERE for those who are content with less than CALM. */
 export function quiet({ still, done, learning, busy, alone = Infinity, state, ride, left, hailer }, most = CALM) {
   if (done < 1 || learning) return 'first ride';
   if (still < 2.2) return 'moving';

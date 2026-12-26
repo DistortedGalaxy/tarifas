@@ -29,9 +29,10 @@ const TOUCH = 12; // metres: nobody runs into a car whose end is further away
 const CROSSING = 700; // milliseconds that we believe in somebody on a zebra without hearing of them again
 const HONK = 300; // milliseconds that a horn is passed on
 // Milliseconds that a tick may take on average, with everything that is told about it. Above that there are fewer cars for everybody, and below the second number slowly more again.
-const FULL = 78, EASY = 72, FEWEST = 0.45;
+// Above OVER it is late at most of its steps, as when others on the same host want the processors all at once: then three times as quickly.
+const OVER = 92, FULL = 78, EASY = 72, FEWEST = 0.45;
 /** How full the streets may be from now on, if a tick has cost so much on average. */
-export const thinner = (thin: number, cost: number) => (cost > FULL ? Math.max(FEWEST, thin - 0.001) : cost < EASY ? Math.min(1, thin + 0.001) : thin);
+export const thinner = (thin: number, cost: number) => (cost > FULL ? Math.max(FEWEST, thin - (cost > OVER ? 0.003 : 0.001)) : cost < EASY ? Math.min(1, thin + 0.001) : thin);
 const SEEN = { check: 45, closed: 32 }, AROUND = 40; // metres from which one sees that the police stop people, or that a street is closed, and within which other cars are the same queue
 const RUSH = 60; // tries at once to put a car around somebody who has just got here, four ticks long: more would keep the others waiting
 
