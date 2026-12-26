@@ -1,11 +1,11 @@
 // The other cars: in the city they are the same for everybody and the city says where they are, in the menu and without a connection they are our own.
 import * as THREE from 'three';
-import { BLACK, BOTH, COACH, Flow, HALF, LENS, LORRY, MOTO, POLICE, REFUSE, spun, TROLLEY, VAN } from '../game/flow.js';
+import { BLACK, BOTH, COACH, Flow, HALF, LENS, LORRY, MOTO, POLICE, REFUSE, TROLLEY, VAN } from '../game/flow.js';
 import { fromBits } from '../game/decks.js';
 import { DECK, LIT } from '../game/wire.js';
 import { Hazards } from './hazard.js';
 import { POLES, says } from './heavy.js';
-import { pack, SPRUNG, STIFF, sway } from './sway.js';
+import { pack, SPRUNG, STIFF, sway, wheels } from './sway.js';
 import { delay, easing, heard, settle, turn, where } from './track.js';
 import { CAB, POLICE as FORCED, PRIVATE, mount, plate } from './plates.js';
 import { paintOf } from './vehicles.js';
@@ -15,12 +15,19 @@ const _m = new THREE.Matrix4(), _t = new THREE.Matrix4(), _s = new THREE.Matrix4
 const SALOON = new THREE.Color(0x060607), WHITE = new THREE.Color(0xf0f0ec), PLAIN = [VAN, LORRY, REFUSE]; // those that are white as a rule
 const paint = ({ look, kind }) => (look === BLACK ? SALOON : look === POLICE || (PLAIN.includes(kind) && look % 9) ? WHITE : paintOf(look));
 const FORCE = 127; // what a police car has in place of a licence
-const FINE = 32 * Math.PI; // sixteen turns of a wheel: the same place, and the shader can tell
 const STYLE = { [TROLLEY]: 1, [COACH]: 2, [LORRY]: 3, [REFUSE]: 4 };
 const HERE = 45; // metres: whoever is as near as that is drawn even behind one's back, for their shadow and for a quick look round
 const CUT = 2.5; // seconds without news, as far as this page has been awake: from then on they drive by themselves
 const ZEBRA = 60; // metres: our walkers on a crossing, for whom the city's cars should stop
 const STILL = 450; // milliseconds: whoever we have not heard of for so long has been standing there
+
+/** Who is drawn where not everybody can be: less is more. In metres, squared, but whoever is ahead counts as if at a third of the way, for that is where one drives to, and whoever is behind only counts in our own lane, for the mirror.
+    By plain distance those who stood beside us and behind took all the places on a weak phone: in one moment out of six, somebody on our own way and less than 50 m ahead was not drawn, and drivers ran into cars that came out of nothing.
+    u: metres ahead of us, w: to the side. */
+export function matters(u, w) {
+  const along = u > 0 ? u / 3 : w < 4 && u > -25 ? 0.8 * u : 3 * u, side = (u > 0 ? 0.8 : 1.2) * Math.max(0, w - 4);
+  return along * along + side * side;
+}
 
 export class Traffic extends Flow {
   /** count: how many of our own around us at an ordinary hour. most: to draw at once, besides the cabs of the other players. camera: what it does not see need not be drawn. */
@@ -41,7 +48,8 @@ export class Traffic extends Flow {
   // ---------------------------------------------------------------- the city's cars
   /** What the city has just said: see game/wire.js. */
   hear({ now, all, gone, fresh, moved }) {
-    const late = delay(this.clock, now);
+    const late = delay(this.clock, now, this.shared ? this.heardOf : now);
+    this.heardOf = now;
     const knew = all && this.shared ? this.byId : new Map(); // after a cut they are mostly the ones we know, and drive on
     if (all) this.byId = new Map();
     if (!this.shared) this.clear(), (this.shared = true), (this.lag = this.late = late);
@@ -49,7 +57,7 @@ export class Traffic extends Flow {
     this.late = Math.max(late, this.late - 1.5);
     for (const id of gone) this.byId.delete(id);
     for (const { id, kind, look } of fresh) this.byId.set(id, knew.get(id)?.kind === kind && knew.get(id).look === look ? knew.get(id) : {
-      id, kind, look, len: LENS[kind], hw: HALF[kind], track: [], ex: 0, ez: 0, eh: 0, x: 0, z: 0, h: 0, v: 0, spin: 0, roll: 0, brake: 0, blink: 0, struck: 0, said: 0,
+      id, kind, look, len: LENS[kind], hw: HALF[kind], track: [], ex: 0, ez: 0, eh: 0, x: 0, z: 0, h: 0, v: 0, roll: 0, brake: 0, blink: 0, struck: 0, said: 0,
     });
     for (const { id, x, z, h, v, lit } of moved) {
       const c = this.byId.get(id), last = c?.track.at(-1), place = { t: now, x, z, h, v };
@@ -75,7 +83,6 @@ export class Traffic extends Flow {
       const h = c.h;
       settle(c, where(c.track, at), dt);
       c.deck = this.nav.decks ? this.nav.decks.follow(c, c.level) : 0;
-      c.spin -= spun(c, c.v * dt);
       // motorcycles tip into the bend, as far as speed and curve ask for
       if (c.kind === MOTO && dt > 0) c.roll += (Math.max(-0.42, Math.min(0.42, Math.atan((c.v * turn(c.h - h)) / dt / 9.8))) - c.roll) * Math.min(1, dt * 4);
       if (c.struck && now - c.said > 400) (c.said = now), this.tell?.({ t: 'hit', car: c.id });
@@ -146,12 +153,11 @@ export class Traffic extends Flow {
   /** A picture with other cars than those that are there now (src/clip). */
   show(cars, dt, player) {
     const { others, playerAt } = this, now = this.cars;
-    for (const c of cars) c.spin -= spun(c, c.v * dt);
     Object.assign(this, { cars, others: [], playerAt: player });
     this.draw(dt);
     Object.assign(this, { cars: now, others, playerAt });
   }
-  /** Whoever the camera or a mirror can see, or no more than this computer can draw of them: the nearest. */
+  /** Whoever the camera or a mirror can see, or no more than this computer can draw of them: those who matter most, on the way ahead and where the driver looks. */
   choose(eye) {
     const { camera, cars, most } = this, seen = (this.seenNow ??= []);
     seen.length = 0;
@@ -160,14 +166,13 @@ export class Traffic extends Flow {
     if (camera) camera.getWorldDirection(_d);
     const flat = camera ? Math.hypot(_d.x, _d.z) : 0, fx = _d.x / flat, fz = _d.z / flat;
     for (const c of cars) {
-      const dx = c.x - eye.x, dz = c.z - eye.z;
-      c.far = dx * dx + dz * dz;
-      if (c.far > HERE * HERE && flat > 0.3) {
-        const x = c.x - from.x, z = c.z - from.z, u = x * fx + z * fz, back = -(dx * cs + dz * sn);
-        if (Math.abs(z * fx - x * fz) > u * wide + 12) {
-          if (Math.abs(dz * cs - dx * sn) > back * 0.55 + 6) continue;
-          c.far *= 3; // small, in a mirror
-        }
+      const dx = c.x - eye.x, dz = c.z - eye.z, ahead = dx * cs + dz * sn, side = Math.abs(dz * cs - dx * sn);
+      c.far = matters(ahead, side);
+      if (flat > 0.3) {
+        const x = c.x - from.x, z = c.z - from.z, u = x * fx + z * fz, w = Math.abs(z * fx - x * fz);
+        if (dx * dx + dz * dz > HERE * HERE && w > u * wide + 12) {
+          if (side > -ahead * 0.55 + 6) continue; // in no mirror either
+        } else c.far = Math.min(c.far, matters(u, w));
       }
       seen.push(c);
     }
@@ -240,10 +245,10 @@ export class Traffic extends Flow {
       if (on && c.blink === BOTH) this.hazards.add(c, _m);
       if (c.post) this.hazards.flash(_m, this.time);
       this.shade.setMatrixAt(shades++, c.len > 5 ? _t.copy(_m).multiply(_s.makeScale((c.len + 0.5) / 5.1, 1, (c.hw * 2 + 0.7) / 2.5)) : _m);
-      // the third: how far the wheels have turned, and sixteen turns more for the finer cab. Last number: 1 for a taxi, which is always another player's, plus 2 or 4 while the left or right indicator is lit, or both. For another player: 8 while one can drive through it, 16 while it is taken, and 32 times its licence
+      // the third: see wheels(). Last number: 1 for a taxi, which is always another player's, plus 2 or 4 while the left or right indicator is lit, or both. For another player: 8 while one can drive through it, 16 while it is taken, and 32 times its licence
       const own = c.look === POLICE ? 1 + 32 * FORCE : (c.taxi ? 1 : 0) + (c.licence ? (c.ghost ? 8 : 0) + (c.busy ? 16 : 0) + 32 * c.licence : 0);
       const { steer, dip, roll } = d < SPRUNG ? sway(c, dt) : ((c.body = undefined), STIFF), [lights, brake] = pack(c.lights, c.brake, steer, dip, roll);
-      p.state.array.set([lights, brake, (c.spin % 6.2832) + (c.fine ? FINE : 0), own + (on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0)], i * 4);
+      p.state.array.set([lights, brake, wheels(c, dt), own + (on ? (c.blink === BOTH ? 6 : c.blink < 0 ? 2 : c.blink > 0 ? 4 : 0) : 0)], i * 4);
       if (p.more) {
         const style = STYLE[c.kind] || 0;
         p.more.array.set([style, says(style, c.look), c.kind === TROLLEY ? this.reachUp(c) : 0], i * 3);

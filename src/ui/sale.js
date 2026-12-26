@@ -1,19 +1,19 @@
 // The two pages about what one can buy: the pass with which the passengers answer, and the one with the better cab as well. Only downloaded where something is for sale, with their looks and their pictures.
 import { lasts } from '../game/lasts.js';
 import { TICKET, finer } from './finer.js';
-import { euros } from './pay.js';
+import { because, euros } from './pay.js';
 import { closed, refused } from './where.js';
 
 /** What people ask themselves before they press it, and nothing else. The next page has Stripe's form, and shows whichever ways to pay the browser has. */
-const small = (says = '', more = '') => `<p class="small">Μία πληρωμή, όχι συνδρομή.${says} <a href="/oroi" target="_blank">Όροι</a>${more}</p>`;
+const small = (says = '', more = '') => `<p class="small">Μία πληρωμή, όχι συνδρομή. Οι πελάτες είναι AI.${says} <a href="/oroi" target="_blank">Όροι</a>${more}</p>`;
 /** passes: with more than one, each has a button that says how long it lasts, and pressing it is the choice. The longest is the one that we suggest, and the others are quiet. also: what stands under them. */
 const foot = (passes, print, also = '') => `<footer>${passes.map((p, i) => `<button class="pay${passes[i + 1] ? ' quiet' : ''}" data-hours="${p.hours}"><b>${lasts(p.hours)}</b>${p.was ? `<s>${euros(p.was)}</s>` : ''}<span>${euros(p.cents)}</span></button>`).join('')}${also}<p class="wrong" role="status"></p>${print}</footer>`;
 
 const PAGES = {
-  talk: ({ passes, plain }) => `<div class="page">
+  talk: ({ passes, plain, drove, brings }) => `<div class="page">
     <h2>${plain ? 'Με κουβέντα' : 'Χωρίς ουρά'}</h2>
-    <p class="lead">${plain ? 'Μιλάτε με τους πελάτες και μπαίνετε πάντα χωρίς ουρά.' : 'Μπαίνετε πάντα αμέσως, όσοι κι αν περιμένουν.'}</p></div>
-    ${foot(passes, small('', ' <a href="/aporrito" target="_blank">Τι κρατάμε</a>'), TICKET)}`,
+    <p class="lead">${plain ? 'Μιλάτε με τους πελάτες και μπαίνετε πάντα χωρίς ουρά.' : 'Μπαίνετε πάντα αμέσως, όσοι κι αν περιμένουν.'}${drove ? '<br>' + because(drove) : ''}</p></div>
+    ${foot(passes, small('', ' <a href="/aporrito" target="_blank">Τι κρατάμε</a>'), TICKET + (brings ? '<p class="friends">Δωρεάν για 3 μέρες, αν <a href="/filoi" target="_blank">φέρετε τρεις φίλους</a>.</p>' : ''))}`,
   fine: ({ fine, paid }) => `<img class="beads" src="/cab/beads.webp" alt="Χρυσό κομπολόι με μπλε φούντα" width="394" height="1718">
     <div class="page">
     <h2 aria-label="${fine.name}"><span>ΤΑΡΙ</span><span>ΦΑΣ</span><em>${fine.name.replace(/^Ταρίφας /, '')}</em></h2>
@@ -25,11 +25,13 @@ const PAGES = {
 const LOOKS = `
 .sheet footer { display: grid; gap: 7px; padding: 14px calc(3vh + 34px) max(16px, env(safe-area-inset-bottom)) var(--in); }
 .sheet .pay { display: flex; align-items: baseline; gap: 10px; min-height: 60px; padding: 0 22px; border: 0; font: 900 24px/60px var(--text); letter-spacing: -.02em; cursor: pointer; transition: background .15s, color .15s; }
-.sheet .pay b { flex: 1; font-weight: inherit; text-align: left; }
+.sheet .pay b { flex: 1; font-weight: inherit; text-align: left; white-space: nowrap; }
 .sheet .pay s { font-size: 17px; font-weight: 600; opacity: .7; }
 .sheet .ticket { margin-top: 3px; }
 .sheet .pay:disabled { cursor: default; opacity: .7; }
 .sheet .wrong { margin: 0; font-size: 15px; font-weight: 700; }
+.sheet .friends { margin: 3px 0 0; font-size: 15px; line-height: 1.35; }
+.sheet .friends a { color: inherit; font-weight: 700; }
 .sheet .small { font-size: 12.5px; line-height: 1.45; }
 .sheet .small a { margin-left: 8px; white-space: nowrap; }
 .sheet .to { margin: 10px 0 0; padding: 8px 0; border: 0; background: none; color: inherit; font: 600 15px var(--text); cursor: pointer; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
@@ -59,6 +61,8 @@ const LOOKS = `
 @media (max-height: 520px) { /* a phone on its side: beside each other, or the page above them has no room */
   .sheet footer:has(.ticket:not([hidden])) { grid-template-columns: 1fr 1fr; column-gap: 10px; }
   .sheet footer > p { grid-column: 1 / -1; }
+  .sheet .pay { min-height: 48px; padding: 0 16px; font-size: 21px; line-height: 48px; }
+  .sheet .pay s { font-size: 15px; }
   .sheet .ticket { grid-column: 1 / -1; margin: 0; }
 }
 @media (max-width: 720px) and (min-height: 521px) {

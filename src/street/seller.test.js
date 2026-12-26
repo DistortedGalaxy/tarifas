@@ -142,9 +142,9 @@ test('he asks once for each stop, and stays at his fire if nobody has two euros 
   assert.equal(s.seller.step, 'ask', 'they came back');
   s.go(1, 5);
   assert.deepEqual([s.notes.at(-1), s.heard.length], [['seller', { ware: 'nuts', left: true }], 6], 'he calls nothing after them');
-  for (const o of [pavement({ money: 1 }), pavement({ done: 0 }), pavement({}, 18), pavement({ hail: [{ x: 110, z: 60 }] })]) o.go(20), assert.equal(o.seller.who.length, 0);
-  const far = pavement({ hail: [{ x: 140, z: 90 }] });
-  far.go(7), assert.equal(far.seller.step, 'ask', 'somebody who hails down the road can wait');
+  for (const o of [pavement({ money: 1 }), pavement({ done: 0 }), pavement({}, 18)]) o.go(20), assert.equal(o.seller.who.length, 0);
+  const other = pavement({ hail: [{ x: 120, z: 62 }] });
+  other.go(7), assert.equal(other.seller.step, 'ask', 'whoever waves too far away to get in can wait');
 });
 test('he finds the way between those who have parked, from as far as he can be heard', () => {
   const s = pavement({}, 11), c = Math.cos(s.car.h), n = Math.sin(s.car.h);
@@ -155,10 +155,10 @@ test('he finds the way between those who have parked, from as far as he can be h
   assert.deepEqual([s.seller.step, s.fire.man.off, bought.nos], [null, false, { nuts: 1 }], 'and back, and the street seller has heard no no');
 });
 test('what kept him from a cab at a red light is counted for the log', () => {
-  const s = street(), w = new Waits(s.st), red = (secs) => { for (let i = 0; i < secs * 20; i++) s.go(0.05), w.update(true); }, on = () => { s.go(3, 5), w.update(true); while (s.seller.step) s.go(0.5); };
+  const s = street(), w = new Waits(s.st), red = (secs) => { for (let i = 0; i < secs * 20; i++) s.go(0.05), w.update(true); }, on = () => { s.go(3, 5), w.update(true), (s.f.red = () => false), w.update(true), (s.f.red = () => true); while (s.seller.step) s.go(0.5); };
   s.g.map.open = true, red(4), s.g.map.open = false, on();
   red(9), assert.equal(s.f.answers.give(1, 'key'), true), on();
-  for (let i = 0; i < 4; i++) red(6), on();
+  for (let i = 0; i < 4; i++) red(6), s.go(1, 1), w.update(true), red(3), on(); // before each he rolls on a little
   assert.deepEqual(s.notes.at(-1), ['waits', { came: 1, reads: 1, 'too soon': 4 }]);
 });
 test('a cone costs little to draw', () => {

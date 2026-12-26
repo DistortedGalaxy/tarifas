@@ -1,8 +1,14 @@
-import { type Asked, goOn } from '@/lib/cities';
+import type { Metadata } from 'next';
+import { type Asked, goOn, opened } from '@/lib/cities';
+import { friendly } from '@/lib/friends';
 import { ABOUT, NAME, SITE } from '@/lib/site';
+import { PICTURES, shared } from '@/app/shared';
+import { SIGNS } from '@/src/cities/signs.js';
 import { PAGE } from '@/src/game/follow.js';
 import { Game } from './game';
 import { Still } from './still';
+import behindTall from './behind-tall.png';
+import behindWide from './behind-wide.png';
 import tall from './street-tall.avif';
 import wide from './street-wide.avif';
 import festiveTall from './xmas-tall.avif';
@@ -21,13 +27,22 @@ const CARD = {
   ],
 };
 
+/** The link that somebody sends to friends (app/f) ends here, and a chat shows it as an invitation. Search engines see the same page as ever. */
+export async function generateMetadata({ searchParams }: { searchParams: Asked }): Promise<Metadata> {
+  const { f } = await searchParams, code = typeof f === 'string' && friendly(f);
+  if (!code) return {};
+  const where = ['Αθήνα', ...(await opened()).map((id) => SIGNS[id].is)].join(' ή ');
+  const { openGraph, twitter } = shared(`${NAME}: οδηγείτε ταξί στην αληθινή ${where}`, 'Ένας φίλος σάς περιμένει στην πιάτσα. Δωρεάν, χωρίς κατέβασμα και χωρίς λογαριασμό.', `/?f=${code}`, PICTURES.called);
+  return { openGraph, twitter };
+}
+
 /** Whoever last drove in another city goes on there, with whatever the address says: a payment comes back to this one, and a letter with a code. */
 export default async function Page({ searchParams }: { searchParams: Asked }) {
   await goOn(searchParams);
   return (
     <>
       <canvas id="view" />
-      <Still street={{ wide, tall }} feast={{ wide: festiveWide, tall: festiveTall }} alt="Ταρίφας: πίσω από το τιμόνι ενός ταξί, στο Σύνταγμα" />
+      <Still street={{ wide, tall }} feast={{ wide: festiveWide, tall: festiveTall }} behind={{ wide: behindWide, tall: behindTall }} alt="Ταρίφας: πίσω από το τιμόνι ενός ταξί, στο Σύνταγμα" />
       <div id="ui">
         {/* until the menu takes its place: for whoever reads the page without running it, and for a line so slow that there is nothing else yet */}
         <main className="early">

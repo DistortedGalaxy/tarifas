@@ -36,6 +36,7 @@ test('as many quarters as there are processors to spare, and one where there are
 
 test('three quarters: every car is there once, goes over the borders without a jump and without waiting, and the pages notice nothing', { timeout: 180_000 }, async () => {
   const { s, all, go, cars, pages } = city(3, town), was = new Map<number, any>(), whose = new Map<number, number>(), waited = new Map<number, number>();
+  const many: number[] = [], alone: number[] = [], usual = (l: number[]) => l.sort((a, b) => a - b)[l.length >> 1]; // once in a hundred minutes a street jams, and for a while there are more
   let over = 0;
   await go(1); // the very first step is a long one
   await go(60, () => {
@@ -46,18 +47,18 @@ test('three quarters: every car is there once, goes over the borders without a j
       const P = c.route[c.i], { e, dir } = P.lane ? P : P.from, w = was.get(c.n), t = (s as any).seen.get(c.n);
       assert.ok(((all[c.at].flow as any).part as Part).mine(e as never, dir) || c.boxes?.length, 'it is in the wrong quarter');
       if (w && whose.get(c.n) !== c.at) over++, assert.ok(Math.hypot(w.x - t.x, w.z - t.z) < Math.max(w.v, t.v, 1) * 0.45 + 2.5, `it has jumped from ${w.x}, ${w.z} to ${t.x}, ${t.z}`);
-      const n = c.v < 0.5 && c.why === 'junction border' ? (waited.get(c.n) || 0) + 1 : 0;
+      const n = c.v < 0.5 && !c.halt && c.why === 'junction border' ? (waited.get(c.n) || 0) + 1 : 0; // a bus at its stop keeps the reason that it had before
       waited.set(c.n, n), whose.set(c.n, c.at), assert.ok(n < 50, 'nobody lets it over the border');
     }
-    was.clear();
+    many.push(now.length), was.clear();
     for (const { n, x, z, v } of told) was.set(n, { x, z, v });
   });
   assert.ok(over > 20, `${over} went over a border`);
   assert.ok(all.every((q) => q.flow.cars.length > 40) && all.reduce((n, q) => n + q.flow.guests.length, 0) > 60, all.map((q) => `${q.flow.cars.length} and ${q.flow.guests.length} guests`).join(', '));
   const one = new Streets(nav);
   (one as any).spare = () => {};
-  for (let k = 1; k <= 300; k++) one.tick(START + k * 100, town);
-  assert.ok(Math.abs(s.state.cars / one.flow.cars.length - 1) < 0.15, `${s.state.cars} cars, and ${one.flow.cars.length} where one drives them all`);
+  for (let k = 1; k <= 300; k++) one.tick(START + k * 100, town), alone.push(one.flow.cars.length);
+  assert.ok(Math.abs(usual(many) / usual(alone) - 1) < 0.15, `${usual(many)} cars, and ${usual(alone)} where one drives them all`);
   for (const [i, p] of pages.entries()) assert.ok([...p.cars.values()].filter((c) => Math.hypot(c.x - town[i].x, c.z - town[i].z) < 250).length > 15);
 });
 
@@ -106,7 +107,7 @@ test('whoever runs into a car stops it, whichever quarter it is in', async () =>
     const seen = (s as any).seen.get(d.c.n), { v } = d.c;
     s.hit(d.d.id, seen.id);
     await go(1.5);
-    const c = cars().find((c) => c.n === d.c.n);
+    const c = [...cars(), ...(s as any).come.flat()].find((c) => c.n === d.c.n); // one that goes over a border just now is with neither of the two
     assert.ok(c.struck > 0 && c.v < Math.max(1, v - 10), `${at}: ${c.struck}, from ${v} to ${c.v}`); // 9 m/s less in a second
     Object.assign(d.d, { x, z });
   }

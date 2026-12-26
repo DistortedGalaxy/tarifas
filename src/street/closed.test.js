@@ -14,9 +14,9 @@ const { Closed, Throng } = await import('./closed.js'), { Market, marketModels }
 
 const { far } = await import('../actors/body.js'), { look } = await import('../actors/people.js'), { dice, MARCH } = await import('./paper.js');
 
-const nav = streets(), TODAY = dayAt(Date.UTC(2026, 0, 2)), all = new Map();
+const nav = streets(), TODAY = dayAt(Date.UTC(2027, 0, 1, 23, 40)), all = new Map();
 for (let day = TODAY; day < TODAY + 60; day++) { nav.shut.set(momentOf(day, 12)); for (const o of nav.shut.today) if (!all.has(o.kind + o.n)) all.set(o.kind + o.n, o); }
-const markets = [...all.values()].filter((o) => o.kind === 'market'), marches = [...all.values()].filter((o) => o.kind === 'march');
+const markets = [...all.values()].filter((o) => o.kind === 'market').sort((a, b) => (a.len > 330) - (b.len > 330) || b.len - a.len), marches = [...all.values()].filter((o) => o.kind === 'march'); // the longest market first of which one sees both ends from its middle
 
 /** Everything that has a shape. What has none stops the picture. */
 const made = (g) => { for (;;) { const { done, value } = g.next(); if (done) return Object.keys(value); } }, shapes = new Set([...made(marketModels(1)), ...made(marchModels()), 'barrier0', 'barrier1']);
@@ -97,11 +97,11 @@ test('the parked cars are gone while the market is there, and back afterwards, a
   cl.g.vehicles = { material: [material], lods: [{ groups: new Set([{ mesh, src }]) }] };
   put(car, o, o.len / 2 + 20);
   for (let t = o.shut; t < o.set; t += 100) at(t);
-  assert.ok(M[13] < -100 && src[13] < -100 && blob.instanceMatrix.array[13] < -100 && S[0] > 1e6, 'it still stands there');
-  assert.ok(M[29] === 0 && S[3] === was[1][3], 'the wrong one');
+  assert.ok(src[13] < -100 && blob.instanceMatrix.array[13] < -100 && S[0] > 1e6, 'it still stands there'); // lod.js puts what is in src into the mesh, in its own order
+  assert.ok(src[29] === 0 && S[3] === was[1][3], 'the wrong one');
   put(car, o, o.len / 2 + 20), (car.x += 400);
   for (let t = o.set; t < o.clean + 3000; t += 100) at(t);
-  for (const [i, a] of [M, S].entries()) assert.ok(a.every((v, k) => Math.abs(v - was[i][k]) < 1e-3), `${a}`);
+  for (const [i, a] of [src, S].entries()) assert.ok(a.every((v, k) => Math.abs(v - was[i][k]) < 1e-3), `${a}`);
 });
 test('with the real cars one Lod holds the parked cars of every kind, and they leave just the same', () => {
   const o = markets[0], { cl, car, at } = stage(), q = o.at(o.len / 2), ox = Math.floor(q.x / 250) * 250, oz = Math.floor(q.z / 250) * 250, M = new Float32Array(16), material = [{}, {}, {}];
@@ -111,7 +111,7 @@ test('with the real cars one Lod holds the parked cars of every kind, and they l
   cl.g.vehicles = { material, lods: [lod] };
   put(car, o, o.len / 2 + 20);
   for (let t = o.shut; t < o.set; t += 100) at(t);
-  assert.ok(M[13] < -100 && src[13] < -100 && lod.dirty, 'it still stands there');
+  assert.ok(src[13] < -100 && lod.dirty, 'it still stands there');
 });
 test('no stall appears before the parked cars around it are known', () => {
   const o = markets[0], { cl, car, items, at } = stage();
@@ -164,7 +164,7 @@ test('people get out of the way of a cab that drives slowly through the crowd', 
   assert.ok(n > 50_000 && bad / n < 0.002, `${bad} of ${n}`);
 });
 test('whoever walks there takes steps as long as the way they come, and looks where they go', () => {
-  for (const [o, from] of [[marches[0], marches[0].set + 500], [marches[0], marches[0].go + 40_000], [markets[0], markets[0].full + 20_000]]) {
+  for (const [o, from] of [[marches[0], marches[0].set + 500], [marches[0], marches[0].go + 40_000], [markets[0], markets[0].full + 70_000]]) { // by then all who shop have come
     const { car, drawn, at } = stage(), was = new Map(), sum = new Map();
     put(car, o, o.len / 2, 40);
     for (let t = from; t < from + 20_000; t += 33) {
