@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { before, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
 import type { Note } from '../db/schema';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'geheim'.repeat(8) });
 const { db, rows } = await import('./db'), { events, logs, players, sessions } = await import('../db/schema'), { KINDS, found, met, talk } = await import('./events'), { SIGHTS } = await import('../src/street/lines.js'), { keep } = await import('./log'), { forget } = await import('./play');
@@ -23,7 +24,7 @@ const NEW: Note[] = [[1, 'closed', { kind: 'market' }], [2, 'closed', { kind: 'm
 const kept = async (visit: string) => (await (await db()).select().from(events).where(eq(events.visit, visit)).orderBy(events.t, events.what, events.how)).map(({ t, what, how, secs }) => ({ t, what, how, secs }));
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator'), old = join(mkdtempSync(join(tmpdir(), 'tarifas-')), 'migrations');
+  const d = await fresh({ migrated: false }), { migrate } = await import('drizzle-orm/pglite/migrator'), old = join(mkdtempSync(join(tmpdir(), 'tarifas-')), 'migrations');
   cpSync('db/migrations', old, { recursive: true });
   const book = join(old, 'meta/_journal.json'), all = JSON.parse(readFileSync(book, 'utf8'));
   writeFileSync(book, JSON.stringify({ ...all, entries: all.entries.slice(0, all.entries.findIndex((e: { tag: string }) => e.tag === FIRST)) }));

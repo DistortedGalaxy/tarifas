@@ -5,14 +5,14 @@ import { before, beforeEach, test } from 'node:test';
 import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, often, sieve } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
+const { rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, often, sieve } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
 
 const [A, B, GONE] = 'abc'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), DAY = 86400e3, MIN = 60e3;
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
   await rows(sql`insert into players (id) values (${A}), (${B}) returning id`);
 });
 beforeEach(async () => {

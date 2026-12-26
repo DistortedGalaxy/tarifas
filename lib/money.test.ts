@@ -2,14 +2,14 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), { answers, passes, players, rides, sessions, usage } = await import('../db/schema'), { COPIES, PLAN, RATE, SERVER, answer, kept, machine, money, spent, total, voiced } = await import('./money'), { everyCode } = await import('./codes');
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('without anything written down there is nothing to say, not even what the machine costs', async () => {

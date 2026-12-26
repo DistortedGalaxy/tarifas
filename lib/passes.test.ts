@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
 import type Stripe from 'stripe';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), STRIPE_SECRET_KEY: 'sk_test_none', STRIPE_WEBHOOK_SECRET: 'whsec_none' });
 const { db, rows } = await import('./db'), { grant, revoke, soon } = await import('./pay'), { held } = await import('./hours'), { DEAL, DEAR, DRIVEN, PLAIN, REDUCED, reduced, wanted } = await import('./passes');
 const { PAYING, closed, limited } = await import('./guard'), { lasts } = await import('../src/game/lasts.js');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 let who = 0, n = 0;
 const player = () => `00000000-0000-4000-8000-${String(++who).padStart(12, '0')}`, from = new Headers({ 'x-forwarded-for': '1.2.3.4' });

@@ -1,16 +1,16 @@
 // The first page of /admin: today beside yesterday, what happened last, and what the pages of players and money count anew.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), s = await import('../db/schema'), { latest, sofar } = await import('./sofar'), { came, cohorts, reach, week } = await import('./back'), sold = await import('./sold'), { day } = await import('./towns'), { talk } = await import('./events'), { counted } = await import('./credits');
+const s = await import('../db/schema'), { latest, sofar } = await import('./sofar'), { came, cohorts, reach, week } = await import('./back'), sold = await import('./sold'), { day } = await import('./towns'), { talk } = await import('./events'), { counted } = await import('./credits');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C, D] = [1, 2, 3, 4].map(id), DAY = 86400e3, MIN = 60e3, now = Date.now();
 const athens = (t: number) => new Date(t).toLocaleDateString('sv', { timeZone: 'Europe/Athens' }), since = now - new Date(new Date(now).toLocaleString('sv', { timeZone: 'Europe/Athens' }).replace(' ', 'T') + 'Z').getTime() % DAY; // midnight in Athens
 const euros = (k: keyof typeof sold.PASS) => sold.PASS[k].cents / 100;
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator'), ago = (ms: number) => new Date(now - ms);
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh(), ago = (ms: number) => new Date(now - ms);
   // A: first came three days ago, and again yesterday and today. B: new yesterday, back today, in Thessaloniki too. C: new today. D: new yesterday, a minute after this time of day, and not since
   await d.insert(s.players).values([[A, 3 * DAY], [B, DAY + 5 * MIN], [C, MIN], [D, DAY - MIN]].map(([p, t]) => ({ id: p as string, createdAt: ago(t as number) })));
   await d.insert(s.sessions).values(([[10, A, 3 * DAY, 600], [11, A, DAY + 5 * MIN, 120], [12, A, MIN, 30], [13, B, DAY + 5 * MIN, 9000], [14, B, 2 * MIN, 60, 'thessaloniki'], [15, B, MIN, 60], [16, C, MIN, 60], [17, D, DAY - MIN, 60]] as [number, string, number, number, string?][])
