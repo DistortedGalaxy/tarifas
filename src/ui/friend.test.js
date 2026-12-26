@@ -35,4 +35,9 @@ test('whoever closes the page and comes back some days later is still sent by th
 });
 test('whoever was sent by a friend reads what the friend sees', () => {
   assert.deepEqual([sentWord(), sentWord({ is: 'new' }), sentWord({ is: 'own' }), sentWord({ is: 'old' })], ['', 'Σας έστειλε φίλος. Βλέπει πόση ώρα οδηγείτε.', 'Αυτός είναι ο δικός σας σύνδεσμος. Στείλτε τον σε φίλους.', 'Σας έστειλε φίλος. Παίζετε ήδη, οπότε δεν μετράτε για το πάσο του.']);
+  const { getItem } = sessionStorage;
+  sessionStorage.getItem = () => JSON.stringify({ code: 'x', stars: 4.5 });
+  assert.equal(sentWord({ is: 'old' }), sentWord()); // by a receipt: whoever has sent it may not know of any pass
+  assert.match(sentWord(), /4,5 αστέρια/);
+  sessionStorage.getItem = getItem;
 });

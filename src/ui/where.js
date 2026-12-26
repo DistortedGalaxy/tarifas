@@ -93,8 +93,8 @@ function letter() {
 /** A word about it. sent: that somebody has sent them, as the server says (greeting() in lib/friends.ts). */
 export function sentWord(sent) {
   if (sent?.is === 'own') return 'Αυτός είναι ο δικός σας σύνδεσμος. Στείλτε τον σε φίλους.';
-  if (sent?.is === 'old') return 'Σας έστειλε φίλος. Παίζετε ήδη, οπότε δεν μετράτε για το πάσο του.';
   const paper = receiptWord();
+  if (sent?.is === 'old') return paper || 'Σας έστειλε φίλος. Παίζετε ήδη, οπότε δεν μετράτε για το πάσο του.'; // whoever has sent a receipt may not know of any pass
   return sent ? `${paper ? `${paper} Όποιος την έστειλε βλέπει` : 'Σας έστειλε φίλος. Βλέπει'} πόση ώρα οδηγείτε.` : paper;
 }
 function receiptWord() {
