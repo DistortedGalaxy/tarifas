@@ -2,17 +2,18 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 // as much of a browser as it takes to write something down
-const store = new Map(), heard = {}, sent = [];
+const store = new Map(), kept = new Map([['tarifas-log', 'yes']]), heard = {}, sent = [];
 const on = (what, f) => (heard[what] ??= []).push(f);
 const page = { hidden: false, get visibilityState() { return this.hidden ? 'hidden' : 'visible'; }, referrer: '', addEventListener: on };
 Object.assign(globalThis, {
   document: page, addEventListener: on, innerWidth: 390, innerHeight: 664, devicePixelRatio: 3,
   location: new URL('http://localhost/?q=phone'), matchMedia: () => ({ matches: false }),
+  localStorage: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v) },
   sessionStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: (k) => store.delete(k) },
-  fetch: async (url, { body }) => (sent.push(JSON.parse(body)), { ok: true, json: async () => ({}) }),
+  fetch: async (url, { body }) => (sent.push({ url, ...JSON.parse(body) }), { ok: true, json: async () => ({}) }),
 });
 store.set('tarifas-open', JSON.stringify({ since: Date.now() - 200e3, at: Date.now() - 7e3, build: 'abc', level: 'phone', rides: 2, last: 'turned', textures: 103 }));
-const { OPEN } = await import('../level.js'), { Record } = await import('./record.js');
+const { allow } = await import('../allow.js'), { OPEN } = await import('../level.js'), { Record } = await import('./record.js');
 const mark = () => JSON.parse(store.get(OPEN) ?? 'null');
 const tell = (what) => heard[what].forEach((f) => f());
 
@@ -63,4 +64,25 @@ test('a report says how long there was less in the picture than the shift began 
   assert.deepEqual(log.items.filter(([, what]) => what === 'thin').map(([, , more]) => more), [{ to: 'light', scale: 0.67 }, { to: 'least', scale: 0.5 }]);
   play(5);
   assert.deepEqual(last().thinned, { least: 5 });
+});
+
+test('nothing about the machine or the driving leaves before a yes, and nothing after a no', async () => {
+  const key = 'tarifas-log', tab = () => heard.storage.forEach((f) => f({ key })), other = (answer) => (kept.set(key, answer), tab()), ask = () => (kept.delete(key), tab());
+  const fresh = () => (ask(), sent.splice(0), new Record({ ms: 50 })), told = () => sent.filter((b) => b.url !== '/play/allow' && b.url !== 'play/open'), bare = () => told().every((b) => !b.log && !b.quality && !b.loadMs && !b.frameMs && !b.thinned);
+  const drive = async (r) => (await r.start({ quality: 'phone', loadMs: 9000, hour: 1, weather: 'dry' }, { x: 7, z: 0, v: 0 }), (r.session = 'x'), (r.at = r.trailAt = -1e9), r.tick(1, 0), r.use('horn'), r.fault('here', 'broke'), r.beat());
+  let r = fresh();
+  r.use('menu how'), r.beat(true);
+  assert.deepEqual([told(), r.log[0][1]], [[], 'open'], 'as long as the menu asks it waits');
+  await drive(r);
+  assert.deepEqual([r.log, r.trail, r.uses], [[], [], {}], 'and whoever drives off without an answer has not said yes');
+  assert.ok(bare());
+  assert.ok(sent.some((b) => b.session === 'x' && b.x === 7), 'the shift itself is written down all the same');
+  r = fresh(), allow(false), await drive(r);
+  assert.ok(bare());
+  assert.deepEqual(sent.find((b) => b.url === '/play/allow').yes, false);
+  r = fresh(), allow(true), await drive(r);
+  const beats = sent.filter((b) => b.session === 'x'), notes = beats.flatMap((b) => b.log.items.map(([, what]) => what));
+  assert.deepEqual([notes[0], notes.includes('allowed'), notes.includes('trail'), notes.includes('fault'), beats[0].frameMs], ['open', true, true, true, 50], 'after a yes also what was waiting');
+  other('no'), r.note('paid');
+  assert.deepEqual(r.log, [], 'also when they have changed their mind in another tab');
 });

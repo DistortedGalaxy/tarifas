@@ -6,7 +6,7 @@ import { KINDS, type Kind, type Met } from '@/lib/events';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Change, Columns } from '../../charts';
 import { Head } from '../../head';
-import { apart, small, sums } from '../../kept';
+import { apart, small, sums, yes } from '../../kept';
 import { CLOCK, at, dayName, n1, pick } from '../../say';
 import { tabs } from '../tabs';
 
@@ -16,7 +16,7 @@ const DAYS = [7, 14, 30, 90];
 /** What they do once they drive: the rides they bring to their end, how they talk to the passengers, the cities one beside the other, and whom they meet on the way. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/road'>) {
   await requireAdmin();
-  const days = pick((await searchParams).days, DAYS, 14), [s, road, towns, more] = await Promise.all([sums(days), small(days), apart(days), tabs()]), { now, before } = s, was = before.shifts > 0;
+  const days = pick((await searchParams).days, DAYS, 14), [s, road, towns, said, more] = await Promise.all([sums(days), small(days), apart(days), yes(days), tabs()]), { now, before } = s, was = before.shifts > 0;
   const [yesterday, today] = s.daily.slice(-2), none = (Object.keys(KINDS) as Kind[]).filter((k) => !road.some((m) => m.what === k)), young = Date.now() - days * 86400e3;
   const did = ({ what, how, wait, since }: Met) => [
     ...Object.entries(KINDS[what][2]).flatMap(([h, name]) => { const n = how.find((d) => d.how === h)?.players; return n ? [`${name}: ${n1(n)}`] : []; }),
@@ -57,6 +57,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/r
               {road.map((m) => { const on = (day: string) => n1(m.days.find((d) => d.day === day)?.players || 0), what = did(m); return <tr key={m.what}><td>{KINDS[m.what][0]}{what && <><br /><span className="soft small">{what}</span></>}</td><td className="n">{on(today.day)}</td><td className="n">{on(yesterday.day)}</td><td className="n">{n1(m.players)}</td></tr>; })}
             </tbody>
           </table></div>
+          <p className="under">Από το βράδυ της 26ης Δεκεμβρίου μετρούν μόνο όσοι λένε ναι στα στοιχεία για το πώς παίζουν. Σε {days} μέρες: {n1(said.yes)} ναι, {n1(said.no)} όχι.</p>
           {none.length > 0 && <p className="under">Κανείς ακόμα: {none.map((k) => KINDS[k][0]).join(', ')}.</p>}
         </section>
       </div>

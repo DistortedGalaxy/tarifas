@@ -7,6 +7,7 @@ import { INSTAGRAM, PAGE } from '../game/follow.js';
 import { lasts } from '../game/lasts.js';
 import { fell, restarted } from '../level.js';
 import { sketch } from '../street/onward.js';
+import { ask } from './ask.js';
 import { CREST, bare, buttonList, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
@@ -134,6 +135,7 @@ export class Menu {
     if (CAN) this.whole();
     this.at('.corner').prepend(hud.graphics.button('help'));
     this.at('.more').append(hud.graphics.button('level')); // where there is no room for the corner
+    ask(m);
     this.who();
     this.progress(0);
     void this.others();
