@@ -275,7 +275,7 @@ function lettering(signs, mats) {
   return m;
 }
 
-/** The wall kind SHOP of tools/site.mjs, only where a city has it (LOOK.windows): the others need not wait for a longer shader. A machine that has lost its graphics just after a start gets a plain pane: this goes with the first part that it gives up (PARTS in level.js). Every iPhone and iPad gets that one too: on 26 December 2026 some with iOS 27 lost their graphics in Thessaloniki, the only city with such windows. */
+/** The wall kind SHOP of tools/site.mjs, only where a city has it (LOOK.windows): the others need not wait for a longer shader. A machine that has lost its graphics just after a start gets a plain pane: this goes with the first part that it gives up (PARTS in level.js). Every iPhone and iPad gets that one too, for a trial: on 26 December 2026, of about 40 with iOS 27 in Thessaloniki, the only city with such windows, seven had the page closed by the phone and two lost their graphics within a minute, against two of about 100 in Athens. If that does not end by it, it was not the windows, and they go back. */
 const PANE = `} else if (kind > 16.5) {
             inW = (1. - smoothstep(.46, .46 + w.x, abs(f.x - .5))) * smoothstep(.08, .1, f.y); inW = mix(inW, .85, far); diffuseColor.rgb = mix(vec3(.1, .095, .09), vec3(.3, .26, .2), inW); fShop = vec3(.3, .24, .16) * inW;
           `;
