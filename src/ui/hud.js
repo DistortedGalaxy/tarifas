@@ -26,6 +26,8 @@ const FLAT = (to) => `<p>Ο browser σας δεν χρησιμοποιεί τη�
   <li>Ενεργοποιήστε εκεί την επιτάχυνση γραφικών (graphics acceleration).</li>
   <li>Κλείστε όλα τα παράθυρα του browser και ξαναμπείτε. Αν ήταν ήδη ενεργή, φτάνει αυτό.</li></ol>`;
 
+/** What the receipt's button offers. A phone that keeps only the way draws a map of six seconds: «το βίντεο της κούρσας» on it was taken for one that did not come out (26 Dec 2026). */
+const SENDS = { clip: 'Στείλτε το βίντεο της κούρσας', way: 'Στείλτε τη διαδρομή στον χάρτη', slip: 'Στείλτε την σε φίλο' };
 const LOUD = '<svg class="loud" viewBox="0 0 20 16" aria-hidden="true"><path class="box" d="M1 5.5h3L8.5 1.5v13L4 10.5H1Z"/><path d="M11.5 5q2.2 3 0 6"/><path d="M14.5 2.7q4 5.3 0 10.6"/></svg>';
 export class Hud {
   constructor(root) {
@@ -335,10 +337,10 @@ export class Hud {
       <div class="total"><span>ΣΥΝΟΛΟ</span><span>${euro(r.fare + r.tip + (r.extra || 0) + (story?.sum || 0) - r.cut - (r.bumps || 0) - r.half)}</span></div>
       <p class="stars" aria-label="${r.stars} στα 5">${'★'.repeat(Math.floor(r.stars))}${r.stars % 1 ? '½' : ''}</p>
       ${r.rank ? `<p class="rank"><b>${r.rank.el}</b><br>${r.rank.what}</p>` : ''}${story?.el ? `<div class="tale"><b>«${esc(story.el)}»</b>${story.remark ? `<i>${esc(story.remark)}</i>` : ''}</div>` : r.remark ? `<div class="tale"><b>«${esc(r.remark)}»</b></div>` : ''}
-      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${r.sends === 'clip' ? 'Στείλτε το βίντεο της κούρσας' : 'Στείλτε την σε φίλο'}</button>` : ''}`;
+      ${!r.rank && r.next?.fares === 1 ? `<p class="next">Μία καλή κούρσα ακόμη για «${r.next.el}»</p>` : ''}${r.deal ? `<p class="charge deal">Δύο ώρες στο τιμόνι. Πάσο ${r.deal.days} ημερών για εσάς: <b>${r.deal.price}</b> αντί για ${r.deal.was}. <button>${cap('lb', 'Enter')}Δείτε το</button></p>` : r.pass ? `<p class="charge">Η κουβέντα χρεώνεται χωριστά. <button>${cap('lb', 'Enter')}Πάσο από ${r.pass}</button></p>` : ''}${r.sends ? `<button><kbd>P</kbd>${SENDS[r.sends]}</button>` : ''}`;
     const b = this.rc.querySelector(':scope > button'), pass = this.rc.querySelector('.charge button');
     if (b) b.onclick = () => (b.blur(), this.onSend?.());
-    if (b) this.onSoon?.(r.sends === 'clip');
+    if (b) this.onSoon?.(r.sends !== 'slip');
     this.rc.querySelector('.shut button').onclick = () => this.receipt(null); // on a phone it lies over the middle of the street
     if (pass) pass.onclick = () => this.onShop?.([pass, 'receipt']);
   }
