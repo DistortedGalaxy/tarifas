@@ -1,13 +1,15 @@
-import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
 
 const bytes = customType<{ data: Buffer; driverData: Uint8Array }>({ dataType: () => 'bytea', fromDriver: (b) => Buffer.from(b) });
+/** One of src/cities. What is older than the second city was in the first. */
+const city = () => text().notNull().default('athens');
 const now = (name: string) => timestamp(name, { withTimezone: true }).notNull().defaultNow();
 
 /** Somebody who has started at least one shift, known only by a random number in a cookie. */
 export const players = pgTable('players', {
   id: uuid().primaryKey(),
   nickname: text(), // for a leaderboard, once there is one
-  country: text(),
+  country: text(), // nothing is written here any more: the server does not know it
   createdAt: now('created_at'),
   seenAt: now('seen_at'),
 });
@@ -21,12 +23,14 @@ export const sessions = pgTable('sessions', {
   seconds: integer().notNull().default(0), // of actual play: the page in view and somebody driving
   km: real().notNull().default(0),
   touch: boolean().notNull().default(false),
-  quality: text(), // of the picture: high, medium, low or phone
+  quality: text(), // of the picture when the shift began, one of LEVELS in src/level.js
+  thinned: jsonb().$type<Partial<Record<string, number>>>(), // of the seconds above, those with less in the picture than that, because it was too slow: how many on which level
   frameMs: real('frame_ms'),
   loadMs: integer('load_ms'),
   hour: real(), // in the game
   weather: text(),
-  x: integer(), // where the cab is in the game's Athens, in metres east and south of Syntagma
+  city: city(),
+  x: integer(), // where the cab is in it, in metres east and south of its middle
   z: integer(),
   visit: uuid(), // finds its notes in `logs`
 }, (t) => [index('sessions_player').on(t.playerId), index('sessions_started').on(t.startedAt), index('sessions_seen').on(t.seenAt), index('sessions_visit').on(t.visit)]);
@@ -87,6 +91,7 @@ export const prompts = pgTable('prompts', {
   moment: text().notNull().default('any'), // see MOMENTS in src/game/moments.js
   old: boolean().notNull().default(false), // only from people who are not young
   tourist: boolean().notNull().default(false),
+  city: text(), // only heard there. Null: in every city
   status: text({ enum: ['on', 'off', 'draft'] }).notNull().default('on'),
   source: text({ enum: ['game', 'ai', 'own', 'news'] }).notNull().default('own'),
   news: jsonb().$type<News>(),
@@ -140,7 +145,7 @@ export const events = pgTable('events', {
   at: now('at'),
 }, (t) => [primaryKey({ columns: [t.visit, t.what, t.how, t.t] }), index('events_at').on(t.at)]);
 
-/** Keys for friends, who may talk without a pass. See lib/friends.ts. */
+/** Keys for friends, from before there were codes. Read by nobody since 25 December 2026: it can go once the version that reads it is not kept any more. */
 export const friends = pgTable('friends', {
   id: text().primaryKey(),
   name: text().notNull(), // whom it was given to
@@ -165,7 +170,7 @@ export const passes = pgTable('passes', {
   refundedAt: timestamp('refunded_at', { withTimezone: true }), // the money went back, or an admin took the code back
 }, (t) => [index('passes_player').on(t.playerId), index('passes_payment').on(t.payment)]);
 
-/** What is new in the game, in our own words: /nea and the menu show it, and whoever is driving hears of it. Not the news of the day: those are in `prompts`. See lib/updates.ts. */
+/** What is new in the game, in our own words: /nea and the menu show it, and whoever is driving hears of it. What is for one city only does not stand in the menu. Not the news of the day: those are in `prompts`. See lib/updates.ts. */
 export const updates = pgTable('updates', {
   id: text().primaryKey(),
   title: text().notNull(),
@@ -173,6 +178,8 @@ export const updates = pgTable('updates', {
   reload: boolean().notNull().default(false), // a page that was open before it only has it once it is loaded again
   at: timestamp({ withTimezone: true }), // when it went out, or will. null: a draft
   pinned: boolean().notNull().default(false), // the menu names it instead of the last one. One at a time
+  city: text(), // only for those who drive there, or have in the last days. Null: for everybody
+  past: boolean().notNull().default(false), // of those only for whoever had driven there before it went out: thanks, for example, are nothing for somebody who comes later
   createdAt: now('created_at'),
   updatedAt: now('updated_at'),
 }, (t) => [index('updates_at').on(t.at)]);
@@ -199,6 +206,7 @@ export const waits = pgTable('waits', {
   from: integer('told_from').notNull(), // minutes
   to: integer('told_to').notNull(),
   minutes: real().notNull(),
+  city: city(),
 });
 
 /** How many were in the city, minute by minute: the city server notes it (server/past.ts), /admin draws it (lib/crowd.ts). */
@@ -209,6 +217,14 @@ export const crowd = pgTable('crowd', {
   waiting: integer().notNull(), // in the queue
 });
 
+/** How far from Syntagma the drivers were, minute by minute: one number for each of them, in hundreds of metres, and nothing about who it was. The city server notes it too, /admin draws it (lib/afar.ts). */
+export const afar = pgTable('afar', {
+  at: timestamp({ withTimezone: true }).primaryKey(), // a whole minute
+  far: smallint().array().notNull(),
+});
+
+/** A long moment in which the city stood still. All in milliseconds, but at (the clock when it was over) and open (how many seconds it had been the city by then). work: it had a processor. clearing: of that, about how long Node took to clear up its memory. queue: it was ready, but the processors had something else to do. What is left it waited for something, like the disk. Without work and queue the machine does not say. */
+export type Stood = { at: number; ms: number; open: number; work?: number; queue?: number; clearing: number };
 /** How the machine was doing, minute by minute, in megabytes: the city server notes it, get_server tells it (lib/box.ts). */
 export const box = pgTable('box', {
   at: timestamp({ withTimezone: true }).primaryKey(), // a whole minute
@@ -219,8 +235,33 @@ export const box = pgTable('box', {
   // the city server alone. Null: the version that ran then did not say
   city: integer(), // megabytes
   busy: real(), // how much of the minute it was at work, from 0 to 1. It can only do one thing at a time: at 1 it no longer keeps up
+  queue: real(), // how much of the minute it had something to do and waited for a processor, from 0 to 1. Null as well where the machine does not say
   late: integer(), // milliseconds that the slowest of its ten steps a second came too late: that long the other cabs and cars stood still for everybody
+  stood: jsonb().$type<Stood>(), // what it did in that moment, if it was a long one
+  used: real(), // how many processors it kept busy in all, with the helpers that Node has for clearing up: more than busy, which is its one main thread
+  cars: integer(), // the other cars, on average
+  step: real(), // milliseconds of work in each of its steps, on average: to move those cars and to tell every driver about them
+  lent: real(), // how much of the minute's work of this machine had to wait because the host gave its processors to other customers, from 0 to 1
+  walk: real(), // milliseconds that the same small piece of work took (stroll() in lib/box.ts): how fast the machine was in that minute
 });
+
+/** What `crowd`, `afar` and `box` have about the first city, for all the others: how many there were minute by minute, how far from the middle, and how their city server was doing. The names are the same, so whoever asks one of them can ask this: `about` in lib/crowd.ts. */
+export const towns = pgTable('towns', {
+  town: text().notNull(),
+  at: timestamp({ withTimezone: true }).notNull(), // a whole minute
+  free: integer().notNull(),
+  paid: integer().notNull(),
+  waiting: integer().notNull(),
+  far: smallint().array().notNull(),
+  city: integer(),
+  busy: real(),
+  queue: real(),
+  late: integer(),
+  stood: jsonb().$type<Stood>(),
+  used: real(),
+  cars: integer(),
+  step: real(),
+}, (t) => [primaryKey({ columns: [t.town, t.at] })]);
 
 /** Adverts in the bus shelters. The game's own are here only once somebody has switched them: they have no picture and no hash. See lib/ads.ts. */
 export const ads = pgTable('ads', {
@@ -241,7 +282,6 @@ export const radioAds = pgTable('radio_ads', {
   name: text().notNull(),
   link: text().notNull().default(''), // with one, the drivers see it and the name while the advert plays
   on: boolean('playing').notNull().default(false),
-  every: integer().notNull().default(15), // minutes. Read by nobody since there is one number for all of them (breaks in lib/settings.ts): it can go once the version that reads it is not kept any more
   secs: real().notNull(),
   gain: real().notNull().default(1), // makes it as loud as the others
   hash: text().notNull(), // of the recording: its address changes with it
@@ -254,6 +294,7 @@ export const radioAds = pgTable('radio_ads', {
 export const airings = pgTable('airings', {
   at: timestamp({ withTimezone: true }).primaryKey(), // its first word: there is only ever one on air, so pages and city server call it by this
   adId: text('ad_id').notNull().references(() => radioAds.id, { onDelete: 'cascade' }),
+  city: city(), // each has breaks of its own
   byHand: boolean('by_hand').notNull().default(false),
   radios: integer().notNull(), // how many were on
 }, (t) => [index('airings_ad').on(t.adId)]);
@@ -271,19 +312,31 @@ export const openings = pgTable('openings', {
   times: integer().notNull().default(1),
 }, (t) => [primaryKey({ columns: [t.at, t.playerId] }), index('openings_player').on(t.playerId)]);
 
-/** What drivers said to each other on the wireless, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
+/** What drivers said to each other on the wireless, and an admin to all of them, while it is being checked: see lib/moderate.ts. After 48 hours nothing is left of it but the strikes, without a word of what was said, and those go when they no longer count. */
 export const talks = pgTable('talks', {
   id: uuid().primaryKey().defaultRandom(),
-  playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
-  licence: integer().notNull(), // the number that the others saw
+  playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }), // null: an admin, from the base
+  licence: integer(), // the number that the others saw, and null with an admin
+  city: city(), // and where: every city has a channel of its own
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
   text: text().notNull().default(''),
-  strike: text({ enum: ['attack', 'hate', 'filth'] }), // null: nothing wrong with it
+  strike: text({ enum: ['attack', 'hate', 'filth', 'contact'] }), // null: nothing wrong with it
   why: text().notNull().default(''), // for the admin, in Greek
-  counts: boolean().notNull().default(true), // of a strike. Not one that came in the same breath as the one before, and not one that an admin has taken back
+  counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
   trouble: text(), // why it was not written down, or not checked
+  role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
+  thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
+  amiss: boolean().notNull().default(false), // an admin says that this was wrong
 }, (t) => [index('talks_at').on(t.at), index('talks_player').on(t.playerId, t.at)]);
+
+/** From which addresses each player came to the city, and when: see lib/bans.ts, which also deletes them. Not tied to `players`: somebody who is kept out and has everything about them deleted is still kept out. */
+export const addresses = pgTable('addresses', {
+  playerId: uuid('player_id').notNull(),
+  ip: text().notNull(), // of the long ones the first half
+  firstAt: now('first_at'),
+  lastAt: now('last_at'),
+}, (t) => [primaryKey({ columns: [t.playerId, t.ip] }), index('addresses_ip').on(t.ip), index('addresses_last').on(t.lastAt)]);
 
 /** Programs that have asked to be connected to the panel, by their own word: anybody can register, and it gives them nothing. See lib/connect.ts. */
 export const connectors = pgTable('connectors', {

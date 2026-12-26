@@ -1,14 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CITIES } from '../src/cities/all.js';
 import { ABROAD } from '../src/game/tales.js';
 import { Again } from './talk/again';
 import { answer, enough } from './talk/answer';
-import { court, scene, type Question } from './talk/ask';
-import { services, type Quick, type Services, type Writer } from './talk/services';
+import { court, judge, passenger, quickAsk, scene, type Question } from './talk/ask';
+import { services, type Quick, type Services, type Trial } from './talk/services';
 
 const said = (...lines: string[]) => lines.map((text, i) => ({ who: i % 2 ? ('p' as const) : ('d' as const), text }));
+const athens = CITIES.athens.talk.prompt, thessaloniki = CITIES.thessaloniki.talk.prompt;
 const q = (more: Partial<Question> = {}): Question => ({
-  who: 'anna', english: false, person: { name: 'Μαρίνα', about: 'a yoga teacher', woman: true }, ride: '13:45, dry', talk: said('Χθες είδα έναν πράκτορα.'), asked: [], map: 'Next turns: right', rhythm: 'ask', ...more,
+  at: athens, who: 'anna', english: false, person: { name: 'Μαρίνα', about: 'a yoga teacher', woman: true }, ride: '13:45, dry', talk: said('Χθες είδα έναν πράκτορα.'), asked: [], map: 'Next turns: right', rhythm: 'ask', ...more,
 });
 const marks = { absurd: 5, real: 5, taxi: 5, mean: false };
 
@@ -47,8 +49,15 @@ test('what was read for the last answer comes first again, word for word', () =>
 test('two small things about the passenger are known all the way, and whoever gives the marks knows who it was', () => {
   const person = { name: 'Μαρίνα', about: 'a yoga teacher', woman: true, facts: ['has no car', 'has a clarinet'] }, talk = said('Πάμε.');
   assert.ok(scene(q({ person })).kept[0].includes('<facts>has no car; has a clarinet</facts>') && !scene(q()).kept[0].includes('<facts>'));
-  assert.ok(court(talk, person).startsWith('<passenger>Μαρίνα, a yoga teacher. A woman.</passenger>\n<conversation>\nDriver: Πάμε.'));
-  assert.ok(court(talk).startsWith('<conversation>')); // a page from before it was sent
+  assert.ok(court(talk, athens, person).startsWith('<passenger>Μαρίνα, a yoga teacher. A woman.</passenger>\n<conversation>\nDriver: Πάμε.'));
+  assert.ok(court(talk, athens).startsWith('<conversation>')); // a page from before it was sent
+});
+test('whoever writes for a passenger is told which city this is, and what is different there', () => {
+  const person = { name: 'Πάνος', about: 'works in a bank' }, talk = said('Πάμε.'), away = { ...person, away: true };
+  assert.ok(![passenger(athens), judge(athens), quickAsk(athens).taxi.instructions].some((t) => /undefined|Thessaloniki/.test(t)) && passenger(athens).startsWith('You play a passenger in the back seat of an Athens taxi.'));
+  for (const t of [passenger(thessaloniki), judge(thessaloniki)]) assert.ok(!/undefined|Athens (taxi|cab)/.test(t) && t.includes('a Thessaloniki taxi') && t.includes('«με είπε»') && t.includes('Tempi'));
+  assert.ok(scene(q({ at: thessaloniki, person: away, rumour: 'x' })).kept[0].includes('You are not from here') && court(talk, thessaloniki, away).includes('You are not from here'));
+  assert.ok(!scene(q({ at: thessaloniki, person })).kept[0].includes('not from here') && !scene(q({ person: away })).kept[0].includes('not from here'));
 });
 test('for the log it is known when Claude began, and when its first word was there', async () => {
   for (const x of [fake({ marks, reply: true }), fake({ way: 'other', marks })]) { // the second is started twice, and the second time counts
@@ -122,16 +131,24 @@ test('a reaction is certain or not, and a cold one is only ever certain', async 
   assert.deepEqual([(await of('cold', 0.5)).mood, (await of('cold', 0.7)).mood], [null, 'cold']);
 });
 test('what is the same for every passenger stays in the cache for an hour, and that is counted by itself', async (t) => {
-  const asked: { system: { cache_control: object }[]; model: string; fallbacks?: string; messages: { content: { cache_control?: object }[] }[] }[] = [], used: Record<string, number> = {};
+  const asked: { system: { text: string; cache_control: object }[]; model: string; fallbacks?: string; thinking?: object; messages: { content: { text: string; cache_control?: object }[] }[] }[] = [], used: Record<string, number> = {};
   const usage = { input_tokens: 100, output_tokens: 0, cache_creation_input_tokens: 2500, cache_read_input_tokens: 0, cache_creation: { ephemeral_1h_input_tokens: 2400, ephemeral_5m_input_tokens: 100 } };
   const events = [{ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: 'Ναι.' } }, { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 9 } }, { type: 'message_stop' }];
   t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => (asked.push(JSON.parse(String(init.body))), new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } })));
-  const S = services(() => 'key', (what, n) => void (used[what] = n)), line = async (more?: { model: Writer }) => { let text = ''; for await (const p of S.think(q(), new AbortController().signal, undefined, more)) text += p; return text; };
+  const S = services(() => 'key', (what, n) => void (used[what] = n)), line = async (more?: Trial) => { let text = ''; for await (const p of S.think(q(), new AbortController().signal, undefined, more)) text += p; return text; };
   assert.equal(await line(), 'Ναι.');
   assert.deepEqual([asked[0].system[0].cache_control, asked[0].messages[0].content.map((c) => c.cache_control).filter(Boolean), asked[0].model], [{ type: 'ephemeral', ttl: '1h' }, [{ type: 'ephemeral' }], 'claude-opus-5-6']);
   assert.deepEqual({ ...used }, { 'claude-in': 100, 'claude-write': 100, 'claude-keep': 2400, 'claude-read': 0, 'claude-out': 9 });
   await line({ model: 'claude-haiku-5-5' });
   assert.deepEqual([asked[1].model, 'fallbacks' in asked[1], used['haiku-out']], ['claude-haiku-5-5', false, 9]); // the small one has nobody to stand in for it
+  await line({ model: 'claude-haiku-5-5', rules: 'Be brief.', add: 'Now.', thinks: false });
+  assert.deepEqual([asked[2].system[0].text, asked[2].messages[0].content.at(-1)!.text.endsWith('\nNow.'), asked[2].thinking], ['Be brief.', true, { type: 'disabled' }]);
+  events.splice(3, 0, ...['\n', '\nWait, too long.'].map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } })));
+  assert.deepEqual([await line({ model: 'claude-haiku-5-5' }), await line()], ['Ναι.', 'Ναι.\n\nWait, too long.']); // what it thinks of its own line is not said
+  let notes = '';
+  const says = async (...bits: string[]) => (events.splice(2, events.length - 5, ...bits.map((text) => ({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }))), line({ model: 'claude-haiku-5-5', mark: 'SAY:', aside: (n) => (notes = n) }));
+  assert.deepEqual([await says('They asked.\nSA', 'Y:', ' Ναι, ', 'εγώ.\nGood.'), notes], ['Ναι, εγώ.', 'They asked.']); // nor are its notes
+  assert.equal(await says('They asked.\nΝαι, εγώ.'), ''); // without the mark nobody knows what is a note
 });
 test('the latest lines are kept, up to a limit', () => {
   const a = new Again(10);

@@ -12,6 +12,8 @@ export function awake(hour) {
 }
 
 const c = (h) => new THREE.Color(h);
+/** The density of three.js's own fog on a clear day. */
+export const CLEAR = 0.00013;
 // sun elevation (deg): zenith, horizon, sun colour, sun strength, ambient, exposure
 const KEYS = [
   [-18, c(0x050a16), c(0x141a28), c(0x8fa6d8), 0.2, 0.7, 1.4],
@@ -39,7 +41,8 @@ vec3 heaven(vec3 d){
   if (dusk > .01) {
     // what Athens was called violet-crowned for: gold low in the west, rose above it, and in the east a pink belt over the blue shadow of the earth
     float side = dot(normalize(d.xz + 1e-5), normalize(sunDir.xz)), away = smoothstep(.25, -.75, side) * dusk, lum = dot(mix(horizon, zenith, .3), vec3(.3, .5, .2));
-    west = pow(side * .5 + .5, 3.) * dusk; rose = smoothstep(.02, .2, up) * smoothstep(.62, .2, up);
+    west = pow(max(side * .5 + .5, 0.), 3.) * dusk; // a power of less than nothing is no number, and rounding is enough for that
+    rose = smoothstep(.02, .2, up) * smoothstep(.62, .2, up);
     col = mix(col, vec3(1.9, .62, .16) * lum, west * .85 * exp(-up * 7.));
     col = mix(col, vec3(1.55, .62, .74) * lum, (west * .6 + .07 * dusk) * rose * (.3 + .7 * glow));
     col = mix(col, vec3(1.42, .78, 1.02) * lum, away * .75 * smoothstep(.03, .14, up) * smoothstep(.42, .16, up));
@@ -126,6 +129,7 @@ export class Sky {
     this.envDome = new THREE.Mesh(this.dome.geometry, mat);
     this.envDome.frustumCulled = false;
     this.envScene.add(this.envDome);
+    this.air = 1; // how thick it is today: airAt in weather.js
     this.lastElev = 999;
     this.lastCover = 0;
     this.tmp = { a: new THREE.Color(), b: new THREE.Color() };
@@ -134,6 +138,7 @@ export class Sky {
   /** hour: 0-24 local solar-ish time in late September. */
   set(hour, cover = this.cover) {
     this.cover = cover;
+    this.hour = hour;
     const lat = 0.6628, dec = 0.02;
     const H = ((hour - 13.2) / 24) * Math.PI * 2; // clocks run ahead of the sun in summer time
     const sinE = Math.sin(lat) * Math.sin(dec) + Math.cos(lat) * Math.cos(dec) * Math.cos(H);
@@ -179,12 +184,13 @@ export class Sky {
     fog.color.copy(u.horizon.value).lerp(u.zenith.value, 0.25);
     const lum = fog.color.r * 0.3 + fog.color.g * 0.5 + fog.color.b * 0.2;
     fog.color.lerp(this.tmp.a.setRGB(0.74, 0.78, 0.84).multiplyScalar(lum * 0.92), cover);
-    fog.density = 0.00013 + 0.0011 * cover * cover;
-    this.haze = (0.00016 + 0.0003 * (1 - THREE.MathUtils.smoothstep(elev, 4, 30))) * (1 - 0.4 * cover);
+    fog.density = CLEAR + 0.0011 * cover * cover;
+    this.haze = (0.00016 + 0.0003 * (1 - THREE.MathUtils.smoothstep(elev, 4, 30))) * (1 - 0.4 * cover) * this.air;
     this.exposure = lerp(6) * (1 + 0.62 * day) * (1 + 0.1 * cover);
     this.renderer.toneMappingExposure = this.exposure;
-    if (Math.abs(elev - this.lastElev) > Math.max(1.2, Math.abs(elev) / 10) || // high up, or deep in the night, it changes little
-      Math.abs(cover - this.lastCover) > 0.07) {
+    // waits: the light that is there will do for now
+    if (!(this.waits && this.env) && (Math.abs(elev - this.lastElev) > Math.max(1.2, Math.abs(elev) / 10) || // high up, or deep in the night, it changes little
+      Math.abs(cover - this.lastCover) > 0.07)) {
       this.lastElev = elev;
       this.lastCover = cover;
       const old = this.env;

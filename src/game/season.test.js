@@ -3,8 +3,10 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hourAt } from './clock.js';
 import { nextTalk } from './chat.js';
-import { aloft, carol, christmas, dayAt, decked, hot, LIFE, midnight, SHELLS, SHOW, until } from './season.js';
+import { aloft, bare, carol, christmas, dayAt, decked, hot, LIFE, midnight, shells, SHOW, until } from './season.js';
+import { LOOK } from '#look';
 
+const SHELLS = shells(LOOK.life.rockets);
 const at = (s) => Date.parse(s + '+02:00'); // an hour in Athens, in winter
 
 test('the date is the one in Athens', () => {
@@ -20,6 +22,7 @@ test('each thing begins and ends at midnight', () => {
     assert.ok(f(at(to) - 1), 'until ' + to), assert.ok(!f(at(to)), 'after ' + to);
   };
   span(decked, '2026-12-01T00:00:00', '2027-01-08T00:00:00');
+  span(bare, '2026-11-20T00:00:00', '2027-03-16T00:00:00');
   span(christmas, '2026-12-24T00:00:00', '2027-01-07T00:00:00');
   span((t) => carol(t) === 'birth', '2026-12-24T00:00:00', '2026-12-31T00:00:00');
   span((t) => carol(t) === 'year', '2026-12-31T00:00:00', '2027-01-02T00:00:00');
@@ -46,7 +49,7 @@ test('a first salvo at midnight, and the show in the first night of the city aft
 });
 test('never more in the air than can be drawn, and nothing at any other time', () => {
   let most = 0;
-  for (let t = -20; t < 400; t += 0.1) most = Math.max(most, aloft(t).length);
+  for (let t = -20; t < 400; t += 0.1) most = Math.max(most, aloft(SHELLS, t).length);
   assert.ok(most > 12 && most <= 32, most + ' at once');
-  for (const t of [-60, 80, 400, 5000, -5000]) assert.equal(aloft(t).length, 0);
+  for (const t of [-60, 80, 400, 5000, -5000]) assert.equal(aloft(SHELLS, t).length, 0);
 });

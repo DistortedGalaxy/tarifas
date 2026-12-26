@@ -1,8 +1,8 @@
 // What the game tells us about a shift. Nothing here is needed to play: if it fails, the game goes on.
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
+import { tidy } from '@/lib/bans';
 import { maybeDb } from '@/lib/db';
-import { friend, part } from '@/lib/friends';
 import { PLAYER, cookie, count, crowded, limited, ours, sweep, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
 import { Log, keep } from '@/lib/log';
@@ -41,9 +41,9 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
     if (what === 'log') return await keep(Log.parse(q), req.headers), ok(); // from people who have no cookie yet
     if (what === 'start') {
       if (await crowded(req.headers)) return Response.json({ error: 'enough' }, { status: 429 });
-      const s = await start(player, req.headers.get('x-vercel-ip-country'), Start.parse(q));
+      const s = await start(player, Start.parse(q));
       jar.set(PLAYER, seal(s.player, 'player'), { ...cookie, maxAge: 365 * 86400 });
-      after(sweep);
+      after(sweep), after(() => tidy().catch((e) => console.warn('[play] addresses:', why(e))));
       if (q.by) await count({ [`began:${source(q.by)}`]: 1 }).catch(() => {});
       return ok({ session: s.session });
     }
@@ -53,15 +53,16 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       if (made?.first) await count({ 'share:made': 1 });
       return ok({ code: made?.code || null });
     }
-    if ((what === 'board' || what === 'ride') && (await limited('ride', player, req.headers, { friend: await friend(jar), paid: await held(player) }))) return Response.json({ error: 'enough' }, { status: 429 });
+    if ((what === 'board' || what === 'ride') && (await limited('ride', player, req.headers, { paid: await held(player) }))) return Response.json({ error: 'enough' }, { status: 429 });
     if (what === 'beat') {
       const b = Beat.parse(q);
+      // the pages hear of what is new from the city by now, and those from before 26 Dec 2026 here: some stay open for days
       const [updates] = await Promise.all([told(), beat(player, b), b.log && keep(b.log, req.headers)]);
       return ok(updates.length ? { updates } : {});
     }
     else if (what === 'board') await board(player, Board.parse(q));
     else if (what === 'ride') await finish(player, Ride.parse(q));
-    else if (what === 'forget') await forget(player), jar.delete(PLAYER), drop(jar), part(jar);
+    else if (what === 'forget') await forget(player), jar.delete(PLAYER), drop(jar);
     else return Response.json({ error: 'no such thing' }, { status: 404 });
     return ok();
   } catch (e) {

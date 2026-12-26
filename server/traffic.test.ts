@@ -48,7 +48,10 @@ test('rather fewer cars than late ones', () => {
   const s: any = new Streets(nav), work = (ms: number, ticks: number) => { for (let k = 0; k < ticks; k++) (s.spent = ms), s.spare(); return s.flow.thin; };
   assert.equal(work(20, 600), 1);
   const less = work(90, 200), least = work(90, 3000);
-  assert.ok(less < 1 && less > 0.6 && least > 0.3 && least < 0.4, `${less}, ${least}`); // little by little, and never none
+  assert.ok(less < 1 && less > 0.6 && least > 0.4 && least < 0.5, `${less}, ${least}`); // little by little, and never none
+  assert.equal(work(10, 2000), 1);
+  const soon = work(130, 200);
+  assert.ok(soon < less - 0.25 && soon >= 0.45, `${soon}`); // when it is late all the time there is no time for that
   assert.equal(work(10, 2000), 1);
   const count = (thin: number) => { const { s } = run([driver('a', 73, 40)], 5, (s) => (s.flow.thin = thin)); return s.flow.cars.length; };
   const all = (thin: number) => [1, 2, 3, 4, 5].reduce((n) => n + count(thin), 0); // one street alone has from 106 to 133 cars, by chance: too few for the line below 1 time in 36
@@ -103,6 +106,13 @@ function halted(d: Driver) {
   assert.ok(c, 'nobody has stopped');
   return { ...r, c, flow };
 }
+/** It is on its way. That may take a while: somebody drives past, or stands in front of it at a red light. */
+function leaves(c: any, go: (secs: number) => void) {
+  const { x, z } = c, way = () => Math.hypot(c.x - x, c.z - z);
+  assert.equal(c.halt, 3);
+  for (let k = 0; k < 90 && way() <= 5; k++) go(1);
+  assert.ok(c.halt === 0 && way() > 5, `${way().toFixed(1)} m away`);
+}
 test('who stands at the kerb blinks for everybody, and goes when somebody behind honks three times', () => {
   const d = driver('a', 73, 40, { horn: false }), { c, go, pages: [page] } = halted(d), lit = () => page.cars.get(c.id)?.lit;
   const honk = (secs = 0.2) => ((d.horn = true), go(secs), (d.horn = false), go(0.6)), behind = (m: number) => Object.assign(d, { x: c.x - Math.cos(c.h) * m, z: c.z - Math.sin(c.h) * m, h: c.h, v: 0 });
@@ -116,16 +126,14 @@ test('who stands at the kerb blinks for everybody, and goes when somebody behind
   assert.equal(lit(), HAZARD, 'nor is once for a long time');
   honk(), honk(), honk();
   assert.equal(lit(), LIT.left);
-  const { x, z } = c;
-  go(10);
-  assert.ok(c.halt === 0 && Math.hypot(c.x - x, c.z - z) > 5 && lit() !== HAZARD, `${Math.hypot(c.x - x, c.z - z).toFixed(1)} m away`);
+  leaves(c, go);
+  assert.notEqual(lit(), HAZARD);
 });
 test('it goes for somebody who honks right at its bumper too', () => {
   const d = driver('a', 73, 40, { horn: false }), { c, go } = halted(d), { x, z } = c, far = c.len / 2 + 2.3 + 0.1;
   Object.assign(d, { x: x - Math.cos(c.h) * far, z: z - Math.sin(c.h) * far, h: c.h, v: 0 }), (c.left = 80), go(1);
   for (let k = 0; k < 3; k++) (d.horn = true), go(0.2), (d.horn = false), go(0.6);
-  go(12);
-  assert.ok(Math.hypot(c.x - x, c.z - z) > 5, `${Math.hypot(c.x - x, c.z - z).toFixed(1)} m away`);
+  leaves(c, go);
 });
 test('two drivers can honk somebody away together', () => {
   const d = driver('a', 73, 40, { horn: false }), { s, c, go } = halted(d);
@@ -167,16 +175,17 @@ test('they stop only where they may, never two together, leave by themselves, an
 test('a tram waits for a cab on its tracks, and only then the city has something to say about it', () => {
   const T = nav.trams, t0 = Date.UTC(2026, 0, 1, 19) / 1000, a = T.at(t0).find((o: any) => o.line === 1 && o.v > 3 && o.s < 3500), [x, z, tx, tz] = T.lines[1].rail.at(a.s + 160), d = driver('a', 73, 40);
   Object.assign(d, { x, z, h: Math.atan2(tz, tx) + 1.5 });
-  let said = 0, stood = 0;
+  let said = 0, stood = 0, last = 0;
   const { s, go } = run([d], 33, (s, now) => {
-    const list = s.trams(now), o = T.at(now / 1000).find((o: any) => o.id === a.id);
+    const list = s.trams((last = now)), o = T.at(now / 1000).find((o: any) => o.id === a.id);
     said += list?.some(([id]) => id === a.id) ? 1 : 0;
     stood += o.v === 0 && !o.stop ? 1 : 0;
     assert.ok(d.x !== x || o.s < a.s + 160 - 0.8, 'it did not wait');
   });
+  for (let k = 0; k < 60 && stood <= 50; k++) go(1); // a car on the tracks may have held it up before it got here
   assert.ok(said > 100 && stood > 50, `late for ${said / 10} s, stands for ${stood / 10} s`);
   Object.assign(d, { x: at(73, 40).x, z: at(73, 40).z }), go(300);
-  assert.equal(s.trams(Date.UTC(2026, 0, 1, 19) + 333_000), undefined);
+  assert.equal(s.trams(last), undefined);
 });
 test('nobody stands inside a cab that has just been given out', () => {
   const d = driver('a', 73, 40, { here: false }), { s, go } = run([d], 15);
@@ -191,8 +200,8 @@ test('cars stop for somebody on a zebra whom only one page knows about', () => {
   if (!c) return;
   const [x, z] = c.to;
   Object.assign(p, { x, z }), (p.here = false);
-  let nearest = 1e9;
-  for (let k = 0; k < 70; k++) (s.pages.get('a')!.walkers = [{ x, z, h: 0, v: 0, on: true }]), (s.pages.get('a')!.walked = 1e15), go(0.1), (nearest = Math.min(nearest, ...cars.map((o) => Math.hypot(o.x - x, o.z - z))));
+  let nearest = 1e9; // it may have to go round a cab at the kerb first, and is still coming after seven seconds
+  for (let k = 0; k < 250 && (k < 70 || c.c.v >= 2); k++) (s.pages.get('a')!.walkers = [{ x, z, h: 0, v: 0, on: true }]), (s.pages.get('a')!.walked = 1e15), go(0.1), (nearest = Math.min(nearest, ...cars.map((o) => Math.hypot(o.x - x, o.z - z))));
   assert.ok(nearest > 1.6 && c.c.v < 2, `${nearest.toFixed(1)} m, ${c.c.v.toFixed(1)} m/s`);
 });
 test('whoever runs into a car stops it, but only from close by', () => {

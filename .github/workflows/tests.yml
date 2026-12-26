@@ -18,7 +18,7 @@ jobs:
       matrix:
         include: # together they are what `npm test` runs
           - { part: driving, files: "src/game/*.test.js" }
-          - { part: city and picture, files: "src/!(game)/*.test.js" }
+          - { part: city and picture, files: "{src/!(game),src/cities/*}/*.test.js" }
           - { part: server, files: "{server,lib}/*.test.ts" }
     steps:
       # It takes half a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
@@ -43,6 +43,7 @@ jobs:
       - run: shellcheck deploy/*.sh
       - *node
       - *packages
+      - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
   # The same image that the droplet would build. It fetches this one instead (deploy/up.sh), because building takes both its processors for minutes, and whoever is loading the game then waits.
   image:

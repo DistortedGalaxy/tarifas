@@ -1,18 +1,19 @@
 // How the machine that all of this runs on is doing: memory, processors, disk. The city server notes it every minute (server/index.ts), and get_server tells Claude (lib/mcp.ts).
 // From inside a container these are the numbers of the whole machine, and `/` is on the disk that also holds the images, the logs and the database.
+import { readFileSync } from 'node:fs';
 import { readFile, statfs } from 'node:fs/promises';
 import { availableParallelism, cpus, freemem, totalmem, uptime } from 'node:os';
-import { performance } from 'node:perf_hooks';
+import { performance, PerformanceObserver } from 'node:perf_hooks';
 import { sql } from 'drizzle-orm';
-import { box } from '../db/schema';
+import { box, type Stood } from '../db/schema';
 import { type Range, stretch } from './crowd';
 import { db, rows } from './db';
 
 const MB = 2 ** 20;
 /** Megabytes, and hours since it was switched on. */
 export type Box = { memory: number; memoryOf: number; swap: number; swapOf: number; disk: number; diskOf: number; processors: number; hours: number };
-/** city, busy, late: the city server alone, as in db/schema.ts. */
-export type Minute = { cpu: number; memory: number; swap: number; disk: number; city?: number; busy?: number; late?: number };
+/** From city on: what only the city server knows, as in db/schema.ts. */
+export type Minute = { cpu: number; memory: number; swap: number; disk: number; city?: number; busy?: number; queue?: number | null; late?: number; stood?: Stood | null; used?: number; cars?: number; step?: number; lent?: number | null; walk?: number };
 
 /** Used and in all, from /proc/meminfo. Where there is no such file, as on a Mac, none. */
 export function swapped(info: string): [used: number, of: number] {
@@ -37,20 +38,62 @@ export function meter() {
     return all > 0 ? busy / all : 0;
   };
 }
+/** How much of the time that this machine wanted its processors they worked for other customers of the same host (steal), from 0 to 1: from one reading of /proc/stat to the next, or since it was switched on. Null: nothing to go by, as on a Mac. */
+export function lent(stat: string, was = ''): number | null {
+  const read = (t: string) => (t.match(/^cpu +(.*)$/m)?.[1] || '').split(' ').map(Number), now = read(stat), then = read(was);
+  const [user, nice, system, , , irq, softirq, steal] = now.map((n, i) => n - (then[i] || 0)), all = user + nice + system + irq + softirq + steal;
+  return all > 0 ? steal / all : null;
+}
+/** For lent(). */
+export const ticks = () => readFile('/proc/stat', 'utf8').catch(() => '');
 
+/** For used(): how long this process has been there, and what it has had of the processors, in milliseconds. */
+export const mark = () => { const { user, system } = process.cpuUsage(); return { at: process.uptime() * 1000, work: (user + system) / 1000 }; };
+/** How many processors this process kept busy since then, or since it opened: with the helpers that Node has for clearing up, and so more than 1 at times. */
+export const used = (was = { at: 0, work: 0 }) => { const is = mark(); return is.at > was.at ? (is.work - was.work) / (is.at - was.at) : 0; };
+
+/** The same small piece of work each time, a walk through 8 MB with no order to it: about what the traffic does all the time. If it takes longer than an hour ago, then the machine has become slower and not the game: other customers of the host share more with us than the processors. Gives milliseconds. */
+export function stroll(size = 2 ** 21, steps = 10_000) {
+  const next = new Uint32Array(size).map((_, i) => i);
+  for (let i = size - 1; i > 0; i--) { const j = Math.floor(Math.random() * i), was = next[i]; (next[i] = next[j]), (next[j] = was); } // one round through all of it (Sattolo)
+  let at = 0;
+  return () => {
+    const took = [0, 0, 0, 0, 0].map(() => { const from = performance.now(); for (let k = 0; k < steps; k++) at = next[at]; return performance.now() - from; });
+    return took.sort((a, b) => a - b)[2]; // whoever had to wait for a processor in between does not count
+  };
+}
+
+const LONG = 500; // milliseconds: from then on we want to know why
+/** For how long this thread has had a processor so far, and for how long it has waited for one, in milliseconds. Null: not on Linux. */
+function turns(): [number, number] | null {
+  try {
+    const [had, waited] = readFileSync('/proc/self/schedstat', 'utf8').split(' ');
+    return [+had / 1e6, +waited / 1e6];
+  } catch {
+    return null;
+  }
+}
 /** For the city server itself: step() at each of its steps, which should come every `every` milliseconds, and since() once a minute, which tells how it was doing since the last time. */
-export function pulse(every: number, now = () => performance.now()) {
-  let last = 0, late = 0, loop = performance.eventLoopUtilization();
+export function pulse(every: number, now = () => performance.now(), had = turns) {
+  let first = 0, last = 0, late = 0, loop = performance.eventLoopUtilization(), was = had(), then = [now(), was?.[1]] as const, stood: (Stood & { from: number }) | null = null, began = mark(), cleared: { startTime: number; duration: number }[] = [];
+  new PerformanceObserver((l) => void cleared.push(...l.getEntries().filter((e) => e.duration > 20))).observe({ entryTypes: ['gc'] }); // it only hears of them afterwards, so since() puts the two together
   return {
     step() {
-      const t = now();
-      if (last) late = Math.max(late, t - last - every);
-      last = t;
+      const t = now(), is = had(), ms = t - last - every;
+      first ||= t;
+      if (last && ms > late) {
+        late = ms;
+        stood = ms < LONG ? null : { at: Date.now(), ms: Math.round(ms), open: Math.round((t - first) / 1000), ...(is && was && { work: Math.round(is[0] - was[0]), queue: Math.round(is[1] - was[1]) }), clearing: 0, from: last };
+      }
+      last = t, was = is;
     },
     since() {
-      const all = performance.eventLoopUtilization(), was = { city: Math.round(process.memoryUsage.rss() / MB), busy: performance.eventLoopUtilization(all, loop).utilization, late: Math.round(late) };
-      loop = all, late = 0;
-      return was;
+      const all = performance.eventLoopUtilization(), { from = 0, ...s } = stood ?? {}, to = from + (stood?.ms ?? 0) + every;
+      const clearing = Math.round(cleared.reduce((sum, { startTime: a, duration }) => sum + Math.max(0, Math.min(to, a + duration) - Math.max(from, a)), 0));
+      const t = now(), waited = had()?.[1], queue = waited === undefined || then[1] === undefined || t <= then[0] ? null : Math.min(1, (waited - then[1]) / (t - then[0]));
+      const minute = { city: Math.round(process.memoryUsage.rss() / MB), busy: performance.eventLoopUtilization(all, loop).utilization, queue, late: Math.round(late), used: used(began), stood: stood && ({ ...s, clearing } as Stood) };
+      loop = all, then = [t, waited], began = mark(), late = 0, stood = null, cleared = [];
+      return minute;
     },
   };
 }
@@ -59,13 +102,13 @@ export function pulse(every: number, now = () => performance.now()) {
 export async function note(m: Minute) {
   await (await db()).insert(box).values({ at: sql`date_trunc('minute', now())`, ...m }).onConflictDoUpdate({ target: box.at, set: m });
 }
-/** cpu, busy: the mean, and peak the busiest minute. The others: the most. driving: the most at any one moment. */
-export type Stretch = { from: number; cpu: number; peak: number; memory: number; swap: number; disk: number; driving: number | null; city: number | null; busy: number | null; late: number | null };
+/** cpu, busy, queue, used, cars, step, lent, walk: the mean, and peak the busiest minute. The others: the most. driving: the most at any one moment. */
+export type Stretch = { from: number; cpu: number; peak: number; memory: number; swap: number; disk: number; driving: number | null; city: number | null; busy: number | null; queue: number | null; late: number | null; used: number | null; cars: number | null; step: number | null; lent: number | null; walk: number | null };
 /** Only the stretches in which something was noted. */
 export async function past(days: Range): Promise<Stretch[]> {
   const { start, step } = stretch(days), from = new Date(start).toISOString();
   const list = await rows<Omit<Stretch, 'from'> & { i: number }>(sql`
-    select floor((extract(epoch from b.at) * 1000 - ${start}::float8) / ${step}::float8)::int as i, avg(cpu)::float8 as cpu, max(cpu)::float8 as peak, max(memory)::int as memory, max(swap)::int as swap, max(disk)::int as disk, max(free + paid)::int as driving, max(city)::int as city, avg(busy)::float8 as busy, max(late)::int as late
+    select floor((extract(epoch from b.at) * 1000 - ${start}::float8) / ${step}::float8)::int as i, avg(cpu)::float8 as cpu, max(cpu)::float8 as peak, max(memory)::int as memory, max(swap)::int as swap, max(disk)::int as disk, max(free + paid)::int as driving, max(city)::int as city, avg(busy)::float8 as busy, avg(queue)::float8 as queue, max(late)::int as late, avg(used)::float8 as used, avg(cars)::float8 as cars, avg(step)::float8 as step, avg(lent)::float8 as lent, avg(walk)::float8 as walk
     from box b left join crowd c on c.at = b.at where b.at >= ${from}::timestamptz group by 1 order by 1`);
   return list.map(({ i, ...m }) => ({ from: start + i * step, ...m }));
 }
@@ -78,29 +121,45 @@ export async function weight() {
   return { mb: all.mb, tables };
 }
 
-/** Of the last quarter of an hour: cpu and busy the mean, late and city the most. calm: what a quarter of the minutes of the last hour stayed under, which is about what the game takes while nothing is being built. Null: nothing was noted. */
+/** The longest of those moments in the last 24 hours. */
+export const stood = async () => (await rows<{ stood: Stood }>(sql`select stood from box where at > now() - interval '1 day' and stood is not null order by (stood ->> 'ms')::int desc limit 12`)).map((r) => r.stood);
+
+/** Of the last quarter of an hour: cpu, busy and queue the mean, late and city the most. calm: what a quarter of the minutes of the last hour stayed under, which is about what the game takes while nothing is being built. Null: nothing was noted. */
 export async function lately() {
   const recent = sql`filter (where at > now() - interval '15 minutes')`;
   const [r] = await rows<Lately & { calm: number | null }>(sql`
-    select avg(cpu) ${recent}::float8 as cpu, avg(busy) ${recent}::float8 as busy, (max(late) ${recent})::int as late, (max(city) ${recent})::int as city, (percentile_cont(0.25) within group (order by cpu))::float8 as calm from box where at > now() - interval '1 hour'`);
+    select avg(cpu) ${recent}::float8 as cpu, avg(busy) ${recent}::float8 as busy, avg(queue) ${recent}::float8 as queue, (max(late) ${recent})::int as late, (max(city) ${recent})::int as city, (percentile_cont(0.25) within group (order by cpu))::float8 as calm from box where at > now() - interval '1 hour'`);
   return r;
 }
-export type Lately = Record<'cpu' | 'busy' | 'late' | 'city', number | null>;
+export type Lately = Record<'cpu' | 'busy' | 'queue' | 'late' | 'city', number | null>;
+/** The same of the city servers of the other cities, for those that are running. What the machine does is in the first one's alone. */
+export const elsewhere = () => rows<Pick<Lately, 'busy' | 'queue' | 'late' | 'city'> & { town: string }>(sql`
+  select town, avg(busy)::float8 as busy, avg(queue)::float8 as queue, max(late)::int as late, max(city)::int as city from towns where at > now() - interval '15 minutes' and city is not null group by 1 order by 1`);
 /** The nightly copy of the database outside this machine, in the words of deploy/backup.sh, which makes it: when the last good one was sent and how big it is, and what went wrong since. */
 export type Copy = { at?: number; mb?: number; trouble?: string };
 export const copied = async (): Promise<Copy> => (await rows<{ value: Copy }>(sql`select value from settings where key = 'backup'`))[0]?.value ?? {};
 /** Percent. */
 export const full = (used: number, of: number) => (of ? Math.round((used / of) * 100) : 0);
-/** What somebody should look at, in words. Nothing to say: all is well. A new version that the machine has to build itself keeps both processors busy for a few minutes, which is no reason to worry. */
-export function worries(b: Box, { cpu, busy, late: stood }: Pick<Lately, 'cpu' | 'busy' | 'late'>, { at, trouble }: Copy): string[] {
-  const late = Date.now() - (at || 0) > 36 * 3600e3, memory = full(b.memory, b.memoryOf), disk = full(b.disk, b.diskOf);
+/** What is short, each only if it is: memory, swap and disk in percent, the processors and the city server in percent of the last 15 minutes, the longest standstill of that time in milliseconds, and how many hours old the last copy of the database is (-1: there is none). */
+export type Ails = Partial<Record<'memory' | 'swap' | 'disk' | 'cpu' | 'busy' | 'stood' | 'copy', number>>;
+export function ails(b: Box, { cpu, busy, late: stood }: Pick<Lately, 'cpu' | 'busy' | 'late'>, { at }: Copy): Ails {
+  const memory = full(b.memory, b.memoryOf), swap = full(b.swap, b.swapOf), disk = full(b.disk, b.diskOf), late = Date.now() - (at || 0) > 36 * 3600e3;
+  return {
+    ...(memory >= 85 && { memory }), ...(swap >= 50 && { swap }), ...(disk >= 80 && { disk }),
+    ...(cpu !== null && cpu >= 0.75 && { cpu: Math.round(cpu * 100) }), ...(busy !== null && busy >= 0.85 && { busy: Math.round(busy * 100) }), ...(stood !== null && stood >= 1000 && { stood }),
+    ...(late && { copy: at ? Math.round((Date.now() - at) / 3600e3) : -1 }),
+  };
+}
+/** The same in words. Nothing to say: all is well. A new version that the machine has to build itself keeps both processors busy for a few minutes, which is no reason to worry. */
+export function worries(b: Box, last: Pick<Lately, 'cpu' | 'busy' | 'late'>, copy: Copy): string[] {
+  const a = ails(b, last, copy);
   return [
-    ...(memory >= 85 ? [`memory is ${memory}% full`] : []),
-    ...(full(b.swap, b.swapOf) >= 50 ? [`${full(b.swap, b.swapOf)}% of the swap is in use: memory is short`] : []),
-    ...(disk >= 80 ? [`the disk is ${disk}% full`] : []),
-    ...(cpu !== null && cpu >= 0.75 ? [`the processors were ${Math.round(cpu * 100)}% busy over the last 15 minutes`] : []),
-    ...(busy !== null && busy >= 0.7 ? [`the city server was at work ${Math.round(busy * 100)}% of the last 15 minutes: at 100% it no longer keeps up`] : []),
-    ...(stood !== null && stood >= 1000 ? [`all other cabs and cars stood still for ${(stood / 1000).toFixed(1)} s at some moment of the last 15 minutes`] : []),
-    ...(late ? [`${at ? `the last copy of the database outside this machine is ${Math.round((Date.now() - at) / 3600e3)} hours old` : 'there is no copy of the database outside this machine'}${trouble ? `: ${trouble}` : ''}`] : []),
+    ...(a.memory ? [`memory is ${a.memory}% full`] : []),
+    ...(a.swap ? [`${a.swap}% of the swap is in use: memory is short`] : []),
+    ...(a.disk ? [`the disk is ${a.disk}% full`] : []),
+    ...(a.cpu ? [`the processors were ${a.cpu}% busy over the last 15 minutes`] : []),
+    ...(a.busy ? [`the city server was at work ${a.busy}% of the last 15 minutes: at 100% it no longer keeps up`] : []),
+    ...(a.stood ? [`all other cabs and cars stood still for ${(a.stood / 1000).toFixed(1)} s at some moment of the last 15 minutes`] : []),
+    ...(a.copy ? [`${a.copy > 0 ? `the last copy of the database outside this machine is ${a.copy} hours old` : 'there is no copy of the database outside this machine'}${copy.trouble ? `: ${copy.trouble}` : ''}`] : []),
   ];
 }

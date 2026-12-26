@@ -40,7 +40,8 @@ export function* rows(nav, t) {
 }
 /** Puts them into the network, with all that Nav and Flow would have worked out about them from the whole map. all: the streets, to be taken out again. */
 function* enter(nav, t, all) {
-  const X = sums(t.x), Z = sums(t.z), own = sums(t.i), key = (k, back) => (back ? -1 - own[k] : own[k]), stops = new Map();
+  const X = sums(t.x), Z = sums(t.z), own = sums(t.i), key = (k, back) => (back ? -1 - own[k] : own[k]), stops = new Map(), after = new Map(t.after?.map(([k, dir, ph]) => [own[k], { [dir]: ph }])), wary = new Map();
+  for (const [k, dir, ph] of t.wary || []) (wary.get(own[k]) ?? wary.set(own[k], {}).get(own[k]))[dir] = ph;
   const N = X.map((x, k) => ({ x: x / 10, z: Z[k] / 10, cl: 0, axis: 0, out: [], hw: t.w[k] / 10, all: [], ...(t.deg[k] && { deg: t.deg[k] }) }));
   for (const [k, cl, axis, cross, split] of t.lights) Object.assign(N[k], { cl, axis, cross: !!cross, ...(split && { split }) });
   sums(t.n).forEach((n, k) => (nav.nodes[n] ??= N[k]));
@@ -49,6 +50,8 @@ function* enter(nav, t, all) {
   for (const [i, ...row] of rows(nav, t)) {
     const e = nav.street(i, ...row);
     if (stops.has(i)) e.stop = stops.get(i);
+    if (after.has(i)) e.after = after.get(i);
+    if (wary.has(i)) e.wary = wary.get(i);
     all.push(nav.link(e));
     yield;
   }
@@ -68,9 +71,9 @@ function* leave(nav, all) {
 
 /** Which pieces of the network are here. It fills an empty Nav and keeps it filled. */
 export class Pieces {
-  /** get: reads one of the files. set: the folder with the first one, for another map than everybody's (tools/pieces.mjs). */
-  constructor(nav, get = (k) => load(`pieces/${k}.json`, 'json'), set = '') {
-    Object.assign(this, { nav, get, set, here: new Map(), work: [], ms: 2, holds: new Map(), calm: false, next: 0, x: NaN, z: NaN });
+  /** get: reads one of the files. */
+  constructor(nav, get = (k) => load(`pieces/${k}.json`, 'json')) {
+    Object.assign(this, { nav, get, here: new Map(), work: [], ms: 2, holds: new Map(), calm: false, next: 0, x: NaN, z: NaN });
     // calm: somebody drives, and from now on nothing is allowed to hold up a picture. ms: of a picture's time, to put in what has come
     this.onMissed = () => {}; // (why)
     this.onGone = () => {}; // (a set of streets)
@@ -78,7 +81,7 @@ export class Pieces {
   }
   /** Before there is a game: see `stand`. */
   async begin(spot, ride) {
-    const { nav } = this, first = await this.get(this.file('first'));
+    const { nav } = this, first = await this.get('first');
     this.index = { wide: new Map(first.index.wide), side: new Map(first.index.side), doors: first.index.doors, sights: first.sights };
     nav.begin(first);
     await inSteps(enter(nav, first.streets, []));
@@ -97,10 +100,11 @@ export class Pieces {
     (nav.places.landmarks = t.landmarks), (nav.churches = t.churches);
   }
 
-  /** The pieces that some places need. spots: each { x, z, wide, side } with how many metres around it, and { w, h } if it is no point but a box so many metres to each side. */
+  /** The pieces that some places need. spots: each { x, z, wide, side } with how many metres around it, and { w, h } if it is no point but a box so many metres to each side. to: the box from the cab
+      to there instead, wherever the cab is by now, as long as that is far. */
   round(spots, more = 0) {
     const out = new Set();
-    for (const { x, z, w = 0, h = 0, ...far } of spots) for (const kind of ['wide', 'side']) if (kind in far) {
+    for (const { x, z, w = 0, h = 0, ...far } of spots.flatMap(({ to, ...s }) => (!to ? [s] : this.between(to).map((b) => ({ ...s, ...b }))))) for (const kind of ['wide', 'side']) if (kind in far) {
       const S = SIZE[kind], r = far[kind] + more, from = (v, u) => Math.floor((v - u - r) / S + 0.5), to = (v, u) => Math.floor((v + u + r) / S + 0.5), off = (v, u, i) => Math.max(0, Math.abs(v - i * S) - S / 2 - u);
       for (let i = from(x, w); i <= to(x, w); i++) for (let j = from(z, h); j <= to(z, h); j++) if (this.index[kind].has(`${i}_${j}`) && Math.hypot(off(x, w, i), off(z, h, j)) <= r) out.add(`${kind}/${i}_${j}`);
     }
@@ -127,7 +131,7 @@ export class Pieces {
   /** Where a square of streets is to be had. */
   file(k) {
     const [kind, at] = k.split('/');
-    return at ? `${k}.${this.index[kind].get(at)}` : this.set + k;
+    return at ? `${k}.${this.index[kind].get(at)}` : k;
   }
   fetch(k) {
     const piece = { all: [], in: false, gone: false };
@@ -166,10 +170,14 @@ export class Pieces {
     if ([...this.round([{ x, z, ...START }])].some((k) => this.here.get(k).none)) this.onOld();
   }
 
-  /** What a ride needs: the streets round its end, and the side streets along the way, as far as it is known without them. */
+  /** The box from the cab to a place that is far away. */
+  between({ x, z }) {
+    const w = Math.abs(x - this.x) / 2, h = Math.abs(z - this.z) / 2;
+    return Math.hypot(w, h) * 2 > LONGER ? [{ x: (x + this.x) / 2, z: (z + this.z) / 2, w, h }] : [];
+  }
+  /** What a ride needs: the streets round its end, the avenues from the cab to there, and the way itself with its side streets, as far as it is known without them. Not everybody drives where the passenger wants to go. */
   along({ x, z }, legs = []) {
-    const w = Math.abs(x - this.x) / 2, h = Math.abs(z - this.z) / 2, box = Math.hypot(w, h) * 2 > LONGER ? [{ x: (x + this.x) / 2, z: (z + this.z) / 2, w, h, wide: THERE.wide }] : [];
-    return [{ x, z, ...THERE }, ...box, ...legs.map(({ e }) => ({ x: e.pts[0][0], z: e.pts[0][1], ...ALONG }))];
+    return [{ x, z, ...THERE }, { to: { x, z }, wide: THERE.wide }, ...legs.map(({ e }) => ({ x: e.pts[0][0], z: e.pts[0][1], ...ALONG, wide: e.len / 2 }))]; // that far, because a long street is in the square of its middle
   }
 
   /** The addresses that a voice has recorded, all over town, as in places.json, and at the end of each the class of its street, in the southern suburbs the number of its town, and [recording, seconds]. */

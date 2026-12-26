@@ -1,4 +1,6 @@
 // What the page says about paying, in the menu, on the black screen and in the street, and the way to Stripe's page. The one of ours is till.js.
+import { CITY } from '#here';
+
 const WRONG = {
   full: 'Αυτή τη στιγμή δεν χωράει κανέναν άλλο η πόλη, ούτε όποιον πληρώνει. Δοκιμάστε σε λίγο.',
   enough: 'Πολλές προσπάθειες για σήμερα. Ξαναδοκιμάστε αύριο.',
@@ -7,7 +9,7 @@ const WRONG = {
 /** Somebody has come back from Stripe, and it did not go well. */
 const BACK = {
   wait: 'Η πληρωμή σας δεν έχει ολοκληρωθεί ακόμη. Ανανεώστε τη σελίδα σε λίγο.',
-  over: 'Οι ώρες που είχατε πληρώσει πέρασαν.',
+  over: 'Το πάσο που είχατε πληρώσει τελείωσε.',
   unknown: 'Δεν βρήκαμε αυτή την πληρωμή.',
   failed: 'Δεν μπορέσαμε να δούμε την πληρωμή σας. Ανανεώστε τη σελίδα σε λίγο.',
 };
@@ -27,6 +29,8 @@ export async function fetchPass(what, code) {
 }
 
 export const euros = (cents) => `${cents % 100 ? (cents / 100).toFixed(2).replace('.', ',') : cents / 100}\u00a0€`;
+/** Why the month costs somebody less: so many hours at the wheel, which the server has counted. */
+export const because = (hours) => `Έχετε έκπτωση, γιατί παίξατε ${hours} ώρες.`;
 /** «σήμερα στις 23:10», «αύριο στις 9:05», «μεθαύριο στη 1:20». Further away than that: the date. */
 export function till(at, now = Date.now()) {
   const t = new Date(at), midnight = (d) => new Date(d).setHours(0, 0, 0, 0), days = Math.round((midnight(at) - midnight(now)) / 86400e3);
@@ -34,9 +38,9 @@ export function till(at, now = Date.now()) {
   return `${['σήμερα', 'αύριο', 'μεθαύριο'][days] || `τις ${t.toLocaleDateString('el', { day: 'numeric', month: 'long' })}`} στ${t.getHours() === 1 ? 'η' : 'ις'} ${hour}`;
 }
 
-/** Asks for a till. what: 'fine' for the dearer pass, or which of the plain ones, { hours, cents }: they pay what this page has shown them, also if the price has changed since. here: for one on a page of ours. Gets { url }, a page at Stripe, or { id, secret, key } for its form, or { wrong }: why there is none. */
+/** Asks for a till. what: { fine: true, cents } for the dearer pass, or which of the plain ones, { hours, cents }: they pay what this page has shown them, also if the price has changed since. here: for one on a page of ours. Gets { url }, a page at Stripe, or { id, secret, key } for its form, or { wrong }: why there is none. */
 export async function start(what, here) {
-  const r = await fetch('pay/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...(what === 'fine' ? { fine: true } : { hours: what.hours, cents: what.cents }), ...(here && { here }) }) }).catch(() => null), v = (await r?.json().catch(() => null)) || {};
+  const r = await fetch('pay/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ city: CITY.id, ...(what.fine ? { fine: true, cents: what.cents } : { hours: what.hours, cents: what.cents }), ...(here && { here }) }) }).catch(() => null), v = (await r?.json().catch(() => null)) || {};
   return v.url || v.secret ? v : { wrong: WRONG[v.error] || 'Η πληρωμή δεν άνοιξε. Δοκιμάστε ξανά σε λίγο.' };
 }
 /** Leaves for Stripe's page. If that cannot be: says why. still(): whether they want to, by the time we know where it is. */
@@ -50,11 +54,13 @@ export async function leave(what, still = () => true) {
 let desk;
 /** Fetches the page for paying before anybody pays, because it stays the page of this version of the game. The server has it for a day after that, and whoever has had the game open for longer would have to leave it to pay. */
 export const early = () => (desk ??= import('./till.js').catch(() => (desk = null))); // the next one tries again
-/** Pays for a pass on a page over whatever is open (till.js). The menu is up before the game is: that hears of it as soon as it listens. renew: they are in the city already, which has to hear of it. */
+/** Pays for a pass on a page over whatever is open (till.js). The menu is up before the game is: that hears of it as soon as it listens. renew: they are in the city already, which has to hear of it.
+    On 25 Dec 2026 four iPhones closed the page within three seconds of that one coming up. Whoever this has just happened to pays at Stripe, where no city takes up the room. */
 export async function buy(hud, what, from, sheets, { renew, ...more } = {}) {
-  const was = sheets.e, note = (is, also) => void hud.heard.then(() => hud.onTill(is, also)), { till } = (await early()) || {};
+  const was = sheets.e, note = (is, also) => void hud.heard.then(() => hud.onTill(is, also));
+  const [desk, { killed }] = await Promise.all([early(), import('../level.js')]), { till } = desk || {}, fell = /^till/.test(killed?.last);
   if (sheets.e !== was) return ''; // closed meanwhile
-  if (!till) return note('away', { why: 'no page' }), leave(what, () => sheets.e === was);
+  if (!till || fell) return note('away', { why: fell ? 'killed' : 'no page' }), leave(what, () => sheets.e === was);
   return till(what, from, sheets, { ...more, note, paid: () => hud.heard.then(() => hud.onPaid(renew)) });
 }
 export function go(url) {

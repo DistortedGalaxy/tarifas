@@ -1,16 +1,38 @@
 // The line to the city server (server/index.ts): one WebSocket, which calls again by itself whenever it is cut.
-const CITY = location.protocol === 'https:' ? `wss://${location.host}/city` : `ws://${location.hostname}:5181/city`; // at home the city has a port of its own
+import { CITY } from '#here';
+import { doorOf } from '../cities/signs.js';
+
+/** At home each city has a port of its own. */
+const address = (city) => { const { path, port } = doorOf(city); return location.protocol === 'https:' ? `wss://${location.host}${path}` : `ws://${location.hostname}:${port}${path}`; };
 const SOON = 300, LATER = 5000; // milliseconds between two tries
 const SILENT = 7000; // the city says something every second. After this long without a word the line is dead, whatever the browser thinks: a phone that slept, or went from one network to another
 const RINGS = 10_000; // how long a call may ring
+const HUNG = 2500; // how long we wait for the web to say who we are, before we call the city without it
+const FRESH = 60_000; // how long its answer is good for if it was asked for before anybody called
 const MOVED = 1012; // what it hangs up with when there is a new city server: that one is there already, and knows us
 const BLINK = 1500; // milliseconds: a cut that was announced and is over by then is not worth a word
 const REFUSED = 3; // tries without ever getting through, and we ask who we are once more
 
+/** Only the web can say who we are, and whether we have paid. */
+async function ask() {
+  const r = await fetch('/talk/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout?.(RINGS) });
+  if (r.status === 429) return { crowd: true };
+  if (!r.ok) throw new Error('join ' + r.status);
+  return r.json();
+}
+let asked = null;
+/** The button has been pressed and the game is still loading: asks already now, over a connection that has just brought something. By the time there is a street to drive on
+    it may have gone silent without breaking, and the browser goes on asking over it (src/files.js). There is no other way for this question, as the others go without cookies. */
+export function identify() {
+  asked = { at: performance.now(), answer: ask() };
+  asked.answer.catch(() => {}); // whoever calls hears of it, and asks again
+}
+
 export class Line {
-  /** hear(m): everything the city says, and { t: 'up' } and { t: 'down' }. bytes(b): what it sends that is not words. what: 'join', or 'listen' for somebody who stays outside. */
-  constructor(hear, bytes, what = 'join') {
+  /** hear(m): everything the city says, and { t: 'up' } and { t: 'down' }. bytes(b): what it sends that is not words. what: 'join', or 'listen' for somebody who stays outside. city: that of the page, and the first one on a page that is in none, like /admin. */
+  constructor(hear, bytes, what = 'join', city = CITY.id) {
     this.what = what;
+    this.city = city;
     this.hear = hear;
     this.bytes = bytes;
     this.on = this.up = false;
@@ -36,7 +58,9 @@ export class Line {
   /** Something about us has changed, like a code: calls again, and asks the web first who we are. The city keeps the place meanwhile. */
   renew() {
     this.known = false;
+    this.asking = asked = null; // what is on its way is about who we were
     if (this.ws) this.ended(this.ws);
+    else if (this.on) this.call();
   }
   /** Hangs up for good. */
   leave() {
@@ -48,6 +72,7 @@ export class Line {
     this.ticket = undefined;
     this.kept = null;
     clearTimeout(this.later);
+    clearTimeout(this.hung);
     const { ws } = this;
     this.ws = null;
     ws?.close();
@@ -63,30 +88,47 @@ export class Line {
   send(bytes) {
     if (this.up) this.ws.send(bytes);
   }
-  /** Only the web can say who we are, and whether we have paid. */
-  async who() {
-    const r = await fetch('/talk/join', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', signal: AbortSignal.timeout?.(RINGS) });
-    if (r.status === 429) return this.stop(), this.hear({ t: 'out', why: 'crowd' });
-    if (!r.ok) throw new Error('join ' + r.status);
-    ({ paid: this.paid } = await r.json());
-    this.known = true;
-  }
-  async call() {
-    try {
-      if (!this.known) await this.who();
-    } catch (e) {
+  /** Asks who we are, once at a time. */
+  who() {
+    if (this.asking) return;
+    const early = asked && performance.now() - asked.at < FRESH, mine = (this.asking = early ? asked.answer : ask());
+    asked = null;
+    mine.then(({ crowd, paid }) => {
+      if (this.asking !== mine) return; // something has changed, and we have asked again
+      this.asking = null;
+      if (crowd) return this.on && (this.stop(), this.hear({ t: 'out', why: 'crowd' }));
+      this.known = true;
+      this.paid = paid;
+      if (this.up && paid && !this.shown) this.ended(this.ws); // the city took us for somebody without a pass. It keeps the place
+      else this.ring();
+    }, (e) => {
+      if (this.asking !== mine) return;
+      this.asking = null;
       console.warn('[city]', e.message);
-      return this.again();
-    }
+      if (!this.ws) return this.again();
+      clearTimeout(this.later);
+      this.later = setTimeout(() => this.on && !this.known && this.who(), LATER);
+    });
+  }
+  /** Whoever has been here before has a cookie, and the city knows them by it: if the web does not answer we go there all the same. Somebody new is sent away, and calls again. */
+  call() {
+    if (this.known) return this.ring();
+    clearTimeout(this.hung);
+    this.hung = setTimeout(() => this.ring(), HUNG);
+    this.who();
+  }
+  ring() {
     if (!this.on || this.ws) return;
-    const ws = (this.ws = new WebSocket(CITY));
+    clearTimeout(this.hung);
+    const ws = (this.ws = new WebSocket(address(this.city)));
     ws.binaryType = 'arraybuffer';
     this.heard = performance.now();
     ws.onopen = () => {
       this.up = true;
       this.heard = performance.now();
       this.tries = 0;
-      this.say({ t: this.what, ticket: this.ticket, paid: this.paid });
+      this.shown = !!this.paid;
+      this.say({ t: this.what, ticket: this.ticket, paid: this.paid, near: true }); // near: we know that a list of cabs may be only those nearby
       const { kept } = this;
       this.kept = null;
       this.hear({ t: 'up' });
@@ -112,7 +154,7 @@ export class Line {
     if (was && moved && this.on) {
       const kept = (this.kept = []);
       setTimeout(() => this.kept === kept && ((this.kept = null), this.hear({ t: 'down' })), BLINK);
-      return void this.call();
+      return this.call();
     }
     if (was) this.hear({ t: 'down' });
     this.again();

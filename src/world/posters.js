@@ -229,7 +229,7 @@ function queue(g) {
   put(g, 'Φέρτε και μία φωτοτυπία της οθόνης.', 256, 724, 26, '#ffffff', { weight: 500 });
 }
 
-function university(g) {
+function university(g, of = 'ΑΘΗΝΩΝ') {
   shade(g, [0, '#5e1220'], [1, '#3d0a14']);
   g.strokeStyle = '#e7b93c';
   g.lineWidth = 5;
@@ -245,7 +245,7 @@ function university(g) {
   box(g, 184, 204, 144, 62, '#f2b008', 13);
   put(g, 'ΤΑΞΙ', 256, 253, 52, '#1b1a17', { font: COND, weight: 800 });
   put(g, 'ΠΑΝΕΠΙΣΤΗΜΙΟ', 256, 440, 72, '#ffffff', { font: COND, weight: 800 });
-  put(g, 'ΤΑΡΙΦΩΝ ΑΘΗΝΩΝ', 256, 502, 57, '#e7b93c', { font: COND, weight: 800 });
+  put(g, `ΤΑΡΙΦΩΝ ${of}`, 256, 502, 57, '#e7b93c', { font: COND, weight: 800 });
   put(g, 'Γεωπολιτική. Σεισμοί. Διαιτησία.', 256, 566, 29, '#ffffff', { weight: 600 });
   put(g, 'Πτυχίο σε δύο κούρσες', 256, 656, 38, '#ffffff');
   put(g, 'Χωρίς πανελλήνιες. Με απόδειξη, αν επιμένετε.', 256, 714, 22, '#e3c9a0', { weight: 500 });
@@ -345,8 +345,8 @@ export function vacant(g) {
   put(g, 'χώρος', 256, 452, 66, '#4a4840', { weight: 800 });
 }
 
-/** The game's own, by the name they have in the database and the one that /admin shows.
-    @type {{ id: string, name: string, draw: (g: any) => void }[]} */
+/** The game's own, by the name they have in the database and the one that /admin shows. of: whose they are, `of` in src/cities/<id>/city.js, or else those of Athens.
+    @type {{ id: string, name: string, draw: (g: any, of?: string) => void }[]} */
 export const POSTERS = [
   ['tzogo', 'Τζόγο-Pass', tzogo], ['exarchiada', 'Εξαρχειάδα', exarchiada], ['perama', 'Πέραμα', perama], ['listen', 'Γραμμή του πολίτη', listen], ['rent', 'Ενοικιάζεται', rent], ['sheep', 'Βοσκοτόπι', sheep],
   ['metro', 'Νέα γραμμή', metro], ['locals', 'Σαν ντόπιοι', locals], ['queue', 'Ψηφιακό κράτος', queue], ['university', 'Πανεπιστήμιο ταριφών', university], ['planter', 'Η ζαρντινιέρα', planter], ['bus', 'Έξυπνη στάση', bus],
@@ -361,8 +361,7 @@ export const LIMIT = 400_000;
 export const SHELTERS = 913;
 /** Those of the southern suburbs have numbers of their own (tools/build-map.mjs): the first one, and how many. They take their places among those of the centre, so what follows holds for them too. */
 export const SOUTHERN = [4000, 788];
-/** How many there are to be seen. south: whether the southern suburbs are open. */
-export const shelters = (south) => SHELTERS + (south ? SOUTHERN[1] : 0);
+export const ALL = SHELTERS + SOUTHERN[1];
 /** Every shelter has a place among all of them, n * STEP % SHELTERS, far from those of its neighbours, so that a percentage is spread over the whole city. No common divisor, or two would have the same place. */
 export const STEP = 565;
 /** Those of them in a quarter with an advert of its own, as `quarter` has it: at Syntagma, round Exarchia, and round Exarchia with one side only. The test compares all this with the map. */
@@ -388,10 +387,10 @@ export function shown(n, side, where, h) {
   const place = (n * STEP) % SHELTERS, some = h.cut.findIndex((c) => place < c), own = [-1, h.syntagma, h.exarchia][where];
   return some >= 0 ? some : own < 0 ? (n + side * ((h.turns + 1) >> 1)) % h.turns : own;
 }
-/** How many shelters each of them fills, with those of the south or without. One side is half of one: whoever takes turns with the others hangs on one side only, and like this all of them together are as many as there are. */
-export function spread(on, parts, south = false) {
+/** How many shelters each of them fills. One side is half of one: whoever takes turns with the others hangs on one side only, and like this all of them together are as many as there are. */
+export function spread(on, parts) {
   const h = hang(on, parts), n = Object.fromEntries(on.map((id) => [id, 0]));
-  for (let i = 0; i < shelters(south); i++) for (const side of [0, 1]) {
+  for (let i = 0; i < ALL; i++) for (const side of [0, 1]) {
     const s = i < SHELTERS ? i : SOUTHERN[0] + i - SHELTERS, id = h.layers[shown(s, side, QUARTERS.get(s)?.[side] || 0, h)];
     if (id) n[id] += 0.5;
   }

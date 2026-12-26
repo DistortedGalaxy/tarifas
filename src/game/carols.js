@@ -53,24 +53,30 @@ export const SAY = {
 };
 export const COIN = 1;
 const APART = 7 * 60, SOON = 100; // seconds between two visits, and from the start of a shift to the first
+export const ALONE = 2 * 60; // seconds between any two who come to the window by themselves, whoever they are
 
 /** Whether children may come now, or why not. Everything is told to it, so that it can be tried without a city.
  *  carol: what is sung today, hour: in the city, still: seconds without moving, since: seconds since the last ones, shift: since the page started */
-export function may({ carol, hour, rain, still, since, shift, done, learning, busy, state, ride, left, hailer }) {
+export function may({ carol, hour, rain, since, shift, ...now }) {
   if (!carol) return 'no carol';
   if (hour < 8.2 || hour > 18.4) return 'dark';
   if (rain > 0.3) return 'rain';
   if (since < APART || shift < SOON) return 'too soon';
-  return quiet({ still, done, learning, busy, state, ride, left, hailer });
+  return quiet(now);
 }
-/** Whether anybody at all may come to the window now, or why not. */
-export function quiet({ still, done, learning, busy, state, ride, left, hailer }) {
+const CALM = { ride: 25, left: 260, hailer: 60 }; // seconds since the passenger got in, metres to where they get out, and to somebody who waves at an empty cab
+export const RED = { ride: 8, left: 90, hailer: 25 }; // less for those who come to a light that stays red, and who set out before anybody has time for them: with CALM there is hardly such a light
+/** And for those before whose own door or fire the driver has stopped: it is them that the driver wants, whoever waves further on. Those who wave near enough get in, and then the cab is not empty any more. */
+export const THERE = { ride: 8, left: 0, hailer: 0 };
+/** Whether anybody at all may come to the window now, or why not. alone: seconds since the last one went. most: RED or THERE for those who are content with less than CALM. */
+export function quiet({ still, done, learning, busy, alone = Infinity, state, ride, left, hailer }, most = CALM) {
   if (done < 1 || learning) return 'first ride';
   if (still < 2.2) return 'moving';
   if (busy) return 'busy';
-  if (state === 'free') return hailer < 60 ? 'somebody waits' : '';
+  if (alone < ALONE) return 'somebody was just there';
+  if (state === 'free') return hailer < most.hailer ? 'somebody waits' : '';
   if (state !== 'ride') return state;
-  return ride < 25 ? 'just got in' : left < 260 ? 'nearly there' : '';
+  return ride < most.ride ? 'just got in' : left < most.left ? 'nearly there' : '';
 }
 
 /** A child on foot near the cab, u metres ahead of its middle and v to the right. While the cab rolls nobody steps in front of it (wait), and who

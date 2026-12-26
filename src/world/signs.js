@@ -1,5 +1,6 @@
 // What is written over the shops, and the traffic signs. The map knows the names of some shops; for the rest there are only plain
 // words and invented families here, no real firms.
+import { GROUND } from '#ground';
 import { forsaken } from './houses.js';
 import { type } from './letters.js';
 import { FRONTS, OLD } from './quarters.js';
@@ -30,7 +31,9 @@ const COLOURS = {
 export const shine = (col) => (parseInt(COLOURS[col][0].slice(3, 5), 16) > 175 ? 0.42 : 1.05);
 
 // words | second line | colours | fronts it suits | how common | what hangs out over the pavement | letters, see letters.js
-const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub, cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
+/** What a second line says elsewhere: GROUND.says of the city. */
+const here = (sub) => GROUND.says[sub] ?? sub;
+const trades = (list) => list.map(([words, sub, cols, on, often, out, faces, menu]) => ({ words: words.split('|'), sub: here(sub), cols: cols.split(' '), on, often, out, faces: faces.split(' '), menu }));
 const TRADES = trades([
   ['ΦΑΡΜΑΚΕΙΟ', 'φάρμακα · καλλυντικά', 'green green leaf', 'wb', 5, 'cross', 'plain soft tight'],
   ['ΦΟΥΡΝΟΣ|ΑΡΤΟΠΟΙΕΙΟ|ΑΡΤΟΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'ψωμί · κουλούρια · πίτες', 'brown cream yellow orange', 'wt', 6, 'loaf', 'brush soft slab didot lady'],
@@ -287,6 +290,25 @@ const ROUND = Array.from({ length: 12 }, (_, k) => [Math.cos((k + 0.5) * Math.PI
 const DOWNWARD = [[0, -0.86], [0.99, 0.86], [-0.99, 0.86]], BOX = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
 /** Kinds as in tools/signs.mjs: outline and half the width in metres. */
 export const PLATES = { 1: [OCT, 0.33], 2: [DOWNWARD, 0.42], 3: [ROUND, 0.32], 4: [BOX, 0.29], 5: [ROUND, 0.3], 6: [ROUND, 0.3], 7: [ROUND, 0.32], 8: [BOX, 0.31], 9: [ROUND, 0.31] };
+
+/**
+ * How much higher the names of a corner hang when a traffic sign hides one of them: over its plate, as seen from a cab.
+ * name: [x, z, way of the one, its two texts, way of the other, its two texts], sign: [x, z, way of the traffic, plates], as in the pieces of the map.
+ */
+export function lift(name, traffic) {
+  for (const [x, z, a, on] of traffic || []) {
+    const u = (x - name[0]) / 50, v = (z - name[1]) / 50, plate = PLATES[on[0][0]];
+    if (!plate || Math.hypot(u, v) > 4) continue;
+    // each name is read by those who come along the other street
+    for (const [way, from] of [[name[2], name[5]], [name[5], name[2]]]) {
+      const c = Math.cos(from / 1000), s = Math.sin(from / 1000), p = Math.cos(way / 1000), q = Math.sin(way / 1000), wide = q * c - p * s, half = plate[1] * Math.abs(Math.cos((a - from) / 1000));
+      if (Math.abs(wide) < 0.5 || half < 0.1) continue; // one of the two is seen from its edge
+      const along = (v * c - u * s) / wide, e = half / Math.abs(wide), deep = u * c + v * s - along * (p * c + q * s);
+      if (Math.abs(deep) < 2.5 && along + e > 0.16 && along - e < 1.4) return 1.12; // the name reaches from 0.06 to 1.5 m beside its post
+    }
+  }
+  return 0;
+}
 // darker than on paper: in full sun the picture bleaches whatever is bright
 const BLUE = '#0b3f8c', RED = '#9a0d14', PALE = '#d3d4d1';
 
@@ -318,6 +340,18 @@ export function paintPlate(g, S, kind, value) {
   } else if (kind === 9) fill(BLUE), (g.strokeStyle = PALE), (g.lineWidth = S * 0.03), g.beginPath(), g.arc(c, c, c * 0.95, 0, 7), g.stroke(), g.save(), g.translate(c, c), g.rotate(Math.PI * 0.75), shape(PALE, [0, -0.36], [0.23, -0.08], [0.085, -0.08], [0.085, 0.34], [-0.085, 0.34], [-0.085, -0.08], [-0.23, -0.08]), g.restore();
 }
 
+/** Where an avenue leaves the map: yellow, like all that is only there for the time being. */
+export function paintEnd(g, W, H) {
+  const low = H * 0.76;
+  (g.fillStyle = '#15171a'), g.fillRect(0, 0, W, H), (g.fillStyle = '#f2b91d'), g.fillRect(5, 5, W - 10, low - 5);
+  (g.fillStyle = '#15171a'), (g.textAlign = 'center');
+  line(g, 'ΤΕΛΟΣ ΔΡΟΜΟΥ', W / 2, H * 0.32, 38, W - 24, 'plain');
+  line(g, 'Η συνέχεια', W / 2, H * 0.51, 24, W - 24, 'plain', 500), line(g, 'σε επόμενη εργολαβία', W / 2, H * 0.68, 24, W - 24, 'plain', 500);
+  g.save(), g.beginPath(), g.rect(5, low + 4, W - 10, H - low - 9), g.clip(), (g.fillStyle = PALE), g.fillRect(0, low, W, H - low), (g.fillStyle = RED);
+  for (let x = -H; x < W; x += 44) g.beginPath(), g.moveTo(x, H), g.lineTo(x + 22, H), g.lineTo(x + 22 + H - low, low), g.lineTo(x + H - low, low), g.fill();
+  g.restore();
+}
+
 /** The big blue ones: an arrow and a place on each line, Greek above, Latin below. */
 export function paintWay(g, W, H, lines) {
   g.fillStyle = '#ffffff', g.fillRect(0, 0, W, H);
@@ -327,7 +361,7 @@ export function paintWay(g, W, H, lines) {
     const y = 5 + row * k, right = dir === 'r', x = right ? W - 36 : 36, s = right ? 1 : -1;
     g.fillStyle = '#ffffff';
     if (k) g.fillRect(5, y - 1.5, W - 10, 3);
-    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : 0), g.beginPath();
+    g.save(), g.translate(x, y + row / 2), g.rotate(right ? Math.PI / 2 : dir === 'l' ? -Math.PI / 2 : 0), g.beginPath();
     for (const [a, b] of [[0, -25], [17, -5], [6, -5], [6, 25], [-6, 25], [-6, -5], [-17, -5]]) g.lineTo(a, b);
     g.fill(), g.restore();
     g.textAlign = right ? 'right' : 'left';

@@ -2,28 +2,33 @@
 // Only what one would not find out alone, or miss: a button that is in sight needs no line, and every key is in the list under «?».
 // Whatever the driver already uses is never explained, and nothing is said twice.
 
-// el: with a keyboard, touch: with thumbs (without a line there is no tip for them), when: only if it is of use now, first: also on the first ride of all, which has its own signs
+import { bought } from './bought.js';
+
+// el: with a keyboard, touch: with thumbs (without a line there is no tip for them), pad: with a controller, its button (ui/pad.js) and the line, when: only if it is of use now, first: also on the first ride of all, which has its own signs
 const TIPS = [
   { id: 'sideways', touch: 'Με το κινητό στο πλάι βλέπετε περισσότερο δρόμο', when: () => innerHeight > innerWidth }, // an iPhone does not turn the page by itself
-  { id: 'look', key: 'Κλικ', el: 'Κοιτάτε γύρω με το ποντίκι', touch: 'Σύρετε το δάχτυλο για να κοιτάξετε γύρω' },
-  { id: 'way', key: 'Space', el: 'Ρωτήστε τον πελάτη «από πού πάμε;»', touch: 'Πατήστε «Μιλήστε» και ρωτήστε «από πού πάμε;»', first: true, when: ({ fares: { ride, talk } }) => talk.on && !talk.plain && ride?.t > 25 && !ride.asks },
-  { id: 'address', key: 'R', el: 'Ακούτε ξανά πού πάτε', touch: 'Πατήστε το χαρτάκι για να ακούσετε ξανά πού πάτε', when: (g) => g.fares.ride?.t > 25 },
-  { id: 'radio', key: 'N', el: 'Ραδιόφωνο' },
-  { id: 'map', key: 'M', el: 'Χάρτης' },
+  { id: 'look', key: 'Κλικ', el: 'Κοιτάτε γύρω με το ποντίκι', touch: 'Σύρετε το δάχτυλο για να κοιτάξετε γύρω', pad: ['rs', 'Κοιτάτε γύρω'] },
+  { id: 'way', key: 'Space', el: 'Ρωτήστε τον πελάτη «από πού πάμε;»', touch: 'Πατήστε «Μιλήστε» και ρωτήστε «από πού πάμε;»', pad: ['lb', 'Ρωτήστε τον πελάτη «από πού πάμε;»'], first: true, when: ({ fares: { ride, talk } }) => talk.on && !talk.plain && ride?.t > 25 && !ride.asks },
+  { id: 'address', key: 'R', el: 'Ακούτε ξανά πού πάτε', touch: 'Πατήστε το χαρτάκι για να ακούσετε ξανά πού πάτε', pad: ['down', 'Ακούτε ξανά πού πάτε'], when: (g) => g.fares.ride?.t > 25 },
+  { id: 'radio', key: 'N', el: 'Ραδιόφωνο', pad: ['l3', 'Ραδιόφωνο, πατήστε τον αριστερό μοχλό'] },
+  { id: 'map', key: 'M', el: 'Χάρτης', pad: ['view', 'Χάρτης'] },
+  { id: 'gps', key: 'G', el: 'Σβήνει και ανοίγει το GPS', touch: 'Πατήστε το GPS για να σβήσει, και ξανά για να ανοίξει', pad: ['r3', 'Σβήνει και ανοίγει το GPS, κρατήστε πατημένο τον δεξιό μοχλό'], when: (g) => bought.guided && g.fares.ride?.t > 25 },
 ];
-const KEYS = { KeyN: 'radio', ShiftLeft: 'hand', ShiftRight: 'hand', KeyQ: 'glance', KeyE: 'glance', KeyR: 'address', KeyM: 'map', KeyH: 'horn', KeyZ: 'flash', KeyX: 'flash' }; // also those without a tip: the log counts them
+const KEYS = { KeyN: 'radio', ShiftLeft: 'hand', ShiftRight: 'hand', KeyQ: 'glance', KeyE: 'glance', KeyB: 'glance', KeyR: 'address', KeyM: 'map', KeyH: 'horn', KeyZ: 'flash', KeyX: 'flash' }; // also those without a tip: the log counts them
 const COUNTED = [...new Set([...Object.values(KEYS), ...TIPS.map((t) => t.id), 'volume', 'smoke'])];
 const FIRST = 40, EVERY = 80, STORE = 'tarifas-tips';
 const PRESSED = 9; // seconds that the way to a pass stands there
+const RIDES = 3; // with a keyboard the button for it is there for so many passengers, and then only when they bring something up or the space bar is pressed
 const PUSHED = 1.4, BACK = 3; // seconds of gas that lead nowhere before we say how to back out, and how many times we say it
-const PUSHES = 8, HELP = 25, JAM = 75, ROOM = 4; // seconds of such gas in one place, and seconds since the first of it, before somebody helps. Behind other cars it may just be a red light. Metres: as far as that is one place
+const PUSHES = 8, HELP = 25, JAM = 75, ROOM = 8; // seconds of trying to get out of one place, and seconds since the first touch, before somebody helps. In a queue it may just be a red light. Metres: as far as that is one place, for between a tree and a lorry there is room to go back and forth
+const INSIDE = 3; // seconds in a house
 
 export class Tips {
   constructor(game, touch) {
     this.g = game;
     this.list = touch ? TIPS.filter((t) => t.touch).map((t) => ({ ...t, key: undefined, el: t.touch })) : TIPS.filter((t) => t.el);
     this.wait = FIRST;
-    this.pushed = 0;
+    this.pushed = this.inside = this.look = this.out = 0;
     this.touch = !!touch;
     this.told = new Set(); // on this shift
     try {
@@ -51,42 +56,77 @@ export class Tips {
     this.seen[tip.id] = (this.seen[tip.id] || 0) + 1;
     this.save();
     this.wait = EVERY + Math.random() * 40;
-    hud.tip(tip.key, tip.el);
+    this.say(tip.key, tip.el, tip.pad);
+  }
+  say(key, text, [button, line] = []) {
+    if (this.g.pad?.on && button) this.g.hud.tip('', line, button);
+    else this.g.hud.tip(key, text);
   }
   /** Whether the nose is against a tree or a wall while the driver steps on the gas, from 0 to 1. Newcomers used to give up there: nothing said that the brake also goes backwards. */
-  blocked(dt, gas) {
-    const { car, hud, record } = this.g, was = this.pushed;
+  blocked(dt, gas, brake = 0) {
+    const { car, record } = this.g, was = this.pushed;
     this.pushed = gas < 0.8 || Math.abs(car.v) > 0.5 ? 0 : was + dt;
-    if (gas >= 0.8) this.trapped(dt);
-    else if (this.trap) this.trap.since += dt;
-    if (this.pushed < PUSHED) return false;
-    this.trap ??= { x: car.x, z: car.z, since: 0, gas: 0, by: car.against };
+    const held = this.pushed >= PUSHED;
+    this.indoors(dt);
+    this.beyond(dt);
+    this.trapped(dt, held, gas >= 0.8 || (brake >= 0.8 && car.v < 0.4));
+    if (!held) return false;
     if (was < PUSHED) {
       const say = !(this.seen.back >= BACK);
       record.note('blocked', { told: say, ...(car.against && { by: car.against }) });
       if (say) {
         this.seen.back = (this.seen.back || 0) + 1;
         this.save();
-        hud.tip(!this.touch && 'S', this.touch ? 'Κολλήσατε; Κρατήστε το «Όπισθεν»' : 'Κολλήσατε; Με αυτό πάτε όπισθεν');
+        this.say(!this.touch && 'S', this.touch ? 'Κολλήσατε; Κρατήστε το «Όπισθεν»' : 'Κολλήσατε; Με αυτό πάτε όπισθεν', ['lt', 'Κολλήσατε; Με αυτό πάτε όπισθεν']);
       }
     }
     return true;
   }
-  /** Still there after all that, with the foot on the gas: somebody helps. A cab that rubs along a tree is never quite still, so only the place counts. */
-  trapped(dt) {
-    const { trap, g: { car, hud, record } } = this;
-    if (!trap) return;
-    if (Math.hypot(car.x - trap.x, car.z - trap.z) > ROOM) return void (this.trap = null);
-    trap.by = car.against || trap.by;
-    const jam = trap.by === 'car';
-    trap.gas += dt;
-    trap.since += dt;
-    if (trap.gas < PUSHES || trap.since < (jam ? JAM : HELP)) return;
+  /** In somebody's living room, however they got there: from in there no street can be reached, and nobody has to try first. */
+  indoors(dt) {
+    const { car, fares, record } = this.g;
+    if ((this.look -= dt) > 0) return;
+    this.look = 1;
+    if (!car.indoors || fares?.state === 'boarding' || fares?.state === 'paying') return void (this.inside = 0);
+    if (++this.inside < INSIDE) return;
+    this.inside = 0;
+    const at = [car.x, car.z].map(Math.round), free = this.g.free('house');
+    record.note('freed', { by: 'house', free, at });
+    if (free) this.pushedOut();
+    else this.look = 20;
+  }
+  /** Where the map ends, which nobody sees from behind the wheel: at once, for a few metres further there is no ground. */
+  beyond(dt) {
+    const { car, fares, record } = this.g;
+    if ((this.out -= dt) > 0 || !this.g.ended?.(car.x, car.z) || fares?.state === 'boarding' || fares?.state === 'paying') return;
+    const at = [car.x, car.z].map(Math.round), free = this.g.free('map');
+    record.note('freed', { by: 'map', free, at });
+    if (free) this.pushedOut('Εδώ τελειώνει ο χάρτης. Δύο περαστικοί σάς γύρισαν στην πόλη');
+    else this.out = 5;
+  }
+  pushedOut(says = 'Δύο περαστικοί σάς έσπρωξαν ως τον δρόμο') {
     this.trap = null;
     this.pushed = 0;
-    const free = this.g.free(trap.by);
-    record.note('freed', { by: trap.by, free });
-    if (free) hud.toast(jam ? 'Ένας τροχονόμος σάς έβγαλε από το μποτιλιάρισμα' : 'Δύο περαστικοί σάς έσπρωξαν ως τον δρόμο', 5);
+    this.g.hud.toast(says, 5);
+  }
+  /** Still there after all that, and still trying, forwards or backwards: somebody helps. A cab between a tree and a lorry is never quite still, and never pushes for long: so only the place counts, and that it keeps touching something.
+      held: the gas leads nowhere, which on a slope is so without touching anything. */
+  trapped(dt, held, tries) {
+    const { car, fares, nav, record } = this.g, by = car.against;
+    if (this.trap && Math.hypot(car.x - this.trap.x, car.z - this.trap.z) > ROOM) this.trap = null;
+    if (!this.trap && !held && !by) return;
+    const trap = (this.trap ??= { x: car.x, z: car.z, since: 0, tried: 0, solid: null });
+    trap.since += dt;
+    if (tries) trap.tried += dt;
+    if (by) trap.by = by;
+    if (by && by !== 'car') trap.solid = by;
+    if (!(held || by) || !tries || trap.tried < PUSHES || trap.since < HELP || fares?.state === 'boarding' || fares?.state === 'paying') return;
+    const jam = trap.by === 'car' && !trap.solid && !nav?.offRoad(car.x, car.z); // nobody queues on the pavement, or against a tree
+    if (jam && trap.since < JAM) return;
+    const free = this.g.free(jam ? 'car' : trap.solid);
+    record.note('freed', { by: trap.solid || trap.by, free, secs: Math.round(trap.since) });
+    if (!free) return void (trap.tried = 0); // and once more in a while
+    this.pushedOut(jam ? 'Ένας τροχονόμος σάς έβγαλε από το μποτιλιάρισμα' : undefined);
   }
   /** The talk key or button, pressed without a pass: nobody hears them, and with a passenger in the cab it says what that takes. Many press it to brake: so it opens nothing by itself. */
   unheard(talk) {
@@ -95,6 +135,19 @@ export class Tips {
     if (!talk.offers(PRESSED) || this.told.has('pass')) return;
     this.told.add('pass');
     record.note('pass', { at: this.touch ? 'button' : 'key' }); // once a shift
+  }
+  /** Without a pass, with a keyboard: whether this passenger has the button that says one can talk to them. On a phone they all do. */
+  shows(R) {
+    if (R.button === undefined && (R.button = !(this.seen.pass >= RIDES))) {
+      this.seen.pass = (this.seen.pass || 0) + 1;
+      this.save();
+    }
+    return R.button;
+  }
+  /** They have opened the page about it, so they know: the next passenger does not have it. */
+  knows() {
+    this.seen.pass = RIDES;
+    this.save();
   }
   save() {
     try {

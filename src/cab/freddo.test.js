@@ -21,21 +21,36 @@ test('the drink goes down in a cup that is narrower below, and comes back full',
   m.userData.fill(1);
   assert.deepEqual([top(m), wide(m)], full);
 });
-test('one freddo lasts all shift', () => {
+test('one freddo is ten sips, and then foam for as long as one likes', () => {
   const f = driver();
   f.fill();
+  for (let i = 0; i < 10; i++) assert.equal(f.empty, false, `${i} sips`), f.sip(), (f.level = f.to);
+  assert.equal(f.empty, true);
   for (let i = 0; i < 50; i++) f.sip(), assert.ok(f.to <= f.from), (f.level = f.to);
   assert.ok(f.level > 0.05 && f.level < 0.15);
   f.fill();
-  assert.equal(f.level, 1);
+  assert.deepEqual([f.level, f.empty], [1, false]);
 });
-test('no coffee at night', () => {
-  const asked = (hour) => {
+test('whoever has paid for one drinks at once', () => {
+  const f = driver();
+  f.fill(), assert.ok(f.wait >= 60);
+  f.fill(true), assert.ok(f.wait < 10);
+});
+test('after three sips a café has a new one', () => {
+  const f = driver();
+  f.fill();
+  assert.deepEqual([1, 2, 3].map(() => (f.sip(), (f.level = f.to), f.low)), [false, false, true]);
+  f.fill(true), assert.equal(f.low, false);
+});
+test('no coffee at night, unless it has been paid for', () => {
+  const asked = (paid) => (hour) => {
     const f = driver();
+    f.fill(paid);
     f.g.clock.hour = hour;
     return f.ask();
   };
-  assert.deepEqual([5.9, 6, 13, 19.9, 20, 23.5, 2].map(asked), [false, true, true, true, false, false, false]);
+  assert.deepEqual([5.9, 6, 13, 19.9, 20, 23.5, 2].map(asked(false)), [false, true, true, true, false, false, false]);
+  assert.deepEqual([5.9, 13, 23.5, 2].map(asked(true)), [true, true, true, true]);
 });
 test('one hand stays on the wheel', () => {
   const smoker = (to, left) => ({ steps: [{ to, at: 0, secs: 5 }], step: 0, t: 5 - left });

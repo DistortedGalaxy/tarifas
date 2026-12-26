@@ -1,13 +1,15 @@
-// Where the last shift stopped, kept in the browser: the cab, the radio and whoever was in the back. The hour and the weather are the city's.
+// Where the last shift in this city stopped, kept in the browser: the cab, the radio and whoever was in the back. The hour and the weather are the city's.
 import * as THREE from 'three';
+import { SIGNS } from '../cities/signs.js';
+import { kept } from './kept.js';
 import { RANKS, title } from './fares.js';
 import { sent } from './sent.js';
 
-const STORE = 'tarifas-last';
+const LAST = 'tarifas-last', STORE = kept(LAST);
 const EVERY = 5, SHORT = 30; // seconds: how often it is written down, and what is too short to go back to
 const COLOURS = ['top', 'legs', 'hair', 'skin'];
 // what the fare, the tip and the conversation of a ride depend on
-const RIDE = ['t', 'held', 'km', 'way', 'wait', 'dist', 'best', 'expect', 'hits', 'hurt', 'anger', 'notice', 'asks', 'help', 'lost', 'mood', 'arrow', 'extra', 'quits', 'worth', 'turns', 'person', 'rumour', 'topic', 'start', 'chats', 'missed', 'warned', 'shy', 'seen', 'sane', 'baited', 'recalled', 'repair', 'nut', 'fed'];
+const RIDE = ['t', 'held', 'km', 'way', 'wait', 'dist', 'best', 'expect', 'hits', 'hurt', 'anger', 'notice', 'asks', 'help', 'lost', 'mood', 'arrow', 'extra', 'quits', 'worth', 'turns', 'person', 'rumour', 'topic', 'start', 'chats', 'missed', 'warned', 'shy', 'seen', 'sane', 'baited', 'recalled', 'repair', 'nut', 'fed', 'smells', 'smelled', 'looked', 'admired'];
 
 function read(key) {
   try {
@@ -58,8 +60,9 @@ export class Last {
       localStorage.setItem(STORE, JSON.stringify(spot));
     } catch {}
   }
+  /** A new driver, in every city. */
   clear() {
-    localStorage.removeItem(STORE);
+    for (const id of Object.keys(SIGNS)) localStorage.removeItem(kept(LAST, id));
   }
   ride(R) {
     if (!R) return null;

@@ -3,11 +3,12 @@
 // the waves are there on the average, and with the slopes among them that face us: those mirror the sky well above the horizon, and are partly looked into.
 import * as THREE from 'three';
 import { U } from './materials.js';
+import { SANE } from '../picture/quad.js';
 import { heaven } from './sky.js';
 import { height, LAMP } from './lights.js';
 import { N, STEEP } from './waves.js';
 import { SMALL } from '../level.js';
-import { X0, Z0, CHUNK, CELL, SOUTH } from '../../tools/geo.mjs';
+import { X0, Z0, CHUNK, CELL, COAST } from '../../tools/geo.mjs';
 
 const LAMPS = SMALL ? 8 : 16; // so many street lamps at a time are mirrored
 
@@ -18,7 +19,7 @@ export class Sea {
     this.lamps = Array.from({ length: LAMPS }, () => ({ at: new THREE.Vector4(0, 1, 0, 0), tone: new THREE.Vector3(), key: null }));
     const { many } = this, small = !many || q.sea < 8, picture = (data, w, h, format, wrap) => Object.assign(new THREE.DataTexture(data, w, h, format), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, wrapS: wrap, wrapT: wrap, needsUpdate: true, onUpdate: (t) => ((t.image.data = null), (t.onUpdate = null)) }); // the card has it then
     this.waves = Object.assign(picture(waves, N, N, THREE.RGBAFormat, THREE.RepeatWrapping), { minFilter: THREE.LinearMipmapLinearFilter, generateMipmaps: true, anisotropy: small ? 4 : 8 });
-    this.shelter = picture(shelter, SOUTH.nx, SOUTH.nz, THREE.RGFormat, THREE.ClampToEdgeWrapping);
+    this.shelter = picture(shelter, COAST.nx, COAST.nz, THREE.RGFormat, THREE.ClampToEdgeWrapping);
     this.light = { value: new THREE.Vector3() };
     this.material = new THREE.ShaderMaterial({
       name: 'sea', fog: true,
@@ -32,7 +33,7 @@ export class Sea {
       fragmentShader: /* glsl */ `
         #include <common>
         #include <fog_pars_fragment>
-        varying vec3 vP; uniform sampler2D tWaves, tShelter, tGround, prevColor, prevDepth; uniform vec3 uLight, uSun; uniform vec2 uFine, clip; uniform float uTurn, uRain; uniform mat4 prevVP; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uTone[${LAMPS}];
+        varying vec3 vP; ${SANE} uniform sampler2D tWaves, tShelter, tGround, prevColor, prevDepth; uniform vec3 uLight, uSun; uniform vec2 uFine, clip; uniform float uTurn, uRain; uniform mat4 prevVP; uniform vec4 uLamp[${LAMPS}]; uniform vec3 uTone[${LAMPS}];
         ${heaven(4)}
         vec2 slope = vec2(0.); float lost = 0., high = 0.;
         /** One lot of waves: a square so many metres wide, turned, drifting downwind, and how steep they are. */
@@ -49,7 +50,7 @@ export class Sea {
         }
         void main(){
           vec3 E = cameraPosition, d = vP - E; float D = length(d); vec3 V = -d / D; vec2 p = vP.xz, f = normalize(V.xz + 1e-6); float c = V.y / max(length(V.xz), .02);
-          vec2 at = (p - vec2(${SOUTH.x0}., ${SOUTH.z0}.)) / ${CELL}. + .5, in_ = at / vec2(${SOUTH.nx}., ${SOUTH.nz}.), e = abs(in_ - .5); vec2 shore = mix(texture2D(tShelter, in_).rg, vec2(1., 0.), step(.5, max(e.x, e.y)));
+          vec2 at = (p - vec2(${COAST.x0}., ${COAST.z0}.)) / ${CELL}. + .5, in_ = at / vec2(${COAST.nx}., ${COAST.nz}.), e = abs(in_ - .5); vec2 shore = mix(texture2D(tShelter, in_).rg, vec2(1., 0.), step(.5, max(e.x, e.y)));
           float open = shore.r, near = smoothstep(420., 330., D) * texture2D(tGround, mod((p - vec2(${X0}., ${Z0}.)) / ${CHUNK * 4}., 1.)).g; // the last metres before the land
           // gusts: patches and long streaks where small waves stand closer
           vec3 g1 = texture2D(tNoise, p * vec2(.00061, .0011) + time * .00023).rgb, g2 = texture2D(tNoise, p.yx * vec2(.0071, .0032) - time * .0011).rgb;
@@ -81,7 +82,7 @@ export class Sea {
               vec3 to = E + w * far - vP; if (far < D * 1.01 || to.y < .12) continue; // before it, or water again
               vec3 h = normalize(to) + V; float need = dot(h.xz, f) / h.y, wide = clamp(need - was, 0., .2); was = max(was, need); float away = length(to.xz); if (b < .99999 && to.y > wall.x * away) wall = vec2(to.y / away, away);
               float s2 = lost + wide * wide * .3, k = max(c + need, 0.) * exp(-.5 * (need - t0) * (need - t0) / s2) * sg / sqrt(s2) * wide;
-              sum += k * min(textureLod(prevColor, s, max(lod, 0.)).rgb, vec3(14.)); all += k;
+              sum += k * min(sane(textureLod(prevColor, s, max(lod, 0.)).rgb), vec3(14.)); all += k;
             }
             all /= max(most, 1e-5); sum /= max(most, 1e-5); float too = max(all, 1.); sky = sky * max(1. - all / too, 0.) + sum / too;
           }` : ''}

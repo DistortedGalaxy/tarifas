@@ -50,16 +50,16 @@ test('whoever drives goes on driving, and nobody loses a place in the queue', ()
 test('we know how long everybody was cut off', () => {
   const c = city(3);
   for (const id of ['a', 'b', 'c']) c.now.join(id), c.now.take(id);
-  assert.equal(c.now.handover, null);
+  assert.deepEqual([c.now.handover, c.now.together], [null, true]);
   c.now.lost('c'), c.wait(1); // before it, and for another reason
   c.move();
   const { at } = c.now.handover!;
-  assert.deepEqual([c.now.handover, c.now.drivers.map((d) => d.away)], [{ at, drove: 2, back: [] }, [false, false, false]]);
+  assert.deepEqual([c.now.handover, c.now.drivers.map((d) => d.away)], [{ at, took: 0, drove: 2, back: [] }, [false, false, false]]);
   c.wait(1), c.now.join('b');
   c.wait(3), c.now.join('c');
-  assert.deepEqual(c.now.drivers.map((d) => d.away), [true, false, false]);
+  assert.deepEqual([c.now.together, c.now.drivers.map((d) => d.away)], [false, [true, false, false]], 'the other cars wait for the one of the two who drove');
   c.now.join('a'), c.now.lost('a'), c.wait(1), c.now.join('a'); // once is enough
-  assert.deepEqual(c.now.handover, { at, drove: 2, back: [1000, 4000] });
+  assert.deepEqual([c.now.together, c.now.handover], [true, { at, took: 0, drove: 2, back: [1000, 4000] }]);
 });
 test('a licence that comes free on the way goes to the first in line, not to the first who is back', () => {
   const c = city(1);
@@ -108,7 +108,7 @@ test('every car goes on where it was, and drives as it would have', (ctx) => {
   const a = places(s), b = places(next);
   assert.ok(a.size > 100);
   assert.deepEqual([...b.keys()].sort(), [...a.keys()].sort());
-  for (const [id, c] of a) assert.ok(Math.hypot(b.get(id).x - c.x, b.get(id).z - c.z) < 0.01 && b.get(id).kind === c.kind && b.get(id).look === c.look, `${id}`);
+  for (const [id, c] of a) assert.ok(Math.hypot(b.get(id).x - c.x, b.get(id).z - c.z) < 0.05 && b.get(id).kind === c.kind && b.get(id).look === c.look, `${id}`); // one that is just moving over in its lane is up to 2 cm further
   for (let k = 1; k <= 10; k++) for (const x of [s, next]) x.tick(now + k * 100, drivers);
   const apart = [...places(next)].filter(([id, c]) => a.has(id) && Math.hypot(c.x - a.get(id).x, c.z - a.get(id).z) > 2).length;
   assert.ok(apart < a.size * 0.03, `${apart} of ${a.size}`); // chance is the only difference

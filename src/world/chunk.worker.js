@@ -1,46 +1,77 @@
 // Turns chunk files into GPU-ready geometry off the main thread.
 import earcut from 'earcut';
-import { X0, Z0, CHUNK, CELL, SOUTH, central, makeHeight, rnd, TINTS, tintIndex, yard } from '../../tools/geo.mjs';
+import { GROUND } from '#ground';
+import { X0, Z0, CHUNK, CELL, SOUTH, central, makeHeight, pointInRing, rnd, TINTS, tintIndex, yard } from '../../tools/geo.mjs';
 import { arriving, load as fetched } from '../files.js';
 import { FACES, openLetters, type } from './letters.js';
-import { bayOf, trade, lookOf, pick, paintBoard, paintBlade, paintCross, paintPlate, paintWay, PLATES, shine } from './signs.js';
+import { held } from './plates.js';
+import { bayOf, trade, lookOf, pick, paintBoard, paintBlade, paintCross, paintEnd, paintPlate, paintWay, PLATES, lift, shine } from './signs.js';
 import { BAYS, known, SEATS } from './rooms.js';
+import { hatches, sells, spits } from './grills.js';
+import { cafes, pours } from './cafes.js';
 import { busStops } from './stops.js';
-import { GONE } from './gone.js';
-import { KNOWN } from './known.js';
-import { build, HEDGE, layer, tend, walls } from './grounds.js';
-import { PIECES } from '../game/lifts.js';
-import { bars, draw, palms } from './median.js';
+import { asTrees, gardens } from './gardens.js';
+import { HEDGE, layer } from './grounds.js';
+import { bars, clear, draw, hedges, palms } from './median.js';
 import { spans } from './spans.js';
 import { streetLight, WALL_LIGHT } from './lights.js';
 import { periptero } from './kiosk.js';
-import { aged, AWNINGS, CLOTH, dishes, EXARCHIA, HOMELY, KOLONAKI, KOUKAKI, local, OLD, paint, paintDishes, paintSheet, PASALIMANI, plant, quarter, rack, RIVIERA, roller, SHEETS } from './quarters.js';
-import { boards, build as seafront, walls as fenced } from './seafront.js';
+import { aged, AWNINGS, CLOTH, dishes, EXARCHIA, HOMELY, KOLONAKI, KOUKAKI, local, OLD, paint, paintDishes, paintSheet, PASALIMANI, plant, quarter, rack, RIVIERA, roller, SHEETS, theirs } from './quarters.js';
 import * as yards from './yards.js';
-import * as airfield from './airfield.js';
+import * as metro from './works.js';
+import * as greens from './greens.js';
+import { arrows, END, gantry, hangs, last, POINT, says } from './avenues.js';
+import { roofNames } from './roofnames.js';
+import { cinemasIn, marquee, stretch } from './cinema.js';
+import { shopIn } from './inside.js';
+import { arcades } from './arcades.js';
 import { paving, turns } from './paving.js';
-import { MAST, masts, pave } from './quay.js';
-import { PICTURES, within, beside, forsaken, homely, works, flats, lived, rooftop, sideWalls, scaffold, recess, church } from './houses.js';
+import { bin, free, own } from './bins.js';
+import * as kerbs from './kerbs.js';
+import { lifted } from './free.js';
+import * as lowly from './lowly.js';
+import { waiting, waits } from './unfinished.js';
+import { poles, polesIn, ready } from './poles.js';
+import { leaning, RISE, up } from './halfup.js';
+import { aside } from '../street/late.js';
+import { PICTURES, within, beside, kept, forsaken, homely, works, flats, lived, rooftop, sideWalls, scaffold, recess, church } from './houses.js';
 
 const KERB = 0.14;
 const PARISH = [0xf0ebe0, 0xf0ebe0, 0xf0e6cd, 0xe9d8b4, 0xe6cfae, 0xe4c9b4]; // what churches are painted
 const Q = 1 / 50;
-let H, NEW = false, FINE = false; // FINE: a machine with room for more shapes
-const files = new Map(), levels = new Set(PIECES.split(' ')); // those with bridges or underpasses have been made once more
+let H, NEW = false, FINE = false, FEW = false; // FINE: a machine with room for more shapes, FEW: one with room for hardly any
+let SUMMER = false; // whether the open-air cinemas play
+const { sites } = GROUND, MAST = 24; // metres
+const files = new Map(), levels = new Set(GROUND.levels.split(' ')); // those with bridges or underpasses have been made once more
+
+/** What the parts drawn by hand have of a kind: see `sites` in src/cities/<id>/ground.js. */
+const fromSites = (kind) => sites.flatMap((s) => s[kind] || []);
+/** Shops that one sees right into: inside.js. */
+const ROOMS = fromSites('rooms');
+/** The shops under the arcades of modelled buildings: arcades.js. */
+const ARCADES = fromSites('arcades'), under = (c, ox, oz) => (c.under ??= ARCADES.length ? arcades(ARCADES, eachBuilding(c), ox, oz, CHUNK, H, KERB) : []);
+/** What is hollow behind wall i of a house on the ground floor: such a shop, or an arcade. ri: which of its outlines. */
+const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[0], i, w, ox, oz) || (FINE ? recess(b, i, w, len, H, ox, oz) : null));
 
 /** from: the sheet that has it, map or south. */
 async function load(i, j, from = 'map') {
   const k = i + '_' + j, name = `${from === 'map' && levels.has(k) ? 'levels' : from}/c/${k}.bin`;
   if (files.has(name)) return files.get(name);
-  const c = await fetched(name, 'arrayBuffer', unpack);
-  (c.gone = GONE[k]), (c.known = KNOWN[k]);
+  const [c, more] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), ready(fetched, i, j)]);
+  if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
+  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]);
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
-    tend(c, i, j, FINE);
     yards.tend(c, i, j, FINE);
     plant(c, c.ox, c.oz, Q);
+    clear(c, i, j);
     palms(c, i, j);
-    pave(c, c.ox, c.oz, FINE);
-    airfield.tend(c, i, j, FINE);
+    for (const s of sites) s.tend?.(c, i, j, FINE);
+    metro.tend(c, i, j);
+    greens.tend(c, i, j, FINE);
+    arrows(c, c.ox, c.oz);
+    last(c, c.ox, c.oz);
+    if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars)); // no bins either where a car would shut a bend
+    kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
   files.set(name, c);
   if (files.size > 120) files.delete(files.keys().next().value);
   return c;
@@ -63,8 +94,8 @@ function groundNormal(x, z) {
 }
 
 // ------------------------------------------------------------------ base
-const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run'], SAND = 9, YARD = 10, STRIP = 12; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark
-/** Those of the old airport (airfield.js), each drawn as another one with a mark: which one, and the mark. */
+const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
+/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. */
 const AIRFIELD = { site: [4, 128], track: [4, 150], tar: [YARD, 0], run: [5, 255] };
 const BED = -1.6; // metres: a wall in the sea goes down to here
 
@@ -73,7 +104,7 @@ function surfaces(c, ox, oz, road) {
   for (const l of LAYERS) if (c.s[l + 'P']) (nv += c.s[l + 'P'].length / 2), (ni += c.s[l + 'I'].length);
   const K = c.s.kerb || NONE;
   const nk = K.length / 4, stone = nk - (c.soft || 0), tops = NEW ? stone : 0, // stone: how many are kerbs; after them come the banks of tracks
-    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs) : { guides: [], fronts: [] }, laid = guides.length + fronts.length;
+    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs) : { guides: [], fronts: [] }, laid = guides.length + fronts.length, painted = NEW ? kerbs.yellow(c) : NONE;
   nv += (nk + tops) * 4 + laid * 4 + W.length + (road ? road.pos.length / 3 : 0);
   ni += (nk + tops) * 6 + laid * 6 + W.length * 1.5 + (road ? road.idx.length : 0);
   const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 4), lay = new Uint8Array(nv), turn = new Uint8Array(nv), idx = new Uint32Array(ni);
@@ -111,7 +142,7 @@ function surfaces(c, ox, oz, road) {
       pos[v * 3 + 2] = z;
       nrm[v * 4] = (-dz / l) * 127;
       nrm[v * 4 + 2] = (dx / l) * 127;
-      if (k < stone * 4) lay[v++] = 9;
+      if (k < stone * 4) lay[v++] = painted[k / 4] ? YELLOW : 9;
       else (turn[v] = NEW ? AIRFIELD.site[1] : 0), (lay[v++] = AIRFIELD.site[0]); // the bank of a track
     }
     idx[q++] = base;
@@ -130,7 +161,7 @@ function surfaces(c, ox, oz, road) {
       pos[v * 3 + 2] = z;
       nrm[v * 4 + 1] = 127;
       turn[v] = a;
-      lay[v++] = 9;
+      lay[v++] = painted[k / 4] ? YELLOW : 9;
     }
     idx.set([top, top + 1, top + 2, top, top + 2, top + 3], q);
     q += 6;
@@ -172,12 +203,13 @@ function markings(c, ox, oz) {
     const ax = M[o] * Q, az = M[o + 1] * Q, bx = M[o + 2] * Q, bz = M[o + 3] * Q, w = M[o + 4] / 200;
     const dx = bx - ax, dz = bz - az, l = Math.hypot(dx, dz) || 1;
     const nx = (-dz / l) * w, nz = (dx / l) * w;
-    [[ax - nx, az - nz], [bx - nx, bz - nz], [bx + nx, bz + nz], [ax + nx, az + nz]].forEach(([x, z], i) => {
+    const tip = M[o + 5] & POINT ? 0.02 : 1; // an arrow ends in one
+    [[ax - nx, az - nz], [bx - nx * tip, bz - nz * tip], [bx + nx * tip, bz + nz * tip], [ax + nx, az + nz]].forEach(([x, z], i) => {
       const v = k * 4 + i;
       pos[v * 3] = x;
       pos[v * 3 + 1] = H(ox + x, oz + z) + 0.018 + up(k, i);
       pos[v * 3 + 2] = z;
-      typ[v] = M[o + 5];
+      typ[v] = M[o + 5] & 1;
     });
     idx.set([k * 4, k * 4 + 2, k * 4 + 1, k * 4, k * 4 + 3, k * 4 + 2], k * 6);
   }
@@ -196,7 +228,11 @@ function* readBuildings(c) {
     for (let r = 0; r < nr; r++) {
       const n = B[p++];
       const ring = [];
-      for (let i = 0; i < n; i++, p += 3) ring.push([B[p] * Q, B[p + 1] * Q, B[p + 2] & 3, B[p + 2] >> 2]); // x, z, sort of wall, how busy the street before it is
+      for (let i = 0; i < n; i++, p += 3) {
+        ring.push([B[p] * Q, B[p + 1] * Q, ...lowly.wall(B[p + 2])]); // x, z, sort of wall, how busy the street before it is
+        const back = lowly.yard(B[p + 2]);
+        if (back >= 0) b.own = { i, back };
+      }
       b.rings.push(ring);
     }
     // what the map's tags say it is, where the map took it for flats
@@ -210,11 +246,14 @@ function* readBuildings(c) {
     // a famous building stands here by now (more.json): of the house on the map only the walls that stop a car are left
     const g = c.gone?.find(([seed]) => seed === b.seed);
     if (g) (b.style = 6), (b.height = g[1]);
-    b.q = quarter(c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]); // a part of town with a look of its own
+    const at = [c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]];
+    (b.q = quarter(...at)), (b.theirs = theirs(...at)); // a part of town with a look of its own
     if (aged(b)) b.style = 1;
+    GROUND.folk?.mark(b, works(b) || forsaken(b)); // houses that only this city has
     const taught = [0, 2, 5].includes(b.style) && c.taught?.includes(b.seed);
     if (taught) (b.style = 5), (b.kept = true), (b.paint = yards.painted(b.seed)); // a school has classrooms, not shops
     b.homely = taught || homely(b, !central(c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]));
+    if (b.own) lowly.settle(b, kept(b));
     b.paint ??= paint(b);
     // where only the height was mapped, nobody has rooms of five metres and more
     if ((b.style === 0 || b.style === 2) && b.levels > 1 && (b.height - 4.1) / (b.levels - 1) > 4.6) b.levels = Math.round((b.height - 4.1) / 3.2) + 1;
@@ -232,11 +271,12 @@ function layout(b, ox, oz) {
   }
   b.y = sum / b.rings[0].length + KERB; // street level of the ground floor
   b.y0 = lo - 0.4;
-  b.gf = b.levels > 1 ? (b.style === 7 ? 4.9 : 4.1) : b.height;
+  b.gf = b.levels > 1 ? (b.folk ? GROUND.folk.LOW : b.style === 7 ? 4.9 : b.low ? 3.4 : 4.1) : b.height;
   b.fh = b.levels > 1 ? (b.height - b.gf) / (b.levels - 1) : 0;
   b.top = b.y + b.height;
   b.parapet = b.style === 1 ? 0.25 : b.style === 3 ? 0.4 : b.style === 7 ? 1.15 : b.style === 4 ? 0.25 : 0.95;
   b.tint = b.paint ?? (b.style === 4 ? PARISH[Math.floor(rnd(b.seed, 45) * PARISH.length)] : TINTS[tintIndex(b.seed, b.style)]);
+  if (b.folk) b.parapet = 0.02;
   terraces(b);
 }
 
@@ -297,7 +337,8 @@ function terraces(b) {
 /** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. */
 function wallPlan(b, w, len, up = false) {
   const flag = len < 1.7 ? 0 : w;
-  const n = Math.max(1, Math.round(len / 3.1));
+  const n = Math.max(1, Math.round(len / (b.folk ? GROUND.folk.BAY : 3.1)));
+  if (b.folk) return GROUND.folk.wall(b, flag, n);
   if (up) return { flag, n, b0: 0, b1: flag === 1 ? n : 0, door: 0 };
   let b0 = 0, b1 = 0;
   const r = rnd(b.seed, 50), r2 = rnd(b.seed, Math.round(len * 10), 51);
@@ -310,7 +351,7 @@ function wallPlan(b, w, len, up = false) {
   } else if (b.style === 2 && flag === 1 && r < 0.35 && n > 1) b1 = n;
   else if (b.style === 1 && flag === 1 && n >= 3 && b.levels > 1) (b0 = n >> 1), (b1 = b0 + 1);
   // the bay with the front door, counted from one
-  const door = NEW && b.style === 0 && flag === 1 && b.levels > 1 && !b.quiet ? 1 + Math.floor(rnd(b.seed, 52) * n) : 0;
+  const door = !NEW || flag !== 1 ? 0 : b.style === 0 && (b.levels > 1 || b.low) && !b.quiet ? 1 + Math.floor(rnd(b.seed, 52) * n) : b.style === 1 && b.low ? 1 + (n >> 1) : 0;
   return { flag, n, b0, b1, door, homely: b.homely && flag === 1 };
 }
 
@@ -388,7 +429,7 @@ function stretches(w) {
 
 function buildings(c, ox, oz) {
   fronts(c, ox, oz); // who keeps shop where
-  const p = [], nr = [], uv = [], info = [], bal = [], tint = [], ware = [], idx = [], col = [], NOTHING = [0, 0, 0, 0];
+  const p = [], nr = [], uv = [], info = [], bal = [], tint = [], ware = [], idx = [], col = [], homes = [], NOTHING = [0, 0, 0, 0];
   let part = 255; // the part of town goes where nobody needs a colour's fourth number
   const tri = (x, y, z, nx, ny, nz, u, v, s, st, f, lv, a, t) => {
     p.push(x, y, z);
@@ -416,7 +457,7 @@ function buildings(c, ox, oz) {
     }
   };
   /** A ground floor behind columns: the wall of an arcade is the same wall with its shops, further in. */
-  const hollow = (b, A, B, len, w, { kind, k0, k1, deep, high }, seed, lv) => {
+  const hollow = (b, A, B, len, w, { kind, k0, k1, deep, high, room }, seed, lv) => {
     const r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]], bay = len / w.n, at = (u, o) => [B[0] + r[0] * u + n[0] * o, B[1] + r[1] * u + n[1] * o], s = b.style;
     const quad = (c, y, N, u0, u1, plan, flag, t) => {
       const k = p.length / 3;
@@ -426,19 +467,23 @@ function buildings(c, ox, oz) {
     /** Upright, from u to v along the front, o out of it. */
     const strip = (u, v, o, y0, y1, plan = w, flag = plan.flag, t = b.tint) => quad([at(u, o), at(v, o), at(v, o), at(u, o)], [y0, y0, y1, y1], [n[0], 0, n[1]], u / bay, v / bay, plan, flag, t);
     const a = k0 * bay, z = k1 * bay, top = b.y + high, foot = b.y + 0.02, grey = 0xb3ada2, in3 = [n[0], 0, n[1]];
-    if (k0) strip(0, a, 0, b.y0, b.y + b.gf);
-    if (k1 < w.n) strip(z, len, 0, b.y0, b.y + b.gf);
+    /** The front beside the opening. Next to a room there are shops like everywhere, and what is in them goes along. */
+    const side = (u, v) => { for (const [from, to, plan] of room ? stretches(w) : [[0, w.n, w]]) if (Math.min(v, to * bay) > Math.max(u, from * bay)) strip(Math.max(u, from * bay), Math.min(v, to * bay), 0, b.y0, b.y + b.gf, plan); };
+    if (k0) side(0, a);
+    if (k1 < w.n) side(z, len);
     strip(a, z, 0, top, b.y + b.gf, kind === 'stoa' ? w : blank), strip(a, z, 0, b.y0, foot, blank, 0, grey);
     if (kind === 'stoa') for (const [from, to, plan] of stretches(w)) strip(Math.max(a, from * bay), Math.min(z, to * bay), -deep, foot, top, plan);
+    else if (room) strip(a, z, -deep, foot, top, blank, 0, room.wall);
     else {
       const d = Math.min(k1 - 1, Math.max(k0, w.door - 1));
       strip(a, d * bay, -deep, foot, top, blank), strip((d + 1) * bay, z, -deep, foot, top, blank);
       strip(d * bay, (d + 1) * bay, -deep, foot, top, { ...w, door: d + 1 });
     }
     // floor, ceiling and the two ends
-    quad([at(a, 0), at(z, 0), at(z, -deep), at(a, -deep)], [foot, foot, foot, foot], [0, 1, 0], 0, 0, blank, 0, kind === 'stoa' ? 0xc9c3b6 : 0x8f8a80);
+    quad([at(a, 0), at(z, 0), at(z, -deep), at(a, -deep)], [foot, foot, foot, foot], [0, 1, 0], 0, 0, blank, 0, room ? room.floor : kind === 'stoa' ? 0xc9c3b6 : 0x8f8a80);
     quad([at(a, -deep), at(z, -deep), at(z, 0), at(a, 0)], [top, top, top, top], [0, -1, 0], 0, 0, blank, 0, 0xdedad0);
-    quad([at(a, 0), at(a, -deep), at(a, -deep), at(a, 0)], [foot, foot, top, top], [r[0], 0, r[1]], 0, 1, blank, 0, b.tint), quad([at(z, -deep), at(z, 0), at(z, 0), at(z, -deep)], [foot, foot, top, top], [-r[0], 0, -r[1]], 0, 1, blank, 0, b.tint);
+    quad([at(a, 0), at(a, -deep), at(a, -deep), at(a, 0)], [foot, foot, top, top], [r[0], 0, r[1]], 0, 1, blank, 0, room ? room.wall : b.tint), quad([at(z, -deep), at(z, 0), at(z, 0), at(z, -deep)], [foot, foot, top, top], [-r[0], 0, -r[1]], 0, 1, blank, 0, room ? room.wall : b.tint);
+    if (room) return; // what stands in it: `furnish`
     const some = Math.max(1, Math.round((z - a) / (kind === 'stoa' ? 5.4 : 4.6))), hw = kind === 'stoa' ? 0.3 : 0.2;
     for (let k = 0; k <= some; k++) {
       const u = Math.min(z - hw, Math.max(a + hw, a + ((z - a) * k) / some));
@@ -448,9 +493,9 @@ function buildings(c, ox, oz) {
       }
     }
   };
-  for (const b of eachBuilding(c)) {
+  for (const b of [...eachBuilding(c), ...under(c, ox, oz)]) {
     layout(b, ox, oz);
-    const seed = b.seed & 255, L = Math.min(b.levels, 250), left = forsaken(b);
+    const seed = b.seed & 255, L = Math.min(b.levels, 250), left = forsaken(b), before = col.length;
     part = b.q || 255;
     const wall = (A, B, w, y0, y1, v0, v1, lv = L) => {
       const l = Math.hypot(B[0] - A[0], B[1] - A[1]) || 1, nx = (B[1] - A[1]) / l, nz = -(B[0] - A[0]) / l, k = p.length / 3, s = b.style, f = w.flag, t = b.tint;
@@ -469,6 +514,12 @@ function buildings(c, ox, oz) {
         idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
       }
     };
+    GROUND.folk?.ready(b, c, (p) => toKerb(c, p), Q);
+    if (b.arcade) { // one wall, and that only where the shops are
+      const [A, B] = b.rings[0], w = wallPlan(b, 1, Math.hypot(B[0] - A[0], B[1] - A[1]));
+      (w.rooms = b.rooms?.[0]), (w.rooms ? shopping : wall)(A, B, w, b.y0, b.y + b.gf, (b.y0 - b.y) / b.gf, 1);
+      continue;
+    }
     for (const [ri, ring] of b.rings.entries())
       for (let i = 0; i < ring.length; i++) {
         const A = ring[i], B = ring[(i + 1) % ring.length];
@@ -476,10 +527,11 @@ function buildings(c, ox, oz) {
         if (len < 0.05) continue;
         const w = wallPlan(b, A[2], len);
         w.rooms = b.rooms?.[i + ri * 50];
-        if (left) w.door = 1; // an old house has no other use for this: it tells the shader to brick up the windows
+        if (b.folk) w.door = 4;
+        else if (b.style === 1) w.door = left ? 1 : w.door && b.levels < 2 ? 2 : 0; // an old house has its door in the middle, if it has an upper floor. So this tells the shader to brick up the windows, or that there is a door without one
         if (b.style !== 6) {
           // the ground floor, and the rest up to the edge of the roof in one piece, unless the top floors stand back
-          const whole = !b.up.length || (w.b0 === w.b1 && stays(b, i, A, B)), back = FINE && ring === b.rings[0] ? recess(b, i, w, len, H, ox, oz) : null;
+          const whole = !b.up.length || (w.b0 === w.b1 && stays(b, i, A, B)), back = behind(b, ri, i, w, len, ox, oz);
           if (back) hollow(b, A, B, len, w, back, seed, L);
           else (w.rooms ? shopping : wall)(A, B, w, b.y0, b.y + b.gf, (b.y0 - b.y) / b.gf, 1);
           if (whole) wall(A, B, w, b.y + b.gf, b.top + b.parapet, 1, b.levels + b.parapet / (b.fh || 3.1));
@@ -487,6 +539,7 @@ function buildings(c, ox, oz) {
         }
         if (ring === b.rings[0]) col.push(ox + A[0], oz + A[1], ox + B[0], oz + B[1], A[2] === 1 ? b.eave : b.top);
       }
+    homes.push((col.length - before) / 5);
     // the floors that stand back, a terrace before each and a parapet round the last
     b.up.forEach((ring, k) => {
       const y = b.eave + k * b.fh, below = k ? b.up[k - 1] : b.rings[0], v = b.floors + k, low = b.railed ? 0.16 : b.parapet, more = k === b.up.length - 1 ? b.parapet : 0;
@@ -498,6 +551,15 @@ function buildings(c, ox, oz) {
       floor([below], y + 0.02, seed, b.style);
     });
     if (b.style === 6) continue; // modelled separately, see landmarks.js
+    if (b.tiled) {
+      const poly = (at, n, t, tint) => {
+        // which way round it goes, by all of its corners: three of them may be in one line
+        const k = p.length / 3, out = at.reduce((s, a, i) => { const e = at[(i + 1) % at.length]; return s + n[0] * (a[1] * e[2] - a[2] * e[1]) + n[1] * (a[2] * e[0] - a[0] * e[2]) + n[2] * (a[0] * e[1] - a[1] * e[0]); }, 0) > 0;
+        at.forEach((q, i) => tri(...q, ...n, ...(t ? t[i] : [i & 1, i >> 1]), seed, t ? b.style : 6, t ? 4 : 0, 1, t ? zero : blank, tint));
+        for (let i = 2; i < at.length; i++) out ? idx.push(k, k + i - 1, k + i) : idx.push(k, k + i, k + i - 1);
+      };
+      if (GROUND.folk.build(b, { poly, wall })) continue;
+    }
     // roof
     const R = b.rings[0];
     let convex = b.rings.length === 1 && R.length <= 8;
@@ -540,7 +602,7 @@ function buildings(c, ox, oz) {
   }
   part = 255;
   fences(c, ox, oz, tri, idx, p, col);
-  for (const each of [draw, airfield.draw]) each((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H, FINE, (a, b, d, e, n, tint) => {
+  for (const each of [draw, metro.draw, ...fromSites('draw')]) each((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H, FINE, (a, b, d, e, n, tint) => {
     const v = p.length / 3;
     for (const [x, y, z] of [a, b, d, e]) tri(x - ox, y, z - oz, ...n, (x + z) / 3, 0.5, 40, 1, 0, 1, blank, tint);
     idx.push(v, v + 1, v + 2, v, v + 2, v + 3);
@@ -548,13 +610,15 @@ function buildings(c, ox, oz) {
   return {
     pos: Float32Array.from(p), nrm: Int8Array.from(nr), uv: Float32Array.from(uv), info: Uint8Array.from(info),
     bal: Uint8Array.from(bal), tint: Uint8Array.from(tint), ware: Uint8Array.from(ware), idx: Uint32Array.from(idx), col: Float32Array.from(col),
+    homes: Uint16Array.from(homes), // how many of the walls in col each house has: they come first, house by house
   };
 }
 
 /** The walls of cemeteries, plastered, under a marble coping. Their gates are drawn with the other ironwork in detail(). */
 function fences(c, ox, oz, tri, idx, p, col) {
   const at = [(ox - X0) / CHUNK, (oz - Z0) / CHUNK];
-  for (const [ax, az, bx, bz] of [...walls(...at), ...fenced(...at), ...yards.walls(...at), ...airfield.walls(...at)]) col.push(ax, az, bx, bz, Math.max(H(ax, az), H(bx, bz)) + 2);
+  for (const [ax, az, bx, bz] of [...yards.walls(...at), ...metro.walls(...at), ...fromSites('walls').flatMap((f) => f(...at))]) col.push(ax, az, bx, bz, Math.max(H(ax, az), H(bx, bz)) + 2);
+  for (const b of eachBuilding(c)) if (b.own) for (const [a, z] of lowly.walls(b)) col.push(ox + a[0], oz + a[1], ox + z[0], oz + z[1], b.y + 1.5);
   const W = c.s.quay || NONE; // nobody drives into the sea
   for (let k = 0; k < W.length; k += 4) { const [ax, az, bx, bz] = [W[k], W[k + 1], W[k + 2], W[k + 3]].map((v) => v * Q); col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + 0.6); }
   const F = c.s.fences || NONE, none = { flag: 0, n: 1, b0: 0, b1: 0, door: 0 };
@@ -588,9 +652,11 @@ function matrix(out, o, x, y, z, heading, s, n) {
 
 function base(c, i, j) {
   const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
+  if (FINE) planted(c); // before the trees are counted
   const T = c.s.trees || NONE;
-  // the map has more mulberries than Athens: in two of three corners of the town they are bitter oranges, which take up less room
-  for (let k = 0; k < T.length; k += 4) if (T[k + 2] === 1 && rnd(Math.floor((ox + T[k] * Q) / 70), Math.floor((oz + T[k + 1] * Q) / 70), 9) < 0.66) T[k + 2] = 0;
+  // the map has more mulberries than Athens: in two of three corners of the town they are bitter oranges, which take up less room. Elsewhere other trees take their place (`trees` in ground.js)
+  const { orange, privet } = GROUND.trees || { orange: 0.66, privet: 0 };
+  for (let k = 0; k < T.length; k += 4) if (T[k + 2] === 1) { const r = rnd(Math.floor((ox + T[k] * Q) / 70), Math.floor((oz + T[k + 1] * Q) / 70), 9); if (r < orange + privet) T[k + 2] = r < orange ? 0 : 8; }
   const byKind = Array.from({ length: 9 }, () => []);
   const solid = [];
   for (let k = 0; k < T.length; k += 4) {
@@ -598,6 +664,7 @@ function base(c, i, j) {
     byKind[T[k + 2]].push([x, H(ox + x, oz + z) + KERB - 0.05, z, T[k + 3] / 100, k]);
     if (T[k + 2] < 6 || T[k + 2] === 8) solid.push(ox + x, oz + z, 0.22); // a bush gives way
   }
+  for (const { x, z } of polesIn(ox, oz)) solid.push(x, z, 0.12);
   const trees = byKind.map((list) => {
     const m = new Float32Array(list.length * 16);
     list.forEach(([x, y, z, s, k], n) => matrix(m, n * 16, x, y, z, rnd(k, i, j) * 6.28, s));
@@ -614,14 +681,38 @@ function base(c, i, j) {
   return { surf: surfaces(c, ox, oz, decks?.road), decks: decks && { ...decks, road: null }, bars: bars(i, j, H), tombs, marks: markings(c, ox, oz), bld: buildings(c, ox, oz), trees, solid: Float32Array.from(solid), rast: NEW ? raster(c, ox, oz) : null, afar: afar(c, ox, oz) };
 }
 
+/** Whether the front of a house is one of those with a hedge, where there is room for it. Weak machines have only every second one. */
+const hedged = (b) => rnd(b.seed, 98) >= 0.25 && (FINE || b.seed % 2 === 0);
+/** What grows round the flats of quiet streets (gardens.js). On good machines it joins the trees of the map; weak ones get the bushes alone, as flat as the pots by the doors, see `detail`. */
+function planted(c) {
+  if (c.garden) return c.garden;
+  const T = c.s.trees || NONE, taken = [c.s.stuff, c.s.lamps, T].flatMap((s) => Array.from({ length: (s?.length || 0) / 4 }, (_, k) => [s[k * 4] * Q, s[k * 4 + 1] * Q]));
+  const paved = (x, z) => ['walk', 'ped', 'asphalt'].some((kind) => {
+    const P = c.s[kind + 'P'], I = c.s[kind + 'I'] || NONE, u = x / Q, v = z / Q;
+    for (let k = 0; k < I.length; k += 3) {
+      const a = I[k] * 2, b = I[k + 1] * 2, d = I[k + 2] * 2, A = P[a] - u, B = P[b] - u, D = P[d] - u; // most of them lie to one side
+      if ((A > 0 && B > 0 && D > 0) || (A < 0 && B < 0 && D < 0)) continue;
+      if (pointInRing(u, v, [a, b, d].map((e) => [P[e], P[e + 1]]))) return true;
+    }
+  });
+  const courts = eachBuilding(c).filter((b) => b.own?.back > 0).map((b) => { const [[a, z], [A], [, B]] = lowly.walls(b); return [A, a, z, B]; }); // they have pots of their own
+  const door = (b, len) => { const w = wallPlan(b, 1, len); return w.door ? ((w.door - 0.5) * len) / w.n : -9; };
+  const all = gardens(eachBuilding(c), { hedged, door, toKerb: (x, z, most) => toKerb(c, [x, 0, z], most), taken, paved: (x, z) => courts.some((r) => pointInRing(x, z, r)) || paved(x, z) });
+  if (FINE && all.length) c.s.trees = Int16Array.from([...T, ...asTrees(all)]);
+  return (c.garden = FINE ? [] : all.filter(([, , kind]) => kind >= 6));
+}
+
 // ------------------------------------------------------------------ detail (only near the player)
 const L = { plain: 0, bars: 1, ornate: 2, stripes: 3, canvas: 4, solar: 5, ac: 6, plant: 7, glass: 8, press: 9, fridge: 10, cabinet: 11, poster: 12, slats: 13, globe: 14 };
+const PANES = [0xffffff, 0xba967f, 0xb4c0cc, 0xcad9c6]; // the glass before a balcony: milky, smoked, blue or green. In the colour of an iron rail it is black wherever it does not mirror the sky
 let SQUARES = 1; // along each side of a block, see level.js
 let room = null;
 /** Collects boxes and quads. Written out, into arrays that are kept from block to block: much of the time a block takes goes by in here. */
 class Props {
   constructor() {
     this.k = 0; // quads so far
+    this.doors = []; // [x, y, z, which way it looks in x and z, 1 for an old house]: only those that somebody asks for
+    this.seats = []; // [x, z, which way the wall looks in x and z]: beside the doors of low houses on a quiet pavement, for street/granny.js
     room ??= this.grow(24000);
   }
   grow(n) {
@@ -698,12 +789,13 @@ class Props {
 const AWN = [0x2f6b4a, 0xc9782f, 0xd8cbb0, 0x2f5c86, 0x8f3b34, 0xb9b39f, 0xd9b25c];
 
 function facadeProps(P, b, ox, oz, c) {
+  GROUND.folk?.ready(b, c, (p) => toKerb(c, p), Q);
   const wall = b.tint;
   const slab = 0xd9d5cb;
   const railKind = rnd(b.seed, 60);
-  const railCol = railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c][Math.floor(rnd(b.seed, 61) * 4)];
+  const railCol = railKind < 0.35 ? (rnd(b.seed, 66) < 0.4 ? 0xe9e5db : wall) : (railKind < 0.82 ? [0x3a3d40, 0x5d4630, 0xd6d6d2, 0x3f5a4c] : PANES)[Math.floor(rnd(b.seed, 61) * 4)];
   const railLayer = railKind < 0.35 ? L.plain : railKind < 0.82 ? L.bars : L.glass;
-  const cloths = CLOTH[b.q] || AWN, over = AWNINGS[b.q], awnCol = cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
+  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], awnCol = cloths[Math.floor(rnd(b.seed, 62) * cloths.length)];
   const awnings = b.style === 0 && rnd(b.seed, 63) < 0.72, empty = forsaken(b), hidden = FINE && works(b), low = railLayer === L.plain && rnd(b.seed, 65) < 0.45 ? 0.68 : 1.02; // a low wall has a rail on top
   const awnLayer = b.q !== KOLONAKI && b.q !== RIVIERA && rnd(b.seed, 64) < 0.5 ? L.stripes : L.canvas;
   for (const ring of b.rings)
@@ -715,7 +807,7 @@ function facadeProps(P, b, ox, oz, c) {
       const nx = dz / len, nz = -dx / len, rx = -dx / len, rz = -dz / len;
       const N3 = [nx, 0, nz], R3 = [rx, 0, rz], LL = [-rx, 0, -rz], UP = [0, 1, 0], DN = [0, -1, 0];
       const at = (u, o, y) => [B[0] + rx * u + nx * o, y, B[1] + rz * u + nz * o];
-      const bay = len / w.n, back = FINE && ring === b.rings[0] ? recess(b, i, w, len, H, ox, oz) : null;
+      const bay = len / w.n, back = behind(b, b.rings.indexOf(ring), i, w, len, ox, oz);
       const last = b.style === 1 ? Math.min(2, b.levels) : b.floors;
       // cornices, string courses and roof edges throw the long shadows that make a facade
       const ledge = (y, out, h, col) => {
@@ -728,10 +820,10 @@ function facadeProps(P, b, ox, oz, c) {
           ledge(b.top - 0.25, 0.62, 0.32, wall), ledge(b.top - 0.6, 0.36, 0.35, wall), ledge(b.top + b.parapet - 0.12, 0.12, 0.16, wall);
           ledge(b.y + b.gf - 0.2, 0.3, 0.26, wall);
           if (b.levels > 4) ledge(b.y + b.gf + (b.levels - 2) * b.fh - 0.12, 0.24, 0.2, wall);
-        } else if (b.style === 1) {
+        } else if (b.style === 1 && !b.folk) {
           ledge(b.top - 0.1, 0.42, 0.24, 0xf1eadb), ledge(b.top - 0.32, 0.22, 0.22, 0xf1eadb);
           // palmettes along the eaves; on the houses nobody looks after, bushes
-          if (!empty && rnd(b.seed, 67) < 0.6) P.quad(at(0, 0.34, b.top + 0.14), at(len, 0.34, b.top + 0.14), at(len, 0.34, b.top + 0.56), at(0, 0.34, b.top + 0.56), N3, PICTURES.crest, 0xe9d9bd, Math.max(1, Math.round(len / 1.7)), 1);
+          if (!empty && !b.own && rnd(b.seed, 67) < 0.6) P.quad(at(0, 0.34, b.top + 0.14), at(len, 0.34, b.top + 0.14), at(len, 0.34, b.top + 0.56), at(0, 0.34, b.top + 0.56), N3, PICTURES.crest, 0xe9d9bd, Math.max(1, Math.round(len / 1.7)), 1);
           if (empty) for (let u = 0.8 + 2 * rnd(b.seed, i, 68); u < len - 0.6; u += 1.6 + 3 * rnd(b.seed + i, u * 9, 69)) { const s = 0.4 + 0.7 * rnd(b.seed, u * 7, 70); P.quad(at(u - s, 0.2, b.top - 0.2), at(u + s, 0.2, b.top - 0.2), at(u + s, 0.45, b.top - 0.2 + s * 1.8), at(u - s, 0.45, b.top - 0.2 + s * 1.8), N3, L.plant, 0xd0d6b0); }
         }
         else if (b.style === 0 && b.levels > 1) ledge(b.eave + (b.up.length && b.railed ? 0.16 : b.parapet) - 0.1, 0.09, 0.12, 0xe3ddd0);
@@ -757,6 +849,7 @@ function facadeProps(P, b, ox, oz, c) {
         const foot = Math.min(H(ox + B[0], oz + B[1]), H(ox + A[0], oz + A[1])) + KERB;
         scaffold(P, at, len, foot, b.eave + 0.6, N3, R3, [0xffffff, 0xd8dce8, 0xffeed8][b.seed % 3], (u) => toKerb(c, at(u, 0, 0)));
       }
+      if (b.folk && !hidden && ring === b.rings[0]) GROUND.folk.timber(P, b, { i, len, flag: w.flag, at, R: [rx, rz], F: [nx, nz], N3, R3, LL, UP, DN, fine: FINE, ground: (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; } });
       if (w.b1 > w.b0) {
         const u0 = w.b0 * bay + 0.12, u1 = w.b1 * bay - 0.12, D = b.style === 1 ? 0.85 : w.flag === 1 ? 1.25 : 1.0, homes = b.style === 1 ? [[w.b0, w.b1]] : flats(b, i, w);
         const S = { b, i, bay, at, N3, R3, D, awnings, awnLayer, awnCol, fine: FINE, u0, u1, last: w.b1 };
@@ -785,8 +878,19 @@ function facadeProps(P, b, ox, oz, c) {
             const y = b.y + b.gf + (f - 1) * b.fh + 2.2;
             P.box(at((k + 0.04) * bay + 0.35, 0.2, y), [rx, rz], [nx, nz], 0.4, 0.16, 0.56, L.plain, 0xdedcd4, L.ac, 0xffffff, false);
           }
-      if (b.homely && b.style === 0 && FINE && !hidden) back ? lit(P, back, b, bay, at, N3) : hedge(P, b, w, i, len, at, { R: [rx, rz], F: [nx, nz], N3, R3, LL, UP }, c, ox, oz);
-      if (NEW && w.flag === 1 && len > 2.4 && b.levels > 1 && b.style !== 7 && !back) doorway(P, b, w, i, len, at, { rx, rz, nx, nz, N3 }, ox, oz);
+      if (b.own?.i === i) lowly.court(P, b, len, at, { R: [rx, rz], F: [nx, nz], N3, R3, UP }, (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; }, FINE);
+      if (b.homely && b.style === 0 && !hidden) back ? lit(P, back, b, bay, at, N3) : b.own || hedge(P, b, w, i, len, at, { R: [rx, rz], F: [nx, nz], N3, R3, LL, UP }, c, ox, oz);
+      if (NEW && w.flag === 1 && len > 2.4 && (b.levels > 1 || b.low) && b.style !== 7 && !back) doorway(P, b, w, i, len, at, { rx, rz, nx, nz, N3 }, ox, oz);
+      // where the front door is, for the lamps round Φυλής (street/late.js); an old house has it in the middle, see pickLayer in materials.js
+      const door = b.style === 1 ? (w.n >> 1) + 1 : w.door;
+      if (door && w.flag === 1 && len > 2.4 && b.levels > 1 && b.style < 2 && !b.kept && !empty && !hidden && !back) {
+        const [x, , z] = at((door - 0.5) * bay, 0, 0);
+        if (aside(ox + x, oz + z) !== null) P.doors.push(ox + x, b.y, oz + z, nx, nz, b.style);
+      }
+      if (door && b.own?.i === i && !b.own.back && A[3] < 2 && !b.kept && !empty && !hidden && !back) {
+        const u = (door - 0.5) * bay, side = [1.1, -1.1].find((v) => u + v > 0.4 && u + v < len - 0.4);
+        if (side) { const [x, , z] = at(u + side, 0.42, 0); P.seats.push(ox + x, oz + z, nx, nz); }
+      }
       if (NEW && b.q && !empty && !hidden && b.style < 4 && w.flag === 1 && len > 2.4 && !back) {
         const ground = (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; };
         local(P, b, { i, len, w, bay, at, R: [rx, rz], F: [nx, nz], N3, R3, bays: Array.from({ length: w.n }, (_, k) => bayOf(b, w, k, NEW)), ground, fine: FINE });
@@ -797,9 +901,10 @@ function facadeProps(P, b, ox, oz, c) {
         for (let k = 0; k < w.n; k++) {
           if (back && k >= back.k0 && k < back.k1) continue;
           const g = at((k + 0.5) * bay, 0.7, 0), q = over ? (rnd(b.seed + k * 5, i, 70) * 0.24) / over[0] : rnd(b.seed + k * 5, i, 70); // below a quarter there is one
-          if (H(ox + g[0], oz + g[2]) + KERB > b.y + 0.4) continue; // up the hill it would hang at our knees, and no table stands straight
-          const wall = i + b.rings.indexOf(ring) * 50, menu = b.menus?.has(wall * 50 + k); // a board with the dishes stands there already: the table moves over, if there is room
-          if (NEW && k + 1 !== w.door && SEATS.includes(b.rooms?.[wall]?.[k]) && !(menu && bay < 2.6) && rnd(b.seed + k * 5, i, 72) < (b.q === PASALIMANI || b.q === KOUKAKI ? 0.8 : 0.5))
+          const wall = i + b.rings.indexOf(ring) * 50;
+          if (b.shows?.has(wall * 50 + k) || H(ox + g[0], oz + g[2]) + KERB > b.y + 0.4) continue; // up the hill it would hang at our knees, and no table stands straight
+          const menu = b.menus?.has(wall * 50 + k); // a board with the dishes stands there already: the table moves over, if there is room
+          if (NEW && k + 1 !== w.door && SEATS.includes(b.rooms?.[wall]?.[k]) && !b.spits?.has(wall * 50 + k) && !(menu && bay < 2.6) && rnd(b.seed + k * 5, i, 72) < (b.q === PASALIMANI || b.q === KOUKAKI ? 0.8 : 0.5))
             cafe(P, at, [rx, rz], [nx, nz], Math.max((k + 0.5) * bay, menu ? k * bay + 1.8 : 0), (u, o) => { const g = at(u, o, 0); return H(ox + g[0], oz + g[2]) + KERB; }, rnd(b.seed, i, 73));
           if (q > 0.24 || (over && !/[wtb]/.test(bayOf(b, w, k, NEW)))) continue;
           const col = over ? over[1][Math.floor(rnd(b.seed, 71) * over[1].length)] : AWN[Math.floor(q * 4.1 * AWN.length) % AWN.length];
@@ -810,6 +915,8 @@ function facadeProps(P, b, ox, oz, c) {
         }
     }
   retire(P, b, { railLayer, railCol, awnLayer, awnCol });
+  if (b.tiled) GROUND.folk.above(P, b, FINE);
+  if (NEW && waits(b, ox + b.rings[0][0][0], central(ox + b.rings[0][0][0], oz + b.rings[0][0][1]))) waiting(P, b, FINE);
   // rooftop: stair house, solar water heaters, aerials
   if (b.style === 0 && b.area > 75 && b.levels > 1) {
     const R = b.up.at(-1) || b.rings[0];
@@ -847,10 +954,11 @@ function lit(P, back, b, bay, at, N3) {
   }
 }
 
-const GREEN = layer(HEDGE, true), BUSH = 0.55; // the picture of a clipped hedge, and how far out one has to reach at least
+const BUSH = 0.55; // how far out a hedge has to reach at least
 /** Before flats on the ground floor: a low wall with a railing on it and a hedge behind, on either side of the front door, where the pavement is wide enough to spare it. */
 function hedge(P, b, w, i, len, at, { R, F, N3, R3, LL, UP }, c, ox, oz) {
-  if (w.flag !== 1 || len < 4 || rnd(b.seed, 98) < 0.25) return;
+  if (w.flag !== 1 || len < 4 || !hedged(b)) return;
+  const GREEN = layer(HEDGE, FINE); // the picture of a clipped hedge
   const room = Math.min(...[0.1, 0.5, 0.9].map((q) => toKerb(c, at(len * q, 0, 0)))), D = Math.min(1.15, room - (room > 2.3 ? 1.75 : 1.4)), bay = len / w.n; // whoever walks by keeps the rest
   if (D < BUSH) return;
   const iron = [0x2b2f31, 0x27402f, 0xd9d6cc][b.seed % 3], things = [c.s.stuff, c.s.lamps, c.s.trees].map((s) => s || NONE), ground = (u) => { const g = at(u, D, 0); return H(ox + g[0], oz + g[2]) + KERB - 0.02; }, [X, , Z] = at(0, 0, 0);
@@ -925,26 +1033,49 @@ function fronts(c, ox, oz) {
     b.rings.forEach((ring, ri) => ring.forEach((A, i) => {
       const B = ring[(i + 1) % ring.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
       if (A[2] !== 1 || len < 2.4) return;
-      const w = wallPlan(b, 1, len), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]], back = FINE && !ri ? recess(b, i, w, len, H, ox, oz) : null;
-      walls.push({ b, i: i + ri * 50, B, len, w, bay: len / w.n, r, n, back, busy: A[3], rooms: [], bays: Array.from({ length: w.n }, (_, k) => (back?.kind === 'open' && k >= back.k0 && k < back.k1 ? '' : bayOf(b, w, k, NEW))), by: [] });
+      const w = wallPlan(b, 1, len), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]], back = behind(b, ri, i, w, len, ox, oz);
+      walls.push({ b, i: i + ri * 50, B, len, w, bay: len / w.n, r, n, back, busy: A[3], rooms: [], bays: Array.from({ length: w.n }, (_, k) => ((back?.kind === 'open' || back?.kind === 'room') && k >= back.k0 && k < back.k1 ? '' : bayOf(b, w, k, NEW))), by: [] });
     }));
+  }
+  for (const b of under(c, ox, oz)) {
+    const [A, B] = b.rings[0], len = Math.hypot(B[0] - A[0], B[1] - A[1]), w = wallPlan(b, 1, len), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len];
+    walls.push({ b, i: 0, B, len, w, bay: len / w.n, r, n: [-r[1], r[0]], back: null, busy: A[3], rooms: [], bays: Array.from({ length: w.n }, (_, k) => bayOf(b, w, k, NEW)), by: [] });
   }
   const open = (W, from, to, more) => {
     const { b, bay, B, r, n } = W, u0 = from * bay + 0.07, u1 = to * bay - 0.07;
     const at = (u, o) => [B[0] + r[0] * u + n[0] * o, B[1] + r[1] * u + n[1] * o], [x, z] = at((u0 + u1) / 2, 0);
     // boards hang from the floor above, under its balconies; on a steep street some would be in people's faces
-    const y = b.levels < 2 ? b.y + Math.min(3.14, b.height - 0.85) : b.style === 7 ? b.y + b.gf - 0.95 : b.y + 3.14;
+    const y = b.levels < 2 ? b.y + Math.min(3.14, b.height - 0.85) : b.style === 7 ? b.y + b.gf - 0.95 : b.folk ? b.y + b.gf - 0.62 : b.y + 3.14;
     const low = y - Math.max(...[u0, u1].map((u) => { const [x, z] = at(u, 0.5); return H(ox + x, oz + z) + KERB; }));
     for (let k = from; k < to; k++) (W.by[k] = true), (W.rooms[k] = more.room);
     if (low < 2.25 || low > 5.5) return;
     out.push({ W, from, to, u0, u1, at, x, z, y, r, n, h: b.style === 1 || b.style === 7 ? 0.5 : 0.62 + 0.18 * rnd(b.seed, W.i, 500 + from), ...more });
   };
+  const shows = new Set(); // cinemas take their stretch of the wall first
+  for (const [x, z, name, air, film] of cinemasIn(ox, oz, CHUNK)) {
+    const got = stretch(walls, x, z);
+    if (!got) continue;
+    const { W, from, to } = got, u0 = from * W.bay + 0.08, u1 = to * W.bay - 0.08, at = (u, o) => [W.B[0] + W.r[0] * u + W.n[0] * o, W.B[1] + W.r[1] * u + W.n[1] * o], shut = air && !SUMMER;
+    const street = Math.max(...[u0, u1].map((u) => { const [x, z] = at(u, 1); return H(ox + x, oz + z) + KERB; }));
+    for (let k = from; k < to; k++) (W.by[k] = true), (W.b.shows ??= new Set()).add(W.i * 50 + k); // no awnings there
+    shows.add(name), out.push({ W, from, to, u0, u1, at, y: Math.max(W.b.y + 3.15, street + 2.7), r: W.r, n: W.n, name, film, shut, cinema: true, lit: !shut, dice: (k) => rnd(Math.round(x), Math.round(z), 60 + k) });
+  }
+  for (const W of walls) if (W.back?.room) {
+    const { back: { room, k0, k1 }, b, B, r, n, bay } = W, u0 = k0 * bay, u1 = k1 * bay;
+    for (let k = k0; k < k1; k++) (W.by[k] = true), (b.shows ??= new Set()).add(W.i * 50 + k);
+    shows.add(room.name), out.push({ W, from: k0, to: k1, u0, u1, at: (u, o) => [B[0] + r[0] * u + n[0] * o, B[1] + r[1] * u + n[1] * o], y: b.y, r, n, rise: (u, o) => H(ox + B[0] + r[0] * u + n[0] * o, oz + B[1] + r[1] * u + n[1] * o) + KERB - b.y, name: room.name, room, inside: true, lit: true, dice: (k) => rnd(b.seed, 60 + k) });
+  }
   for (const [sx, sz, , , name, kind] of c.shops) {
+    if (shows.has(name)) continue;
     const x = sx * Q, z = sz * Q;
     let W = null, near = 0.6, u = 0;
-    for (const o of walls) {
+    for (const o of walls) if (!o.b.arcade) {
       const t = Math.max(0, Math.min(o.len, (x - o.B[0]) * o.r[0] + (z - o.B[1]) * o.r[1])), d = Math.hypot(o.B[0] + o.r[0] * t - x, o.B[1] + o.r[1] * t - z);
       if (d < near) (near = d), (W = o), (u = t);
+    }
+    if (!W) for (const o of walls) if (o.b.arcade) { // the map has it somewhere under the arcade
+      const t = Math.max(0, Math.min(o.len, (x - o.B[0]) * o.r[0] + (z - o.B[1]) * o.r[1])), d = Math.hypot(o.B[0] + o.r[0] * t - x, o.B[1] + o.r[1] * t - z);
+      if (d < Math.max(near, o.b.reach) && (!W || d < near)) (near = d), (W = o), (u = t);
     }
     if (!W) continue;
     const k0 = Math.min(W.w.n - 1, Math.floor(u / W.bay)), free = (k) => k >= 0 && k < W.w.n && !W.by[k] && W.bays[k] !== 'd';
@@ -988,20 +1119,23 @@ function fronts(c, ox, oz) {
     }
     for (let k = s.from; k < s.to; k++) s.W.rooms[k] = s.room;
     if (s.t.menu) (s.W.b.menus ??= new Set()).add(s.W.i * 50 + s.from);
+    if (s.t.menu === 'dishes') s.dishes = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
     before = s.word;
   }
+  for (const s of out) if (sells(s) || pours(s)) s.lit = true;
   for (const { b, i, rooms } of walls) if (rooms.some(Boolean)) (b.rooms ??= [])[i] = rooms;
   return out;
 }
 
 /** Everything with writing on it, in one picture and one mesh per block. */
 function signsMesh(c, ox, oz, P, shops) {
+  const SHEET = -12; // of traffic signs. The names of the streets have theirs in materials.js
   const W = 2048, RH = 64, jobs = [], cache = new Map(), pos = [], nrm = [], uv = [], glow = [], idx = [];
   const want = (key, w, h, draw) => {
     if (!cache.has(key)) cache.set(key, { w, h, draw, use: [] }), jobs.push(cache.get(key));
     return cache.get(key);
   };
-  /** An outline (a, b from -1 to 1) at x, y, z; r is the right hand of whoever reads it. */
+  /** An outline (a, b from -1 to 1) at x, y, z; r is the right hand of whoever reads it. lit: how strongly it glows by itself; below 0, how strongly it throws headlights back. */
   const flat = (j, x, y, z, r, hw, hh, lit = 0, pts = SQUARE) => {
     const nx = -r[1], nz = r[0], k = pos.length / 3;
     j.use.push([k, pts]);
@@ -1012,9 +1146,9 @@ function signsMesh(c, ox, oz, P, shops) {
     flat(j, x - r[1] * gap, y, z + r[0] * gap, r, hw, hh, lit, pts);
     flat(j, x + r[1] * gap, y, z - r[0] * gap, [-r[0], -r[1]], hw, hh, lit, pts);
   };
-  for (const [x, z, a1, n1, e1, a2, n2, e2] of c.signs) {
-    const px = x * Q, pz = z * Q, y = H(ox + px, oz + pz) + KERB;
-    P.box([px, y, pz], [1, 0], [0, 1], 0.035, 0.035, 3.0, L.plain, 0x8b8f92);
+  for (const corner of c.signs) {
+    const [x, z, a1, n1, e1, a2, n2, e2] = corner, px = x * Q, pz = z * Q, up = lift(corner, c.traffic), y = H(ox + px, oz + pz) + KERB;
+    P.box([px, y, pz], [1, 0], [0, 1], 0.035, 0.035, 3.0 + up, L.plain, 0x8b8f92);
     [[a1, n1, e1, 2.62], [a2, n2, e2, 2.2]].forEach(([a, name, en, h]) => {
       const j = want('s' + name, 256, RH, (g) => {
         g.fillStyle = '#123f94';
@@ -1024,17 +1158,26 @@ function signsMesh(c, ox, oz, P, shops) {
         g.strokeRect(4, 4, 248, RH - 8);
         g.fillStyle = '#fff';
         g.textAlign = 'center';
-        g.font = '700 25px "Helvetica Neue", Arial, sans-serif';
-        g.fillText(name.toLocaleUpperCase('el').normalize('NFD').replace(/\u0301/g, ''), 128, 31, 236);
-        g.font = '500 16px "Helvetica Neue", Arial, sans-serif';
-        g.fillText(en.replace(/['’]?\s+(street|avenue|square|st)\.?$/i, ''), 128, 52, 236); // as on the real signs: Latin letters, not English
+        g.font = '700 33px "Helvetica Neue", Arial, sans-serif';
+        g.fillText(name.toLocaleUpperCase('el').normalize('NFD').replace(/\u0301/g, ''), 128, 34, 232);
+        g.font = '500 15px "Helvetica Neue", Arial, sans-serif';
+        g.fillText(en.replace(/['’]?\s+(street|avenue|square|st)\.?$/i, ''), 128, 53, 232); // as on the real signs: Latin letters, not English
       });
       const d = [Math.cos(a / 1000), Math.sin(a / 1000)];
-      both(j, px + d[0] * 0.78, y + h, pz + d[1] * 0.78, d, 0.72, 0.18, 0);
+      both(j, px + d[0] * 0.78, y + up + h, pz + d[1] * 0.78, d, 0.72, 0.18);
+      for (const [q, side] of [[8, 1], [4, -1]]) SQUARE.forEach(([a, b], k) => (glow[glow.length - q + k] = held(side * 0.78 + a * 0.72, h - 2.41 + b * 0.18)));
     });
   }
-  for (const b of [boards, yards.boards, airfield.boards].flatMap((of) => of((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit);
+  for (const b of [yards.boards, metro.boards, ...fromSites('boards')].flatMap((f) => f((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit);
   for (const s of shops) {
+    if (s.cinema) {
+      marquee(P, L, s, want, flat);
+      continue;
+    }
+    if (s.inside) {
+      s.room.furnish(P, L, s, want, flat, FINE);
+      continue;
+    }
     if (s.let) {
       const { b, B, bay, r, n } = s.W, u = (s.k + 0.5) * bay, w = 0.42;
       if (s.W.back) continue;
@@ -1057,8 +1200,7 @@ function signsMesh(c, ox, oz, P, shops) {
       // a board with today's dishes, or the stand with everything a visitor may have forgotten to buy
       const e = u0 + 0.45, [mx, mz] = at(e, 0.5), g = H(ox + mx, oz + mz) + KERB, put = (u, o, v) => { const [x, z] = at(u, o); return [x, v, z]; };
       if (s.t.menu === 'dishes') {
-        const lines = pick(dishes(s.W.b.q), s.dice(17));
-        both(want('d' + lines, 88, 128, (g) => paintDishes(g, 88, 128, lines, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
+        both(want('d' + s.dishes, 88, 128, (g) => paintDishes(g, 88, 128, s.dishes, type)), mx, g + 0.62, mz, r, 0.34, 0.5, 0, SQUARE, 0.03);
         for (const v of [-0.3, 0.3]) P.box(put(e + v, 0.5, g), r, n, 0.02, 0.02, 0.14, L.plain, 0x6e4c30);
       } else rack(P, put, e + 0.2, g, r, n, [n[0], 0, n[1]], FINE);
     }
@@ -1077,16 +1219,30 @@ function signsMesh(c, ox, oz, P, shops) {
     const x = sx * Q, z = sz * Q, u = Math.cos(a / 1000), v = Math.sin(a / 1000), r = [-v, u], f = [-u, -v], y = H(ox + x, oz + z) + KERB, away = [v, -u];
     const plate = (j, h, hw, hh, pts, lit) => flat(j, x + f[0] * 0.045, h, z + f[1] * 0.045, r, hw, hh, lit, pts), rear = (h, hw, hh, pts) => flat(back(), x + f[0] * 0.038, h, z + f[1] * 0.038, away, hw, hh, 0, pts);
     if (on[0][0] === 10) {
-      const lines = on[0][1], h = 0.2 + 0.62 * lines.length, hw = 1.1, rows = lines.length * 80 + 10;
+      const over = hangs(ox + x, oz + z), all = says(ox + x, oz + z, on[0][1]);
+      if (over) {
+        gantry(P, L, [x, y, z], r, f, over, all, (lines, [px, py, pz], hw) => {
+          const rows = lines.length * 80 + 10, hh = (hw * rows) / 280;
+          flat(want('w' + lines, 280, rows, (g) => paintWay(g, 280, rows, lines)), px, py, pz, r, hw, hh, 0.3), flat(back(), px - f[0] * 0.03, py, pz - f[1] * 0.03, away, hw, hh);
+        });
+        continue;
+      }
+      const lines = all, h = 0.2 + 0.62 * lines.length, hw = 1.1, rows = lines.length * 80 + 10;
       for (const s of [-0.8, 0.8]) P.box([x + r[0] * s, y - 0.1, z + r[1] * s], r, f, 0.038, 0.034, 2.5 + h, L.plain, 0x83888b);
-      plate(want('w' + lines, 280, rows, (g) => paintWay(g, 280, rows, lines)), y + 2.4 + h / 2, hw, h / 2, SQUARE, 0.15), rear(y + 2.4 + h / 2, hw, h / 2, SQUARE);
+      plate(want('w' + lines, 280, rows, (g) => paintWay(g, 280, rows, lines)), y + 2.4 + h / 2, hw, h / 2, SQUARE, SHEET), rear(y + 2.4 + h / 2, hw, h / 2, SQUARE);
+      continue;
+    }
+    if (on[0][0] === END) {
+      const hw = 1.5, hh = 0.85, h = y + 1.5 + hh;
+      for (const s of [-1.1, 1.1]) P.box([x + r[0] * s, y - 0.3, z + r[1] * s], r, f, 0.04, 0.034, 1.8 + 2 * hh, L.plain, 0x83888b);
+      plate(want('end', 300, 170, (g) => paintEnd(g, 300, 170)), h, hw, hh, SQUARE, SHEET), rear(h, hw, hh, SQUARE);
       continue;
     }
     let top = y + 2.95 + 0.08 * rnd(sx, sz, 3);
     const foot = top;
     for (const [kind, value] of on) {
       const [pts, hw] = PLATES[kind], hh = hw;
-      plate(want('t' + kind + (value || ''), 80, 80, (g) => paintPlate(g, 80, kind, value)), top - hh, hw, hh, pts, 0.08), rear(top - hh, hw, hh, pts);
+      plate(want('t' + kind + (value || ''), 80, 80, (g) => paintPlate(g, 80, kind, value)), top - hh, hw, hh, pts, SHEET), rear(top - hh, hw, hh, pts);
       top -= hh * 2 + 0.04;
     }
     P.box([x, y - 0.1, z], r, f, 0.026, 0.026, foot - y + 0.05, L.plain, 0x83888b);
@@ -1107,7 +1263,7 @@ function signsMesh(c, ox, oz, P, shops) {
     for (const [k, pts] of j.use) pts.forEach(([a, b], q) => { (uv[(k + q) * 2] = (j.u + ((a + 1) / 2) * j.w) / W), (uv[(k + q) * 2 + 1] = 1 - (j.v + ((1 - b) / 2) * j.h) / HH); });
   }
   return {
-    image: cv.transferToImageBitmap(), pos: Float32Array.from(pos), nrm: Int8Array.from(nrm), uv: Float32Array.from(uv),
+    image: lifted(cv), pos: Float32Array.from(pos), nrm: Int8Array.from(nrm), uv: Float32Array.from(uv),
     glow: Float32Array.from(glow), idx: Uint32Array.from(idx),
   };
 }
@@ -1115,13 +1271,13 @@ function signsMesh(c, ox, oz, P, shops) {
 function sheets(b, c, want, flat) {
   if (b.style || forsaken(b) || works(b) || rnd(b.seed, 720) > 0.45) return;
   layout(b, c.ox, c.oz);
-  const ring = b.rings[0];
+  const ring = b.rings[0], says = b.theirs.sheets || SHEETS;
   for (let i = 0; i < ring.length; i++) {
     const A = ring[i], B = ring[(i + 1) % ring.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]), w = wallPlan(b, A[2], len), bay = len / w.n, u0 = w.b0 * bay + 0.3, l = (w.b1 - w.b0) * bay - 0.6;
     if (w.flag !== 1 || l < 2.6) continue;
-    const r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], wide = Math.min(l, 5.2), high = wide / 4.6, f = Math.min(b.floors - 1, 1 + Math.floor(rnd(b.seed, 721) * 2)), u = u0 + wide / 2 + (l - wide) * rnd(b.seed, 722), o = 1.27, k = Math.floor(rnd(b.seed, 723) * SHEETS.length), q = rnd(b.seed, 724);
+    const r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], wide = Math.min(l, 5.2), high = wide / 4.6, f = Math.min(b.floors - 1, 1 + Math.floor(rnd(b.seed, 721) * 2)), u = u0 + wide / 2 + (l - wide) * rnd(b.seed, 722), o = 1.27, k = Math.floor(rnd(b.seed, 723) * says.length), q = rnd(b.seed, 724);
     if (f < 1) return;
-    flat(want('sheet' + k + Math.floor(q * 4), 368, 80, (g) => paintSheet(g, 368, 80, SHEETS[k], q, type)), B[0] + r[0] * u - r[1] * o, b.y + b.gf + (f - 1) * b.fh + 1.2 - high / 2, B[1] + r[1] * u + r[0] * o, r, wide / 2, high / 2);
+    flat(want('sheet' + k + Math.floor(q * 4), 368, 80, (g) => paintSheet(g, 368, 80, says[k], q, type)), B[0] + r[0] * u - r[1] * o, b.y + b.gf + (f - 1) * b.fh + 1.2 - high / 2, B[1] + r[1] * u + r[0] * o, r, wide / 2, high / 2);
     return;
   }
 }
@@ -1197,6 +1353,7 @@ function cafe(P, at, R, F, u, ground, q) {
   }
 }
 
+const GRIT = 0.72, WEEDS = [7.77, 7.995]; // how far down the sheet the grit goes, and where the weeds are: tools/photo-weeds.py put them below it
 /** What lies about: grit and leaves along the kerb, dirt at the foot of the walls, oil, spills, fallen oranges. */
 function streetLitter(c, ox, oz, P, cars, shops) {
   const p = [], n = [], uv = [], idx = [], K = c.s.kerb || NONE, T = c.s.trees || NONE;
@@ -1215,20 +1372,30 @@ function streetLitter(c, ox, oz, P, cars, shops) {
     lay([[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]].map(([u, v]) => [x + cs * u - sn * v, z + sn * u + cs * v]), lift, [cu + 0.01, cv + 0.01, cu + 0.99, cv + 0.99]);
   };
   /** A strip along a-b, `out` wide to the side (nx, nz); the picture repeats every `every` metres. */
-  const strip = (ax, az, bx, bz, nx, nz, out, lift, cu, cv, every, from) => {
+  const strip = (ax, az, bx, bz, nx, nz, out, lift, cu, cv, every, from, down = 0.98) => {
     const l = Math.hypot(bx - ax, bz - az);
     for (let t = 0; t < l - 0.01;) {
       const u = ((from + t) % every) / every, d = Math.min(l - t, (1 - u) * every + 1e-3), f = t / l, g = (t + d) / l;
       const a = [ax + (bx - ax) * f, az + (bz - az) * f], b = [ax + (bx - ax) * g, az + (bz - az) * g];
-      lay([a, b, [b[0] + nx * out, b[1] + nz * out], [a[0] + nx * out, a[1] + nz * out]], lift, [cu + 0.01 + u * 1.98, cv + 0.02, cu + 0.01 + Math.min(1, u + d / every) * 1.98, cv + 0.98]);
+      lay([a, b, [b[0] + nx * out, b[1] + nz * out], [a[0] + nx * out, a[1] + nz * out]], lift, [cu + 0.01 + u * 1.98, cv + 0.02, cu + 0.01 + Math.min(1, u + d / every) * 1.98, cv + down]);
       t += d;
     }
   };
+  // weeds, half leaning out over the road
+  for (const [x, z, dx, dz, nx, nz, long, high, from, up] of kerbs.weeds(c, FINE)) {
+    const k = p.length / 3, o = up ? -0.2 : 0.02, h = up ? KERB : 0, lean = up ? 0.15 : 0.55;
+    for (const [t, y] of [[0, 1], [long, 1], [long, 0], [0, 0]]) {
+      const w = o + y * high * lean, X = x + dx * t, Z = z + dz * t;
+      p.push(X + nx * w, H(ox + X, oz + Z) + h + y * high, Z + nz * w), n.push(nx * 40, 118, nz * 40, 0);
+    }
+    const u0 = 6.01 + from * 1.98, u1 = 6.01 + Math.min(1, from + long / kerbs.TILE) * 1.98;
+    uv.push(u0 / 8, WEEDS[0] / 8, u1 / 8, WEEDS[0] / 8, u1 / 8, WEEDS[1] / 8, u0 / 8, WEEDS[1] / 8), idx.push(k, k + 2, k + 1, k, k + 3, k + 2);
+  }
   let run = 0;
   for (let k = 0; k < K.length; k += 4) {
     const ax = K[k] * Q, az = K[k + 1] * Q, bx = K[k + 2] * Q, bz = K[k + 3] * Q, l = Math.hypot(bx - ax, bz - az) || 1, nx = -(bz - az) / l, nz = (bx - ax) / l;
     if (Math.min(ax, bx) < -2 || Math.max(ax, bx) > CHUNK + 2) continue;
-    strip(ax, az, bx, bz, nx, nz, 0.42 + 0.3 * rnd(K[k], K[k + 1], 5), 0.014, 6, 7, 2.6, run);
+    strip(ax, az, bx, bz, nx, nz, 0.42 + 0.3 * rnd(K[k], K[k + 1], 5), 0.014, 6, 7, 2.6, run, GRIT);
     run += l;
     for (let t = 4 * rnd(k, 1); t < l; t += 7) {
       const r = rnd(K[k] + t, K[k + 1], 9), x = ax + ((bx - ax) * t) / l, z = az + ((bz - az) * t) / l;
@@ -1284,16 +1451,12 @@ function orange(P, x, z, y) {
     }
 }
 
-function furniture(P, type, x, y, z, a, q, ox, oz) {
+function furniture(P, type, x, y, z, a, q, ox, oz, sides) {
   const r = [Math.cos(a), Math.sin(a)], n = [-r[1], r[0]];
   const at = (u, v, h) => [x + r[0] * u + n[0] * v, y + h, z + r[1] * u + n[1] * v];
   const box = (u, v, h, hu, hv, hh, layer, col, fl, fc) => P.box(at(u, v, h), r, n, hu, hv, hh, layer, col, fl, fc);
   if (type === 1) {
-    // wheelie bins: green for rubbish, blue for recycling
-    const c = q < 0.62 ? 0x2f5a35 : 0x2c5c9a;
-    box(0, 0, 0.16, 0.6, 0.42, 0.86, L.plain, c), box(0, 0.02, 1.02, 0.64, 0.46, 0.08, L.plain, c), box(0, -0.12, 1.1, 0.58, 0.3, 0.09, L.plain, c);
-    box(0, 0.43, 0.86, 0.66, 0.03, 0.1, L.plain, 0x24282a);
-    for (const u of [-0.48, 0.48]) for (const v of [-0.3, 0.3]) box(u, v, 0, 0.05, 0.08, 0.16, L.plain, 0x141414);
+    bin(P, at, r, n, q >= 1 ? q : +(q >= 0.62), own(x, z), sides, FINE);
   } else if (type === 2) {
     box(0, 0, 0, 0.55, 0.42, 0.55, L.plain, 0xbdb5a6), box(0, 0, 0.5, 0.48, 0.35, 0.06, L.plain, 0x3a2c1f);
     // a shrub: sprays leaning every way
@@ -1339,10 +1502,12 @@ function roomy(S) {
 }
 
 /** How far it is from here to the nearest kerb. */
-function toKerb(c, [x, , z]) {
+function toKerb(c, [x, , z], best = 99) {
   const K = c.s.kerb || NONE;
-  let best = 99;
-  for (let k = 0; k < K.length; k += 4) best = Math.min(best, beside([x, z], [K[k] * Q, K[k + 1] * Q], [K[k + 2] * Q, K[k + 3] * Q]));
+  for (let k = 0; k < K.length; k += 4) {
+    const ax = K[k] * Q - x, az = K[k + 1] * Q - z, bx = K[k + 2] * Q - x, bz = K[k + 3] * Q - z;
+    if (Math.min(ax, bx) < best && Math.max(ax, bx) > -best && Math.min(az, bz) < best && Math.max(az, bz) > -best) best = Math.min(best, beside([0, 0], [ax, az], [bx, bz]));
+  }
   return best;
 }
 /** The map hung its lamps on walls of seven metres and more, and some of those houses are lower by now. How much lower the lamp at this place has to hang. */
@@ -1371,11 +1536,17 @@ function signalsOf(c, ox, oz) {
   return signals;
 }
 
+/** How the k-th of the parked cars stands: which way is up for it, and how high. */
+function stance(S, k, ox, oz) {
+  const x = ox + S[k] * Q, z = oz + S[k + 1] * Q, n = groundNormal(x, z), half = up(S[k + 3]);
+  return [half ? leaning(S[k + 2] / 1000, n) : n, H(x, z) + (half ? RISE : 0)];
+}
+
 /** What stands along a street as one sees it from further away than its details reach (city.js): a box for every car at the kerb, every post and
     every arm. And where light comes from, which is seen from furthest of all.
     boxes: their matrices, in the order in which count says how many there are of each. ids: the cars, for their paint. */
 function afar(c, ox, oz) {
-  const groups = { cars: [], cabins: [], scooters: [], posts: [], heads: [] }, lights = [], ids = [];
+  const groups = { cars: [], cabins: [], scooters: [], posts: [], heads: [], bins: [] }, lights = [], ids = [];
   /** x, z: its middle. y: its foot. long: along the heading. */
   const box = (group, x, y, z, heading, long, high, wide, n) => {
     const m = new Float32Array(16);
@@ -1385,13 +1556,14 @@ function afar(c, ox, oz) {
   };
   const S = roomy(c.s.cars || NONE);
   for (let k = 0; k < S.length; k += 4) {
-    const x = S[k] * Q, z = S[k + 1] * Q, a = S[k + 2] / 1000, kind = S[k + 3] % 10, van = kind > 8, long = van ? 5 : kind < 6 ? 4.6 : 4, n = groundNormal(ox + x, oz + z), y = H(ox + x, oz + z), low = van ? 1.05 : 0.72;
+    const x = S[k] * Q, z = S[k + 1] * Q, a = S[k + 2] / 1000, kind = S[k + 3] % 10, van = kind > 8, long = van ? 5 : kind < 6 ? 4.6 : 4, [n, y] = stance(S, k, ox, oz), low = van ? 1.05 : 0.72;
     box('cars', x + n[0] * 0.25, y + 0.25, z + n[2] * 0.25, a, long, low, 1.78, n);
     box('cabins', x - Math.cos(a) * 0.25, y + 0.25 + low, z - Math.sin(a) * 0.25, a, long * (van ? 0.8 : 0.52), van ? 0.75 : 0.5, 1.5, n);
     ids.push(S[k + 3]);
   }
   const T = c.s.stuff || NONE;
   for (let k = 0; k < T.length; k += 4) if (T[k + 3] === 0) box('scooters', T[k] * Q, H(ox + T[k] * Q, oz + T[k + 1] * Q) + KERB + 0.15, T[k + 1] * Q, T[k + 2] / 1000, 1.6, 0.75, 0.35);
+  for (const [x, z, a] of c.bins) box('bins', x, H(ox + x, oz + z) + 0.1, z, a, 1.26, 1.1, 0.9);
   const { posts, arms } = lampsOf(c, ox, oz), A = c.s.lamps;
   for (const k of posts) {
     const x = A[k] * Q, z = A[k + 1] * Q, y = H(ox + x, oz + z) + (A[k + 3] > 9 ? (A[k + 3] - 10) * Q : KERB), a = A[k + 2] / 1000, s = A[k + 3] ? 1.25 : 1, cs = Math.cos(a), sn = Math.sin(a);
@@ -1404,7 +1576,8 @@ function afar(c, ox, oz) {
     box('posts', x + cs * 0.95, y + 5.63, z + sn * 0.95, a, 1.9, 0.1, 0.12);
     lights.push(x + cs * 1.75, y, z + sn * 1.75, ...WALL_LIGHT);
   }
-  for (const [x, y, z, ...light] of masts(ox, oz, H)) box('posts', x, y, z, 0, 0.36, MAST, 0.36), box('posts', x, y + MAST - 0.5, z, 0, 3.8, 0.7, 1.5), lights.push(x, y, z, ...light);
+  if (!FEW) for (const { x, z } of polesIn(ox, oz)) box('posts', x - ox, H(x, z) + KERB, z - oz, 0, 0.2, 7.9, 0.2);
+  for (const [x, y, z, ...light] of fromSites('masts').flatMap((f) => f(ox, oz, H))) box('posts', x, y, z, 0, 0.36, MAST, 0.36), box('posts', x, y + MAST - 0.5, z, 0, 3.8, 0.7, 1.5), lights.push(x, y, z, ...light);
   const signals = signalsOf(c, ox, oz);
   for (const [x, y, z, a, , , bare, arm] of signals) {
     const cs = Math.cos(a), sn = Math.sin(a), head = (x, y, z) => box('heads', x + cs * 0.24, y + 2.48, z + sn * 0.24, a, 0.3, 0.94, 0.33);
@@ -1421,7 +1594,15 @@ function afar(c, ox, oz) {
 
 function detail(c, i, j) {
   const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
-  const P = new Props(), shops = fronts(c, ox, oz);
+  const P = new Props(), shops = fronts(c, ox, oz), grills = [];
+  for (const { s: { W }, k, x, z, n } of NEW ? spits(shops, (x, z) => H(ox + x, oz + z)) : []) grills.push(ox + x, oz + z, ...n), (W.b.spits ??= new Set()).add(W.i * 50 + k); // no table stands there
+  for (const [x, z, , size, q] of planted(c)) {
+    const y = H(ox + x, oz + z) + KERB - 0.3 * size; // the picture is a round bush, and this one grows out of the ground
+    for (let k = 0; k < 3; k++) {
+      const t = q * 30 + k * 1.05, dx = Math.cos(t) * size, dz = Math.sin(t) * size, top = y + 1.9 * size;
+      P.quad([x - dx, y, z - dz], [x + dx, y, z + dz], [x + dx, top, z + dz], [x - dx, top, z - dz], [0, 1, 0], L.plant, [0xbccbaa, 0x9db08a, 0xadbe9a][k]);
+    }
+  }
   for (const b of eachBuilding(c)) {
     if (b.style === 6) continue;
     layout(b, ox, oz);
@@ -1442,7 +1623,7 @@ function detail(c, i, j) {
   for (let k = 0; k < S0.length; k += 4) {
     const x = S0[k] * Q, z = S0[k + 1] * Q, a = S0[k + 2] / 1000, type = S0[k + 3], y = H(ox + x, oz + z) + KERB;
     if (type === 0) scoot.push([x, y, z, a, k]);
-    else furniture(P, type, x, y, z, a, rnd(S0[k], S0[k + 1], 3), ox, oz);
+    else furniture(P, type, x, y, z, a, rnd(S0[k], S0[k + 1], 3), ox, oz, type === 1 && free(S0, k));
   }
   const scooters = new Float32Array(scoot.length * 16);
   scoot.forEach(([x, y, z, a, k], n) => matrix(scooters, n * 16, x, y, z, a + (k % 8 < 4 ? 0 : Math.PI), 1, groundNormal(ox + x, oz + z)));
@@ -1450,24 +1631,40 @@ function detail(c, i, j) {
   const spots = [], girth = [0.45, 0.65, 0.65, 0.6, 1.0, 0.7, 0.12, 0.22, 0.2];
   for (let k = 0; k < S0.length; k += 4) spots.push(ox + S0[k] * Q, oz + S0[k + 1] * Q, girth[S0[k + 3]]);
   for (const k of c.kiosks) spots.push(ox + k[0] * Q, oz + k[1] * Q, 2.1);
+  for (const [x, z, a, look, ...sides] of c.bins) {
+    furniture(P, 1, x, H(ox + x, oz + z), z, a, look, ox, oz, sides);
+    spots.push(ox + x, oz + z, kerbs.GIRTH);
+  }
   // light spilling from kiosks and lit shops, and (stops.js) bus shelters: x, y, z, reach, colour
   const glows = [];
   for (const [x, z] of c.kiosks) glows.push(x * Q, H(ox + x * Q, oz + z * Q) + KERB, z * Q, 3.6, 4.6, 4.5, 3.9);
   for (let k = 0; k < S0.length; k += 4) if (S0[k + 3] === 8) glows.push(S0[k] * Q, H(ox + S0[k] * Q, oz + S0[k + 1] * Q) + KERB, S0[k + 1] * Q, 3.7, 4.6, 3.4, 2.1);
   const stops = busStops(P, L, c.halts, (x, z) => H(ox + x, oz + z) + KERB, ox, oz, spots, glows);
   for (const s of shops) {
+    if (s.cinema && s.lit) {
+      const [px, pz] = s.at((s.u0 + s.u1) / 2, 1.6);
+      glows.push(px, H(ox + px, oz + pz) + KERB, pz, 5.2, 4.6, 3.5, 2.1);
+      continue;
+    }
+    if (s.inside) {
+      for (const [u, o, v, ...light] of s.room.glows(s)) { const [px, pz] = s.at(u, o); glows.push(px, s.y + v, pz, ...light); }
+      for (const [u, o, wide] of s.room.spots || []) { const [px, pz] = s.at(u, o); spots.push(ox + px, oz + pz, wide); }
+      continue;
+    }
     const t = s.lit ? s.dice(31) : 1;
     if (t > (s.name === undefined ? 0.5 : 0.9)) continue;
     const [px, pz] = s.at((s.u0 + s.u1) / 2, 1.4);
     glows.push(px, H(ox + px, oz + pz) + KERB, pz, Math.min(3.4, 1.8 + (s.u1 - s.u0) / 5), ...(t < 0.3 ? [2.1, 1.55, 0.95] : [1.5, 1.7, 1.8]));
   }
-  for (const own of [build(P, i, j, H, FINE), seafront(P, i, j, H, FINE, c.s.quay), yards.build(P, i, j, H, FINE)]) glows.push(...own.glows), spots.push(...own.spots);
-  const WR = c.s.wires || NONE, wires = new Float32Array(WR.length);
+  for (const own of [yards.build, metro.build, hedges, ...fromSites('build')].map((f) => f(P, i, j, H, FINE, c.s.quay))) glows.push(...own.glows), spots.push(...own.spots);
+  const WR = c.s.wires || NONE, more = poles(P, c.list, ox, oz, (x, z) => H(x, z) + KERB, FINE, FEW), wires = new Float32Array(WR.length + more.length);
+  wires.set(more, WR.length);
   for (let k = 0; k < WR.length; k += 3) {
     wires[k] = WR[k] * Q;
     wires[k + 1] = H(ox + WR[k] * Q, oz + WR[k + 1] * Q) + WR[k + 2] / 10;
     wires[k + 2] = WR[k + 1] * Q;
   }
+  roofNames(P, c.list, L);
   const signs = signsMesh(c, ox, oz, P, shops);
   const S = roomy(c.s.cars || NONE);
   const kinds = [[], [], []];
@@ -1481,7 +1678,8 @@ function detail(c, i, j) {
     const m = new Float32Array(list.length * 16), v = new Uint16Array(list.length);
     list.forEach((k, n) => {
       const x = S[k] * Q, z = S[k + 1] * Q;
-      matrix(m, n * 16, x, H(ox + x, oz + z), z, S[k + 2] / 1000, 1, groundNormal(ox + x, oz + z));
+      const [lean, y] = stance(S, k, ox, oz);
+      matrix(m, n * 16, x, y, z, S[k + 2] / 1000, 1, lean);
       v[n] = S[k + 3];
     });
     return { m, v };
@@ -1497,11 +1695,12 @@ function detail(c, i, j) {
     matrix(brackets, n * 16, x, H(ox + x, oz + z) + KERB - less, z, a, 1);
     glows.push(px, H(ox + px, oz + pz), pz, ...WALL_LIGHT);
   });
+  const places = (of) => Float32Array.from(NEW ? of(shops).flatMap(([x, z, ...n]) => [ox + x, oz + z, ...n]) : []);
   const litter = NEW ? streetLitter(c, ox, oz, P, solid.map((v, k) => v - (k % 3 === 0 ? ox : k % 3 === 1 ? oz : 0)), shops) : null;
   return {
     litter,
     props: P.mesh(),
-    glows, spots: Float32Array.from(spots), scooters, wires, signs, stops, cars, lamps, brackets, signals: signalsOf(c, ox, oz), solid: Float32Array.from(solid),
+    glows, spots: Float32Array.from(spots), scooters, wires, signs, stops, cars, lamps, brackets, signals: signalsOf(c, ox, oz), solid: Float32Array.from(solid), doors: Float32Array.from(P.doors), seats: Float32Array.from(P.seats), grills: Float32Array.from(grills), cafes: places(cafes), hatches: places(hatches),
   };
 }
 
@@ -1525,7 +1724,9 @@ export async function work(data, post) {
     H = (x, z) => (!there || central(x, z) ? here(x, z) : there(x, z));
     NEW = data.look;
     FINE = !!data.fine;
+    FEW = !!data.few;
     SQUARES = data.squares || 1;
+    SUMMER = !!data.summer;
     if (data.letters) letters = new Promise((ok) => ((written = ok), setTimeout(ok, 6000)));
     return post({ up: true });
   }

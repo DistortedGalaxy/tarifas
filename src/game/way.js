@@ -1,7 +1,7 @@
 // The way to a place, worked out from the map and put the way a passenger would put it:
 // at which light, into which street, on which side, and what comes right after. Nothing in here is guessed.
 import { liftAt, onLevel, ROOM } from './decks.js';
-import { ROUND } from './shut.js';
+import { ROUND } from './agenda.js';
 
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const cap = (s) => s[0].toUpperCase() + s.slice(1);
@@ -45,7 +45,7 @@ const about = ([el, en]) => [`γύρω στα ${{ 'ένα χιλιόμετρο':
 // ---------------------------------------------------------------- phrases
 const SIDES = [['δεξιά', 'right'], ['αριστερά', 'left']];
 /** What to do, by kind of turn: to the right, to the left. */
-const ACTS = {
+export const ACTS = {
   turn: SIDES.map(([el, en]) => [el, 'turn ' + en]), slant: SIDES.map(([el, en]) => ['λοξά ' + el, 'slightly ' + en]), sharp: SIDES.map(([el, en]) => ['κλειστή στροφή ' + el, 'sharp ' + en]), keep: SIDES.map(([el, en]) => ['κρατήστε ' + el, 'keep ' + en]),
   over: Array(2).fill(['απέναντι', 'straight across']), under: Array(2).fill(['πάρτε την υπόγεια διάβαση', 'take the underpass']), bridge: Array(2).fill(['ανεβείτε στη γέφυρα', 'go up the bridge']), back: Array(2).fill(['κάντε αναστροφή', 'make a U-turn']),
 };
@@ -75,6 +75,12 @@ export class Way {
     this.nav = nav;
     this.known = known;
     this.city = city;
+    this.bans = null;
+  }
+  /** Signs that forbid a turn, for who knows them all: BANS of bans.js. A passenger does not. */
+  heed(list) {
+    this.bans = new Map();
+    for (const b of list) (this.bans.get(b.at(-1)) ?? this.bans.set(b.at(-1), []).get(b.at(-1))).push(b);
   }
   /** Every street that meets at a node, also those that may not be entered. */
   arms(n) {
@@ -103,7 +109,7 @@ export class Way {
     return (known[dir] = [Math.atan2(b[1] - a[1], b[0] - a[0]), Math.atan2(d[1] - c[1], d[0] - c[0])]);
   }
   /** The way a cab would go: legal (unless a policeman sends it back from a closed street), along the avenues where possible, and without needless turns. As [{ e, dir }]. */
-  route(from, h, dest) {
+  route(from, h, dest, bans = this.bans) {
     const { nav } = this, { shut } = nav, sent = shut.cut(from.e), E = nav.edges, goal = dest.e, id = (e, dir) => e.i * 2 + (dir < 0 ? 1 : 0), W = [1, 1, 1, 1.06, 1.25, 1.5];
     const best = new Float64Array(E.length * 2).fill(Infinity), came = new Int32Array(E.length * 2).fill(-1), heap = [];
     const push = (e, dir, g, prev) => {
@@ -129,6 +135,8 @@ export class Way {
       }
       return top;
     };
+    /** Whether a sign says no to going on into `to` after everything up to state st. */
+    const banned = (st, to) => bans?.get(to)?.some((b) => { for (let k = b.length - 2, s = st; k >= 0; k--, s = came[s]) if (s !== b[k]) return false; return true; });
     let bound = Infinity, found = null; // found: [state before the last street, direction in it]
     const finish = (g, prev, dir) => g < bound && ((bound = g), (found = [prev, dir]));
     const { e, s } = from, [, , dx, dz] = nav.at(e, s, 1), ahead = e.one || Math.cos(h) * dx + Math.sin(h) * dz >= 0 ? 1 : -1;
@@ -143,28 +151,31 @@ export class Way {
       if (g > best[st]) continue;
       const q = E[st >> 1], course = this.heading(q, st & 1 ? -1 : 1)[1];
       for (const o of this.arms(st & 1 ? q.a : q.b)) {
-        if ((!o.open && !(sent && shut.cut(o.e))) || o.e === q || ((o.e.cls > 5 || !o.e.main) && o.e !== goal)) continue;
+        if ((!o.open && !(sent && shut.cut(o.e))) || o.e === q || ((o.e.cls > 5 || !o.e.main) && o.e !== goal) || banned(st, id(o.e, o.dir))) continue;
         const a = Math.abs(wrap(this.heading(o.e, o.dir)[0] - course)), turn = g + (a < 0.35 ? 0 : a * 38 + (a > 2.2 ? 60 : 0));
         if (o.e === goal) finish(turn + (o.dir > 0 ? dest.s : o.e.len - dest.s), st, o.dir);
         push(o.e, o.dir, turn + o.e.len * (shut.has(o.e) ? ROUND : W[o.e.cls] ?? 1.6), st);
       }
     }
-    if (!found) return null;
+    if (!found) return bans && this.route(from, h, dest, null); // a mistake in the map must not leave anybody without a way
     const legs = [{ e: goal, dir: found[1] }];
     for (let st = found[0]; st >= 0; st = came[st]) legs.push({ e: E[st >> 1], dir: st & 1 ? -1 : 1 });
     return legs.reverse();
+  }
+
+  /** What is left of a way that was given before, for a cab that is on it still, or null. from: where it is, see `here`. */
+  keeps(old, from, car, dest) {
+    const { nav } = this, k = old?.dest === dest ? old.legs.findIndex((l) => l.e === from.e) : -1;
+    if (k < 0 || old.legs.some((l, i) => i > k && nav.edges[l.e.i] !== l.e)) return null; // a page lets go of streets that are far away (pieces.js), and their junctions with them
+    const { e, dir } = old.legs[k], [, , dx, dz] = nav.at(e, from.s, dir), left = (dir > 0 ? dest.s - from.s : from.s - dest.s);
+    return dx * Math.cos(car.h) + dz * Math.sin(car.h) > -0.2 && (k < old.legs.length - 1 || left > -6) ? old.legs.slice(k) : null;
   }
 
   /** The whole way from a cab to a place: { dist, turns, side, back, on, ahead }. old: the last answer, still good while the cab keeps to it. */
   plan(car, dest, old) {
     const { nav } = this, { turn } = nav.shut, from = this.here(car);
     if (!from) return null;
-    let legs = null;
-    const k = old?.dest === dest ? old.legs.findIndex((l) => l.e === from.e) : -1;
-    if (k >= 0) {
-      const { e, dir } = old.legs[k], [, , dx, dz] = nav.at(e, from.s, dir), left = (dir > 0 ? dest.s - from.s : from.s - dest.s);
-      if (dx * Math.cos(car.h) + dz * Math.sin(car.h) > -0.2 && (k < old.legs.length - 1 || left > -6)) legs = old.legs.slice(k);
-    }
+    let legs = this.keeps(old, from, car, dest);
     if (legs && old.turn !== turn && legs.some((l) => nav.shut.has(l.e))) legs = null; // one of them has just closed
     const kept = !!legs; // still on the way that was given
     legs ??= this.route(from, car.h, dest);
@@ -220,9 +231,9 @@ export class Way {
       for (const j of g)
         for (const o of this.arms(j.n)) {
           if (mine.has(o.e.i)) continue;
-          const [x0, z0] = nav.at(o.e, 0.5, o.dir), [x1, z1] = nav.at(o.e, Math.min(14, o.e.len), o.dir), w = wrap(Math.atan2(z1 - z0, x1 - x0) - into);
+          const [mx, mz] = nav.at(legs[j.k].e, 0, legs[j.k].dir), [bx, bz] = nav.at(o.e, 0, o.dir), [x0, z0] = nav.at(o.e, 0.5, o.dir), [x1, z1] = nav.at(o.e, Math.min(14, o.e.len), o.dir), w = wrap(Math.atan2(z1 - z0, x1 - x0) - into);
           if (o.e.cls > 5) unsure[Math.sign(w) || 1] ||= Math.abs(w) > 0.5 && Math.abs(w) < 2.6; // a footpath looks like a side street
-          else others.push({ w, open: o.open, e: o.e });
+          else others.push({ w, open: o.open, e: o.e, aside: (bz - mz) * Math.cos(into) - (bx - mx) * Math.sin(into) }); // aside: how many metres to the right of ours it begins, where a wide road parts lane by lane
         }
       const was = nameAt(a.k - 1, -1, 90), will = nameAt(b.k, 1, 80), same = was && will && was[0] === will[0];
       const free = others.filter((o) => o.open), tempting = () => g.some((j) => this.tempts(legs[j.k - 1], legs[j.k], j.n));
@@ -232,8 +243,9 @@ export class Way {
         // a bend is not a turn, unless one could also have gone on
         if (others.length && !(same && !free.some((o) => Math.abs(o.w) < abs - 0.25) && !tempting())) kind = abs > 2.05 ? 'sharp' : abs < 0.85 ? 'slant' : 'turn';
       } else {
-        const rival = free.filter((o) => Math.abs(o.w) < 0.75 && o.e.cls <= legs[b.k].e.cls + 1).sort((p, q) => Math.abs(p.w - ang) - Math.abs(q.w - ang))[0];
-        if (rival && Math.abs(rival.w - ang) > 0.12 && Math.abs(rival.w) < abs + 0.3 && !(same && abs < 0.2 && nav.names[rival.e.name]?.[0] !== was[0])) (kind = 'keep'), (way = Math.sign(ang - rival.w));
+        const off = (o) => o.w - ang + (Math.abs(o.aside) > 0.4 ? Math.sign(o.aside) * 0.2 : 0);
+        const rival = free.filter((o) => Math.abs(o.w) < 0.75 && o.e.cls <= legs[b.k].e.cls + 1).sort((p, q) => Math.abs(off(p)) - Math.abs(off(q)))[0];
+        if (rival && Math.abs(off(rival)) > 0.12 && Math.abs(rival.w) < abs + 0.3 && !(same && abs < 0.2 && nav.names[rival.e.name]?.[0] !== was[0])) (kind = 'keep'), (way = -Math.sign(off(rival)));
         // over a crossing where the street does not quite line up, with something straighter to be tempted by
         else if (tempting()) kind = abs < 0.4 ? 'over' : 'slant';
       }

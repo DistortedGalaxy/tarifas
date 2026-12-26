@@ -50,8 +50,9 @@ const quad = (k) => [k, k + 1, k + 2, k, k + 2, k + 3];
 
 /** Foliage from leaf cards whose normals point away from the crown centre. cards and size: close by and from afar. fruit: how many, and how many of them can still be told from afar, each a small square on the outside there.
     fine: near ones are round.
-    pick and pull: which cards stay, and how far in the larger ones stand. Chosen for each species so that the outline is the same in both forms (props.test.js). */
-function crown(blobs, cards, size, seed, { fruit = [0, 0], ripe = [0.95, 0.27, 0.012], thick = 0.054, dot = 0.085, fine = true, pick, pull }) {
+    pick and pull: which cards stay, and how far in the larger ones stand. Chosen for each species so that the outline is the same in both forms (props.test.js).
+    hues: colours of single sprays in autumn, over the green of their picture, each with how many of a hundred have it or one before it. twigs: see branches(). */
+function crown(blobs, cards, size, seed, { fruit = [0, 0], ripe = [0.95, 0.27, 0.012], thick = 0.054, dot = 0.085, fine = true, pick, pull, hues, twigs }) {
   const r = rng(seed), out = new Both();
   const total = blobs.reduce((s, b) => s + b[3] * b[3], 0);
   const v = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), q = new THREE.Quaternion();
@@ -77,10 +78,10 @@ function crown(blobs, cards, size, seed, { fruit = [0, 0], ripe = [0.95, 0.27, 0
       const f = 0.75 + 0.5 * r(), h = size[0] * f, stay = stays(i, count, few, pick), H = stay ? size[1] * f : 0;
       const D = Math.max(0, d - Math.max(0, H - h) * pull); // a larger one stands further in, so that the outline stays where it is
       const at = (d, h, i1, j1) => [cx + v.x * d + (a.x * i1 + b.x * j1) * h, cy + v.y * d * squash + (a.y * i1 + b.y * j1) * h, cz + v.z * d + (a.z * i1 + b.z * j1) * h];
-      const k = out.size;
+      const k = out.size, dye = hues && r() * 100, hue = hues?.find(([most]) => dye < most)[1] || WHITE;
       for (const [i1, j1, ...uv] of CARD) {
         const p = at(d, h, i1, j1), P = at(D, H, i1, j1), [n, g] = lit(...p), [N, G] = stay ? lit(...P) : [n, g];
-        out.corner(p, n, uv, [g, g, g], P, N, G / g);
+        out.corner(p, n, uv, hue.map((c) => c * g), P, N, G / g);
       }
       out.faces(quad(k), stay);
     }
@@ -101,7 +102,36 @@ function crown(blobs, cards, size, seed, { fruit = [0, 0], ripe = [0.95, 0.27, 0
       out.faces(quad(e), true);
     }
   }
+  if (twigs) branches(out, blobs, twigs, r);
   return out.finish();
+}
+const WHITE = [1, 1, 1];
+
+/** What a crown without its leaves is made of: boughs from the foot of each of its parts to the outside, twigs on them, and the last leaves on those, every one a thin triangle.
+    boughs: to a part of the crown. twigs: to a bough. rare: from afar one twig of so many is there, and thicker. bark: the colour. last: the colours of leaves, one on every other twig. */
+function branches(out, blobs, { boughs, twigs, rare, bark, last }, r) {
+  const v = (x, y, z) => new THREE.Vector3(x, y, z), any = () => v(r() - 0.5, r() - 0.5, r() - 0.5);
+  blobs.forEach(([x, y, z, rad, squash = 1], part) => {
+    const heart = v(x, y - rad * squash * 0.7, z), middle = v(x, y, z);
+    /** From a, where it is as wide as twice `half`, to the point b. From afar `far` instead, and `long` times as long; or nothing. */
+    const sliver = (a, b, half, far, ink, long = 1) => {
+      const n = b.clone().sub(middle).normalize().add(v(0, 0.35, 0)).normalize().toArray(), way = b.clone().sub(a), side = way.clone().cross(any()).normalize(), k = out.size, g = 0.75 + 0.5 * r(), col = ink.map((c) => c * g);
+      const at = (t, e) => a.clone().addScaledVector(way, t).addScaledVector(side, e).toArray();
+      for (const [t, e] of [[0, 1], [0, -1], [1, 0]]) out.corner(at(t, e * half), n, [0.02, 0.98], col, far ? at(t * long, e * far) : a.toArray(), n);
+      out.faces([k, k + 1, k + 2], far > 0);
+    };
+    for (let i = 0; i < boughs; i++) {
+      const az = i * 2.39996 + part, up = 0.05 + 0.85 * ((i + r()) / boughs), l = rad * (0.74 + 0.18 * r()), flat = Math.sqrt(1 - up * up);
+      const tip = v(x + Math.cos(az) * flat * l, y + up * l * squash, z + Math.sin(az) * flat * l), way = tip.clone().sub(heart), long = way.length();
+      sliver(heart, tip, 0.03, 0.05, bark), way.normalize();
+      for (let j = 0; j < twigs; j++) {
+        const a = heart.clone().addScaledVector(way, long * (0.25 + (0.7 * (j + r())) / twigs)), stay = !((i * twigs + j + 1) % rare);
+        const b = way.clone().addScaledVector(any(), 1.7).add(v(0, 0.3, 0)).normalize().multiplyScalar(rad * (0.28 + 0.3 * r())).add(a);
+        sliver(a, b, 0.017, stay ? 0.055 : 0, bark);
+        if (last && (j % 2 || stay)) sliver(b, any().add(v(0, -0.25, 0)).normalize().multiplyScalar(0.15).add(b), 0.05, stay ? 0.13 : 0, last[Math.floor(r() * last.length)], 2);
+      }
+    }
+  });
 }
 
 /** A cypress: one dense dark flame from the ground to the tip, its sprays lying close against it. hw and hh (half as wide and high as a spray): close by and from afar.
@@ -176,8 +206,13 @@ function fan(top, count, seed) {
   return out.finish();
 }
 
-/** Nine species: bitter orange, mulberry, Aleppo pine, cypress, palm, the tall planes of the avenues, the oleanders on their medians, and what old gardens have. Each has its crown in two forms, `near` and `far`, see Both. fine: see crown(). */
-export function treeKinds(fine) {
+const DARK = [0.72, 0.8, 0.74]; // over the green of the picture of leaves, as the three below
+const BROWN = [1.35, 0.6, 0.75], OCHRE = [2.05, 0.98, 0.75], PALE = [1.15, 1, 0.8]; // over the green of the picture of leaves
+const TWIG = [0.11, 0.087, 0.061], LAST = [[0.1, 0.052, 0.02], [0.2, 0.12, 0.035], [0.14, 0.08, 0.025]];
+/** Nine species: bitter orange, mulberry, Aleppo pine, cypress, palm, the tall planes of the avenues, the oleanders on their medians, and what old gardens have. Each has its crown in two forms, `near` and `far`, see Both. fine: see crown().
+    bare: it is winter. The mulberries have lost nearly all of their leaves, those of the planes are brown and half of them are gone; the others are evergreen.
+    privet: the city has no fan palms, the ninth is what stands along its streets instead (`privet` in src/cities/<id>/look.js). */
+export function treeKinds(fine, bare = false, privet = false) {
   const pine = [[0, 6.6, 0, 1.9, 0.62], [1.3, 5.7, 0.6, 1.5, 0.6], [-1.2, 5.9, -0.7, 1.5, 0.6], [0.2, 7.6, -0.2, 1.3, 0.7]];
   const mul = [[0, 4.9, 0, 2.0, 0.85], [1.2, 4.3, 0.4, 1.4], [-1.1, 4.4, 0.6, 1.4], [0.1, 4.3, -1.2, 1.4]];
   // nerantzia: a dense round head on a short trunk, whitewashed up to the waist
@@ -185,6 +220,7 @@ export function treeKinds(fine) {
   // plane: a high, broad head that shades half the street, clear of the buses below
   const tall = [[0, 7.0, 0, 2.2, 0.85], [1.5, 6.3, 0.5, 1.6, 0.85], [-1.4, 6.5, 0.7, 1.6, 0.85], [0.2, 6.2, -1.5, 1.55, 0.85], [-0.2, 8.4, 0.1, 1.6, 0.85]];
   const thick = [[0, 3.1, 0, 2.7, 1.1], [2, 2.2, 0.7, 2, 1.05], [-1.9, 2.4, -0.8, 2.1, 1.05], [0.4, 5.3, -0.4, 1.9, 0.9], [-0.6, 1.5, 1.7, 1.7, 0.9]];
+  const green = [[0, 4.5, 0, 1.75, 1.05], [0.85, 3.9, 0.45, 1.3], [-0.85, 4.05, -0.4, 1.35], [-0.1, 3.8, 0.95, 1.15], [0.1, 5.7, -0.1, 1.25, 0.95]];
   const bush = [[0, 0.62, 0, 0.62, 1.05], [0.38, 0.46, 0.2, 0.48, 1], [-0.34, 0.48, -0.22, 0.5, 1], [0.05, 1.05, 0.05, 0.42, 1]];
   return [
     { leaf: 0, ...crown(ner, [190, 30], [0.36, 0.65], 5, { pick: 0, pull: 0.6, fruit: [26, 18], fine }), wood: [
@@ -192,14 +228,16 @@ export function treeKinds(fine) {
       limb(0.05, 1.95, 0, 0.5, 2.9, 0.32, 0.05, 0.02, 0x4e4436), limb(0.05, 1.95, 0, -0.42, 2.95, -0.3, 0.05, 0.02, 0x4e4436), limb(0.05, 1.95, 0, -0.1, 3.4, 0.22, 0.05, 0.02, 0x4e4436),
       new THREE.CylinderGeometry(0.62, 0.62, 0.07, 4).rotateY(Math.PI / 4).toNonIndexed(),
     ] },
-    { leaf: 1, ...crown(mul, [210, 34], [0.52, 0.95], 7, { pick: 0.3, pull: 0.8 }), wood: [limb(0, 0, 0, 0.1, 3.0, 0, 0.17, 0.12, 0x57493b), limb(0.1, 2.8, 0, 1.1, 4.3, 0.4, 0.09, 0.04, 0x57493b), limb(0.1, 2.8, 0, -1.0, 4.4, 0.5, 0.09, 0.04, 0x57493b)] },
+    { leaf: 1, ...(bare ? crown(mul, [0, 0], [0, 0], 23, { twigs: { boughs: 6, twigs: 7, rare: 8, bark: TWIG, last: LAST } }) : crown(mul, [210, 34], [0.52, 0.95], 7, { pick: 0.3, pull: 0.8 })), wood: [limb(0, 0, 0, 0.1, 3.0, 0, 0.17, 0.12, 0x57493b), limb(0.1, 2.8, 0, 1.1, 4.3, 0.4, 0.09, 0.04, 0x57493b), limb(0.1, 2.8, 0, -1.0, 4.4, 0.5, 0.09, 0.04, 0x57493b)] },
     { leaf: 2, ...crown(pine, [170, 26], [0.6, 0.98], 9, { pick: 0.5, pull: 0.8 }), wood: [limb(0, 0, 0, 0.35, 3.4, 0.1, 0.2, 0.15, 0x6a5240), limb(0.35, 3.4, 0.1, 0.1, 6.6, 0, 0.15, 0.07, 0x6a5240), limb(0.35, 3.4, 0.1, 1.3, 5.5, 0.6, 0.09, 0.04, 0x6a5240)] },
     { leaf: 2, ...flame(9.2, 0.92, 130, [0.4, 0.68], [0.62, 1.1], 11), wood: [limb(0, 0, 0, 0, 1.2, 0, 0.13, 0.1, 0x5b4a3a)] },
     { leaf: 2, ...fronds(6.9, 44, 6, 13), wood: [limb(0, 0, 0, 0, 6.4, 0, 0.3, 0.24, 0x6b5a45), limb(0, 6.3, 0, 0, 7.05, 0, 0.36, 0.2, 0x5d4a30)] },
-    { leaf: 1, ...crown(tall, [400, 46], [0.52, 1.14], 15, { pick: 0.5, pull: 1.2 }), wood: [limb(0, 0, 0, 0.12, 4.2, 0.05, 0.24, 0.17, 0x6d6353), limb(0.12, 4.1, 0.05, 0, 7.4, 0, 0.15, 0.07, 0x6d6353), limb(0.12, 4.1, 0.05, 1.4, 6.2, 0.5, 0.11, 0.05, 0x6d6353), limb(0.12, 4.1, 0.05, -1.3, 6.4, 0.6, 0.11, 0.05, 0x6d6353), limb(0.12, 4.1, 0.05, 0.2, 6.1, -1.4, 0.1, 0.05, 0x6d6353)] },
+    { leaf: 1, ...(bare ? crown(tall, [190, 24], [0.5, 1.1], 15, { pick: 0.5, pull: 1, hues: [[55, BROWN], [90, OCHRE], [100, PALE]], twigs: { boughs: 5, twigs: 4, rare: 7, bark: TWIG } }) : crown(tall, [400, 46], [0.52, 1.14], 15, { pick: 0.5, pull: 1.2 })), wood: [limb(0, 0, 0, 0.12, 4.2, 0.05, 0.24, 0.17, 0x6d6353), limb(0.12, 4.1, 0.05, 0, 7.4, 0, 0.15, 0.07, 0x6d6353), limb(0.12, 4.1, 0.05, 1.4, 6.2, 0.5, 0.11, 0.05, 0x6d6353), limb(0.12, 4.1, 0.05, -1.3, 6.4, 0.6, 0.11, 0.05, 0x6d6353), limb(0.12, 4.1, 0.05, 0.2, 6.1, -1.4, 0.1, 0.05, 0x6d6353)] },
     { leaf: 1, ...crown(bush, [90, 16], [0.26, 0.47], 17, { pick: 1, pull: 1, fruit: [34, 0], ripe: [0.9, 0.36, 0.46], thick: 0.032 }) }, // its stems are never seen
     // laurel, holm oak and whatever else has grown together: leaves from the ground up, for the edges of old gardens
     { leaf: 1, ...crown(thick, [330, 40], [0.62, 1.58], 19, { pick: 0.7, pull: 0.8 }) },
+    // privet: evergreen, dense and dark, cut so that one can walk below it
+    privet ? { leaf: 1, ...crown(green, [330, 38], [0.42, 0.92], 29, { pick: 0.4, pull: 0.9, hues: [[100, DARK]] }), wood: [limb(0, 0, 0, 0.05, 2.5, 0.03, 0.15, 0.11, 0x6a6156), limb(0.05, 2.4, 0.03, 0.8, 4, 0.4, 0.08, 0.03, 0x6a6156), limb(0.05, 2.4, 0.03, -0.75, 4.1, -0.4, 0.08, 0.03, 0x6a6156), limb(0.05, 2.4, 0.03, 0, 5, 0, 0.08, 0.03, 0x6a6156)] } :
     // the Washington palms of the National Garden, planted in 1842 and over twenty metres tall by now
     { leaf: 2, ...fan(21, 46, 21), wood: [limb(0, 0, 0, 0.1, 9, 0.05, 0.38, 0.23, 0x6f5f4c), limb(0.1, 9, 0.05, 0, 20.6, 0, 0.23, 0.16, 0x75644f), limb(0, 18.3, 0, 0, 20.5, 0, 0.42, 0.6, 0x8a7550)] },
   ].map((t) => ({
@@ -216,7 +254,19 @@ const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y,
 const plain = (g) => g.setAttribute('color', new THREE.Uint8BufferAttribute(new Uint8Array(g.attributes.position.count * 3).fill(255), 3, true));
 
 /** Lamp: arm reaches along +x over the road. */
-export function lampGeometry() {
+/** A tube through some points [along, up], with a radius at each. flat: how much thinner it is across the arm of a traffic light, which is drawn out to its length. */
+const tube = (points, sides, flat = 0) => mergeGeometries(points.slice(1).map(([x1, y1, r1], k) => {
+  const [x0, y0, r0] = points[k], g = new THREE.CylinderGeometry(r1, r0, Math.hypot(x1 - x0, y1 - y0) * 1.03, sides, 1, true).rotateZ(Math.atan2(x0 - x1, y1 - y0)), p = g.attributes.position;
+  if (flat) for (let i = 0; i < p.count; i++) { const t = p.getY(i) * (y1 - y0) + p.getX(i) * (x1 - x0) > 0 ? 1 : -1, x = (t * (x1 - x0)) / 2; p.setX(i, x + (p.getX(i) - x) * flat); }
+  return g.translate((x0 + x1) / 2, (y0 + y1) / 2, 0);
+}));
+
+/** bent: pipes that bend over the road, as they are in Thessaloniki, and not an arm on a post. */
+export function lampGeometry(bent = false) {
+  if (bent) {
+    const pole = tube([[0, 0, 0.085], [0, 6.25, 0.055], [0.1, 6.7, 0.05], [0.42, 7.02, 0.045], [0.9, 7.17, 0.04], [1.6, 7.22, 0.035]], 7), short = tube([[0, 6.4, 0.04], [-0.12, 6.75, 0.036], [-0.4, 6.95, 0.032]], 5);
+    return { metal: plain(mergeGeometries([pole, short, box(0.66, 0.07, 0.2, 1.8, 7.21, 0)])), head: box(0.5, 0.03, 0.16, 1.82, 7.165, 0) };
+  }
   const pole = new THREE.CylinderGeometry(0.05, 0.085, 7, 8).translate(0, 3.5, 0);
   const arm = new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6).rotateZ(-Math.PI / 2 + 0.16).translate(0.8, 7.1, 0);
   return { metal: plain(mergeGeometries([pole, arm, box(0.62, 0.1, 0.24, 1.8, 7.22, 0)])), head: box(0.5, 0.03, 0.18, 1.8, 7.155, 0) };
@@ -230,7 +280,7 @@ export function bracketGeometry() {
 
 /** Traffic lights facing +x (towards arriving drivers), in the grey and dark green of Athens. The arm reaches one metre along +z and is
     stretched to its length; the head on it is the same as the one on the post, `lift` metres higher. */
-export function signalGeometry() {
+export function signalGeometry(bent = false) {
   const coloured = (g, colour) => {
     const c = new THREE.Color(colour);
     if (g.index) g = g.toNonIndexed();
@@ -251,8 +301,10 @@ export function signalGeometry() {
   const lens = (y) => new THREE.CircleGeometry(0.125, 16).rotateY(Math.PI / 2).translate(X + 0.108, y, 0);
   return {
     post: plain(mergeGeometries([new THREE.CylinderGeometry(0.052, 0.06, 3.48, 8).translate(0, 1.74, 0), new THREE.CylinderGeometry(0.085, 0.1, 0.3, 8).translate(0, 0.15, 0)])),
-    mast: plain(mergeGeometries([new THREE.CylinderGeometry(0.075, 0.105, 5.9, 8).translate(0, 2.95, 0), new THREE.CylinderGeometry(0.13, 0.15, 0.35, 8).translate(0, 0.17, 0)])),
-    arm: plain(new THREE.CylinderGeometry(0.045, 0.065, 1, 7).rotateX(Math.PI / 2).translate(0, 5.72, 0.5)),
+    mast: plain(mergeGeometries([bent ? new THREE.CylinderGeometry(0.075, 0.1, 4.75, 8).translate(0, 2.375, 0) : new THREE.CylinderGeometry(0.075, 0.105, 5.9, 8).translate(0, 2.95, 0), new THREE.CylinderGeometry(0.13, 0.15, 0.35, 8).translate(0, 0.17, 0)])),
+    arm: plain(bent
+      ? tube([[0, 4.7, 0.075], [0.022, 5.1, 0.072], [0.085, 5.42, 0.07], [0.19, 5.64, 0.066], [0.32, 5.72, 0.062], [1, 5.72, 0.048]], 7, 0.22).rotateY(-Math.PI / 2)
+      : new THREE.CylinderGeometry(0.045, 0.065, 1, 7).rotateX(Math.PI / 2).translate(0, 5.72, 0.5)),
     head: mergeGeometries([
       coloured(box(0.18, 0.94, 0.33, X, 2.95, 0), GREEN), coloured(box(0.01, 0.9, 0.29, X + 0.093, 2.95, 0), BLACK),
       ...[2.52, 3.38].map((y) => coloured(box(X, 0.05, 0.06, X / 2, y, 0), 0x5f6568)), ...Y.flatMap(hood),

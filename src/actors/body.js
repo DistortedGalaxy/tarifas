@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { NEAR, FAR, RIDER } from './figure.js';
+import { LEFT } from './throng.js';
 
 // slot: 0 skin, 1 jacket, 2 trousers, 3 hair, 4 shoes, 5 umbrella, 6 its stick, 7 long hair, 8 skirt or the lower part of a coat, 9 rucksack, 11 shoulder bag, 12 eyes
 // limb: 0 still, 1 left leg, 2 right leg, 3 left arm, 4 right arm, 5 umbrella
@@ -42,10 +43,14 @@ function things(fine) {
 }
 export const near = () => mergeGeometries([person(NEAR), ...things(true)]);
 export const far = () => mergeGeometries([person(FAR), ...things(false)]);
+/** One in a crowd, further away still: of the far figure, posed or not, only the corners that matter. */
+export const plain = (g) => new THREE.BufferGeometry().copy(g).setIndex(Array.from(new Uint16Array(Uint8Array.from(atob(LEFT), (c) => c.charCodeAt(0)).buffer)));
 /** Without head and hair: src/world/scooters.js gives them a helmet. */
 export const rider = (lite) => person(lite ? FAR : RIDER);
 
 const step = (a, b, v) => { const t = Math.min(Math.max((v - a) / (b - a), 0), 1); return t * t * (3 - 2 * t); };
+/** How far ahead of the middle of the feet the middle of somebody's head is, where a hat sits: further back for women and for whoever is heavier. build: the first number of their `kind`, see look() in people.js. */
+export const skull = (build) => (build < 0.94 ? -0.004 - 0.015 * ((build - 0.86) / 0.05) ** 2 : 0.025 - 0.019 * ((build - 0.98) / 0.12) ** 2);
 export const SEAT = 0.42; // how far a seated figure sinks below its standing height
 /** Bends arms (and legs) of the standing figure. arms: per side [raise, elbow, towards the middle]; angles forward and up. sit: true, or how far up the thighs are. */
 export function posed(src, arms, sit) {

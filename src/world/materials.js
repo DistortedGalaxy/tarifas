@@ -1,20 +1,25 @@
 import * as THREE from 'three';
+import { LOOK } from '#look';
 import { watchRings } from './rings.js';
 import { oneSun, RINGS } from './sun.js';
+import { lowBeam } from './headlights.js';
+import { turned } from './slivers.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
-import { LampLight } from './lamplight.js';
-import { noises, facadeTextures, surfaceTextures, propTextures, leafTexture, noiseTexture, SURF_SCALE, SHOP } from './textures.js';
+import { LampLight, LAMP_GLSL } from './lamplight.js';
+import { noises, facadeTextures, surfaceTextures, propTextures, leafTexture, noiseTexture, SURF_SCALE, SHOP, FOLK } from './textures.js';
 import { NEW } from '../look.js';
 import { layer } from './grounds.js';
 import { loadPhotos, photographed, streetSheet, leafPhotos, FACED, GROUND_SIZE, WALL_SIZE } from './photo.js';
-import { LEVEL, LEVELS, PLAIN, SMALL } from '../level.js';
+import { LEVEL, LEVELS, SMALL } from '../level.js';
 import { ambient, AMBIENT_GLSL } from './ambient.js';
 import { roads, ROAD_GLSL } from './roads.js';
 import { SHELTERS, STEP } from './posters.js';
 import { FRONTS, HOMELY, OLD, PIC } from './quarters.js';
 import { adverts, hangAdverts } from './ads.js';
+import { PLATE } from './plates.js';
 import { COLD } from './rooms.js';
 import { roundU, ROUND_GLSL } from './round.js';
+import { SANE } from '../picture/quad.js';
 import { grain, grainTexture, BARK, CAST, METAL, PEEL, STONE } from './grain.js';
 
 /** Uniforms shared by every material; the sky updates them. */
@@ -42,7 +47,7 @@ export const U = {
   turn: { value: 0 }, // grain that changes with every picture, where pictures are put together; 0 elsewhere
 };
 
-export const lamplight = new LampLight(!PLAIN);
+export const lamplight = new LampLight();
 
 const GLSL_HASH = /* glsl */ `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -68,6 +73,10 @@ float sunContact(vec3 p, vec3 n){
 }
 `;
 
+// Asphalt: how bright it is, of its photographs (with less, side streets at night are a black hole), and how much of the sun and the sky it throws back while it is dry.
+// With all of it a road towards the sun is as pale as the pavement beside it.
+const TAR = 0.56, GLARE = 0.35;
+
 /** How far a tree has gone over into its form from afar, 0 to 1: see Both in props.js. By where the cab is and not the lens, so that shadows and the mirror agree. */
 const NEARER = 'attribute vec4 aFar; uniform vec4 uCrown;\nfloat faraway() { return smoothstep(uCrown.z, uCrown.w, distance((modelMatrix * instanceMatrix[3]).xz, uCrown.xy)); }';
 
@@ -76,7 +85,7 @@ const EDGE = 'uniform vec4 uEdge;\nfloat here() { return smoothstep(uEdge.w, uEd
 /** A dot after the other instead of see-through, in another order in every picture where pictures are put together. */
 const DOTS = (share) => `if (${share} < .996 && ${share} < fract(52.9829189 * fract(dot(gl_FragCoord.xy + uTurn, vec2(.06711056, .00583715))))) discard;`;
 /** What hangs on the houses of a piece comes in all together, but not from one picture to the next. */
-export const FRESH = PLAIN ? 'float shown() { return 1.; }' : 'uniform vec3 uFresh[3];\nfloat shown() { float s = 1.; for (int i = 0; i < 3; i++) if (distance(uFresh[i].xy, modelMatrix[3].xz) < 1.) s = uFresh[i].z; return s; }';
+export const FRESH = 'uniform vec3 uFresh[3];\nfloat shown() { float s = 1.; for (int i = 0; i < 3; i++) if (distance(uFresh[i].xy, modelMatrix[3].xz) < 1.) s = uFresh[i].z; return s; }';
 
 /** Where the picture is put together from several smaller ones, every texture and drawn edge may be as fine as the whole will be. */
 function finer(shader) {
@@ -95,6 +104,9 @@ function finer(shader) {
       #include <common>`);
 }
 
+/** White in every corner, for a shape that shares its shader with others that are painted corner by corner. */
+export const white = (g) => g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+
 export async function makeMaterials(scene, camera, shadowMapSize) {
   const csm = new CSM({
     parent: scene, camera, cascades: 3, maxFar: 420, mode: 'custom', shadowMapSize,
@@ -103,6 +115,8 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
   });
   csm.fade = true;
   THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin); // where CSM has put its own
+  THREE.ShaderChunk.lights_pars_begin = lowBeam(THREE.ShaderChunk.lights_pars_begin);
+  THREE.ShaderChunk.defaultnormal_vertex = turned(THREE.ShaderChunk.defaultnormal_vertex);
   watchRings(csm);
   for (const l of csm.lights) l.shadow.normalBias = 0.06;
 
@@ -132,12 +146,23 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
       shader.uniforms.uLampEye = lamplight.eye;
       shader.uniforms.uLampOn = U.night;
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + lamplight.glsl + (NEW ? AMBIENT_GLSL : '') + LAST + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
+        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
         // the grain in soft shadows changes from picture to picture, and is gone once they are put together
         .replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
         .replace('#include <opaque_fragment>', `
           if (uLampOn > .01) outgoingLight += diffuseColor.rgb * fLampK${NEW ? ' * (1. - aBore)' : ''} * lampLight(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, normalize((vec4(normal, 0.) * viewMatrix).xyz));
-          #include <opaque_fragment>`);
+          #include <opaque_fragment>`)
+        // the brightest glints are more than a dot of the picture can hold. And what is not a number gets the colour of the air, darker: on a Samsung a driver saw a black road
+        .replace('#include <dithering_fragment>', `#include <dithering_fragment>
+          #ifdef USE_FOG
+            if (wild(gl_FragColor.rgb + gl_FragColor.a))
+              #ifdef OPAQUE
+                gl_FragColor.rgb = fogColor * .3;
+              #else
+                gl_FragColor = vec4(0.); // see-through things are not there then
+              #endif
+          #endif
+          gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1e3));`);
       if (round) Object.assign(shader.uniforms, roundU);
       if (contact && !moves) {
         shader.uniforms.uReach = U.reach;
@@ -243,7 +268,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             return textureGrad(tSheet, (box.xy + u * box.zw) / 8., gx * k, gy * k);
           }
         #endif
-        int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
+        ${LOOK.folk ? 'int wareAt(float x);\n        ' : ''}int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
           if (flag == 0 || c.y < 0. || c.y >= levels) return 0;
           float col = h21(vec2(c.x * 1.37 + seed, seed * .73 + 3.));
           float cell = h21(c * 1.31 + seed * 1.7);
@@ -252,8 +277,9 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           if (style == 4) return mod(c.x + c.y, 2.) < 1. ? 13 : 0;
           if (style == 3) return ground ? (cell < .4 ? 14 : 12) : 12;
           if (style == 7) return ground ? (abs(c.x - floor(vBal.z * .5)) < .5 ? 9 : 17) : (flag == 1 || cell < .5 ? 16 : 0);
-          if (style == 1) {
-            if (vBal.w > .5 && (!ground || flag == 1 && abs(c.x - floor(vBal.z * .5)) > .5)) return flag == 1 || cell < .6 ? 23 : 0; // nobody lives here: \`forsaken\` in houses.js
+          if (style == 1) {${LOOK.folk ? LOOK.folk.choose(FOLK) : ''}
+            if (vBal.w > 1.5 && flag == 1 && abs(c.x - floor(vBal.z * .5)) < .5) return 11; // a single storey, and its door: lowly.js
+            if (vBal.w > .5 && vBal.w < 1.5 && (!ground || flag == 1 && abs(c.x - floor(vBal.z * .5)) > .5)) return flag == 1 || cell < .6 ? 23 : 0; // nobody lives here: \`forsaken\` in houses.js
             if (ground && flag == 1 && (${OLD.in.map((k) => `part == ${k}`).join(' || ')}) && abs(c.x - floor(vBal.z * .5)) > .5 && mod(seed * 13. + .5, 10.) < ${OLD.houses}.) {
               float k = mod(c.x * 29. + seed * 17. + mod(c.x * seed + .5, 13.) * 7., 100.) / 100.;
               if (k < ${OLD.window}) return k < ${OLD.timber} ? 15 : 7;
@@ -279,6 +305,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             if (bld < .76) return cell < F.x ? 7 : cell < F.y ? 15 : cell < F.z ? 8 : cell < F.w ? 14 : 21;
             return cell < .5 ? 20 : 0;
           }
+          if (style == 0 && levels < 1.5 && flag == 1 && vBal.w > .5 && abs(c.x + 1. - vBal.w) < .5) return 11;
           if (style == 2) return bld < .42 ? 6 : 18;
           if (style == 5) return bld < .5 ? 16 : 2;
           if (c.x >= vBal.x && c.x < vBal.y && !ground) return cell < .58 ? 3 : 4;
@@ -335,7 +362,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           v.y *= .76; // a bay is less wide than high
           int k = int(x + .5) & 7; bool some = w > 0;
           float lo = some && k > 0 && wareAt(x - 1.) == w ? -1. : 0., hi = some && k < 7 && wareAt(x + 1.) == w ? 2. : 1.;
-          float tx = ((v.x > 0. ? hi : lo) - f.x) / (v.x + (v.x > 0. ? 1e-4 : -1e-4)), ty = ((v.y > 0. ? TOP : FOOT) - f.y) / (v.y + (v.y > 0. ? 1e-4 : -1e-4)), tz = D / v.z, t = min(tz, min(tx, ty));
+          float tx = ((v.x > 0. ? hi : lo) - f.x) / (v.x + (v.x > 0. ? 1e-4 : -1e-4)), ty = max(((v.y > 0. ? TOP : FOOT) - f.y) / (v.y + (v.y > 0. ? 1e-4 : -1e-4)), 0.), tz = D / v.z, t = min(tz, min(tx, ty)); // the pane begins a little below the floor: without the 0 whoever has that strip at eye level sees something without end there, and its black spreads over the picture
           vec3 p = vec3(f, 0.) + v * t, c; vec2 hang = vec2(1., 1. / (TOP - FOOT));
           if (t == ty) {
             vec2 g = vec2(p.x + x, p.z) * vec2(3., 4.);
@@ -441,15 +468,22 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             // every building has its own colour of shutters and blinds
             float w = h21(vec2(seed, 5.));
             if (layer == 10 || layer >= 19 && layer <= 20) t.rgb = (w < .35 ? vec3(.30, .42, .35) : w < .6 ? vec3(.44, .29, .19) : w < .8 ? vec3(.42, .48, .53) : vec3(.74, .70, .62)) * dot(t.rgb, vec3(.8));
-            else if (layer < 6) t.rgb *= w < .4 ? vec3(1.) : w < .6 ? vec3(.74, .6, .46) : w < .75 ? vec3(.66, .78, .70) : vec3(1.14, 1.15, 1.16);
+            else if (layer < 6) t.rgb *= w < .4 ? vec3(1.) : w < .6 ? vec3(.74, .6, .46) : w < .75 ? vec3(.66, .78, .70) : vec3(1.14, 1.15, 1.16);${LOOK.folk ? LOOK.folk.colour(FOLK) : ''}
           }
           vec3 tint = vTint.rgb;
           // street level is often clad in stone or painted darker
-          if (vB.y < 1. && flag == 1 && style != 1 && vInfo.w > 1.) tint *= mix(vec3(.62, .57, .52), vec3(.97), h21(vec2(seed, 21.)));
+          if (vB.y < 1. && flag == 1 && style != 1 && vInfo.w > 1.) tint *= mix(vec3(.74, .70, .66), vec3(1.), h21(vec2(seed, 21.)));
+          float rough = vTint.w - float(part) * 4. - 1.; // how little money there is: from -.8 in Κολωνάκι to 1.2 in Εξάρχεια
+          // a block is painted when all the owners pay. In this one only one did, and has a floor in the colour that he likes
+          float alone = h21(vec2(seed, 37.)) / clamp(.07 + .07 * rough, .001, .13);
+          if (style == 0 && flag > 0 && alone < 1. && vInfo.w > 2. && cell.y == 1. + floor(alone * (vInfo.w - 1.))) {
+            float h = h21(vec2(seed, 38.));
+            tint = h < .3 ? vec3(.72, .34, .19) : h < .5 ? vec3(.93, .91, .86) : h < .75 ? vec3(.36, .52, .47) : vec3(.83, .60, .26);
+          }
           vec3 col = t.rgb * mix(vec3(1.), tint, plaster);
           // most walls are only a little dirty; what is left to rot is mostly found where nobody has the money
-          float age = layer == 23 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 1.4) * mix(.66, 1.18, vTint.w - float(part) * 4. - 1.), 0., 1.);
-          if (style == 1 && vBal.w > .5) age = 1.;
+          float age = layer == 23 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.);
+          if (style == 1 && vBal.w > .5 && vBal.w < 1.5) age = 1.;
           if (style == 4) age *= .3; // the parish sees to it
           #ifdef PHOTO
             // the wall itself: photographed render, concrete or stone, in the building's own colour
@@ -460,7 +494,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
               if (plaster > .02) {
                 int face = style == 1 || style == 4 ? (pick < .6 ? 3 : 2) : style == 3 || style == 5 ? 6 : pick < .44 ? 0 : pick < .66 ? 1 : pick < .86 ? 2 : 3;
                 if (flag == 0 && style != 1 && style != 4 && h21(vec2(seed, 23.)) < .45) face = 6;
-                bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .66);
+                bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .42);
                 ${FACED ? `
                 // faced from the street up: offices in stone, blocks of the seventies in brick or mosaic, ministries in bare concrete. The numbers go on from WALL in photo.js
                 float z = h21(vec2(seed, 25.)); int faced = -1;
@@ -468,7 +502,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
                   if (style == 2) faced = z < .26 ? 7 : z < .36 ? 17 : z < .44 ? 15 : z < .54 ? 18 : -1;
                   else if (style == 5) faced = z < .35 ? 18 : z < .45 ? 16 : -1;
                   else if (style == 3) faced = z < .2 ? 16 : z < .35 ? 17 : -1;
-                  else if (style == 0) faced = clad ? (z < .16 ? 19 : z < .3 ? 15 : -1) : z < .05 ? 16 : z < .1 ? 17 : z < .14 ? 15 : z < .18 ? 7 : -1;
+                  else if (style == 0) faced = clad ? (z < .16 ? 19 : z < .3 ? 15 : -1) : z < .03 ? 16 : z < .06 ? 17 : z < .1 ? 15 : z < .14 ? 7 : -1;
                 }
                 if (face < 2 && pick < .2) face = 20;
                 if (faced >= 0) {
@@ -476,7 +510,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
                 } else` : ''}
                 if (clad) {
                   // entrance floors in sawn stone, each slab turned its own way
-                  float c = h21(vec2(seed, 24.)); int l = style == 7 ? 7 : c < .36 ? 9 : c < .6 ? 8 : c < .8 ? 10 : 7;
+                  float c = h21(vec2(seed, 24.)); int l = style == 7 ? 7 : c < .08 ? 9 : c < .52 ? 8 : c < .6 ? 10 : 7;
                   vec2 size = l == 7 ? vec2(1e4) : l == 10 ? vec2(.6, .4) : vec2(.62, .9), id = floor(q / size), e = (.5 - abs(fract(q / size) - .5)) * size;
                   float w = max(length(qx), length(qy)), joint = 1. - smoothstep(.0025, .0025 + max(w, .002), min(e.x, e.y)), h = h21(id + seed);
                   float sg = h < .5 ? 1. : -1.; vec2 o = q * sg + (l == 7 ? vec2(0.) : vec2(h21(id + 3.), h21(id + 7.)) * 5.);
@@ -490,10 +524,19 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
                   col = mix(col, base * mix(vec3(1.), ph, .92), plaster);
                   // old render: damp, bare patches, and brick showing on the ones nobody looks after
                   float n = texture2D(tNoise, q * .037 + seed * .31).g * .6 + texture2D(tNoise, q * .16 + seed).r * .4;
-                  float bad = plaster * smoothstep(.62 - .22 * age, .72 - .16 * age, n) * smoothstep(.25, .7, age);
+                  float bad = plaster * smoothstep(.62 - .22 * age, .72 - .16 * age, n) * smoothstep(.4, .85, age);
                   if (bad > .01) {
                     vec4 m2; vec3 w2 = style == 1 && age > .7 ? shot(5, q, qx, qy, m2) : tint * shot(4, q, qx, qy, m2) / .44;
                     col = mix(col, w2, bad * .85); wm = mix(wm, m2, bad);
+                  }
+                  // side walls that were never rendered, because the house next door was going to hide them: hollow bricks in a frame of concrete
+                  if (flag == 0 && (style == 0 || style == 2) && vB.y > 0. && h21(vec2(seed, 29.)) < .44 * pow(clamp(rough, 0., 1.), 2.)) {
+                    float w = max(length(qx), length(qy)), frame = max(step(abs(mod(vB.x * 3.1 + .16, 4.6) - .16), .17), step(.86, f.y));
+                    vec2 br = q / vec2(.21, .115); br.x += .5 * mod(floor(br.y), 2.);
+                    vec2 id = floor(br), e = (.5 - abs(fract(br) - .5)) * vec2(.21, .115);
+                    float joint = (1. - smoothstep(.004, .012 + w, min(e.x, e.y))) * clamp(1.4 - w * 14., .25, 1.); // from afar the joints are only a paler wall
+                    vec4 m3; vec3 frm = shot(6, q, qx, qy, m3) * vec3(.60, .58, .54), clay = mix(vec3(.40, .145, .075), vec3(.52, .23, .12), h21(id + seed)) * (.8 + .4 * big.g);
+                    col = mix(mix(clay, vec3(.36, .34, .31), joint * .8), frm, frame); wm = mix(vec4(0., 0., .92, .5), m3, frame); own = 1.;
                   }
                 }
               } else if (fPane < .5) {
@@ -502,7 +545,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
                   vec3 ph = shot(11, q, qx, qy, wm) * 2.; float tone = h21(vec2(seed, 33.));
                   col = layer == 14 ? ph * mix(vec3(.36, .37, .37), tone < .5 ? vec3(.50, .49, .45) : tone < .75 ? vec3(.30, .34, .30) : vec3(.44, .36, .27), .7) : t.rgb * mix(vec3(1.), ph, .85);
                   own = layer == 14 ? 1. : .5;
-                } else if (layer == 9 || layer == 11 || layer == 15 || layer == 20 || layer == 10 || layer == 19) {
+                } else if (layer == 9 || layer == 11 || layer == 15 || layer == 20 || layer == 10 || layer == 19${LOOK.folk ? ` || layer >= ${FOLK}` : ''}) {
                   vec3 ph = shot(12, q, qx, qy, wm); col *= mix(1., dot(ph, vec3(.35, .5, .15)) / .13, .45); wm.xy *= .5;
                 }
               }
@@ -531,17 +574,17 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           // rain streaks, soot near the street and blank party walls
           float streak = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .06) * .11 + seed).g;
           float old = age;
-          float grime = .76 + .3 * big.r - (.14 + .22 * old) * smoothstep(.5, .8, streak) * plaster;
+          float grime = 1. + .12 * big.r - .2 * old - (.02 + .3 * old) * smoothstep(.5, .8, streak) * plaster;
           // peeling and patched render, worst on neglected buildings
           float scab = smoothstep(.60, .64, texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y) * .043 + seed * .37).g) * step(.62, old) * plaster;
           grime *= 1. - .2 * scab;
-          if (flag == 0) grime *= .86 + .2 * big.g;
+          if (flag == 0) grime *= .94 + .1 * big.g;
           grime *= mix(.72, 1., smoothstep(-.02, .35, vB.y));
           #ifdef PHOTO
             {
               // what the rain washes down from every sill and slab, and the splashed foot of the wall
               float along = dot(vWP, T), run = texture2D(tNoise, vec2(along * .31, vWP.y * .011) + seed * .13).g * .65 + texture2D(tNoise, vec2(along * 1.1, vWP.y * .017) + seed * .7).r * .35;
-              float stone = plaster * (.5 + .5 * old);
+              float stone = plaster * (.1 + .8 * old);
               grime *= 1. - .34 * stone * smoothstep(.5, .72, run) * smoothstep(.0, .9, f.y);
               if (vB.y < 1.) { float hy = vB.y * 4.1; grime *= 1. - .42 * (1. - .5 * inky) * smoothstep(.75, -.05, hy - .7 * texture2D(tNoise, vec2(along * .17, vWP.y * .1)).b); }
             }
@@ -549,8 +592,8 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           // soft occlusion under balconies and slabs
           bool balc = cell.x >= vBal.x && cell.x < vBal.y && cell.y >= 1.;
           bool below = cell.x >= vBal.x && cell.x < vBal.y && vBal.y > vBal.x && cell.y + 1. < vInfo.w;
-          if (below) grime *= 1. - .5 * smoothstep(.35, 1., f.y);
-          if (balc) grime *= .84;
+          if (below) grime *= 1. - .4 * smoothstep(.35, 1., f.y);
+          if (balc) grime *= .92;
           // rain soaks in from the top of blank walls and splashes up from the pavement
           float damp = uWet * clamp(.35 + .9 * streak - .5 * f.y + .5 * smoothstep(.3, 0., vB.y), 0., 1.) * plaster;
           if (layer == 8) { float hue = h21(cell + seed * 5.1); col = hue < .3 ? col : hue < .55 ? col.brg : hue < .8 ? col.gbr : col.bgr; }
@@ -586,7 +629,13 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             fGlow = fPane * mix(t.rgb * on * lamp * uNight * .62, seen, clear);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.004), clear);
           }
-          // sodium light from the street washes over the lower floors
+          if (layer < 6 && layer != 0 && layer != 3 || layer == 10 || layer == 20) {
+            // whoever is at home behind closed blinds: some of the light comes out between the slats. How much of the picture is gaps follows from its height as it is,
+            // without any threshold, so that from afar it turns into an even glimmer and never into dots
+            float gap = clamp(((layer < 6 ? .44 : .5) - m.a) / .07, 0., 1.) * smoothstep(.47, .54, m.b);
+            fGlow += (1. - fPane) * gap * on * lamp * uNight * .75 * smoothstep(.2, .8, h21(cell * 5.1 + seed));
+          }
+          // light from the street washes over the lower floors
           fLampK = fCave;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
@@ -601,7 +650,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           vec3 V = normalize(vWP - cameraPosition), n = normalize(vWN + (vec3(h21(vec2(fId, 1.)), h21(vec2(fId, 2.)), h21(vec2(fId, 3.))) - .5) * .05);
           vec3 R = reflect(V, n);
           float az = atan(R.x, R.z) * 4., roofs = .22 + .3 * h21(vec2(floor(az), 3.));
-          float up = smoothstep(roofs - .02, roofs + .02, R.y), F = .11 + .89 * pow(1. - max(dot(-V, n), 0.), 5.);
+          float up = smoothstep(roofs - .02, roofs + .02, R.y), F = .11 + .89 * pow(clamp(1. - dot(-V, n), 0., 1.), 5.);
           vec2 w = abs(vec2(fract(az * 3.), fract(R.y * 8.)) - .5);
           vec3 house = mix(vec3(.34, .31, .27), vec3(.50, .46, .39), h21(vec2(floor(az), 9.))) * (.72 - .3 * smoothstep(.3, .2, w.x) * smoothstep(.36, .24, w.y)) * uDay;
           #ifdef PHOTO
@@ -628,7 +677,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
         attribute float layer; flat varying int vLayer; varying vec3 vWP; varying vec3 vWN;
         ${photo ? 'attribute float turn; flat varying float vTurn;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js' : ''}
+        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js\n        if (vLayer == 13) { vLayer = 9; vTurn -= 12.56637; } // a painted kerb: see kerbs.js' : ''}
       `);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -724,7 +773,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             }
             mm.z = clamp(rough, .3, 1.); mm.xy *= 1. - .35 * track;
             return c;
-          }
+          }${LOOK.setts ? LOOK.setts.GLSL : ''}
         #endif
         /** Noise without clumps, which the eye takes for a soft blur. */
         float even(float k) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + k + fract(uTime) * 59., vec2(.06711056, .00583715)))); }
@@ -750,7 +799,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             float over = c.w - z;
             if (over > 0. && over < dt * 2.4 + .4 && d < .99999) {
               vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
-              return vec4(min(textureLod(prevColor, uv, rough * 6.).rgb, vec3(14.)), e.x * e.y);
+              return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
             }
             t += dt;
             dt *= ${SMALL ? '1.34' : '1.17'};
@@ -769,7 +818,8 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             gx *= .8; gy *= .8; // a little sharper than the card would have it
             if (vLayer == 0) {
               t.rgb = asphalt(p, gx, gy, a, b, mm);
-              m = vec4(mm.xy * .5 + .5, mm.zw);
+              t.rgb = mix(t.rgb, vec3(dot(t.rgb, vec3(.33))) * vec3(.97, 1., 1.04), .75) * ${TAR}; // the photographs are of old, pale, brownish roads
+              m = vec4(mm.xy * .5 + .5, mm.zw);${LOOK.setts ? '\n              setts(p, gx, gy, b, t.rgb, m);' : ''}
             } else if (vLayer == 1 || vLayer == 2) {
               float c = cos(vTurn), s = sin(vTurn), k = uScale[vLayer]; mat2 M = mat2(c, -s, s, c);
               vec2 q = M * p, tile = vec2(vLayer == 1 ? 6. : 5.), rep = floor(q * k); // whole tiles are shuffled from one repeat to the next
@@ -798,6 +848,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
               t.rgb *= (.8 + .3 * h21(vec2(floor(along), 3.))) * (1. - .55 * (1. - smoothstep(.004, .004 + w, .5 - j)));
               float soot = texture2D(tNoise, vec2(along * .19, vWP.y * .8 + dot(p, vec2(.03)))).g, scuff = texture2D(tNoise, vec2(along * .043, vWP.y * 2.1)).r;
               t.rgb *= top ? .86 + .14 * b.g - .16 * smoothstep(.5, .72, soot) : .74 - .26 * smoothstep(.42, .7, soot) - .22 * smoothstep(.56, .7, scuff); // splashed, and rubbed by tyres
+              if (vTurn < -9.) t.rgb = mix(t.rgb, vec3(.62, .40, .035) * (top ? 1. : .78) * (.72 + .5 * b.g) * (1. - .3 * smoothstep(.45, .72, soot)), .92 * smoothstep(.64, .52, scuff * .6 + soot * .4)); // yellow, where tyres have left any
             } else if (vLayer == 5 && vTurn > .5) {
               t.rgb = vec3(.40, .135, .085) * (.72 + 1.1 * dot(t.rgb, vec3(.333))) * (.9 + .2 * b.g); // a running track
             } else if (vLayer != 5 && vLayer != 6) {
@@ -928,13 +979,17 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
           R.y += (even(0.) - .35) * (1. - mirror) * .30;
           R.y = max(R.y, .02);
           vec4 hit = streetMirror(vWP, normalize(R), fRough);
-          float F = .03 + .97 * pow(1. - max(dot(-V, vWN), 0.), 5.);
+          float F = .03 + .97 * pow(clamp(1. - dot(-V, vWN), 0., 1.), 5.);
           #ifdef ROUND
             float lost = mix(.4, .9, mirror); // what the picture cannot show comes from the one taken all round
           #else
             float lost = mix(.13, .5, mirror);
           #endif
           reflectedLight.indirectSpecular = mix(reflectedLight.indirectSpecular * lost, hit.rgb * F * mix(.4, .85, mirror), hit.a);
+        }
+        if (vLayer == 0) {
+          float dull = mix(${GLARE}, 1., smoothstep(0., .3, uWet));
+          reflectedLight.directSpecular *= dull; reflectedLight.indirectSpecular *= dull;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fNormal, 0.)).xyz);')
@@ -955,7 +1010,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
         vec2 p = vWP.xz; road(p); vec3 w1 = texture2D(tNoise, p * .33).rgb, w2 = texture2D(tNoise, p * .021).rgb;
         float x = (rL - .78) / .30, track = rOn * exp(-x * x), stone = texture(tSurfMat, vec3(p / ${GROUND_SIZE[0].toFixed(1)}, 0.), -.5).a;
         float wear = .20 + .34 * w2.r + .34 * track + .5 * (w1.b * .5 + w1.g * .5 - .3) + .6 * (stone - .5);
-        diffuseColor.a = smoothstep(.62, .44, wear) * .94;
+        diffuseColor.a = smoothstep(.62, .44, wear) * .94 * opacity;
         diffuseColor.rgb = (vK > .5 ? vec3(.70, .44, .05) : vec3(.60, .60, .58)) * (.80 + .28 * w1.g) * (1. - .22 * track) * (1. - .16 * smoothstep(.5, .75, w2.g)) * (1. - .4 * uWet);
         pRough = .62 + .2 * stone;` : `
         vec3 w1 = texture2D(tNoise, vWP.xz * .33).rgb, w2 = texture2D(tNoise, vWP.xz * .021).rgb;
@@ -964,13 +1019,20 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(pRough, .25, uWet);');
   });
 
-  // ------------------------------------------------------------ leaves, grit, oil, things dropped
-  const litter = NEW && lit('litter', new THREE.MeshStandardMaterial({ map: sheet, transparent: true, depthWrite: false, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }), (s) => {
+  // ------------------------------------------------------------ what has no thickness and lets light through: leaves, grit, oil, things dropped; the letters on monuments; the glass of a lift
+  const PLAIN = new THREE.DataTexture(new Uint8Array(4).fill(255), 1, 1);
+  PLAIN.needsUpdate = true;
+  /** soak: how much darker and shinier the rain makes it. shine: how brightly it is lit at night, most where its shape has a `glow` */
+  const thin = (o, { soak = 0, shine = 0 } = {}) => lit('thin', new THREE.MeshStandardMaterial({ map: PLAIN, transparent: true, depthWrite: false, alphaTest: 0.02, side: THREE.DoubleSide, forceSinglePass: true, ...o }), (s) => {
+    s.uniforms.uThin = { value: new THREE.Vector2(soak, shine) };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uWet;')
-      .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= 1. - .35 * uWet; diffuseColor.a *= 1. - .35 * uWet;')
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .4, uWet);');
+      .replace('#include <common>', '#include <common>\nuniform float uWet, uNight; uniform vec2 uThin; varying float vGlow;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\nfloat soak = uWet * uThin.x; diffuseColor *= 1. - .35 * soak;')
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .4, soak);')
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uNight * uThin.y * (.12 + vGlow * 1.2);');
   });
+  const litter = NEW && thin({ map: sheet, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }, { soak: 1 });
 
   // ------------------------------------------------------------ balconies, awnings, clutter
   const prop = lit('prop', new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.75, alphaTest: 0.45 }), (s) => {
@@ -1008,8 +1070,8 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
             diffuseColor.rgb *= mix(vec3(1.), ph * mix(vec3(1.), dirt, .5 * run), mix(.35, .95, grey));
           }
         #endif`)
-      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + (PLAIN ? '' : DOTS('vB.z')))
-      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nif (vLayer == ${layer(PIC.bits, !SMALL)}) normal *= faceDirection; // two sheets make a tree, and it is as light from behind as from the front`)
+      .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + DOTS('vB.z'))
+      .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>\nif (vLayer == 7 || vLayer == ${layer(PIC.bits, !SMALL)}) normal *= faceDirection; // two sheets make a tree, and it is as light from behind as from the front`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vLayer == 5 || vLayer == 8 || vLayer == 10 || vLayer == 12 ? .12 : roughness;')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * step(8.5, float(vLayer)) * uNight * (vLayer == 14 ? (ceiling ? 1.6 * pow(max(0., 1. - length(vB.xy)), 1.7) : 4.) * vec3(1., .78, .5) : vec3(vLayer == 10 || vLayer == 12 ? .75 : vLayer == 9 ? .35 : 0.)); if (vLayer == 12) diffuseColor.rgb *= 1. - .85 * uNight;'); // the panels are lit from behind: lamps in front of them would wash them out
     s.grainLess = 'vLayer == 0 ? 1. : .22'; // cast concrete is rough, cloth, tin and print are not
@@ -1020,12 +1082,15 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
     lit('sign', new THREE.MeshStandardMaterial({ ...signBase, map }), (s) => {
       s.vertexShader = s.vertexShader
         .replace('#include <common>', '#include <common>\nattribute float glow; varying vec2 vGlow;\n' + FRESH)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = vec2(glow, shown());');
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = vec2(glow, shown());' + PLATE(-5, SMALL)); // below 0: how strongly it throws the headlights back
       s.uniforms.uFresh = U.fresh;
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform float uNight; varying vec2 vGlow;')
-        .replace('#include <alphatest_fragment>', PLAIN ? '' : DOTS('vGlow.y'))
-        .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * uNight * (.16 + vGlow.x * 1.25);');
+        .replace('#include <alphatest_fragment>', DOTS('vGlow.y'))
+        .replace('#include <emissivemap_fragment>', `totalEmissiveRadiance += diffuseColor.rgb * uNight * (.16 + max(vGlow.x, 0.) * 1.25);
+          #if NUM_SPOT_LIGHTS > 0
+            fThrown = 1. + max(-vGlow.x, 0.); // the sheet of a traffic sign throws the headlights back
+          #endif`);
     }, { relief: [PEEL, 0.35, 0.1, 0.3] });
 
   // ------------------------------------------------------------ trees
@@ -1048,7 +1113,7 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', '#include <common>\nuniform vec3 uSun; uniform float uDay, uNight, uWet; varying vec3 vWP; varying vec2 vTint;')
         .replace('#include <alphatest_fragment>', '#include <alphatest_fragment>\n' + DOTS('vTint.y'))
-        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat fruit = step(diffuseColor.g * 1.35, diffuseColor.r); diffuseColor.rgb *= mix(vTint.x, 1., fruit) * (1. - .25 * uWet);')
+        .replace('#include <color_fragment>', '#include <color_fragment>\nfloat fruit = step(diffuseColor.g * 2.2, diffuseColor.r); diffuseColor.rgb *= mix(vTint.x, 1., fruit) * (1. - .25 * uWet);')
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = mix(roughness, .28, max(uWet, fruit * .6));')
         .replace('#include <normal_fragment_begin>', `#include <normal_fragment_begin>
           vec3 leafN = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition)));
@@ -1077,24 +1142,57 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
   });
   // lamp posts share the shader of the trees, so their shapes have a colour in every corner as well (`plain` in props.js)
   /** Trunks grow thinner until they are gone. at: whatever else has this shader does not. */
-  const thinner = (at) => (s) => {
-    s.uniforms.uEdge = at;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n#ifdef USE_INSTANCING\n${EDGE}\n#endif`).replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING\ntransformed.xz *= here();\n#endif');
-  };
-  const bark = lit('bark', new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), thinner(U.trunk), { relief: [BARK, 0.42, 0.55, 0.25] });
-  // marble left out in the rain: grey streaks and a dark foot
-  const stone = lit('stone', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), (s) => {
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWP; varying float vUp;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWP = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz; vUp = position.y;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tNoise; varying vec3 vWP; varying float vUp;')
+  const thinner = (at, old) => (s) => {
+    s.uniforms.uEdge = at, s.uniforms.uOld = { value: !!old };
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nvarying vec3 vWP; varying float vUp;\n#ifdef USE_INSTANCING\n${EDGE}\n#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vUp = position.y; vWP = position;
+        #ifdef USE_INSTANCING
+          vWP = (modelMatrix * instanceMatrix * vec4(position, 1.)).xyz;
+          transformed.xz *= here();
+        #endif`);
+    // old: marble left out in the rain has grey streaks and a dark foot
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform bool uOld; uniform sampler2D tNoise; varying vec3 vWP; varying float vUp;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        vec3 st = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .3) * .23).rgb, each = texture2D(tNoise, vWP.xz * .021).rgb;
-        diffuseColor.rgb *= vec3(.80, .78, .73) * (.62 + .3 * each.g + .28 * st.g) * mix(.66, 1., smoothstep(0., .3, vUp + .1 * st.r));`);
-  }, { relief: [STONE, 0.7, 0.2, 0.35] });
-  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner({ value: new THREE.Vector4(0, 0, 1e6, 2e6) }), { relief: [METAL, 0.5, 0.16, 0.45] });
+        if (uOld) {
+          vec3 st = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .3) * .23).rgb, each = texture2D(tNoise, vWP.xz * .021).rgb;
+          diffuseColor.rgb *= vec3(.80, .78, .73) * (.62 + .3 * each.g + .28 * st.g) * mix(.66, 1., smoothstep(0., .3, vUp + .1 * st.r));
+        }`);
+  };
+  const STAYS = { value: new THREE.Vector4(0, 0, 1e6, 2e6) }; // the edge of what never gets thinner
+  const bark = lit('bark', new THREE.MeshStandardMaterial({ roughness: 0.95, vertexColors: true }), thinner(U.trunk), { relief: [BARK, 0.42, 0.55, 0.25] });
+  const stone = lit('bark', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), thinner(STAYS, true), { relief: [STONE, 0.7, 0.2, 0.35] });
+  // Things that stand in one place each, and the water of the fountains. They all wear one shader and tell themselves apart in it: every further one costs a weak Android phone half a second, at every visit.
+  // Their shapes have a colour in every corner (`white` below for those that had none), and are drawn from both sides
+  const KINDS = ['smooth', 'marble', 'rock', 'flag', 'pond', 'basin'];
+  const solid = (kind, o, relief = [CAST, 1, 0, 0], picture = null) => lit('solid', new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, ...o }), (s) => {
+    s.uniforms.uKind = { value: KINDS.indexOf(kind) }, s.uniforms.tOwn = { value: picture };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform int uKind; uniform float uTime; attribute float glow; varying vec3 vM; varying float vGlow; varying vec2 vOwn;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vM = position; vGlow = glow; vOwn = uv;
+        if (uKind == 3) { float along = uv.x; transformed.z += sin(along * 7. - uTime * 4.2 + modelMatrix[3].x) * .16 * along + sin(along * 13. - uTime * 6.1 + uv.y * 2.) * .05 * along; transformed.y -= along * along * .22; }`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform int uKind; uniform sampler2D tNoise, tOwn; uniform float uNight, uTime; varying vec3 vM; varying float vGlow; varying vec2 vOwn;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (uKind == 1) { vec3 n = texture2D(tNoise, vec2(vM.x + vM.z, vM.y) * .06).rgb; diffuseColor.rgb *= mix(vec3(.72, .62, .5), vec3(1.08), smoothstep(.25, .75, n.r * .6 + n.b * .4)); }
+        else if (uKind == 2) {
+          vec3 r1 = texture2D(tNoise, vec2(vM.x + vM.z, vM.y * .7) * .035).rgb, r2 = texture2D(tNoise, vec2(vM.x - vM.z, vM.y * 1.6) * .16).rgb;
+          float masonry = step(.7, vGlow), joint = smoothstep(.40, .47, abs(fract(vM.y / .9) - .5));
+          diffuseColor.rgb *= mix(mix(.62, 1.2, smoothstep(.25, .75, r1.r * .5 + r2.g * .5)), mix(.8, 1.1, r2.r) * (1. - .16 * joint), masonry);
+        } else if (uKind == 3) diffuseColor.rgb *= texture2D(tOwn, vOwn).rgb;`)
+      .replace('#include <emissivemap_fragment>', `
+        vec2 q = vM.xz; float near = 1. / (1. + 9. * length(fwidth(q)));
+        if (uKind > 3) { // water
+          float r = length(q);
+          vec2 o = uKind == 4 ? q / max(r, .1) * cos(r * 9. - uTime * 6.) * .10 + vec2(sin(q.x * 11. + uTime * 3.), cos(q.y * 13. - uTime * 2.6)) * .06
+            // choppy where the jets come down, and calmer the further away it is looked at
+            : vec2(sin(q.x * 3.1 + q.y * 1.7 + uTime * 2.3) + sin(q.y * 5.3 - q.x * 2.1 - uTime * 3.1), cos(q.y * 2.7 - q.x * 1.3 - uTime * 2.) + cos(q.x * 4.9 + q.y * 2.3 + uTime * 2.7)) * .05 * near;
+          normal = normalize((viewMatrix * vec4(o.x, 1., o.y, 0.)).xyz);
+        } else if (uKind == 1 || uKind == 2) totalEmissiveRadiance += diffuseColor.rgb * vec3(1., .74, .42) * uNight * (uKind == 1 ? 1.1 - .035 * vM.y : vGlow); // floodlit after dark`);
+  }, { relief });
+  const metal = lit('bark', new THREE.MeshStandardMaterial({ color: LOOK.metal || 0x5f6568, roughness: 0.5, metalness: 0.6, vertexColors: true }), thinner(STAYS), { relief: [METAL, 0.5, 0.16, 0.45] });
 
   // scooters: paint, rubber and chrome told apart by brightness
-  const gloss = lit('gloss', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1 }), (s) => {
+  const glossy = (edge) => lit('gloss', new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.1 }), (s) => {
     // the instance colour is the paint, and only pure white parts are painted. Whiter than white: by how much is how much sky they see. A blue of 4 and more: cloth
     s.vertexShader = s.vertexShader.replace('#include <color_vertex>', `
       vColor = vec4(1.);
@@ -1105,9 +1203,10 @@ export async function makeMaterials(scene, camera, shadowMapSize) {
       #endif`).replace('#include <common>', `#include <common>\nvarying float vCloth;\n#ifdef USE_INSTANCING_COLOR\n${EDGE}\n#endif`)
       // the boxes that stand for cars and posts far away (city.js) are a few pixels large where they grow out of the ground
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\ntransformed *= here();\n#endif');
-    s.uniforms.uEdge = U.edge;
+    s.uniforms.uEdge = edge;
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vCloth;').replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, .92, vCloth);');
   }, { relief: [PEEL, 0.3, 0.06, 0.35], moves: true });
+  const gloss = glossy(U.edge), lamps = glossy(STAYS); // lamps: the heads of the traffic lights. All things of both have a paint for every place, or there would be two shaders
 
-  return { full: photo?.full, csm, lit, gloss, building, ground, paint, litter, prop, sign, leaves, leafShades, bark, stone, metal };
+  return { large: [[facade.map, facade.mat, props], photo?.full.then(() => [photo.ground, photo.wall].flatMap((p) => [p.map, p.mat]))], csm, lit, solid, thin, gloss, lamps, building, ground, paint, litter, prop, sign, leaves, leafShades, bark, stone, metal };
 }

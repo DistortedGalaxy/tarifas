@@ -6,8 +6,8 @@ import { pose, walk } from './gait.js';
 import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
-import { dressed, quarter } from '../world/quarters.js';
-import { LEAN } from '../level.js';
+import { dressed, quarter, theirs } from '../world/quarters.js';
+import { KEEN, LEAN } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
 import { far, near, posed, SEAT } from './body.js';
 
@@ -36,7 +36,7 @@ const PARTS = `#include <common>
       vec3 dye(float f){ vec3 c = mod(floor(f / vec3(65536., 256., 1.)), 256.) / 255.; return c * c; }`;
 const POSED = `
       float isWoman = step(iKind.x, .94), carry = mod(iKind.w, 4.), bond = slot > .5 && slot < 1.5 && limb < 2.5 && iKind.z > .5 ? 0. : woman.w; // a jacket goes along with the legs, unless there is a skirt under it
-      vec3 objectNormal = normal, stood = position + woman.xyz * isWoman + fat.xyz * (pow(mix((iKind.x - .98) / .12, (iKind.x - .86) / .05, isWoman), 2.) * .8 - .1), q = stood;
+      vec3 objectNormal = normal, stood = position + woman.xyz * isWoman + fat.xyz * (pow(abs(mix((iKind.x - .98) / .12, (iKind.x - .86) / .05, isWoman)), 2.) * .8 - .1), q = stood;
       bool gone = (slot > 6.5 && slot < 7.5 && iKind.y < .5) || (slot > 7.5 && slot < 8.5 && iKind.z < .5) || (slot > 8.5 && slot < 9.5 && abs(carry - 1.) > .5) || (slot > 10.5 && slot < 11.5 && abs(carry - 2.) > .5);
       if (slot > 1.5 && slot < 2.5 && iKind.z > .5) q.xz = mix(q.xz, vec2(0., .09 * sign(q.z)), (iKind.z > 1.5 ? .36 * smoothstep(.4, .55, q.y) : .26) * smoothstep(1., .85, q.y)); // tights under a skirt, and nothing thick under a coat
       // iStep: thigh and knee, left and right. iFeet: both ankles, and how much lower than standing the body is. See gait.js
@@ -131,11 +131,12 @@ export function pool(geo, mat, max, rings = CLOSE | MIDDLE, outside = true) {
   if (outside) follow(mesh);
   return { mesh, a };
 }
-const _g = pose({}, []), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const _g = pose({}, []), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _l = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(0, 0, 1);
 /** A colour in one number: a card takes no more than sixteen values for each point, and legs need some of them. */
 const dye = ({ r, g, b }) => Math.round(Math.sqrt(r) * 255) * 65536 + Math.round(Math.sqrt(g) * 255) * 256 + Math.round(Math.sqrt(b) * 255);
 export function write(pl, i, p, y) {
   _q.setFromAxisAngle(UP, -p.h);
+  if (p.lean) _q.multiply(_l.setFromAxisAngle(SIDE, -p.lean)); // bends forward, from the feet
   _m.compose(_p.set(p.x, y, p.z), _q, _s.setScalar(p.look.size));
   pl.mesh.setMatrixAt(i, _m);
   pl.mesh.before?.(i, p);
@@ -155,7 +156,7 @@ export function flush(pl, n) {
   for (const k in pl.a) pl.a[k].needsUpdate = true;
 }
 
-const DETAILED = LEAN ? 17 : 30; // metres: whoever is further away is a simpler figure
+const DETAILED = LEAN ? 17 : 30 * KEEN; // metres: whoever is further away is a simpler figure
 export class People {
   constructor(scene, mats, city, nav, count) {
     Object.assign(this, { city, nav, count });
@@ -192,9 +193,9 @@ export class People {
     return e.sides[sgn > 0 ? 0 : 1];
   }
   /** A point on that pavement; lane 0 is by the kerb, 1 by the houses. */
-  spot(e, sgn, s, lane, shy = 0) {
-    const P = this.path(e, sgn), [x, z, dx, dz] = this.nav.at(e, s, 1);
-    const o = sgn * (e.hw + Math.min(P[3] + 0.35, Math.max(P[2] - 0.1, P[2] + (P[3] - P[2]) * lane + shy)));
+  spot(e, sgn, s, lane, shy = 0, P = this.nav.beyond(e, sgn) || this.path(e, sgn)) {
+    const near = P.at(-2), far = P.at(-1), [x, z, dx, dz] = this.nav.at(e, s, 1);
+    const o = sgn * (e.hw + Math.min(far + 0.35, Math.max(near - 0.1, near + (far - near) * lane + shy)));
     return [x - dz * o, z + dx * o, dx, dz];
   }
   /** Standing room at the kerb near a place on a street, for people waiting for a cab. */
@@ -210,7 +211,7 @@ export class People {
         if (!this.path(e, sgn)) turned = -1;
       }
     }
-    const P = this.path(e, sgn * turned), q = this.spot(e, sgn * turned, Math.min(Math.max(s, P[0] + 0.5), P[1] - 0.5), P[3] > P[2] ? Math.min(1, Math.max(0, (extra - 0.38) / (P[3] - P[2]))) : 0);
+    const P = this.path(e, sgn * turned), q = this.spot(e, sgn * turned, Math.min(Math.max(s, P[0] + 0.5), P[1] - 0.5), P[3] > P[2] ? Math.min(1, Math.max(0, (extra - 0.38) / (P[3] - P[2]))) : 0, 0, P);
     return [q[0], q[1], q[2] * turned, q[3] * turned];
   }
 
@@ -224,7 +225,7 @@ export class People {
     const p = { lane: Math.random(), shy: 0, h: 0, v: 1.05 + Math.random() * 0.5, phase: Math.random() * 6, stride: 0, look: look(), dodge: 0, brolly: Math.random() < 0.72, held: 0 };
     this.enter(p, hit.e, sgn, Math.min(Math.max(hit.s, P[0]), P[1]), Math.random() < 0.5 ? 1 : -1);
     [p.x, p.z] = this.spot(p.e, p.sgn, p.s, p.lane);
-    dressed(p.look, quarter(p.x, p.z));
+    dressed(p.look, quarter(p.x, p.z), theirs(p.x, p.z).wear);
     this.walkers.push(p);
   }
 
@@ -324,7 +325,7 @@ export class People {
     for (const r of p.link.roads) {
       const from = r.from / 1.3, till = (r.to + 0.6) / 1.3;
       if (r.sig) {
-        if ([0, from, till].some((s) => nav.signal(r.e, r.node === r.e.b ? 1 : -1, t + s) !== 2)) return false;
+        if (![0, from, till].every((s) => nav.walk(r.e, r.node === r.e.b ? 1 : -1, t + s))) return false;
         continue;
       }
       const [mx, mz] = nav.at(r.e, r.s, 1), hurry = p.wait > 9;

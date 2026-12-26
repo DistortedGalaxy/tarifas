@@ -1,13 +1,14 @@
 // Paying on a page of ours, with a stand-in for the page and one for Stripe.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { CITY } from '#here';
 
 const part = () => ({ textContent: '', offsetHeight: 0, children: {}, append() {}, remove() {}, addEventListener(is, f) { this[is] = f; }, querySelector(s) { return (this.children[s] ??= part()); } });
 const gone = [];
 let form, head = (e) => queueMicrotask(e.onload), tall;
 Object.assign(globalThis, {
   document: { createElement: part, body: { classList: { add() {} } }, head: { append: (e) => head(e), appendChild: (e) => e } }, matchMedia: () => ({ matches: false }), addEventListener() {},
-  location: Object.assign(new URL('http://localhost/'), { assign: (to) => gone.push(to) }), ResizeObserver: class { constructor(f) { tall = f; } observe() {} disconnect() {} }, window: { Stripe: (key) => form(key) },
+  location: Object.assign(new URL('http://localhost/?q=phone'), { assign: (to) => gone.push(to) }), ResizeObserver: class { constructor(f) { tall = f; } observe() {} disconnect() {} }, window: { Stripe: (key) => form(key) },
 });
 const { till } = await import('./till.js'), { buy } = await import('./pay.js');
 
@@ -42,7 +43,7 @@ test('where Stripe is neither let through nor refused, they go to its page after
 test('whoever pays gets the pass on the same page, and the button leads back', async () => {
   const v = visit({ back: 'ok' });
   await soon();
-  assert.deepEqual([v.up, v.key, v.asked[0][1]], [true, 'pk_test_x', { hours: 4, cents: 180, here: true }]);
+  assert.deepEqual([v.up, v.key, v.asked[0][1]], [true, 'pk_test_x', { city: CITY.id, hours: 4, cents: 180, here: true }]);
   stands(v), loads(v);
   v.complete(), v.complete();
   await soon();

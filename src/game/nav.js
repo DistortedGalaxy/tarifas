@@ -1,19 +1,21 @@
 // The street network: lookups, lane positions and routes.
-import { Hash, rnd } from '../../tools/geo.mjs';
+import { ROADS } from '#here';
+import { Hash, rnd } from '../../tools/grid.mjs';
 import { amend } from './doors.js';
 import { atOnce } from '../breathe.js';
 import { Checks } from './check.js';
 import { Decks, liftAt, onLevel } from './decks.js';
-import { LIFTS, STREETS } from './lifts.js';
-import { NARROW } from './narrow.js';
-import { ROUND, Shut } from './shut.js';
+import { ROUND } from './agenda.js';
+import { Shut } from './shut.js';
 import { alone, closed, lay } from './tram.js';
-import { onQuay } from '../world/port.js';
+import { FOOT, TAKES } from '../world/halfup.js';
 
 export const ZEBRA = 26; // metres: shorter streets have none painted at the lights
 // metres from the edge of the junction, or from the middle of a crossing, to the front of the first car that waits
 const BACK = { zebra: 6.4, plain: 2.9, cross: 5.2 };
-const RAILED = new Map(NARROW), BESIDE = 1.35, LANE = 2.7; // streets with a guard rail on the left that takes room from them, and metres from it to the middle of a bus, and from one lane to the next at least
+const DARK = new Set(ROADS.dark); // groups of lights that the map has and the streets do not: see tools/relight.mjs
+const RAILED = new Map(ROADS.narrow), BESIDE = 1.35, LANE = 2.7; // streets with a guard rail on the left that takes room from them, and metres from it to the middle of a bus, and from one lane to the next at least
+const ABREAST = ROADS.abreast || 2; // lanes each way, at most, where both directions share a street
 const EVEN = 0.05, LEAST = 10; // metres: a street so little above the ground is on it, and how long a pavement has to be
 
 /** The box round a stretch between two points of a street. */
@@ -24,6 +26,15 @@ const into = (list, v, number) => {
   while (k && number(list[k - 1]) > number(v)) k--;
   list.splice(k, 0, v);
 };
+/** Does one way cross the other? Both a little to the right of the middle, so that those who only come towards each other do not. */
+function crossing(a, b) {
+  const right = (p) => p.slice(1).flatMap(([x, z], k) => { const dx = x - p[k][0], dz = z - p[k][1], l = Math.hypot(dx, dz) || 1, u = (-dz / l) * 1.6, w = (dx / l) * 1.6; return l < 0.5 ? [] : [[p[k][0] + u, p[k][1] + w], [x + u, z + w]]; });
+  const A = right(a), B = right(b), side = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]), over = (p, q, r, t) => side(p, q, r) * side(p, q, t) < -1e-6 && side(r, t, p) * side(r, t, q) < -1e-6;
+  return A.some((q, k) => k && B.some((t, m) => m && over(A[k - 1], q, B[m - 1], t)));
+}
+
+/** A pavement on which cars stand with two wheels: people walk between them and the houses, if they fit in there. */
+const beside = (P) => P && P[3] >= FOOT - 0.2 ? [P[0], P[1], Math.max(P[2], FOOT), Math.max(P[3], FOOT)] : null;
 const OF = (o) => o.e.i, OWN = (e) => e.i;
 
 export class Nav {
@@ -64,17 +75,17 @@ export class Nav {
   *reading(g, p) {
     this.names = g.names;
     this.churches = p?.churches || []; // [x, z, how far the walls reach, name]
-    this.nodes = g.nodes.map(([x, z, cl, axis]) => ({ x: x / 10, z: z / 10, cl: cl || 0, axis: axis || 0, out: [], hw: 0 }));
+    this.nodes = g.nodes.map(([x, z, cl, axis]) => ({ x: x / 10, z: z / 10, cl: DARK.has(cl) ? 0 : cl || 0, axis: DARK.has(cl) ? 0 : axis || 0, out: [], hw: 0 }));
     this.hash = new Hash(40, OF), (this.decks = new Decks(this));
     this.edges = [];
-    const lifts = new Map(g.lifts || (g.edges.length === STREETS ? LIFTS : [])); // which run over or under others: see `street`
+    const lifts = new Map(g.lifts || (g.edges.length === ROADS.streets ? ROADS.lifts : [])); // which run over or under others: see `street`
     for (const [i, t] of g.edges.entries()) {
       if (i % 200 === 199) yield;
       const e = this.link(this.street(i, t, lifts.get(i)));
       if (e.cls < 6) for (const n of [e.a, e.b]) (this.nodes[n].deg = (this.nodes[n].deg || 0) + 1), (this.nodes[n].hw = Math.max(this.nodes[n].hw, e.hw));
     }
     yield;
-    this.lights();
+    this.lights(g.swap);
     yield;
     this.trams = this.halts = null;
     this.tram = lay(g.tram, this);
@@ -98,9 +109,14 @@ export class Nav {
       if (n > 1) cum.push(cum[n - 2] + Math.hypot(pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]));
     }
     const e = { i, a, b, cls, name, one, hw: hw / 10, speed, main, lanes, pts, cum, walk: (walk ?? 15) / 10, kerbside: (park || 0) / 10, sides: sides ? [0, 4].map((k) => (sides[k + 1] ? sides.slice(k, k + 4).map((v) => v / 10) : null)) : [null, null], bus: own & 3, wire: own >> 2, len: cum[cum.length - 1] };
+    if (e.kerbside === TAKES) e.sides[0] = beside(e.sides[0]);
     if (up) (e.up = up.map((v) => v / 100)), (e.sides = e.sides.map((s) => s && this.level(e, s)));
     this.lanesOf(e);
     return e;
+  }
+  /** Where people walk on one side of a street that has something between them and the kerb, such as a bicycle path (`beyond` in the city's roads.js): nearest and furthest from the kerb. Whatever else stands on a pavement stands there too. */
+  beyond(e, sgn) {
+    return ROADS.beyond?.[this.names[e.name]?.[0]]?.(e, sgn) || null;
   }
   /** Puts a street where it can be found: into the squares it runs through, and at the junctions it joins. */
   link(e) {
@@ -137,7 +153,7 @@ export class Nav {
     let pr = 0, pl = 0;
     if (e.cls === 4) (pr = wide >= 6.2 ? 2 : 0), (pl = wide >= 8.2 ? 2 : 0);
     else if (e.cls === 3 && !e.lanes) pr = wide >= 7.6 ? 2 : 0;
-    if (e.kerbside) pr = e.kerbside; // cars left along the right-hand kerb of narrow one-way streets
+    if (e.kerbside) pr = e.kerbside; // cars left along the right-hand kerb of narrow one-way streets, or half up on the pavement of even narrower ones
     e.free = [pl + 1 - e.hw, e.hw - pr - 1]; // where the middle of a car fits
     if (e.one) {
       const free = wide - pr - pl, n = Math.max(1, e.cls > 3 ? 1 : e.lanes || Math.floor(free / 3.1)), lw = Math.min(free / n, 3.6);
@@ -154,8 +170,8 @@ export class Nav {
       const mid = (pl - pr) / 2;
       const room = (wide - pr - pl) / 2;
       const o = Math.max(room / 2, 0.9);
-      const n = e.lanes >= 4 && e.cls <= 2 ? 2 : 1;
-      const side = (sgn) => Array.from({ length: n }, (_, k) => (n === 1 ? o : room * (0.25 + 0.5 * k)) + sgn * mid);
+      const n = e.lanes >= 4 && e.cls <= 2 ? Math.min(ABREAST, e.lanes >> 1) : 1;
+      const side = (sgn) => Array.from({ length: n }, (_, k) => (n === 1 ? o : room * ((k + 0.5) / n)) + sgn * mid);
       e.fwd = side(1);
       e.bwd = side(-1);
     }
@@ -165,8 +181,8 @@ export class Nav {
 
   /** Where cars wait for the lights: stops, and on every edge `stop` by direction. Traffic, people and the map builder all go by this one
       list, so nobody waits for a light that is not there. s: metres from where one enters the street to the front of the first car.
-      tight: junctions so close before the lights that nobody can wait in between; the map builder gives those lights as well. */
-  lights() {
+      tight: junctions so close before the lights that nobody can wait in between; the map builder gives those lights as well. swap: see `swap`. */
+  lights(swap = []) {
     this.stops = [];
     this.tight = new Set();
     const junctions = new Set(this.nodes.map((n) => (n.deg > 2 ? n.cl : 0)));
@@ -199,7 +215,10 @@ export class Nav {
       }
     });
     this.split();
-    for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from), delete s.from;
+    for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from);
+    this.untangle();
+    this.swap(swap);
+    for (const s of this.stops) delete s.from;
   }
   /** Which streets of a junction have their green together: those that run rather along the main road, and those that rather cross it. Where they meet at
       a slant, 45 degrees may leave two streets that cross on the same side, so the line is drawn where there is the most room between them. */
@@ -223,6 +242,64 @@ export class Nav {
       }
       n.split = all.get(n.cl);
     }
+  }
+  /** Two streets may have their green together because they point the same way, and cross all the same: one of them turns off, over the lane of the other. Whoever turns has only the gaps then,
+      and where there is room for three cars before the next light, all those behind them stand until the evening. If the way of one of the two is free while the others have their green, it goes with those. */
+  untangle() {
+    const all = new Map(), away = (s, o) => o !== s && o.ph !== s.ph, along = (s, o) => o !== s && o.ph === s.ph;
+    for (const s of this.stops) if (s.ph < 2) (all.get(s.cl) ?? all.set(s.cl, []).get(s.cl)).push(s);
+    for (const L of all.values()) {
+      if (L.length < 2) continue;
+      const ways = new Map(L.map((s) => [s, this.onward(s)])), to = (s) => s.e.i * 2 + (s.dir > 0), meet = (s, o) => ways.get(s).filter((w) => w.out !== to(o) && ways.get(o).some((v) => v.out !== to(s) && w.out !== v.out && crossing(w.pts, v.pts))).length; // to: whoever comes up to the next light is behind those there, not in their way
+      const free = (s) => !L.some((o) => away(s, o) && (meet(s, o) || ways.get(s).some((w) => ways.get(o).some((v) => w.out === v.out))));
+      // nobody on foot goes over a street while cars come straight across into it, so it has to be red for whoever else does
+      const safe = (s) => ways.get(s).every((w) => w.on.every(([e, dir]) => (e.stop?.[-dir] ? e.stop[-dir] !== s && e.stop[-dir].ph !== s.ph : !L.some((o) => along(s, o) && ways.get(o).some((v) => v.on.some(([f]) => f === e))))));
+      const own = (s) => s.e.one || !L.some((o) => along(s, o) && ways.get(o).some((w) => w.on.some(([e]) => e === s.e)));
+      // where two of them wait side by side, nobody would know whose light is whose
+      const alone = (s) => { const [x, z] = this.at(s.e, s.s, s.dir); return !L.some((o) => { const [u, w] = this.at(o.e, o.s, o.dir); return along(s, o) && o.from[0] * s.from[0] + o.from[1] * s.from[1] > 0.8 && Math.hypot(u - x, w - z) < 30; }); };
+      for (let k = 0; k < L.length; k++) {
+        const tangled = L.map((s) => [s, L.reduce((n, o) => n + (along(s, o) ? meet(s, o) : 0), 0)]).filter(([s, n]) => n && alone(s) && free(s) && safe(s) && own(s)).sort((a, b) => b[1] - a[1] || a[0].e.i - b[0].e.i);
+        if (!tangled.length) break;
+        const [s] = tangled[0];
+        (s.ph = 1 - s.ph), (s.swapped = true); // tools/relight.mjs tells the posts
+        for (const w of ways.get(s)) for (const [e, dir] of w.on) if (!e.stop?.[-dir]) (e.after ??= {})[-dir] = s.ph;
+      }
+    }
+  }
+  /** Where big streets come in nearly side by side, untangle() leaves them their green together, for nobody could tell their lights apart and people on foot would have cars from both. Some of these
+      junctions stand still for it all day: there one of the streets gets the other green by hand (tools/swaps.mjs). list: [number of the street, direction].
+      wary: on a street that somebody drives straight into while its own cars have red, which light those on foot have to mind too. */
+  swap(list) {
+    const mine = list.map(([i, dir]) => this.edges[i]?.stop?.[dir]).filter(Boolean), groups = new Set(mine.map((s) => s.cl));
+    for (const s of mine) (s.ph = 1 - s.ph), (s.swapped = true);
+    for (const s of this.stops) {
+      if (!groups.has(s.cl) || s.ph > 1) continue;
+      for (const w of this.onward(s)) for (const [e, dir] of w.on) {
+        const other = e.stop?.[-dir];
+        if (!other) (e.after ??= {})[-dir] = s.ph;
+        else if (other.ph !== s.ph) (e.wary ??= {})[-dir] = s.ph;
+      }
+    }
+  }
+  /** The ways on from a light, each up to the next light of the junction or a little way out of it: { pts, out: the street it ends in, on: [street, direction] of all that it goes straight on into }. */
+  onward(s) {
+    const found = [], go = (node, came, from, pts, on, far, seen) => {
+      for (const { e, dir, to } of this.nodes[node].out) {
+        if (e.cls > 5 || e === came || seen.includes(to)) continue;
+        const p = dir > 0 ? e.pts : [...e.pts].reverse(), [, , dx, dz] = this.at(e, Math.min(6, e.len / 2), dir), next = from[0] * dx + from[1] * dz > 0.7 ? [...on, [e, dir]] : on;
+        if (e.stop?.[dir]?.cl === s.cl || this.nodes[to].cl !== s.cl || far > 160) {
+          const way = [...pts];
+          for (let u = 4; u < Math.min(e.len, 18); u += 4) way.push(this.at(e, u, dir).slice(0, 2));
+          found.push({ pts: way, out: e.i * 2 + (dir > 0), on: next });
+        } else {
+          const [, , ex, ez] = this.at(e, e.len, dir);
+          go(to, e, [ex, ez], [...pts, ...p.slice(1)], next, far + e.len, [...seen, to]);
+        }
+      }
+    };
+    const [x, z] = this.at(s.e, s.s, s.dir), n = this.nodes[s.node];
+    go(s.node, s.way.at(-1)[0], s.from, [[x, z], [n.x, n.z]], [], 0, [s.node]);
+    return found;
   }
   /** Which of the lights of a junction somebody driving that way has to obey: 0 the main road, 1 the others, 2 a crossing for people only. */
   phase(n, dx, dz) {
@@ -280,7 +357,7 @@ export class Nav {
       const t = Math.min(Math.max(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0), 1);
       if (Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < e.hw + 0.25) return false;
     }
-    return !onQuay(x, z);
+    return !ROADS.level?.(x, z);
   }
 
   /** Fastest legal route between two edge positions; returns { dist, legs:[{e,dir}] }. */
@@ -364,7 +441,12 @@ export class Nav {
     if (stop) return lightState(stop.cl, stop.ph, t);
     if (!n.cl) return 0;
     const [, , dx, dz] = this.at(e, e.len - 0.1, dir);
-    return lightState(n.cl, this.phase(n, dx, dz), t);
+    return lightState(n.cl, e.after?.[dir] ?? this.phase(n, dx, dz), t); // after: see untangle
+  }
+  /** May people on foot go over the end of a street? */
+  walk(e, dir, t) {
+    const cl = this.nodes[dir > 0 ? e.b : e.a].cl, wary = e.wary?.[dir];
+    return this.signal(e, dir, t) === 2 && (wary === undefined || !cl || lightState(cl, wary, t) === 2);
   }
 }
 

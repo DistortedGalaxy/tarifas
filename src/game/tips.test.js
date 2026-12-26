@@ -17,6 +17,16 @@ test('without a pass the talk key shows the way to one, where there is one, and 
   new Tips(g, {}).unheard(talk(true));
   assert.deepEqual(g.notes.at(-1), ['pass', { at: 'button' }], 'on a phone');
 });
+test('with a keyboard the button to talk comes with the first three passengers, or until they have opened the page about it', () => {
+  const tips = new Tips(game(), null), ride = {}, rides = (n) => Array.from({ length: n }, () => tips.shows({}));
+  for (let n = 0; n < 9; n++) assert.equal(tips.shows(ride), true, 'one passenger, however often we ask');
+  assert.deepEqual(rides(3), [true, true, false]);
+  assert.equal(tips.shows(ride), true, 'it does not go in the middle of a ride');
+  const other = new Tips(game(), null);
+  assert.equal(other.shows({}), true);
+  other.knows();
+  assert.equal(other.shows({}), false);
+});
 
 const push = (tips, secs, gas = 1) => {
   let stuck;
@@ -49,7 +59,7 @@ test('whoever stays stuck is put back on the road, and behind other cars that ta
   assert.equal(g.freed.length, 0);
   tries(10);
   assert.deepEqual(g.freed, ['tree']);
-  g.car.against = 'car';
+  (g.car.against = 'car'), (g.car.x += 50); // somewhere else
   tries(60);
   assert.equal(g.freed.length, 1);
   tries(25);
@@ -60,4 +70,66 @@ test('but not whoever gets on, if only slowly, or has stopped trying', () => {
   for (let n = 0; n < 30; n++) push(tips, 2), (g.car.x += 5);
   push(tips, 3), push(tips, 60, 0);
   assert.equal(g.freed.length, 0);
+});
+/** Back and forth between two things that stand `room` metres apart, as somebody does who is boxed in: never still, never on the gas for long. */
+const rock = (g, tips, secs, room, ends, step = 2) => {
+  for (let t = 0; t < secs; t += 0.03) {
+    const on = Math.floor(t / step) % 2, part = (t % step) / step;
+    g.car.x = room * (on ? 1 - part : part), g.car.v = on ? -room / step : room / step;
+    g.car.against = part > 0.9 ? ends[on] : null;
+    tips.blocked(0.03, on ? 0 : 1, on ? 1 : 0);
+  }
+};
+test('whoever goes back and forth between a tree and a lorry is helped as soon as one who only pushes', () => {
+  const g = game(), tips = new Tips(g, {});
+  rock(g, tips, 24, 6, ['tree', 'car']);
+  assert.equal(g.freed.length, 0);
+  rock(g, tips, 6, 6, ['tree', 'car']);
+  assert.deepEqual([g.freed, g.notes.at(-1)[0], g.notes.at(-1)[1].by], [['tree'], 'freed', 'tree']);
+});
+test('between two cars it may be a queue, but not on the pavement', () => {
+  const g = Object.assign(game(), { nav: { offRoad: () => false } }), tips = new Tips(g, {});
+  rock(g, tips, 60, 3, ['car', 'car']);
+  assert.equal(g.freed.length, 0);
+  rock(g, tips, 20, 3, ['car', 'car']);
+  assert.deepEqual(g.freed, ['car']);
+  g.nav.offRoad = () => true;
+  rock(g, tips, 30, 3, ['car', 'car']);
+  assert.deepEqual(g.freed, ['car', null]);
+});
+test('nobody is moved who turns without touching anything, or while somebody gets in, and if there is no empty road it is tried again', () => {
+  const g = Object.assign(game(), { fares: { state: 'free' } }), tips = new Tips(g, {});
+  rock(g, tips, 90, 6, [null, null]);
+  g.fares.state = 'boarding', rock(g, tips, 40, 6, ['tree', 'wall']);
+  assert.equal(g.freed.length, 0);
+  g.fares.state = 'free', (g.free = (by) => g.freed.push(by) > 1);
+  rock(g, tips, 24, 6, ['tree', 'wall']);
+  assert.deepEqual([g.freed.length, g.notes.map(([n, m]) => n === 'freed' && m.free)], [2, [false, true]]);
+});
+test('whoever is in a house is brought out after a few seconds, also without trying, but not while somebody gets in', () => {
+  const g = Object.assign(game(), { fares: { state: 'free' } }), tips = new Tips(g, {});
+  g.car.against = null, (g.car.indoors = true);
+  push(tips, 1.5, 0);
+  assert.equal(g.freed.length, 0, 'not at once');
+  g.fares.state = 'boarding', push(tips, 10, 0);
+  assert.equal(g.freed.length, 0);
+  g.fares.state = 'free', push(tips, 4, 0);
+  assert.deepEqual([g.freed, g.notes.at(-1)], [['house'], ['freed', { by: 'house', free: true, at: [0, 0] }]]);
+  g.car.indoors = false, push(tips, 30, 0);
+  assert.equal(g.freed.length, 1);
+  g.car.indoors = true, (g.free = (by) => g.freed.push(by) < 0); // no empty road near by: tried again in a while, not every second
+  push(tips, 40, 0);
+  assert.equal(g.freed.length, 3);
+});
+test('whoever drives off the map is brought back at once, and again only when there was a road for it', () => {
+  const g = Object.assign(game(), { fares: { state: 'ride' }, ended: (x) => x > 100 }), tips = new Tips(g, {});
+  g.car.against = null, (g.car.x = 99);
+  push(tips, 5, 1);
+  assert.equal(g.freed.length, 0);
+  g.car.x = 120, (g.free = (by) => (g.car.x = 0, g.freed.push(by) > 0));
+  push(tips, 1, 1);
+  assert.deepEqual([g.freed, g.notes.at(-1)], [['map'], ['freed', { by: 'map', free: true, at: [120, 0] }]]);
+  g.car.x = 120, (g.free = (by) => g.freed.push(by) < 0);
+  push(tips, 11, 1);
+  assert.equal(g.freed.length, 4);
 });

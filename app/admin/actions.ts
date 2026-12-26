@@ -5,19 +5,25 @@ import { redirect } from 'next/navigation';
 import { after } from 'next/server';
 import { onward, requireAdmin, signIn, signOut } from '@/lib/admin';
 import { light, takeDown } from '@/lib/ads';
-import { putOut } from '@/lib/city';
+import { built, cityOf, putOut } from '@/lib/city';
 import { allow as allowPass, drop as dropPass } from '@/lib/codes';
 import { disconnect } from '@/lib/connect';
 import { forgive as takeBack } from '@/lib/moderate';
-import { allowFriend, breaks as setBreaks, change as changeCity, dropFriend, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, turnQuestion, type Told } from '@/lib/panel';
+import { DOORS, type Doors } from '@/lib/doors';
+import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, openCity, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, speaks as setSpeakers, turnQuestion, type Told } from '@/lib/panel';
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
+import { MODES, type Mode } from '@/lib/settings';
+import { type Term, isTerm, until } from '@/lib/terms';
+import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
 import { LIMIT as HEAVY } from '@/src/game/onair.js';
 import { LIMIT } from '@/src/world/posters.js';
 
 export type { Told };
 const text = (f: FormData, name: string, max = 300) => String(f.get(name) || '').replace(/\s+/g, ' ').trim().slice(0, max);
+/** The city that a form is about: every page says which one it means. */
+const town = (f: FormData) => { const id = cityOf(text(f, 'city')); return built().includes(id) ? id : cityOf(null); };
 /** What was uploaded, or nothing. One byte more than allowed is enough to be refused. */
 async function sent(f: FormData, name: string, most: number) {
   const file = f.get(name);
@@ -40,7 +46,7 @@ export async function unplug(f: FormData) {
   revalidatePath('/admin/claude');
 }
 
-const read = (f: FormData) => ({ el: text(f, 'el'), en: text(f, 'en'), startEl: text(f, 'startEl'), startEn: text(f, 'startEn'), moment: text(f, 'moment'), old: f.get('old') === 'on', tourist: f.get('tourist') === 'on' });
+const read = (f: FormData) => ({ el: text(f, 'el'), en: text(f, 'en'), startEl: text(f, 'startEl'), startEn: text(f, 'startEn'), moment: text(f, 'moment'), old: f.get('old') === 'on', tourist: f.get('tourist') === 'on', city: f.get('here') === 'on' ? cityOf(text(f, 'city')) : null });
 async function save(f: FormData, id?: string): Promise<Told> {
   await requireAdmin();
   const { ok, error } = (await saveQuestion(read(f), id))!;
@@ -76,7 +82,7 @@ export async function drop(f: FormData) {
 }
 export async function invent(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  const { ok, error } = (await write({ n: +text(f, 'count'), theme: text(f, 'theme', 500), tourist: f.get('tourist') === 'on' }))!;
+  const { ok, error } = (await write({ n: +text(f, 'count'), theme: text(f, 'theme', 500), tourist: f.get('tourist') === 'on', city: town(f) }))!;
   revalidatePath('/admin/questions');
   return ok ? { ok } : { error };
 }
@@ -104,64 +110,82 @@ export async function dropCode(f: FormData) {
   await dropPass(text(f, 'id'));
   revalidatePath('/admin/codes');
 }
-export async function allow(f: FormData) {
-  await requireAdmin();
-  await allowFriend(text(f, 'id'), text(f, 'to') === 'on');
-  revalidatePath('/admin/codes');
-}
-export async function unfriend(f: FormData) {
-  await requireAdmin();
-  await dropFriend(text(f, 'id'));
-  revalidatePath('/admin/codes');
-}
 
+// What can be done to a player, from any page (app/admin/(in)/player.tsx), which asks for itself anew afterwards. term: for how long, or null to take it back.
+const player = (id: unknown) => typeof id === 'string' && /^[\w-]{1,60}$/.test(id);
+export async function silence(id: string, term: Term | null): Promise<Told> {
+  await requireAdmin();
+  if (!player(id) || !(term === null || isTerm(term))) return { error: GONE };
+  return await setQuiet(id, term ? until(term) : 0), null;
+}
+export async function ban(id: string, term: Term | null): Promise<Told> {
+  await requireAdmin();
+  if (!player(id) || !(term === null || isTerm(term))) return { error: GONE };
+  return await keepOut(id, term ? until(term) : 0), null;
+}
+export async function expel(id: string): Promise<Told> {
+  await requireAdmin();
+  return putOut(String(id)).then(() => null, (e) => (console.warn('[admin] out:', (e as Error).message), { error: 'Η πόλη δεν απαντάει. Δοκιμάστε ξανά σε λίγο.' }));
+}
 export async function license(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  const told = await setLicences(Math.round(+text(f, 'licences')));
-  revalidatePath('/admin/city');
+  const told = await setLicences(Math.round(+text(f, 'licences')), town(f));
+  revalidatePath('/admin', 'layout');
   return told;
 }
-export async function expel(f: FormData) {
+export async function opens(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  await putOut(text(f, 'id')).catch((e) => console.warn('[admin] out:', (e as Error).message)); // gone already, or the city is down: the page shows which
-  revalidatePath('/admin/city');
+  const to = text(f, 'to') as Doors, told = DOORS.includes(to) ? await openCity(cityOf(text(f, 'city')), to) : { error: 'Κάτι δεν πάει καλά με τη φόρμα.' };
+  revalidatePath('/admin', 'layout');
+  return told;
 }
 export async function finer(f: FormData) {
   await requireAdmin();
   await changeCity({ fine: text(f, 'to') === 'on' });
-  revalidatePath('/admin/money');
+  revalidatePath('/admin/money/prices');
 }
 export async function wireless(f: FormData) {
   await requireAdmin();
   await changeCity({ radio: text(f, 'to') === 'on' });
-  revalidatePath('/admin/city');
+  revalidatePath('/admin', 'layout'); // the bar that listens to it is on every page
 }
-export async function south(f: FormData) {
+/** Who may speak on it in one city. */
+export async function speaks(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  await changeCity({ south: text(f, 'to') === 'on' });
-  revalidatePath('/admin/city');
-}
-export async function silence(f: FormData) {
-  await requireAdmin();
-  await setQuiet(text(f, 'id'), text(f, 'to') === 'off');
-  for (const page of ['city', 'wireless']) revalidatePath(`/admin/${page}`);
+  const to = text(f, 'to') as Mode, told = MODES.includes(to) ? await setSpeakers(to, town(f)) : { error: 'Κάτι δεν πάει καλά με τη φόρμα.' };
+  for (const page of ['', '/wireless', '/wireless/settings']) revalidatePath(`/admin${page}`);
+  return told;
 }
 export async function moderate(f: FormData) {
   await requireAdmin();
   await changeCity({ moderate: text(f, 'to') === 'on' });
-  revalidatePath('/admin/wireless');
+  revalidatePath('/admin/wireless/settings');
+}
+/** Whether drivers who talk like cabbies are thanked. */
+export async function thank(f: FormData) {
+  await requireAdmin();
+  await changeCity({ thanks: text(f, 'to') === 'on' ? 'on' : 'off' });
+  revalidatePath('/admin/wireless/settings');
+}
+/** What AI made of one line of theirs was wrong, or it was right after all. */
+export async function mark(f: FormData) {
+  await requireAdmin();
+  await correct(text(f, 'id', 36), text(f, 'to') === 'on');
+  revalidatePath('/admin/wireless/said');
 }
 /** A strike, given by AI. */
 export async function forgive(f: FormData) {
   await requireAdmin();
   await takeBack(text(f, 'id', 36));
-  revalidatePath('/admin/wireless');
+  for (const page of ['', '/said', '/strikes']) revalidatePath(`/admin/wireless${page}`);
 }
 
+/** For everybody, for one city, or there only for those who have driven already: «thessaloniki past». */
+const whom = (f: FormData) => { const [city, past] = text(f, 'city').split(' '); return f.has('city') ? { city: city ? cityOf(city) : null, past: past === 'past' } : {}; };
 /** to: on lets it go out, off keeps it as a draft. Without it only the words change. An empty time says nothing, also of one that has one already. */
 export async function saveUpdate(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  const to = text(f, 'to'), told = await keepUpdate({ id: text(f, 'id', 20) || undefined, title: text(f, 'title'), text: String(f.get('text') || '').slice(0, 5000), reload: f.get('reload') === 'on', ...(to && { out: to === 'on' }), at: to === 'off' ? undefined : text(f, 'at', 19) || undefined });
+  const to = text(f, 'to'), told = await keepUpdate({ id: text(f, 'id', 20) || undefined, title: text(f, 'title'), text: String(f.get('text') || '').slice(0, 5000), reload: f.get('reload') === 'on', ...whom(f), ...(to && { out: to === 'on' }), at: to === 'off' ? undefined : text(f, 'at', 19) || undefined });
   revalidatePath('/admin/updates');
   return 'error' in told ? told : { ok: told.ok };
 }

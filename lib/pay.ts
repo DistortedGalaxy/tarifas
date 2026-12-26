@@ -3,15 +3,18 @@
 import { and, desc, eq, getTableColumns, gt, isNull, or, sql } from 'drizzle-orm';
 import Stripe from 'stripe';
 import { passes, usage } from '../db/schema';
+import { FIRST, SIGNS } from '../src/cities/signs.js';
 import * as FINE from '../src/game/fine.js';
 import { lasts } from '../src/game/lasts.js';
+import type { Id } from './city';
 import { make, read } from './codes';
-import { db } from './db';
+import { db, rows } from './db';
 import { seal, today, type Paid } from './guard';
 import { FINER, HOUR, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
-import { OLD, type Pass } from './passes';
+import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
+import { settled } from './settings';
 import { NAME, SITE } from './site';
 
 const WHAT = 'tarifas-24h'; // the same account at Stripe may sell other things. The name is from when there was one pass, for a day: for how long it is stands beside it
@@ -33,12 +36,19 @@ export const testing = () => /^[a-z]+_test_/.test(key('STRIPE_SECRET_KEY'));
 /** The key with which the browser shows Stripe's form on a page of ours, or nothing. Every player can read it there: so only what is made for that gets out, whatever somebody has pasted, and only if it goes with the other one. */
 export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|live)_\w+$/.test(k) && k.startsWith('pk_test_') === testing() ? k : '');
 
+/** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
+export async function soon(player: string): Promise<number | null> {
+  const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,
+    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and refunded_at is null) as had`);
+  return had ? null : Math.max(0, DRIVEN - secs);
+}
+
 /** Where to pay: url is a page at Stripe, id, secret and key are what its form needs on a page of ours (src/ui/till.js). */
 export type Till = { url: string } | { id: string; secret: string; key: string };
-/** Makes one for this player. here: on a page of ours, if that can be. Stripe is the seller («Sold through Link», Managed Payments): it charges and pays the VAT of every country,
+/** Makes one for this player. here: on a page of ours, if that can be. city: where they are, and come back to. Stripe is the seller («Sold through Link», Managed Payments): it charges and pays the VAT of every country,
     sends the receipt and answers for refunds, for 3.5% more. So it refuses custom_text and adaptive_pricing, and wants to know what kind of thing this is. */
-export async function checkout(player: string, { hours, cents, fine }: Pass, here = false, at = stripe()): Promise<Till> {
-  const metadata = { what: WHAT, hours: String(hours), ...(fine && { pass: PASS }) }, long = lasts(hours), back = `${SITE}/?pay={CHECKOUT_SESSION_ID}`, open = here && shown();
+export async function checkout(player: string, { hours, cents, fine }: Pass, here = false, city: Id = FIRST, at = stripe()): Promise<Till> {
+  const metadata = { what: WHAT, hours: String(hours), ...(fine && { pass: PASS }) }, long = lasts(hours), page = SITE + SIGNS[city].path, back = `${page}?pay={CHECKOUT_SESSION_ID}`, open = here && shown();
   const what: Stripe.Checkout.SessionCreateParams = {
     mode: 'payment',
     managed_payments: { enabled: true },
@@ -56,7 +66,7 @@ export async function checkout(player: string, { hours, cents, fine }: Pass, her
     submit_type: 'pay',
     expires_at: Math.floor(Date.now() / 1000) + 31 * 60, // half an hour is the least Stripe allows
   };
-  const away = { ...what, success_url: back, cancel_url: SITE }, ours = { ...what, ui_mode: 'embedded_page' as const, redirect_on_completion: 'if_required' as const, return_url: back }; // most cards need no other page: then ours stays where it is
+  const away = { ...what, success_url: back, cancel_url: page }, ours = { ...what, ui_mode: 'embedded_page' as const, redirect_on_completion: 'if_required' as const, return_url: back }; // most cards need no other page: then ours stays where it is
   // what Stripe does not take is left out, one thing after the other: a page that looks like anybody's is better than none, and one at Stripe better than none of ours
   const make = ([way, ...rest]: Stripe.Checkout.SessionCreateParams[]): Promise<Stripe.Checkout.Session> => at.checkout.sessions.create(way).catch((e) => {
     if (!(e instanceof Stripe.errors.StripeInvalidRequestError) || !rest.length) throw e;
@@ -117,11 +127,13 @@ export async function claim(what: string, player: string): Promise<'ok' | 'wait'
     if (s?.metadata?.what !== WHAT) return 'unknown';
     if (!(await grant(s))) return 'wait';
   }
+  const { banned } = await settled();
   return alone(async (t, now) => {
     const [p] = await t.select({ ...getTableColumns(passes), fine: FINER }).from(passes).where(which);
     if (!p) return 'unknown';
     if (p.refundedAt || (p.until && +p.until <= now)) return 'over';
     if (p.until && p.playerId === player) return 'ok';
+    if (p.until && (banned[p.playerId!] || 0) > now) return 'over'; // whoever has it is kept out, and this may well be them in another browser
     if (p.kind === 'prize' && p.code === code) { // many have seen it: whoever came second would throw the first out of the cab
       if (p.until) return 'taken';
       await t.update(passes).set({ mine: make() }).where(eq(passes.id, p.id)); // and the first can still take it to another device
@@ -145,8 +157,8 @@ export async function hear(text: string, signature: string) {
   if (payment) await revoke(payment);
 }
 
-/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Last, until when the others see a finer cab: a city from before there was one does not read that far. */
-export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at}`, `paid ${player} `);
+/** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
+export const seat = (player: string, p: Paid) => seal(`${p.until} ${p.id} ${p.fine || 0} ${p.at} ${p.free ? 0 : 1}`, `paid ${player} `);
 
 export type Sale = { id: string; fine: boolean; at: Date; until: Date; cents: number; refunded: boolean };
 const BOUGHT = eq(passes.kind, 'paid');

@@ -1,121 +1,79 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { redirect } from 'next/navigation';
-import { Fragment, type ReactNode } from 'react';
+import { Fragment } from 'react';
 import { requireAdmin } from '@/lib/admin';
-import { moment } from '@/lib/crowd';
-import { found } from '@/lib/find';
-import { KEEP, OFF, SPAN, STRIKES, type Kind, type Talk, transcript, wireless } from '@/lib/moderate';
-import { forgive, moderate, silence } from '../../actions';
+import { built, cityOf, state } from '@/lib/city';
+import type { Given } from '@/lib/strikes';
+import { KINDS } from '@/lib/strikes';
+import { transcript, wireless } from '@/lib/moderate';
+import { settled } from '@/lib/settings';
+import { SIGNS } from '@/src/cities/signs.js';
+import { Change, Columns, Key } from '../charts';
 import { Fresh } from '../fresh';
-import { CLOCK, at } from '../say';
+import { Head } from '../head';
+import { arrived, spoke, struck } from '../kept';
+import { CLOCK, at, dayName, n1, pick } from '../say';
+import { Line, Quiet } from './lines';
+import { Speaking } from './modes';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
-const KIND: Record<Kind, string> = { attack: 'Επίθεση σε παίκτη', hate: 'Μίσος', filth: 'Χυδαιότητα' };
-const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }), day = (t: number) => at(t, { weekday: 'long', day: 'numeric', month: 'long' });
-const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v) || '';
-const PAUSE = 5 * 60e3; // after so long it is another conversation
+const DAYS = [7, 14, 30, 90], LAST = 6;
+const FOR: Record<(typeof KINDS)[number], [string, string]> = { attack: ['επίθεση', 'επιθέσεις'], hate: ['μίσος', 'μίσος'], filth: ['χυδαιότητα', 'χυδαιότητες'], contact: ['στοιχεία', 'στοιχεία'] };
+const drivers = (n: number) => `${n1(n)} ${n === 1 ? 'οδηγός' : 'οδηγοί'}`, part = (n: number, of: number) => (of ? `${n1(Math.round((n / of) * 100))}%` : '0%');
+/** The date of a moment, as in the lists by day. */
+const day = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });
+/** What there is to say about the strikes of a day: who got them, and for what. */
+export const what = (d: Given['days'][number]) => [d.drivers && drivers(d.drivers), ...KINDS.map((k) => d.of[k] && `${n1(d.of[k])} ${FOR[k][d.of[k] === 1 ? 0 : 1]}`), d.void && `${n1(d.void)} δεν ${d.void === 1 ? 'μετράει' : 'μετράνε'}`].filter(Boolean).join(', ') || undefined;
 
-const to = (o: Record<string, string | number>) => `/admin/wireless?${new URLSearchParams(Object.entries(o).filter(([, v]) => v).map(([k, v]) => [k, String(v)]))}#${o.at ? 'here' : 'log'}`;
-/** What everybody said before and after it. */
-const around = (t: Talk) => to({ at: t.at, on: t.id });
-
-/** Something that somebody said, on one line. The time leads to what was said around it, the number of the cab to all that this player said. */
-function Line({ t, q = '', here, apart, children }: { t: Talk; q?: string; here?: boolean; apart?: boolean; children?: ReactNode }) {
-  return (
-    <li id={here ? 'here' : undefined} className={['line', t.strike && t.counts && 'struck', here && 'here', apart && 'apart'].filter(Boolean).join(' ')}>
-      <Link className="time" href={around(t)} title="Τι ειπώθηκε πριν και μετά">{children ? when(t.at) : <>{at(t.at, CLOCK)}<span>{at(t.at, { second: 'numeric' }).padStart(3, ':0')}</span></>}</Link>
-      <Link className="plate free" href={to({ player: t.player })} title="Μόνο όσα είπε αυτός ο παίκτης">{t.licence}</Link>
-      <div>
-        {t.text ? found(t.text, q).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s)) : <span className="soft">{t.trouble ? `Δεν γράφτηκε: ${t.trouble}` : `Το κείμενο και η κουβέντα έχουν σβηστεί, κρατιούνται ${KEEP} ώρες.`}</span>}
-        {t.text && t.trouble && <span className="soft"> Χωρίς απόφαση: {t.trouble}</span>}
-        {t.strike && <span className="why"><b>{KIND[t.strike]}</b> {t.why}{!t.counts && ' Δεν μετράει.'}</span>}
-        {children}
-      </div>
-      <span className="secs">{Math.max(1, Math.round(t.secs))}″</span>
-    </li>
-  );
-}
-
+/** Whether the drivers talk to each other: how many do, whether they come back to it, what is being said now, and how often somebody had to be cut off. */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless'>) {
   await requireAdmin();
-  const p = await searchParams, asked = one(p.player), player = /^[\da-f-]{36}$/.test(asked) ? asked : '', page = Math.max(0, Math.floor(+one(p.page)) || 0), q = one(p.q).trim().slice(0, 80), on = one(p.on);
-  const only = (['strikes', 'unchecked'] as const).find((o) => o === one(p.only)), look = { q, only: only || '', player };
-  if (p.time !== undefined) redirect(to({ ...look, at: moment(one(p.time)) || 0 })); // from the form, which cannot say it in any other way
-  const then = +one(p.at) > 0 && +one(p.at) < 1e14 ? +one(p.at) : undefined, gone = then !== undefined && then < Date.now() - KEEP * 3600e3;
-  const [w, log] = await Promise.all([wireless(), transcript({ player, text: q, only, at: then, page })]), said = log.talks, looking = !!(q || only || player);
-  const cut = !then || gone || said.some((t) => t.id === on) ? -1 : said.filter((t) => t.at <= then).length, mark = then && <li id="here" className="day here">{when(then)}</li>; // where that moment lies between the lines
-  const local = (t: number) => new Date(t).toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 16).replace(' ', 'T'), taxi = player && [...said, ...w.strikes].find((t) => t.player === player)?.licence;
+  const p = await searchParams, days = pick(p.days, DAYS, 14), ids = built(), city = ids.includes(cityOf(p.city)) ? cityOf(p.city) : ids[0];
+  const [t, g, came, w, log, modes, ...airs] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), Promise.all(ids.map(async (id) => (await settled(id)).speak)), ...ids.map((id) => state(id))]), free = modes.every((m) => m === 'open'), on = airs.map((s) => s && s.drivers.filter((d) => d.radio).length); // how many drivers hear it
+  const first = t.since && day(t.since), counted = (d: string) => !!first && d >= first, today = t.days.at(-1)!, before = t.days.at(-2), week = t.days.at(-8), struckNow = g.days.at(-1)!, players = came.now.players;
+  const hour = (h: number) => `${at(h, CLOCK)}–${at(h + 3600e3, CLOCK)}`, to = (o: { days?: number; city?: string }) => `/admin/wireless?${new URLSearchParams({ days: String(o.days || days), ...(ids.length > 1 && { city: o.city || city }) })}`;
   return (
     <>
-      {w.on && !page && !then && <Fresh every={10} />}
-      <div className="head">
-        <h1>Ασύρματος</h1>
-        <p className={w.on ? 'live' : 'live none'} role="status">{!w.radio ? 'Ο ασύρματος είναι κλειστός' : w.on ? 'Ελέγχεται' : 'Δεν ελέγχεται'}</p>
-      </div>
-      <div className="forms">
-        <form className="form" action={moderate}>
-          <h2>Έλεγχος με AI <span className="soft">{w.moderate ? 'ενεργός' : 'ανενεργός'}</span></h2>
-          <p className="soft">{w.moderate ? '' : 'Αν τον ενεργοποιήσετε: '}Ό,τι λένε οι οδηγοί γράφεται σε κείμενο και το ελέγχει AI. Οι βρισιές περνάνε. Προειδοποίηση φέρνουν μόνο η επίθεση σε παίκτη, το μίσος και οι ακραίες χυδαιότητες. Στην {STRIKES}η μέσα σε {SPAN} μέρες ο οδηγός δεν μιλάει για {OFF} μέρες, αλλά ακούει. Το κείμενο σβήνεται σε {KEEP} ώρες. Ήχος δεν κρατιέται.</p>
-          <input type="hidden" name="to" value={w.moderate ? 'off' : 'on'} />
-          <button className={w.moderate ? 'plain' : 'go'}>{w.moderate ? 'Απενεργοποίηση ελέγχου' : 'Ενεργοποίηση ελέγχου'}</button>
-        </form>
-      </div>
-      {w.off.length > 0 && (
-        <section>
-          <h2>Δεν μιλάνε τώρα <span className="soft">{w.off.length}</span></h2>
-          <ul className="list">{w.off.map((o) => (
-            <li key={o.player} className="item cab">
-              <Link className="plate" href={to({ player: o.player })} title="Μόνο όσα είπε αυτός ο παίκτης">{o.licence ?? '–'}</Link>
-              <p>Ως {when(o.until)}<span className="soft small"> {o.strikes >= STRIKES ? `για ${o.strikes} προειδοποιήσεις` : 'από διαχειριστή'}</span></p>
-              <div className="act"><form action={silence}><input type="hidden" name="id" value={o.player} /><input type="hidden" name="to" value="on" /><button className="plain">Να ξαναμιλάει</button></form></div>
-            </li>
-          ))}</ul>
+      {w.radio && <Fresh every={20} from={Date.now()} />}
+      <Head title="Ασύρματος" when={<span className={w.radio ? (w.on && free ? 'pill' : 'pill warn') : 'pill off'}><i className={w.radio ? (w.on && free ? 'dot' : 'dot warn') : 'dot off'} />{!w.radio ? 'Κλειστός' : `${free ? 'Ανοιχτός' : 'Με περιορισμό'}${free && ids.length > 1 ? ' σε όλες τις πόλεις' : ''}${w.on ? '' : ', χωρίς έλεγχο'}`}</span>}>
+        {ids.length > 1 && <span className="sign all">Όλες οι πόλεις</span>}
+        <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={to({ days: d })} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
+      </Head>
+      <div className="board">
+        {!!w.radio && <section className="modes">
+          <header><h2>Ποιος μιλάει</h2><span className="soft">ισχύει αμέσως, και συνεχίζουν να τον ακούν όλοι</span></header>
+          {ids.map((id, i) => { const all = airs[i]?.drivers; return <Speaking key={id} city={id} name={SIGNS[id].is} mode={modes[i]} of={all?.every((d) => d.payer !== undefined) ? { all: all.length, payers: all.filter((d) => d.payer).length } : null} />; })}
+        </section>}
+        <div className="tiles t5">
+          <div className="tile"><span>Μίλησαν</span><b>{n1(t.people)}</b><small>{part(t.people, players)} των παικτών</small></div>
+          <div className="tile"><span>Ξαναμίλησαν άλλη μέρα</span><b>{n1(t.again)}</b><small>{part(t.again, t.people)} όσων μίλησαν</small></div>
+          <div className="tile"><span>Άκουσαν άλλους οδηγούς</span><b>{n1(t.heard)}</b><small>{part(t.heard, players)} των παικτών</small></div>
+          <div className="tile"><span>Λεπτά με διάλογο σήμερα</span><b>{n1(today.minutes)}</b><small>{before && counted(before.day) ? <><Change now={today.minutes} was={before.minutes} />χθες {n1(before.minutes)}</> : 'πεντάλεπτα με δύο ή περισσότερους'}</small></div>
+          <Link className="tile" href="/admin/wireless/strikes"><span>Προειδοποιήσεις σήμερα</span><b>{n1(struckNow.n)}</b><small>{struckNow.n ? what(struckNow) : `${n1(w.off.length)} δεν μιλάνε τώρα`}</small></Link>
+        </div>
+        <section className="c7">
+          <header><h2>Οδηγοί που μίλησαν, ανά ημέρα</h2></header>
+          <p className="lead">Σήμερα <b>{n1(today.back)} από τους {n1(today.people)}</b> είχαν ξαναμιλήσει άλλη μέρα.{week && counted(week.day) && ` Πριν από μία εβδομάδα ήταν ${n1(week.back)} από τους ${n1(week.people)}.`}</p>
+          <Key of={[['Πρώτη φορά', 'var(--data)'], ['Είχαν ξαναμιλήσει', 'var(--ink)']]} />
+          <Columns tall={250} colors={['var(--data)', 'var(--ink)']} tops={[t.days.length - 1]} unit={['οδηγός', 'οδηγοί']} ends={t.days.map((d) => dayName(d.day).split(' ').slice(0, 2).join(' '))}
+            data={t.days.map((d) => ({ at: dayName(d.day), n: counted(d.day) ? [d.people - d.back, d.back] : null, more: d.times ? `${n1(d.back)} είχαν ξαναμιλήσει, ${n1(d.times)} φορές, ${n1(d.minutes)} λεπτά με διάλογο` : undefined }))} />
+          {first && first > t.days[0].day && <p className="under">Μετράμε από {at(t.since!, { day: 'numeric', month: 'long', ...CLOCK })}.</p>}
         </section>
-      )}
-      <section>
-        <h2>Προειδοποιήσεις <span className="soft">τις τελευταίες {SPAN} μέρες</span></h2>
-        {w.strikes.length ? (
-          <ul className="log strikes">{w.strikes.map((t) => (
-            <Line key={t.id} t={t}>
-              <span className="act">
-                {t.nth > 0 && <span className="soft">{t.nth}η από {STRIKES}</span>}
-                {t.text && <Link href={around(t)}>Η κουβέντα</Link>}
-                {t.counts && <form action={forgive}><input type="hidden" name="id" value={t.id} /><button>Πάρτε την πίσω</button></form>}
-              </span>
-            </Line>
-          ))}</ul>
-        ) : <p className="soft">Καμία.</p>}
-      </section>
-      <section id="log">
-        <h2>Τι ειπώθηκε <span className="soft">τις τελευταίες {KEEP} ώρες</span></h2>
-        <form className="look" action="/admin/wireless" key={JSON.stringify([look, then])}>
-          <input type="search" name="q" defaultValue={q} placeholder="Λέξεις" aria-label="Λέξεις" />
-          <select name="only" defaultValue={only || ''} aria-label="Ποιες γραμμές"><option value="">Όλα</option><option value="strikes">Με προειδοποίηση</option><option value="unchecked">Χωρίς έλεγχο</option></select>
-          <label>Στις <input type="datetime-local" name="time" defaultValue={then ? local(then) : ''} /></label>
-          {player && <input type="hidden" name="player" value={player} />}
-          <button className="plain">Βρες</button>
-        </form>
-        <p className="soft small" role="status">
-          {then ? `Γύρω από ${when(then)}, με τη σειρά που ειπώθηκαν` : log.of === 1 ? 'Μία γραμμή' : `${log.of} γραμμές, οι τελευταίες πρώτες`}{player && `, μόνο ${taxi ? `το ταξί ${taxi}` : 'ένας παίκτης'}`}.
-          {(looking || then || page > 0) && <> <Link href="/admin/wireless#log">Δείξτε όλα</Link></>}
-        </p>
-        {gone && <p id="here">Το κείμενο από τότε έχει σβηστεί. Κρατιέται {KEEP} ώρες.</p>}
-        {then && log.sooner && <p className="more"><Link href={to({ ...look, at: said[0].at })}>Πιο πριν</Link></p>}
-        {!said.length && !gone && <p className="soft">{looking || then ? 'Δεν βρέθηκε τίποτα.' : w.on ? 'Τίποτα ακόμα.' : 'Τίποτα. Γράφεται μόνο όσο ο έλεγχος είναι ενεργός.'}</p>}
-        <ul className="log">{said.map((t, i) => {
-          const last = said[i - 1], next = last && day(last.at) === day(t.at);
-          return (
-            <Fragment key={t.id}>
-              {!next && <li className="day">{day(t.at)}</li>}
-              {i === cut && mark}
-              <Line t={t} q={q} here={t.id === on} apart={next && !looking && Math.abs(t.at - last.at) > PAUSE} />
-            </Fragment>
-          );
-        })}{said.length > 0 && cut === said.length && mark}</ul>
-        {then ? log.later && <p className="more"><Link href={to({ ...look, at: said[said.length - 1].at })}>Πιο μετά</Link></p>
-          : (log.later || log.sooner) && <nav className="pick">{log.later && <Link href={to({ ...look, page: page - 1 })}>Νεότερα</Link>}{log.sooner && <Link href={to({ ...look, page: page + 1 })}>Παλιότερα</Link>}</nav>}
-      </section>
+        <section className="c5">
+          <header><h2>Τώρα στον αέρα</h2>{ids.length > 1 && <nav className="pick right" aria-label="Πόλη">{ids.map((id) => <Link key={id} href={to({ city: id })} scroll={false} aria-current={id === city ? 'true' : undefined}>{SIGNS[id].is}</Link>)}</nav>}</header>
+          {log.talks.length ? <ul className="log">{log.talks.slice(0, LAST).map((l) => <Line key={l.id} t={l} brief />)}</ul> : <p className="soft">{w.on ? 'Κανείς δεν μίλησε τις τελευταίες 48 ώρες.' : 'Ό,τι λένε γράφεται μόνο όσο ο έλεγχος με AI είναι ενεργός.'}</p>}
+          <p className="under"><Link className="onward" href={`/admin/wireless/said${ids.length > 1 ? `?city=${city}` : ''}`}>Όλα όσα ειπώθηκαν →</Link>{ids.map((id, i) => id === city && on[i] !== null && <Fragment key={id}> · {n1(on[i]!)} {on[i] === 1 ? 'οδηγός έχει' : 'οδηγοί έχουν'} τον ασύρματο ανοιχτό</Fragment>)}</p>
+        </section>
+        <section className="c7">
+          <header><h2>Προειδοποιήσεις, ανά ώρα</h2><span className="soft">το τελευταίο 24ωρο</span></header>
+          <Columns tall={236} wide={14} colors={['var(--bad)']} unit={['προειδοποίηση', 'προειδοποιήσεις']} tops={g.hours.at(-1)!.n ? [g.hours.length - 1] : []} ends={[0, 6, 12, 18, 23].map((i) => at(g.hours[i].at, CLOCK))}
+            data={g.hours.map((h) => ({ at: hour(h.at), n: g.since && day(h.at) >= g.since ? h.n : null, more: h.n ? drivers(h.drivers) : undefined }))} />
+        </section>
+        <section className="c5">
+          <header><h2>Δεν μιλάνε τώρα</h2><span className="soft">{w.off.length > 0 && w.off.length}</span></header>
+          {w.off.length ? <Quiet off={w.off} /> : <p className="soft">Όλοι μπορούν να μιλήσουν.</p>}
+        </section>
+      </div>
     </>
   );
 }

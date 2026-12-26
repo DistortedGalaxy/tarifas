@@ -1,6 +1,7 @@
 // Tells our own server how a shift goes: how long, which rides, what was said. See app/play. The game never waits for it, except
 // that nobody can talk before the shift has been written down (`ready`), and nothing goes wrong here if it fails.
-import { CALM, killed, LEVEL, OPEN } from '../level.js';
+import { CITY } from '#here';
+import { killed, LEVEL, OPEN } from '../level.js';
 import { APP, came } from '../ui/where.js';
 
 const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
@@ -19,21 +20,24 @@ const write = (what) => {
 const EVERY = 30e3; // ms between two reports
 const ROUTINE = new Set(['trail', 'used', 'speed']); // notes that come by the clock: nothing has happened
 const MOST = 3000, BATCH = 500, LETTERS = 14e3; // notes in a shift; notes and letters in a report
+/** On an iPhone or iPad: what it says about its iOS, and whether its Safari, which draws for every browser there, is one from before 26. Some of them say less than they are, so it is asked what it can do, too. On 25 Dec 2026 older iPhones
+    lost their picture at every start, and nobody could tell from Chrome's number which ones those were. */
+const ios = (ua) => / OS \d+_\d+/.test(ua) && { ios: ua.match(/ OS (\d+_\d+)/)[1].replace('_', '.'), ...(!globalThis.CSS?.supports?.('anchor-name', '--a') && { elder: true }) };
 /** Which browser, roughly: enough to see where the game does not work. */
 function browser() {
   const ua = navigator.userAgent, name = ['Edg', 'OPR', 'SamsungBrowser', 'FxiOS', 'Firefox', 'CriOS', 'Chrome', 'Version'].find((n) => ua.includes(n + '/')) || '?';
   return {
     browser: `${name === 'Version' ? 'Safari' : name} ${ua.split(name + '/')[1]?.match(/^\d+/)?.[0] || ''}`.trim(), system: ['Windows', 'Android', 'iPhone', 'iPad', 'Macintosh', 'CrOS', 'Linux'].find((n) => ua.includes(n)) || '?',
-    app: APP, net: performance.getEntriesByType('navigation')[0]?.nextHopProtocol, size: [innerWidth, innerHeight, +devicePixelRatio.toFixed(2)], from: document.referrer && new URL(document.referrer).host,
+    ...ios(ua), app: APP, net: performance.getEntriesByType('navigation')[0]?.nextHopProtocol, size: [innerWidth, innerHeight, +devicePixelRatio.toFixed(2)], from: document.referrer && new URL(document.referrer).host,
   };
 }
 
 export class Record {
-  /** south: is this the map with the southern suburbs? */
-  constructor(stats, south) {
+  constructor(stats) {
     this.stats = stats;
     this.ready = new Promise((ok) => (this.go = ok));
     this.secs = this.km = this.at = 0;
+    this.thinned = {}; // of these seconds, those on a lower level of detail than the shift began with
     this.input = performance.now(); // when somebody last touched anything
     this.visit = uuid(); // this one time that the page is open
     this.log = []; // what happened and has not been sent yet
@@ -46,7 +50,7 @@ export class Record {
     this.since = Date.now();
     const by = came();
     quiet(send('open', by));
-    this.note('open', { build: process.env.BUILD, ...browser(), ...(south && { south }), ...(CALM && { calm: true }), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
+    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
     if (killed) this.note('killed', killed);
     this.alive();
     addEventListener('error', (e) => this.fault('page', `${e.message} ${e.filename?.split('?')[0].split('/').pop() || ''}:${e.lineno}:${e.colno}`));
@@ -71,7 +75,12 @@ export class Record {
   alive() {
     if (document.hidden) return;
     const { stage, rides } = this.look?.() ?? {};
-    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...this.full?.() });
+    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.() });
+  }
+  /** Whether the film of a ride is being drawn, which has been too much for some phones (FILMS in level.js). */
+  filming(on) {
+    this.films = on;
+    if (this.marked) this.alive();
   }
   mark(what) {
     this.marked = what;
@@ -83,7 +92,7 @@ export class Record {
   note(what, more = null) {
     if (this.notes++ < MOST) this.log.push([Math.round(performance.now() / 100) / 10, what, more]);
     if (ROUTINE.has(what)) return;
-    this.last = what;
+    this.last = more?.is ? `${what} ${more.is}` : what; // how far they were with paying
     if (this.marked) this.mark(this.marked); // only the time is new: in the middle of something is no moment to ask the game how it is
   }
   /** Something went wrong. */
@@ -93,6 +102,11 @@ export class Record {
     if (this.known.has(why)) return this.use('again: ' + why.slice(0, 60)); // sixty times a second is still one thing
     this.known.add(why);
     if (this.known.size <= 40) this.note('fault', { where, why: why.slice(0, 200) });
+  }
+  /** From here on there is less in the picture: about what this level has. */
+  thin(to, scale) {
+    this.level = to;
+    this.note('thin', { to, scale: Math.round(scale * 100) / 100 });
   }
   /** A button or key, counted. */
   use(id) {
@@ -114,7 +128,7 @@ export class Record {
   pack() {
     if (this.trail.length) this.note('trail', this.trail.splice(0));
     if (Object.keys(this.uses).length) this.note('used', this.uses), (this.uses = {});
-    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }) }), (this.slow = 0);
+    if (this.secs > 5) this.note('speed', { ms: Math.round(this.stats.ms * 10) / 10, slow: this.slow, scale: Math.round(this.stats.scale * 100) / 100, page: [this.stats.page, this.stats.draw, this.stats.calls, this.stats.triangles].map(Math.round), ...(this.stats.every > 1 && { every: this.stats.every }), ...(this.stats.card > 0 && { card: [this.stats.card, this.stats.dots].map((ms) => Math.round(ms * 10) / 10) }) }), (this.slow = 0);
     let size = 0, n = 0;
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
@@ -125,7 +139,7 @@ export class Record {
     this.note('start', { hour: data.hour, weather: data.weather });
     for (const pause of [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...this.place, visit: this.visit, by: came() })).session;
+        this.session = (await send('start', { ...data, ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
         break;
       } catch (e) {
         console.warn('[record]', e.message);
@@ -145,6 +159,7 @@ export class Record {
     const now = performance.now();
     if (!this.there) return;
     this.secs += dt;
+    if (this.level) this.thinned[this.level] = (this.thinned[this.level] || 0) + dt;
     this.km += metres / 1000;
     if (dt > 0.05) this.slow++;
     if (now - this.trailAt > 5e3) (this.trailAt = now), this.trail.push([Math.round(now / 1000), Math.round(this.car.x), Math.round(this.car.z), Math.round(Math.abs(this.car.v) * 3.6)]), this.alive();
@@ -156,9 +171,10 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: this.stats.ms, ...this.place, log };
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: this.stats.ms, ...(this.level && { thinned: this.thinned }), ...this.place, log };
     this.total += this.secs;
     this.secs = this.km = 0;
+    this.thinned = {};
     this.pass('beat', data, last);
   }
   get place() {
@@ -166,7 +182,7 @@ export class Record {
   }
   pass(what, data, last) {
     if (last && navigator.sendBeacon?.('play/' + what, new Blob([JSON.stringify(data)], { type: 'application/json' }))) return;
-    quiet(send(what, data).then(({ updates }) => updates && this.onUpdates?.(updates)));
+    quiet(send(what, data));
   }
 
   // ---- a ride. R.key is its name on the server, R.talk what was said.

@@ -1,15 +1,17 @@
-// Where a shift may start, in metres east and south of Syntagma. All within 1.2 km, so that cabs meet, and each with a main road right there.
-export type Spawn = [name: string, x: number, z: number];
-export const SPAWNS: Spawn[] = [
-  ['Σύνταγμα', 73, 40], ['Ζάππειο', -8, 302], ['Προπύλαια', -162, -535], ['Κλαυθμώνος', -338, -466], ['Ομόνοια', -610, -984], ['Βαρβάκειος', -676, -548],
-  ['Κολωνάκι', 568, -335], ['Μουσείο Μπενάκη', 510, -53], ['Καλλιμάρμαρο', 450, 629], ['Ευαγγελισμός', 1078, -79], ['Μουσείο Ακρόπολης', -631, 756],
-];
-const ROOM = 40; // metres to the nearest cab
+// Where a shift starts: one of the places in src/cities/<id>/roads.js.
+import { ROADS } from '#here';
 
-/** The place nearest to somebody else who is driving, but not on top of anybody. closed: is the street there closed, or about to be? */
+export type Spawn = [name: string, x: number, z: number];
+export const SPAWNS = ROADS.spawns as Spawn[];
+const ROOM = 40, MEET = 900, ALONE = 3; // metres to the nearest cab, and those within which one is likely to come across another; a place with nobody that near is as good as one with three
+
+/** Where somebody drives close by, so that cabs meet, but as few as possible, so that they do not all do so in the same streets. Never on top of anybody.
+    closed: is the street there closed, or about to be? */
 export function spawn(cabs: [x: number, z: number][], chance = Math.random, closed: (x: number, z: number) => boolean = () => false): Spawn {
-  const open = SPAWNS.filter(([, x, z]) => !closed(x, z)), near = (open.length ? open : SPAWNS).map((s) => ({ s, d: Math.min(...cabs.map(([x, z]) => Math.hypot(x - s[1], z - s[2]))) })); // Infinity when nobody is driving
-  const free = near.filter((n) => n.d > ROOM).sort((a, b) => a.d - b.d);
-  if (!free.length) return near.sort((a, b) => b.d - a.d)[0].s;
-  return cabs.length ? free[0].s : free[Math.floor(chance() * free.length)].s;
+  const open = SPAWNS.filter(([, x, z]) => !closed(x, z)), all = (open.length ? open : SPAWNS).map((s) => {
+    const far = cabs.map(([x, z]) => Math.hypot(x - s[1], z - s[2]));
+    return { s, d: Math.min(...far), n: far.filter((d) => d < MEET).length || ALONE }; // d: Infinity when nobody is driving
+  });
+  const free = all.filter((p) => p.d > ROOM), least = Math.min(...free.map((p) => p.n)), best = free.filter((p) => p.n === least);
+  return best.length ? best[Math.floor(chance() * best.length)].s : all.sort((a, b) => b.d - a.d)[0].s;
 }
