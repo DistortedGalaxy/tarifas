@@ -29,8 +29,8 @@ export function tray() {
   });
   for (const z of [-0.12, 0.1]) for (const [x, y, dz, a, b, c, hue] of [[0, 0.036, 0, 0.022, 0.028, 0.022, 0x8a5a2c], [0.012, 0.078, 0, 0.022, 0.019, 0.019, 0x8a5a2c], [0.036, 0.07, 0, 0.017, 0.009, 0.01, 0xd9b98c], [0.052, 0.074, 0, 0.004, 0.004, 0.005, 0x141210], [0.01, 0.066, 0.021, 0.01, 0.024, 0.006, 0x4a2c16], [0.01, 0.066, -0.021, 0.01, 0.024, 0.006, 0x4a2c16]]) k.ball(x + 0.03, y, z + dz, a, b, c, hue, { rough: 0.6 }, 8);
   for (const [i, z] of [-0.045, 0.02].entries()) k.at(-0.02 + i * 0.03, 0.01, z, 0, 0.5).box(0.004, 0.036, 0.056, 0, 0, 0, i ? 0xc9ccd0 : 0x1d3f8c, { rough: 0.35 }), (k.m = null);
-  k.at(0.088, 0.008, -0.012, 0, 0).box(0.06, 0.016, 0.085, 0, 0, 0, 0x9a6534, { rough: 0.6 }); // a box of cigars
-  for (const z of [-0.026, 0, 0.026]) k.tube([-0.026, 0.021, z], [0.026, 0.021, z], 0.0095, 0.0095, 0x4f2a13, { rough: 0.75 }, 7).tube([-0.012, 0.021, z], [-0.002, 0.021, z], 0.0102, 0.0102, 0xb8272c, { rough: 0.35 }, 7);
+  k.at(0.08, 0.034, 0.183, 0, -0.6).box(0.066, 0.016, 0.085, 0, 0, 0, 0x9a6534, { rough: 0.6 }).box(0.058, 0.002, 0.077, 0, 0.0085, 0, 0xe9dfc6, { rough: 0.9 }); // a box of cigars, tilted so that they can be seen over the edge
+  for (const z of [-0.026, 0, 0.026]) k.tube([-0.028, 0.015, z], [0.028, 0.015, z], 0.0095, 0.0095, 0x4f2a13, { rough: 0.75 }, 7).tube([-0.012, 0.015, z], [-0.002, 0.015, z], 0.0102, 0.0102, 0xb8272c, { rough: 0.35 }, 7);
   k.m = null;
   const odd = (n) => (Math.sin(n * 12.9898) * 43758.5453) % 1, R = 0.112, r = 0.019; // the cover, and its spots: small rings and dots that lie on it
   k.at(-0.085, 0.13, -0.09, -0.1, 0.2).add(new THREE.TorusGeometry(R, r, 10, 36).rotateY(Math.PI / 2), 0xcfa063, { rough: 1 });
