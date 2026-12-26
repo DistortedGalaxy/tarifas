@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { type Code, everyCode, shown } from '@/lib/codes';
 import { sells, testing } from '@/lib/pay';
 import { kind } from '@/lib/sold';
@@ -14,7 +14,7 @@ const state = (c: Code) => (c.is === 'gone' ? 'Τα χρήματα γύρισα�
 
 /** Every payment, the latest first: when, what was bought and for how much, who it was, and whether the pass is still good. */
 export default async function Page() {
-  await requireAdmin();
+  const edits = (await requireReader()).role === 'admin'; // whoever sees a code can use it, so a reader does not
   const list = await everyCode(MOST, 'paid'), kept = list.filter((c) => c.is !== 'gone'), sum = kept.reduce((n, c) => n + c.cents, 0) / 100, more = list.length >= MOST; // more: there may be older ones, so the sum would not be that of all
   return (
     <>
@@ -24,7 +24,7 @@ export default async function Page() {
         <p className="lead">{sells() ? `Όποιος πληρώνει στη Stripe παίρνει το πάσο του αμέσως${testing() ? '. Τώρα με δοκιμαστικό κλειδί, χωρίς αληθινά χρήματα' : ''}.` : 'Οι πληρωμές είναι κλειστές, επειδή λείπουν τα κλειδιά της Stripe.'} Για επιστροφή χρημάτων πηγαίνετε στη σελίδα της Stripe: όταν επιστρέψετε όλο το ποσό, παύει να ισχύει και το πάσο.</p>
         {list.length ? (
           <div className="wide"><table className="codes">
-            <thead><tr><th>Πότε</th><th>Τι αγόρασε</th><th className="n">Ποσό</th><th>Ποιος</th><th>Κατάσταση</th><th className="n">Απαντήσεις</th><th>Κωδικός</th></tr></thead>
+            <thead><tr><th>Πότε</th><th>Τι αγόρασε</th><th className="n">Ποσό</th><th>Ποιος</th><th>Κατάσταση</th><th className="n">Απαντήσεις</th>{edits && <th>Κωδικός</th>}</tr></thead>
             <tbody>{list.map((c, i) => {
               const k = kind(c), first = !i || day(list[i - 1].at) !== day(c.at);
               return (
@@ -35,7 +35,7 @@ export default async function Page() {
                   <td>{c.player ? <Who id={c.player}>Ο παίκτης</Who> : <span className="soft">–</span>}</td>
                   <td>{state(c)}</td>
                   <td className="n">{n1(c.said)}</td>
-                  <td>{c.code ? <span className="key small">{shown(c.code)}</span> : <span className="soft">–</span>}</td>
+                  {edits && <td>{c.code ? <span className="key small">{shown(c.code)}</span> : <span className="soft">–</span>}</td>}
                 </tr>
               );
             })}</tbody>

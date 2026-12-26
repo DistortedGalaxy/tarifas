@@ -22,7 +22,7 @@ const city = createServer((req, res) => {
 await new Promise((r) => city.once('listening', r));
 const HOME = 'https://game.example', SECRETS = { SESSION_SECRET: 'geheim'.repeat(8), ADMIN_PASSWORD: 'ο κωδικός μου εδώ', STRIPE_SECRET_KEY: 'sk_test_verysecret', STRIPE_WEBHOOK_SECRET: 'whsec_verysecret', ANTHROPIC_API_KEY: 'sk-ant-verysecret' };
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SITE_URL: HOME, CITY_URL: `http://127.0.0.1:${(city.address() as { port: number }).port}`, ...SECRETS });
-const { db } = await import('./db'), s = await import('../db/schema'), { RESOURCE, agree } = await import('./connect'), { BY_HAND, TOOLS, serve } = await import('./mcp'), { settled } = await import('./settings'), { seen } = await import('./bans'), { towns } = await import('./towns'), { loudness } = await import('./files'), { sheet } = await import('./moderate');
+const { db } = await import('./db'), s = await import('../db/schema'), { RESOURCE, agree } = await import('./connect'), { BY_HAND, TOOLS, run, serve } = await import('./mcp'), { settled } = await import('./settings'), { seen } = await import('./bans'), { towns } = await import('./towns'), { loudness } = await import('./files'), { sheet } = await import('./moderate');
 const { POST } = await import('../app/oauth/[what]/route'), { shown } = await import('./codes'), { services } = await import('./talk/services');
 
 // nobody outside is asked anything. The one who writes questions answers with what we want to hear
@@ -51,11 +51,16 @@ const good = async (name: string, args?: object) => { const { bad, said } = awai
 const bad = async (name: string, args: object, why: RegExp) => { const r = await ask(name, args); assert.ok(r.bad); assert.match(JSON.stringify(r.said), why); };
 const ride = (n: number) => `00000000-0000-4000-9000-${String(n).padStart(12, '0')}`;
 
-/** Lets a program in, as the admin does with a click, and gives its token. */
-async function letIn(name: string): Promise<string> {
-  const code = new URL(await agree({ client: 'x', name, redirect: 'http://localhost/', host: 'localhost', state: null, challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', until: Date.now() + 1000 })).searchParams.get('code')!;
+/** Lets a program in, as somebody in the panel does with a click, and gives its token. by: their account, or null for the password. */
+async function letIn(name: string, by: string | null = null): Promise<string> {
+  const code = new URL(await agree({ client: 'x', name, redirect: 'http://localhost/', host: 'localhost', state: null, challenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', until: Date.now() + 1000 }, by)).searchParams.get('code')!;
   const form = new URLSearchParams({ grant_type: 'authorization_code', client_id: 'x', code, redirect_uri: 'http://localhost/', code_verifier: 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' }); // the example of RFC 7636
   return (await (await POST(new Request(`${HOME}/oauth/token`, { method: 'POST', body: form }), { params: Promise.resolve({ what: 'token' }) })).json()).access_token;
+}
+async function connect(token: string) {
+  const c = new Client({ name: 'test', version: '1' });
+  await c.connect(new StreamableHTTPClientTransport(new URL(RESOURCE), { requestInit: { headers: { authorization: `Bearer ${token}` } }, fetch: (to, init) => { const req = new Request(to, init); req.headers.set('host', 'game.example'); return serve(req, (work) => later.push(work)); } }));
+  return c;
 }
 before(async () => {
   const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator'), log = console.log;
@@ -72,9 +77,7 @@ before(async () => {
   await d.insert(s.logs).values({ visit: ride(200), items: [[1, 'lost', {}]] as never });
   await d.insert(s.passes).values({ id: 'cs_test_payment', code: 'abcd2345', cents: 300, payment: 'pi_payment', until: new Date(Date.now() + 1e7), playerId: ME });
 
-  const access_token = await letIn('test');
-  claude = new Client({ name: 'test', version: '1' });
-  await claude.connect(new StreamableHTTPClientTransport(new URL(RESOURCE), { requestInit: { headers: { authorization: `Bearer ${access_token}` } }, fetch: (to, init) => { const req = new Request(to, init); req.headers.set('host', 'game.example'); return serve(req, (work) => later.push(work)); } }));
+  claude = await connect(await letIn('test'));
   console.log = (...what) => (logged.push(what.join(' ')), log(...what));
 });
 after(async () => void (city.close(), await claude.close()));
@@ -472,6 +475,34 @@ test('an advert for the radio', async () => {
   await bad('save_radio_advert', { id: 'nothing', name: 'x' }, /Δεν υπάρχει/);
   await good('delete_item', { what: 'radio_advert', id });
   assert.deepEqual((await good('list_radio_adverts')).adverts, []);
+});
+test('a reader has only what reads, no code of a pass, and only what they have let in themselves', async () => {
+  const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, try_passenger: { lines: ['Γεια'] } };
+  await d.insert(s.accounts).values([{ id: 'guest', email: 'guest@home.example', role: 'reader' }]);
+  const code = (await good('list_codes')).codes[0].code, { accounts } = await good('list_accounts');
+  assert.deepEqual([accounts.map((a: Got) => [a.email, a.role, a.may]), /^\w{4}-\w{4}$/.test(code)], [[['guest@home.example', 'reader', 'only read']], true]);
+  claude = await connect(await letIn('A guest\'s', 'guest'));
+  try {
+    const { tools } = await claude.listTools(), names = tools.map((t) => t.name);
+    assert.deepEqual(names.sort(), Object.entries(TOOLS).filter(([name, t]) => t.reads && !t.world && name !== 'list_accounts').map(([name]) => name).sort());
+    assert.ok(names.length > 15 && tools.every((t) => t.annotations!.readOnlyHint));
+    assert.match(claude.getInstructions()!, /change nothing/);
+    for (const [name, args] of Object.entries(CHANGES)) await assert.rejects(claude.callTool({ name, arguments: args }), /not found/i, name);
+    for (const name of Object.keys(TOOLS).filter((n) => !names.includes(n))) { // and should one of them ever get into the list
+      const r = await run(name, {}, { who: { id: 'x', name: 'x', account: 'guest', role: 'reader' }, later: () => assert.fail() });
+      assert.ok(r.isError && JSON.stringify(r).includes('μόνο διαχειριστής'), name);
+    }
+    const listed = await claude.callTool({ name: 'list_codes', arguments: {} }), text = JSON.stringify(listed.content);
+    assert.ok(text.includes('only for admins') && !text.includes(code));
+    assert.deepEqual((await good('list_connections')).connections.map((c: Got) => [c.name, c.may, c.you]), [["A guest's", 'only read', true]]);
+    await d.update(s.accounts).set({ role: 'admin' });
+    assert.equal((await claude.listTools()).tools.length, Object.keys(TOOLS).length); // from one call to the next
+    await claude.close();
+  } finally {
+    claude = mine;
+  }
+  assert.deepEqual((await good('list_connections')).connections.map((c: Got) => [c.name, c.may, c.account]), [["A guest's", 'everything', 'guest'], ['test', 'everything', undefined]]);
+  await d.delete(s.accounts);
 });
 test('a story is deleted with its whole ride', async () => {
   await good('delete_item', { what: 'story', id: ride(1) });

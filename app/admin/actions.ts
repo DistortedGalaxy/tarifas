@@ -1,9 +1,11 @@
 'use server';
 // What the forms in /admin send. The work itself is in lib/, where Claude does the same (lib/mcp.ts): whoever adds an action here adds a tool for it there, in the same pull request, and lib/mcp.test.ts looks out for it.
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { after } from 'next/server';
-import { onward, requireAdmin, signIn, signOut } from '@/lib/admin';
+import { add as addTo, ask, drop as dropFrom, setRole as putRole, use } from '@/lib/accounts';
+import { me, onward, requireAdmin, requireReader, signIn, signOut, welcome } from '@/lib/admin';
 import { light, takeDown } from '@/lib/ads';
 import { built, cityOf, putOut } from '@/lib/city';
 import { allow as allowPass, drop as dropPass } from '@/lib/codes';
@@ -35,14 +37,42 @@ export async function enter(_: string | null, f: FormData) {
   if (error) return error;
   redirect(onward(f.get('to')));
 }
+/** Whoever has an account asks for a link, and then comes with it: from the letter they get to a page with one button, and that sends this. */
+export async function sendLink(_: Told, f: FormData): Promise<Told> {
+  return ask(text(f, 'email'), f.get('to'), await headers(), after);
+}
+export async function openLink(_: string | null, f: FormData): Promise<string | null> {
+  const got = await use(text(f, 'token', 100));
+  if (!got) return 'Αυτός ο σύνδεσμος δεν ισχύει πια. Ανοίγει μία φορά και για λίγη ώρα.';
+  await welcome(got.id);
+  redirect(got.to);
+}
 export async function leave() {
   await signOut();
   redirect('/admin/login');
 }
-/** Ends what Claude, or another program, was let in for. */
-export async function unplug(f: FormData) {
+export async function addAccount(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  await disconnect(text(f, 'id', 40));
+  const told = await addTo(text(f, 'email'), text(f, 'role'), (await me())!);
+  revalidatePath('/admin/people');
+  return told;
+}
+export async function setRole(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const told = await putRole(text(f, 'id'), text(f, 'role'), (await me())!);
+  revalidatePath('/admin/people');
+  return told;
+}
+export async function dropAccount(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const told = await dropFrom(text(f, 'id'), (await me())!);
+  revalidatePath('/admin/people');
+  return told;
+}
+/** Ends what Claude, or another program, was let in for. The one thing that a reader may do here: what they let in themselves they can also put out. */
+export async function unplug(f: FormData) {
+  const who = await requireReader();
+  await disconnect(text(f, 'id', 40), who.role === 'admin' ? undefined : who.id);
   revalidatePath('/admin/claude');
 }
 

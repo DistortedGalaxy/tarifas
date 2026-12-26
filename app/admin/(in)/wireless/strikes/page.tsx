@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { type Id, built } from '@/lib/city';
 import { CUTS, SPAN, wireless } from '@/lib/moderate';
 import { SIGNS } from '@/src/cities/signs.js';
@@ -17,7 +17,7 @@ const DAYS = [7, 14, 30, 90];
 
 /** Every strike of the last week, in all cities, with the button that takes it back, and how many there were day by day. */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless/strikes'>) {
-  await requireAdmin();
+  await requireReader();
   const days = pick((await searchParams).days, DAYS, 14), [w, g] = await Promise.all([wireless(), struck(days)]), many = built().length > 1;
   return (
     <>

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { RINGS } from '@/lib/afar';
 import { elsewhere, lately } from '@/lib/box';
 import { type Id, built, state } from '@/lib/city';
@@ -20,6 +20,7 @@ import { spread } from '../../kept';
 import { CLOCK, DAY, at, n1, pick } from '../../say';
 import { long } from '../../words';
 import { Line } from '../../wireless/lines';
+import { Only } from '../../only';
 import { Fresh, Licences, Opening } from '../forms';
 import { type Cabbie, City } from '../map';
 
@@ -34,7 +35,7 @@ const km = (v: number) => `${n1(v)} χλμ.`, SPANS = [`ως ${RINGS[0]} χλμ.
 
 /** One city: who gets in and how many are there, the map with everybody who drives, how full it was, its day so far, where they drive, what they say and how its server is doing. The same page for each of them. */
 export default async function Page({ params, searchParams }: PageProps<'/admin/city/[id]'>) {
-  await requireAdmin();
+  await requireReader();
   const said = (await params).id, id = said as Id;
   if (!isCity(said) || !built().includes(id)) notFound();
   const back = pick((await searchParams).back, [1, 7, 30], 1) as Range, name = SIGNS[id].is;
@@ -52,7 +53,7 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
     <>
       <div className="head">
         <h1 className="sign">{name}</h1><span className={pill}><i className={city ? (is === 'all' ? 'dot' : `dot ${is}`) : 'dot bad'} />{says}</span>
-        <div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div>
+        <Only><div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div></Only>
       </div>
       <div className="board">
         <section className="cap">

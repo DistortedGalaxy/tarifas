@@ -508,7 +508,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .form .take input[type=number] { width: 90px; }
 .form label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
 .form label > span { font-weight: 400; color: var(--soft); font-size: 13px; }
-.form input:not([type]), .form input[type=text], .form input[type=password], .form input[type=search], .form input[type=number], .form input[type=datetime-local], .form textarea, select { width: 100%; border: 1px solid #a5a29a; border-radius: 3px; padding: 9px 11px; background: #fff; font-weight: 400; font-size: 15px; }
+.form input:not([type]), .form input[type=text], .form input[type=email], .form input[type=password], .form input[type=search], .form input[type=number], .form input[type=datetime-local], .form textarea, select { width: 100%; border: 1px solid #a5a29a; border-radius: 3px; padding: 9px 11px; background: #fff; font-weight: 400; font-size: 15px; }
 .form textarea { resize: vertical; min-height: 66px; }
 .form .row { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: end; }
 .form .row label { flex: 1 1 130px; }
@@ -692,6 +692,9 @@ a.plate { text-decoration: none; }
 .login { min-height: 100dvh; display: grid; place-content: center; padding: 24px; }
 .login form { width: min(340px, 86vw); }
 .login h1 { font-size: 58px; margin-bottom: 8px; }
+.login details { margin-top: 22px; }
+.login summary { font-size: 14px; color: var(--soft); width: max-content; }
+.login details form { margin-top: 12px; }
 
 /* a program asks to be let in */
 .ask { grid-template-columns: min(520px, 100%); gap: 18px; }

@@ -348,9 +348,27 @@ export const connectors = pgTable('connectors', {
   usedAt: timestamp('used_at', { withTimezone: true }), // when the admin last let it in
 });
 
-/** What the admin has let in: whoever holds its token can do all that the panel can. It ends with its row. */
+/** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
+export const accounts = pgTable('accounts', {
+  id: text().primaryKey(),
+  email: text().notNull().unique(), // in small letters
+  role: text({ enum: ['admin', 'reader'] }).notNull(),
+  createdAt: now('created_at'),
+  seenAt: timestamp('seen_at', { withTimezone: true }), // when they last came in with a link
+});
+
+/** The links that were sent to them, only as hashes. Each goes with its first use. */
+export const links = pgTable('links', {
+  hash: text().primaryKey(),
+  accountId: text('account_id').notNull().references(() => accounts.id, { onDelete: 'cascade' }),
+  until: timestamp({ withTimezone: true }).notNull(),
+  to: text().notNull(), // the page of /admin that they were on their way to
+}, (t) => [index('links_account').on(t.accountId)]);
+
+/** What was let in to /mcp: whoever holds its token can do what the one can who let it in. It ends with its row. */
 export const connections = pgTable('connections', {
   id: text().primaryKey(),
+  accountId: text('account_id').references(() => accounts.id, { onDelete: 'cascade' }), // who let it in. Null: somebody with the password, who may do everything
   client: text().notNull(), // the program: an id from `connectors`, or the address of its own description
   name: text().notNull(),
   host: text().notNull(), // where the answer was sent

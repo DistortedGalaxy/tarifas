@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built, cityOf } from '@/lib/city';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Change, Columns, Key, Parts, Steps, shade } from '../charts';
@@ -16,7 +16,7 @@ const percent = (v: number) => `${Math.round(v * 100)}%`, short = (iso: string) 
 
 /** Who comes and who comes back: these days beside the days before them, new players beside old ones, each day's first comers on the days after it, how far a shift gets, and when they play. */
 export default async function Page({ searchParams }: PageProps<'/admin/players'>) {
-  await requireAdmin();
+  await requireReader();
   const q = await searchParams, days = pick(q.days, DAYS, 14), ids = built(), city = ids.length > 1 && typeof q.city === 'string' && ids.includes(cityOf(q.city)) && cityOf(q.city) === q.city ? cityOf(q.city) : undefined;
   const [{ now, before, days: list }, firsts, week, r, s] = await Promise.all([arrived(days, city), again(WEEK, city), weekly(days, city), far(days, city), sums(days)]);
   const to = (of: { days?: number; city?: string }) => { const at = { days, city, ...of }; return `/admin/players?days=${at.days}${at.city ? `&city=${at.city}` : ''}`; };
