@@ -939,7 +939,7 @@ export class Fares {
     R.arrow = true;
     R.given = given;
     this.g.record.note('arrow', { ...(given && { given }), t: Math.round(R.t), left: Math.round(R.left) });
-    if (R.p.guest && !given) this.rare.arrow(R);
+    if (R.rare && !given) this.rare.arrow(R);
     this.g.hud.job(R.dest, false, false, R.extra || this.refusal.offer); // the arrow needs no words, and the note has said what it costs
   }
   /** The GPS has gone off, or on: only without it is there an arrow to pay for. */
