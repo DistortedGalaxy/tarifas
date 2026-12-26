@@ -48,9 +48,16 @@ export const CORNERS = {
   'plastira': [['21_30'], () => import('./plastira.js')],
   'vas-konstantinou-eratosthenous': [['20_28', '20_29'], () => import('./vas-konstantinou-eratosthenous.js')],
   'pagrati': [['22_30'], () => import('./pagrati.js')],
+  'syngrou-frantzi': [['14_32'], () => import('./syngrou-frantzi.js')],
   'koukaki': [['13_32', '14_32'], () => import('./koukaki.js')],
   'makrygianni': [['15_30', '16_30'], () => import('./makrygianni.js')],
+  'vouliagmenis-iliou': [['17_34'], () => import('./vouliagmenis-iliou.js')],
   'syngrou-amalias': [['16_29'], () => import('./syngrou-amalias.js')],
+  'nea-smyrni': [['10_40', '11_40'], () => import('./nea-smyrni.js')],
+  'pireas-limani': [['-15_39', '-15_40'], () => import('./pireas-limani.js')],
+  'pireas-iroon-polytechniou': [['-14_41', '-13_41'], () => import('./pireas-iroon-polytechniou.js')],
+  'kallithea': [['6_35', '6_36'], () => import('./kallithea.js')],
+  'glyfada': [['25_75', '24_76'], () => import('./glyfada.js')],
 };
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here. */
 export async function portraitsOf(piece) {
