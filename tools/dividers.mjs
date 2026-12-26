@@ -74,7 +74,7 @@ export function dividers(nav) {
       };
       for (const p of line) {
         const [x, z, up] = p?.at || [], last = run.at(-1);
-        if (!p || opening(x, z) || !free(nav, p.sides, x, z, p.dx, p.dz, up, tracks) || done.some((q) => Math.hypot(q[0] - x, q[1] - z) < 2.5 * STEP && Math.abs(q[2] - up) < LEVEL)) { finish(); continue; }
+        if (!p || opening(x, z) || !free(nav, p.sides, x, z, p.dx, p.dz, up, tracks) || done.some((q) => Math.abs(q[0] - x) < 2.5 * STEP && Math.hypot(q[0] - x, q[1] - z) < 2.5 * STEP && Math.abs(q[2] - up) < LEVEL)) { finish(); continue; }
         if (last && Math.hypot(last[0] - x, last[1] - z) > 3 * STEP) finish();
         run.push(p.at);
         for (const e of p.sides) into.set(e.i, Math.max(into.get(e.i) || 0, WIDE - p.room));
