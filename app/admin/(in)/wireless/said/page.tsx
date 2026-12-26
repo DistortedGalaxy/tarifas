@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment } from 'react';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { built, cityOf, state } from '@/lib/city';
 import { KEEP, ONLY, type Look as Asked, QUARTER, chatter, quarters, transcript, wireless } from '@/lib/moderate';
 import { SIGNS } from '@/src/cities/signs.js';
@@ -19,7 +19,7 @@ const day = (t: number) => at(t, { weekday: 'long', day: 'numeric', month: 'long
 
 /** All that the drivers said in the last 48 hours, in every city or in one, as they say it: by word, by kind, by player, from a moment on (at), or around a line (at and on). */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless/said'>) {
-  await requireAdmin();
+  await requireReader();
   const p = await searchParams, from = Date.now(), asked = one(p.player), player = /^[\da-f-]{36}$/.test(asked) ? asked : '', page = Math.max(0, Math.floor(+one(p.page)) || 0), q = one(p.q).trim().slice(0, 80), on = one(p.on);
   const ids = built(), many = ids.length > 1, city = many && one(p.city) && ids.includes(cityOf(one(p.city))) ? cityOf(one(p.city)) : '', only = ONLY.find((o) => o === one(p.only)), look = { q, only: only || '', player, city };
   const then = +one(p.at) > 0 && +one(p.at) < 1e14 ? +one(p.at) : undefined, gone = then !== undefined && then < from - KEEP * 3600e3, those = { city: city || undefined, player, text: q, only };

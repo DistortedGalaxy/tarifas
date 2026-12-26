@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { cityOf } from '@/lib/city';
 import { KINDS, type Kind, type Met } from '@/lib/events';
 import { SIGNS } from '@/src/cities/signs.js';
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: 'Τι κάνουν στον δρόμ�
 
 /** What they do once they drive: the rides they bring to their end, how they talk to the passengers, the cities one beside the other, and whom they meet on the way. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/road'>) {
-  await requireAdmin();
+  await requireReader();
   const days = pick((await searchParams).days, SPANS, 14), [s, road, towns, more] = await Promise.all([sums(days), small(days), apart(days), tabs()]), { now, before } = s, was = before.shifts > 0;
   const [yesterday, today] = s.daily.slice(-2), names = along(s.daily), none = (Object.keys(KINDS) as Kind[]).filter((k) => !road.some((m) => m.what === k)), young = Date.now() - days * 86400e3;
   const did = ({ what, how, wait, since }: Met) => [

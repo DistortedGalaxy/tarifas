@@ -309,6 +309,13 @@
       "when": 1798311493687,
       "tag": "0043_strikes_carried",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1798311775956,
+      "tag": "0044_accounts",
+      "breakpoints": true
     }
   ]
 }
