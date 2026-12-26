@@ -8,7 +8,7 @@ import { GOOD, hold } from './settings';
 /** Some strikes, as counts by day, or by the hour. Each driver is counted with the last one of theirs on that day, so that a day of which half is deleted has nobody in it twice. void: they do not count, because they came too soon after another one or an admin has taken them back. */
 const sums = (those: ReturnType<typeof sql>, { of } = period(TODAY)) => sql`
   select ${of('t.at')} as day, 'strikes:' || k as key, count(*)::int as n from ${those} t cross join lateral (
-    select case when t.counts then t.strike else 'void' end as k
+    select case when t.counts or t.strike = 'young' then t.strike else 'void' end as k
     union all select 'drivers' where t.counts and not exists (select 1 from talks l where l.player_id = t.player_id and l.strike is not null and l.counts and (l.at, l.id) > (t.at, t.id) and ${of('l.at')} = ${of('t.at')})) k
   group by 1, 2`;
 
@@ -26,7 +26,7 @@ export async function follow(passes: string[], player: string, until: number, t:
 }
 
 export const KINDS = talks.strike.enumValues;
-/** n: those that count, and of: for what they were. drivers: different ones. since: the day of the first one of all, or null. */
+/** n: those that count, and of: for what they were, and in it also how many said that they are a child (young), which is none. drivers: different ones. since: the day of the first one of all, or null. */
 export type Given = { since: string | null; days: { day: string; n: number; drivers: number; void: number; of: Record<(typeof KINDS)[number], number> }[]; hours: { at: number; n: number; drivers: number }[] };
 /** The last days, today included, and the last 24 hours one by one; for 1 those are in `days` too, up to this minute (lib/period.ts). */
 export async function given(days: number): Promise<Given> {
@@ -44,7 +44,7 @@ export async function given(days: number): Promise<Given> {
   return {
     since, hours, days: [...Map.groupBy(list, (r) => r.day)].map(([day, those]) => {
       const many = (key: string) => those.find((r) => r.key === key)?.n || 0, of = Object.fromEntries(KINDS.map((k) => [k, many(k)])) as Given['days'][number]['of'];
-      return { day, n: Object.values(of).reduce((a, b) => a + b), drivers: many('drivers'), void: many('void'), of };
+      return { day, n: KINDS.reduce((n, k) => n + (k === 'young' ? 0 : of[k]), 0), drivers: many('drivers'), void: many('void'), of };
     }),
   };
 }
