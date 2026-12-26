@@ -1,4 +1,6 @@
 // How the pages of the panel say numbers, amounts and times.
+import type { Mode } from '@/lib/settings';
+
 export const n1 = (v: number) => v.toLocaleString('el', { maximumFractionDigits: 1 });
 /** Whole euros without cents, as on the scale of a chart. */
 export const euro = (v: number) => v.toLocaleString('el', { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(v) ? 0 : 2 });
@@ -17,3 +19,5 @@ export function long(seconds: number): string {
 }
 /** How long ago, from so many milliseconds. */
 export const ago = (ms: number) => (ms < 60_000 ? 'λίγα δευτερόλεπτα' : long(ms / 1000));
+/** Who may speak on the drivers' wireless in a city (lib/settings.ts), as its switch says it, from everybody to nobody. */
+export const MODE: Record<Mode, string> = { open: 'Ανοιχτός', paid: 'Μόνο όσοι πλήρωσαν', closed: 'Κλειστός' };

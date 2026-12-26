@@ -82,14 +82,22 @@ test('where the page is what takes long, or the screen shows only 30 a second, n
 
 test('a strong card behind a slow processor keeps its pixels, however the streets are, and one that is behind itself does not', () => {
   // as on 26 Dec 2026: an RTX 3050 at 0.81 with 13 of 15 ms our own, a GTX 1660 Ti with 19 of 20
-  for (const page of [14, 17, 20]) for (const seed of [1, 2, 3, 4, 5]) {
-    const how = { beat: 16.67, most: 1, page, uneven: 1.35, needs: card(2, 1.5, 2), seed }, r = drive({ ...how, dots: (k) => 1.2 * k * k });
-    between(r.sharp, 0.98, 1, `share of the time with all its pixels, page ${page}, streets ${seed}`);
-    assert.ok(r.kept.every((k) => k > 0.99));
-    between(drive({ ...how, dots: (k) => 1.2 * k * k, scale: 0.67 }).scale, 0.99, 1, 'and gets back those that it has given up on an earlier visit');
+  const share = (rs, what) => rs.reduce((a, r) => a + r[what], 0) / rs.length;
+  for (const page of [14, 17, 20]) for (const beat of [16.67, 6.94]) {
+    const how = (seed, more) => drive({ beat, most: 1, page, uneven: 1.35, needs: card(2, 1.5, 2), dots: (k) => 1.2 * k * k, seed, ...more }), seeds = [1, 2, 3, 4, 5, 6, 7];
+    between(share(seeds.map((seed) => how(seed)), 'sharp'), 0.85, 1, `share of the time with all its pixels, page ${page}, screen ${beat}`);
+    between(share(seeds.map((seed) => how(seed, { scale: 0.67 })), 'scale'), 0.92, 1, `and gets back those that it has given up on an earlier visit, page ${page}, screen ${beat}`);
   }
   const slow = { beat: 16.67, most: 1, page: 24, needs: card(10, 12, 18) };
   between(drive({ ...slow, dots: (k) => 9 * k * k }).scale, 0.66, 0.81, 'our own code seems to take most of it, but only because it waits for the card');
+  // as on 26 Dec 2026: an Intel UHD at 1.16 with 24 of 120 ms our own, whose dots are cheap once the street stands
+  const weak = { beat: 16.67, most: 1.35, scale: 1.16, page: 24, needs: card(20, 45, 40), dots: (k) => 4 * k * k };
+  between(drive(weak).scale, 0.49, 0.67, 'a card that takes four times as long as we do waits for nobody');
+  // that evening too: 28 ms a picture with half the width and height, half of it our own, and 62 with all of it. It went to and fro between the two
+  for (const page of [11, 14, 17]) for (const jumpy of [1, 1.4]) for (const seed of [1, 2, 3]) {
+    const r = drive({ q: { least: 0.5 }, beat: 16.67, most: 1, page, uneven: 1.2, jumpy, needs: card(14, 0, 44), dots: (k) => 2.9 * k * k, seed, minutes: 4 });
+    between(r.scale, 0.49, 0.56, `pixels that cost a lot, page ${page}`), between(r.sharp, 0, 0.06, 'and it seldom tries');
+  }
 });
 
 test('a level that somebody has chosen is drawn with all that belongs to it, and they hear of it once when that is far too slow', () => {

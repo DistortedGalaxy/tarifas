@@ -6,6 +6,7 @@ import { built, cityOf, state } from '@/lib/city';
 import type { Given } from '@/lib/strikes';
 import { KINDS } from '@/lib/strikes';
 import { transcript, wireless } from '@/lib/moderate';
+import { settled } from '@/lib/settings';
 import { SIGNS } from '@/src/cities/signs.js';
 import { Change, Columns, Key } from '../charts';
 import { Fresh } from '../fresh';
@@ -13,6 +14,7 @@ import { Head } from '../head';
 import { arrived, spoke, struck } from '../kept';
 import { CLOCK, at, dayName, n1, pick } from '../say';
 import { Line, Quiet } from './lines';
+import { Speaking } from './modes';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
 const DAYS = [7, 14, 30, 90], LAST = 6;
@@ -27,17 +29,21 @@ export const what = (d: Given['days'][number]) => [d.drivers && drivers(d.driver
 export default async function Page({ searchParams }: PageProps<'/admin/wireless'>) {
   await requireAdmin();
   const p = await searchParams, days = pick(p.days, DAYS, 14), ids = built(), city = ids.includes(cityOf(p.city)) ? cityOf(p.city) : ids[0];
-  const [t, g, came, w, log, ...airs] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), ...ids.map((id) => state(id))]), on = airs.map((s) => s && s.drivers.filter((d) => d.radio).length); // how many drivers hear it
+  const [t, g, came, w, log, modes, ...airs] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), Promise.all(ids.map(async (id) => (await settled(id)).speak)), ...ids.map((id) => state(id))]), free = modes.every((m) => m === 'open'), on = airs.map((s) => s && s.drivers.filter((d) => d.radio).length); // how many drivers hear it
   const first = t.since && day(t.since), counted = (d: string) => !!first && d >= first, today = t.days.at(-1)!, before = t.days.at(-2), week = t.days.at(-8), struckNow = g.days.at(-1)!, players = came.now.players;
   const hour = (h: number) => `${at(h, CLOCK)}–${at(h + 3600e3, CLOCK)}`, to = (o: { days?: number; city?: string }) => `/admin/wireless?${new URLSearchParams({ days: String(o.days || days), ...(ids.length > 1 && { city: o.city || city }) })}`;
   return (
     <>
       {w.radio && <Fresh every={20} from={Date.now()} />}
-      <Head title="Ασύρματος" when={<span className={w.radio ? (w.on ? 'pill' : 'pill warn') : 'pill off'}><i className={w.radio ? (w.on ? 'dot' : 'dot warn') : 'dot off'} />{!w.radio ? 'Κλειστός' : `Ανοιχτός${ids.length > 1 ? ' σε όλες τις πόλεις' : ''}${w.on ? '' : ', χωρίς έλεγχο'}`}</span>}>
+      <Head title="Ασύρματος" when={<span className={w.radio ? (w.on && free ? 'pill' : 'pill warn') : 'pill off'}><i className={w.radio ? (w.on && free ? 'dot' : 'dot warn') : 'dot off'} />{!w.radio ? 'Κλειστός' : `${free ? 'Ανοιχτός' : 'Με περιορισμό'}${free && ids.length > 1 ? ' σε όλες τις πόλεις' : ''}${w.on ? '' : ', χωρίς έλεγχο'}`}</span>}>
         {ids.length > 1 && <span className="sign all">Όλες οι πόλεις</span>}
         <nav className="pick" aria-label="Διάστημα">{DAYS.map((d) => <Link key={d} href={to({ days: d })} aria-current={d === days ? 'true' : undefined}>{d} μέρες</Link>)}</nav>
       </Head>
       <div className="board">
+        {!!w.radio && <section className="modes">
+          <header><h2>Ποιος μιλάει</h2><span className="soft">ισχύει αμέσως, και συνεχίζουν να τον ακούν όλοι</span></header>
+          {ids.map((id, i) => { const all = airs[i]?.drivers; return <Speaking key={id} city={id} name={SIGNS[id].is} mode={modes[i]} of={all?.every((d) => d.payer !== undefined) ? { all: all.length, payers: all.filter((d) => d.payer).length } : null} />; })}
+        </section>}
         <div className="tiles t5">
           <div className="tile"><span>Μίλησαν</span><b>{n1(t.people)}</b><small>{part(t.people, players)} των παικτών</small></div>
           <div className="tile"><span>Ξαναμίλησαν άλλη μέρα</span><b>{n1(t.again)}</b><small>{part(t.again, t.people)} όσων μίλησαν</small></div>

@@ -124,8 +124,8 @@ test('a passenger for the south is a rare one, and never one of a beginner', asy
   assert.ok(share > 0.065 && share < 0.102, `${share} of those in the centre`);
   assert.ok(down.every((d) => SOUTHERN.some((s) => s[1] === d.en)) && new Set(down.map((d) => d.en)).size > 25);
   assert.ok((await ends(400, 73, 40, { done: 1, good: 1 })).every((d) => away(d)));
-  const up = (await ends(300, -7600, 3700)).filter((d) => away(d) > 0).length;
-  assert.ok(up > 60 && up < 150, `${up} of 300 go back to the centre`);
+  const up = (await ends(900, -7600, 3700)).filter((d) => away(d) > 0).length;
+  assert.ok(up > 270 && up < 450, `${up} of 900 go back to the centre`); // 0.4 of them
 });
 
 test('an address in the south says which town it is in', async () => {
