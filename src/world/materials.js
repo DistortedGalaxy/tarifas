@@ -44,6 +44,7 @@ export const U = {
   edge: { value: new THREE.Vector4(0, 0, 600, 800) }, // where the cab is, and from how many metres to how many a tree and whatever stands along the street fades away: see EDGE
   trunk: { value: new THREE.Vector4(0, 0, 290, 380) }, // the same for trunks
   fresh: { value: [0, 1, 2].map(() => new THREE.Vector3(0, 0, 1)) }, // the pieces of the city whose details came last: where they are, and how much of them is there already: see FRESH
+  tall: { value: 720 }, // of how many rows of pixels the picture of the street is made
   turn: { value: 0 }, // grain that changes with every picture, where pictures are put together; 0 elsewhere
 };
 

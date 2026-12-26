@@ -47,6 +47,7 @@ test('every corner takes four bytes or a multiple of it, or Apple keeps a second
   for (let i = 0; i < hubs.count; i++) {
     const [x, y, z] = [hubs.getX(i), hubs.getY(i), hubs.getZ(i)].map((v) => (v * 32767) / 8192), kind = surfs.getZ(i) * 255;
     if (Math.abs(z) > 0.5) met.add([x > 0, z > 0].join()), assert.ok(x > box.min.x && x < box.max.x && y > 0.2 && y < 0.45 && Math.abs(z) < 1, `${x} ${y} ${z}`);
+    else assert.ok([0, 0.25].some((l) => Math.abs(Math.hypot(x, y, z) - l) < 0.002), `neither a wheel nor the edge of a gap: ${x} ${y} ${z}`);
     assert.ok(Math.abs(kind - Math.round(kind)) < 1e-3 && kind < 15, `${kind}`);
   }
   assert.equal(met.size, 4);

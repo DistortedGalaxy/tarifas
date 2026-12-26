@@ -523,6 +523,7 @@ export class View {
     this.pair = [0, 1].map(() => target(true, w2, h2, this.rebuild ? 0 : this.q.msaa));
     this.current = this.pair[0];
     this.cab = target(false, W, H, samples);
+    U.tall.value = h2;
     this.air.setSize(w2, h2);
     this.motion?.setSize(w2, h2);
     this.rebuild?.setSize(W, H, w2);
