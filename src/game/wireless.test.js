@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Ear, Listener, asks, page } = await import('./wireless.js');
-const { KEYS, MORE } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
+const { KEYS, MORE } = await import('../ui/bits.js'), { BASE, RULES, TAPED } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -223,12 +223,14 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
-test('the page before the first word says who hears it, and right above the mark that it is written down and checked by an AI', () => {
+test('the page before the first word says who hears it, and right above the mark that it is recorded, for what and for how long, and that an AI checks it', () => {
   for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
-    const { says } = page(g);
+    const { says, tick } = page(g);
     assert.match(says[0], /ζωντανά/);
     assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
-    assert.doesNotMatch(says.flat().join(' '), /ηχογραφ/);
+    assert.match(says.at(-1), /ηχογραφείται για λόγους ασφαλείας.*σε (\d+) ώρες/);
+    assert.equal(+says.at(-1).match(/σε (\d+) ώρες/)[1], +readFileSync(new URL('../../lib/tapes.ts', import.meta.url), 'utf8').match(/KEEP = (\d+)/)[1]);
+    assert.match(tick, /18\+.*κανόνες.*ηχογράφηση/);
   }
 });
 test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {
@@ -245,8 +247,8 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
   const el = () => ({ style: {}, dataset: {}, append() {}, addEventListener() {}, querySelector: () => el() }), doc = globalThis.document, win = globalThis.window;
   globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
   try {
-    let asked = null, said = []; // what the page leads to, while it is there, and the lines that were shown
-    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast: (t) => said.push(t) }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    let asked = null, said = [], told = []; // what the page leads to, while it is there, and the lines that were shown
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast: (t) => said.push(t) }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say: (m) => told.push(m) }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
     let w = make();
     w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
     w.press(), assert.ok(asked && !w.on);
@@ -259,13 +261,20 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
       w.anew = performance.now() - 1, w.turn(true), assert.deepEqual([asked, said.length], [null, 3], 'much later is not again');
     }
     w.turn(true);
-    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: 1 }]);
-    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 1 }]);
+    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: RULES }]);
+    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
+    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: RULES }]);
+    assert.deepEqual(told.at(-1), { t: 'radio', on: false });
     w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
+    assert.ok(RULES >= TAPED);
+    was({ since: 5, on: true, rules: 1 }), (told.length = 0), (w = make()), w.begin(), assert.ok(asked && !w.on && !told.length, 'who agreed before it was recorded is asked again, and the city is told nothing until then');
+    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, rules: RULES }]);
+    was({ since: 5, on: false, rules: 1 }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'or once they press');
+    w.press(), assert.ok(asked && !w.on);
     was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');
     was({ since: 5, on: false }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'and who had it off is left alone');
     w.listen(), assert.ok(asked && !w.on, 'the queue');
-    was({ since: 4, on: true, rules: 1 }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
+    was({ since: 4, on: true, rules: RULES }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
     const ear = Object.assign(Object.create(Ear.prototype), { on: false, since: 5, agreed: false, g: { licence: { explain: (_, then) => (asked = then) } } });
     asked = null, ear.turn(true), assert.ok(asked && !ear.on, 'the menu');
     asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false, rules: 0 }]);
