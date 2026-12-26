@@ -56,9 +56,9 @@ test('how far the shifts got, and what else their players did', async () => {
   assert.deepEqual([(await reach(2, 'thessaloniki')).started, (await reach(2, 'thessaloniki')).players], [1, 1]);
 });
 test('what sells, and whether a queue sells', async () => {
-  const list = await sold.bought(2), spans = await sold.queues(1);
-  assert.deepEqual(list.map((b) => sold.kind(b)), ['short', 'deal', 'fine', null]);
-  assert.deepEqual(sold.sorts(list).map((k) => [k.kind, k.n, k.paid]), [['fine', 1, euros('fine')], ['deal', 1, euros('deal')], ['short', 1, euros('short')], [null, 1, 1]]);
+  const list = await sold.bought(2), spans = await sold.queues(1), late = list.map((b) => ({ ...b, at: Date.parse('2027-01-01') })); // for what each is it matters when it was
+  assert.deepEqual(late.map((b) => sold.kind(b)), ['short', 'deal', 'fine', null]);
+  assert.deepEqual(sold.sorts(late).map((k) => [k.kind, k.n, k.paid]), [['fine', 1, euros('fine')], ['deal', 1, euros('deal')], ['short', 1, euros('short')], [null, 1, 1]]);
   assert.deepEqual(sold.played(list), [0, 0, 2, 1]); // A after twelve minutes and after twelve and a half, B after two and a half hours, and one that is nobody's
   assert.deepEqual(spans.map(([a, b]) => Math.round((b - a) / MIN)), [5]); // the minute without one in the middle does not end it
   const r = sold.rate([{ ...list[0], at: spans[0][0] + MIN }, ...list.slice(1)], spans, now - 3600e3, now);
