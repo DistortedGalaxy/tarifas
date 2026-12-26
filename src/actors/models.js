@@ -120,7 +120,7 @@ export function coat(mats, sign, SIGNS) {
         float rr(vec2 p, vec2 b, float r){ vec2 q = abs(p) - b + r; return length(max(q, 0.)) + min(max(q.x, q.y), 0.) - r; }
         float fill(float d){ return 1. - smoothstep(-.5, .5, d / max(fwidth(d), 1e-4)); }
         ${PLATE_GLSL}
-        ${MAKES_GLSL(0, SIGNS.rows, SIGNS.width)}`)
+        ${MAKES_GLSL(SIGNS.rows, SIGNS.width)}`)
       .replace('#include <color_fragment>', `
         vec3 p = vLoc, n = normalize(vNor);
         float says = floor(vState.w + .5), licence = floor(says / 32.);
