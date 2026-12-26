@@ -23,9 +23,10 @@ export class Bought {
     this.cups = 0; // how many coffees that was so far
     this.dirt = 0; // how dirty the windscreen is, from 0 to 1 (cab/dirt.js)
     this.off = false; // whether the driver has switched the GPS off
+    this.dim = false; // and the blue lights
     try {
-      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, bites = 0, smell = 0, said = [], cups = 0, off = false } = JSON.parse(localStorage.getItem(STORE)) || {};
-      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'souvlaki' || bites > 0))), nos, called, nuts, bad, bites, smell, said, cups, off, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
+      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, bites = 0, smell = 0, said = [], cups = 0, off = false, dim = false } = JSON.parse(localStorage.getItem(STORE)) || {};
+      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'souvlaki' || bites > 0))), nos, called, nuts, bad, bites, smell, said, cups, off, dim, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
     } catch {}
   }
   /** What somebody who sells these would offer now, or undefined: only what the driver can pay and does not have. First what was refused least, of those the cheapest. */
@@ -48,6 +49,7 @@ export class Bought {
     if (id === 'coffee') this.cups++; // nothing that one has: it is drunk (cab/freddo.js)
     else this.has.add(id);
     if (id === 'gps') this.off = false;
+    if (id === 'lights') this.dim = false;
     if (id === 'nuts') (this.nuts = PIECES), (this.bad = true);
     if (id === 'souvlaki') (this.bites = BITES), (this.smell = RIDES);
     delete this.nos[id];
@@ -108,14 +110,14 @@ export class Bought {
     this.said = [];
     this.cups = 0;
     this.dirt = 0;
-    this.off = false;
+    this.off = this.dim = false;
     try {
       localStorage.removeItem(STORE);
     } catch {}
   }
   save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, bites: this.bites, smell: this.smell, said: this.said, cups: this.cups, off: this.off, dirt: Math.round(this.dirt * 100) / 100 }));
+      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, bites: this.bites, smell: this.smell, said: this.said, cups: this.cups, off: this.off, dim: this.dim, dirt: Math.round(this.dirt * 100) / 100 }));
     } catch {}
   }
 }
