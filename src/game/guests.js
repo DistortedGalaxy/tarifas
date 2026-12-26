@@ -69,6 +69,8 @@ export const GUESTS = {
 };
 /** @type {string[]} */
 export const NAMES = Object.keys(GUESTS);
+/** Those of them who do not come for now, by name: ['influencer']. The others share the rides. @type {string[]} */
+export const AWAY = [];
 export const TAXI = 'Ταξί!'; // as they wave
 
 const cap = (s) => s[0].toUpperCase() + s.slice(1);

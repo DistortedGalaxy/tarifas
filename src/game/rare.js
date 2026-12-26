@@ -2,7 +2,7 @@
 import { CITY } from '#here';
 import { LOOKS } from '../cab/guests.js';
 import { means } from './answers.js';
-import { GUESTS, NAMES, opening, where } from './guests.js';
+import { AWAY, GUESTS, NAMES, opening, where } from './guests.js';
 import { plain } from './out.js';
 import { raised } from './decks.js';
 import { open } from './workshop.js';
@@ -25,7 +25,7 @@ export class Rare {
   next(at, luck = Math.random()) {
     const { f } = this;
     if (luck > OFTEN || !f.done || f.stranger) return;
-    const can = NAMES.filter((id) => !this.met.includes(id) && !f.hail.some((p) => p.guest === id) && f.g.sound.recorded(GUESTS[id].mum, id) && this.places(id, at).length), guest = can[Math.floor((luck / OFTEN) * can.length)];
+    const can = NAMES.filter((id) => !AWAY.includes(id) && !this.met.includes(id) && !f.hail.some((p) => p.guest === id) && f.g.sound.recorded(GUESTS[id].mum, id) && this.places(id, at).length), guest = can[Math.floor((luck / OFTEN) * can.length)];
     if (!guest) return;
     const { woman, old } = GUESTS[guest].person;
     return { guest, voice: guest, woman, old, tourist: false, look: { ...LOOKS[guest].look, guest } };

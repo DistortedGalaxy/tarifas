@@ -7,7 +7,7 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = String(v); }, removeItem(k) { delete this.kept[k]; } };
 const { Fares } = await import('./fares.js'), { Talk } = await import('./talk.js'), { Tape } = await import('./tape.js'), { Answers } = await import('./answers.js'), { Refusal } = await import('./refuse.js'), { Rare } = await import('./rare.js');
-const { GUESTS, NAMES, lines, opening, where } = await import('./guests.js'), { words } = await import('./remarks.js'), { CITIES } = await import('../cities/all.js'), { Last, revive } = await import('./last.js');
+const { AWAY, GUESTS, NAMES, lines, opening, where } = await import('./guests.js'), { words } = await import('./remarks.js'), { CITIES } = await import('../cities/all.js'), { Last, revive } = await import('./last.js');
 
 /** A cab in Athens with so many rides behind it. All that stands in the way of a ride is left out. */
 function cab({ done = 5, met = [], plain = true } = {}) {
@@ -46,6 +46,17 @@ test('one in five who wait is one of them, but never on the first ride, and each
   f.rare.met = [...NAMES];
   assert.deepEqual(Object.keys(count(200)), ['none']);
   assert.deepEqual(Object.keys((() => { const { f } = cab({ done: 0 }), c = {}; for (let i = 0; i < 200; i++) c[f.rare.next({ x: 0, z: 0 })?.guest ?? 'none'] = 1; return c; })()), ['none']);
+});
+test('each of them can be told to stay away, and the others come all the same', () => {
+  const { f } = cab(), come = () => [...new Set(Array.from({ length: 400 }, () => f.rare.next({ x: 0, z: 0 }, Math.random() / 5)?.guest))].sort();
+  for (const id of NAMES) {
+    AWAY.push(id);
+    assert.deepEqual(come(), NAMES.filter((n) => n !== id).sort());
+    AWAY.pop();
+  }
+  AWAY.push(...NAMES);
+  assert.deepEqual(come(), [undefined]);
+  AWAY.length = 0;
 });
 test('they only come where one of their places is within reach, and where their voice is there', () => {
   const { f } = cab();
