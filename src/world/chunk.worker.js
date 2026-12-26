@@ -1178,11 +1178,11 @@ function signsMesh(c, ox, oz, P, shops) {
     if (!cache.has(key)) cache.set(key, { w, h, draw, use: [] }), jobs.push(cache.get(key));
     return cache.get(key);
   };
-  /** An outline (a, b from -1 to 1) at x, y, z; r is the right hand of whoever reads it. lit: how strongly it glows by itself; below 0, how strongly it throws headlights back. */
-  const flat = (j, x, y, z, r, hw, hh, lit = 0, pts = SQUARE) => {
-    const nx = -r[1], nz = r[0], k = pos.length / 3;
+  /** An outline (a, b from -1 to 1) at x, y, z; r is the right hand of whoever reads it. lit: how strongly it glows by itself; below 0, how strongly it throws headlights back. back: how much further back its upper edge is than the lower one. */
+  const flat = (j, x, y, z, r, hw, hh, lit = 0, pts = SQUARE, back = 0) => {
+    const nx = -r[1], nz = r[0], k = pos.length / 3, long = Math.hypot(2 * hh, back), out = (2 * hh) / long, up = back / long;
     j.use.push([k, pts]);
-    for (const [a, b] of pts) pos.push(x + r[0] * hw * a, y + hh * b, z + r[1] * hw * a), nrm.push(nx * 127, 0, nz * 127, 0), uv.push(0, 0), glow.push(lit);
+    for (const [a, b] of pts) pos.push(x + r[0] * hw * a - (nx * back * b) / 2, y + hh * b, z + r[1] * hw * a - (nz * back * b) / 2), nrm.push(nx * out * 127, up * 127, nz * out * 127, 0), uv.push(0, 0), glow.push(lit);
     for (let q = 2; q < pts.length; q++) idx.push(k, k + q - 1, k + q);
   };
   const both = (j, x, y, z, r, hw, hh, lit, pts, gap = 0.02) => {

@@ -53,3 +53,12 @@ test('a board without light is told apart from the signs that shine a little by 
   assert.deepEqual(written(b).map((a) => a[7]), [UNLIT, UNLIT, 0.4]);
   assert.ok(readFileSync(new URL('./materials.js', import.meta.url), 'utf8').includes('abs(vGlow.x - ${UNLIT.toFixed(2)}) < .005 ? 0. : .16'));
 });
+
+test('a board can lean, and lie on the awning under it', () => {
+  const b = house({ cloths: [['N', 0, 4, 3, 1.2, 0.6, 0]], boards: [['N', 1, 3, 2.5, 2.9, 0, 'a', 0, 'cloth'], ['N', 5, 7, 2, 3, 0.8, 'a', 0, 0.4]], pictures: { a: [10, 10, () => {}] } });
+  const [cloth, own] = written(b), [n] = [b.portrait.frames.N.n];
+  const out = (a) => a[1] * n[0] + a[3] * n[1] - (b.portrait.frames.N.at(0)[0] * n[0] + b.portrait.frames.N.at(0)[2] * n[1]);
+  assert.ok(Math.abs(cloth[9] - 0.8) < 1e-9 && Math.abs(out(cloth) - (0.02 + 0.6 + 0.045)) < 0.01, `${cloth[9]} ${out(cloth)}`); // the middle of it is 0.3 below the edge at the wall
+  assert.ok(own[9] === 0.4 && Math.abs(out(own) - 0.6) < 1e-9);
+  for (const [, p] of all) for (const [f, u0, u1, , , , pic, , lean] of p.boards) if (lean === 'cloth') assert.ok((p.cloths || []).some(([g, a, z]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2), `${p.name} ${pic}: no awning there`);
+});

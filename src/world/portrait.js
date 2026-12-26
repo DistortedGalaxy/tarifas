@@ -78,12 +78,17 @@ export function build(P, L, b) {
 }
 /** Of a board without light of its own. All other signs shine a little, so that one can read them between two lamps: a pane or a dark board that did so stood out of its wall at night. See `sign` in materials.js. */
 export const UNLIT = -0.01;
-/** What is written on it. want and flat: see signsMesh. */
+/** Where the awning under a board is: how far out at the lower edge of the board, and how much less at the upper one. */
+function on({ cloths = [] }, f, u0, u1, y0, y1) {
+  const [, , , top, out, drop, , o = 0.02] = cloths.find(([g, a, z, top, , drop]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2 && y1 <= top + 0.01 && y0 >= top - drop - 0.01), s = Math.hypot(out, drop);
+  return [o + (out * (top - y0)) / drop + (0.02 * s) / drop, (out * (y1 - y0)) / drop];
+}
+/** What is written on it. want and flat: see signsMesh. A board leans when its upper edge is `lean` metres nearer to the wall than the lower one, which is o out; 'cloth': it lies on the awning that is there. */
 export function write(b, want, flat) {
   const { frames, boards, pictures, name } = b.portrait;
-  for (const [f, u0, u1, y0, y1, o, pic, lit = 0] of boards) {
-    const { at, r } = frames[f], [x, , z] = at((u0 + u1) / 2, o), [w, h, draw] = pictures[pic];
-    flat(want(`${name} ${pic}`, w, h, (g) => draw(g, w, h)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit || UNLIT);
+  for (const [f, u0, u1, y0, y1, o, pic, lit = 0, lean = 0] of boards) {
+    const [o1, back] = lean === 'cloth' ? on(b.portrait, f, u0, u1, y0, y1) : [o, lean], { at, r } = frames[f], [x, , z] = at((u0 + u1) / 2, o1 - back / 2), [w, h, draw] = pictures[pic];
+    flat(want(`${name} ${pic}`, w, h, (g) => draw(g, w, h)), x, b.y + (y0 + y1) / 2, z, r, (u1 - u0) / 2, (y1 - y0) / 2, lit || UNLIT, undefined, back);
   }
 }
 /** Light that falls out of its shops. */
