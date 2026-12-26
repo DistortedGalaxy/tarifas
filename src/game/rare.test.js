@@ -137,11 +137,11 @@ test('who drives on while she asks is paid in money at the next stop', () => {
   assert.equal(r.said.filter((l) => l === GUESTS.influencer.pays.ask).length, 1);
   assert.ok(r.f.money > 10 && !r.f.ride);
 });
-test('put out on the way they have a last word of their own', () => {
+test('put out on the way they have a last word of their own, and leave one star like anybody', () => {
   for (const id of NAMES) {
     const r = cab().with(id);
     r.go(5), r.f.out(), r.go(2), r.go(2, 0);
-    assert.deepEqual([r.ends[0][0], r.said.at(-1), r.f.ride], ['left', GUESTS[id].mum, null]);
+    assert.deepEqual([r.ends[0][0], r.said.at(-1), r.f.ride, r.f.stars], ['left', GUESTS[id].mum, null, [1]]);
   }
 });
 test('the arrow has a word with it, once, and he who gives directions whispers them', () => {
