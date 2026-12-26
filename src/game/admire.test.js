@@ -19,7 +19,7 @@ function ride(more = {}, hour = 12) {
 const luck = (v, then) => { const { random } = Math; Math.random = () => v; try { return then(); } finally { Math.random = random; } };
 
 test('there is something to say about everything he sells, and it is short', () => {
-  assert.deepEqual(Object.keys(REMARKS).sort(), [...WARES, 'all'].sort());
+  assert.deepEqual(Object.keys(REMARKS).sort(), [...WARES.filter((id) => id !== 'cigar'), 'all'].sort(), 'a cigar gets its words while it is smoked, as in src/cab/lines.js');
   for (const l of LINES) for (const t of [l.el, l.en]) assert.ok(t.length < 90 && !t.includes('!'), t);
   assert.ok(DRESS.every((id) => REMARKS[id].length === 3));
 });
