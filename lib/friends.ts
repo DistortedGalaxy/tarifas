@@ -163,7 +163,7 @@ export const waiting = async (player: string) => (await rows(sql`select 1 from i
 
 /** How long somebody has driven, as others may know it: minutes in the first hour, and then half hours, so that nobody can follow when a friend plays. */
 export const about = (seconds: number) => { const m = Math.floor(seconds / 60); return m < 60 ? m : Math.floor(m / 30) * 30; };
-type Why = 'home' | 'network';
+export type Why = 'home' | 'network';
 /** minutes: see about(). counts: null as long as it is open. why: they do not count: they play from the network of the sender, or two have counted from theirs already. */
 export type Friend = { minutes: number; counts: boolean | null; why?: Why };
 export type State = { code: string; link: string; key: string; opened: number; friends: Friend[]; pass: { code: string; link: string; is: 'new' | 'good' | 'over' } | null; late: boolean };
