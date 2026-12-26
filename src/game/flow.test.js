@@ -453,6 +453,27 @@ test('where a street goes on wider, narrower or with fewer lanes, nobody swerves
     assert.ok(c.x > 420 && most < 0.17, `from lane ${k} of ${ways[0][1]} into ${ways[1][1]}: ${most.toFixed(2)} radians aslant, at ${c.x.toFixed()}`);
   }
 });
+test('a street that the map lets begin half a metre behind itself does not end there', () => {
+  // two streets of 150 metres and one that crosses them; where the second begins there is a point behind the junction
+  const N = [[0, 0], [1500, 0], [3000, 0], [1500, 1500]], street = (a, b, lanes, pts) => [a, b, 1, 0, 1, lanes * 34, 50, 1, lanes, pts, 15, 0, 0];
+  for (const back of [0, 1, 5, 10]) {
+    const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N, edges: [street(0, 1, 3, [0, 0, 1500, 0]), street(1, 2, 3, [1500, 0, 1500 - back, back / 5, 3000, 0]), street(1, 3, 1, [1500, 0, 1500, 1500])] });
+    const flow = new Flow(town, 0), L = flow.lane(town.edges[1], 1, 1), first = L.at(0, [0, 0]), next = L.at(6, [0, 0]);
+    assert.ok(flow.goes(town.edges[0], 1).length === 2, `${back / 10} m back: ${flow.goes(town.edges[0], 1)}`);
+    assert.ok(Math.abs(next[1] - first[1]) < 0.1, `and its lane begins ${(next[1] - first[1]).toFixed(1)} m aside`);
+    let straight = 0;
+    for (let k = 0; k < 60; k++) { const c = flow.make(flow.lane(town.edges[0], 1, 1), 60, { kind: 0, eager: 1, think: 0 }); flow.plan(c), (straight += c.route.some((P) => P.lane && P.e === town.edges[1])); }
+    assert.ok(straight > 40, `${straight} of 60 go straight on`);
+  }
+});
+test('no big street of the map ends for the cars where it goes straight on', () => {
+  const flow = new Flow(nav, 0), lost = [];
+  for (const e of nav.edges) if (e?.main && e.cls < 3) for (const dir of e.one ? [1] : [1, -1]) {
+    const [, , dx, dz] = nav.at(e, e.len - Math.min(5, e.len / 2), dir), on = nav.nodes[dir > 0 ? e.b : e.a].out.filter((o) => o.e !== e && o.e.main && o.e.cls <= 4 && (([, , x, z]) => dx * x + dz * z)(nav.at(o.e, Math.min(5, o.e.len / 2), o.dir)) > 0.8);
+    if (on.length && !flow.goes(e, dir).length) lost.push(`${nav.names[e.name]?.[0]} #${e.i}`);
+  }
+  assert.deepEqual(lost, []);
+});
 test('where the lane of the buses begins, whoever is still in it goes over within twenty or thirty metres, and not at once', () => {
   const town = along([5.1, 3], [5.1, 3]);
   town.edges[1].bus = 1;

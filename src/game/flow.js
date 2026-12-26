@@ -69,6 +69,19 @@ const joint = (a, b) => {
   const s = (cx * dz - cz * dx) / l, d = (cx * dx + cz * dz) / l;
   return Math.abs(s) < 4 && d > 0 ? { s, d } : null;
 };
+/** Where a street begins, or ends, and which way it goes there. Where the map cut one in two for a junction, a few begin with a point up to a metre behind the first: asked where Tsimiski goes on from Agias Sofias they said «back»,
+    so for everybody here the avenue ended there. All of it turned off into one lane, and stood. */
+const tip = (nav, e, dir, end = false) => {
+  const p = nav.at(e, end ? e.len - 0.1 : 0.1, dir), far = Math.min(1.5, e.len / 2), [, , x, z] = nav.at(e, end ? e.len - far : far, dir);
+  return p[2] * x + p[3] * z < 0 ? [p[0], p[1], x, z] : p;
+};
+/** The points of such a street without that one. */
+const tidy = (pts) => {
+  const back = ([p, q, r]) => { const x = q[0] - p[0], z = q[1] - p[1]; return Math.hypot(x, z) < 1.2 && x * (r[0] - q[0]) + z * (r[1] - q[1]) < 0; };
+  if (pts.length > 2 && back(pts)) pts = pts.filter((_, i) => i !== 1);
+  if (pts.length > 2 && back(pts.slice(-3).reverse())) pts = pts.filter((_, i) => i !== pts.length - 2);
+  return pts;
+};
 const STRAIGHT = 0.955; // the cosine: what turns off by less goes straight on
 /** How far to the right a lane that leans is after s metres: more and more towards the end. */
 const leant = ({ a, b }, s, len) => (a && s < a.far ? a.y * (1 - s / a.far) ** 2 : 0) + (b && len - s < b.far ? b.y * (1 - (len - s) / b.far) ** 2 : 0);
@@ -246,7 +259,7 @@ export class Flow {
   }
   /** The line of a lane as the map has it: the middle of the street moved sideways. */
   bare(e, dir, k) {
-    const off = (dir < 0 && e.one ? e.contra : (dir > 0 ? e.fwd : e.bwd)[k]) ?? 0, src = dir > 0 ? e.pts : [...e.pts].reverse(), from = dir > 0 ? e.a : e.b, to = dir > 0 ? e.b : e.a;
+    const off = (dir < 0 && e.one ? e.contra : (dir > 0 ? e.fwd : e.bwd)[k]) ?? 0, line = tidy(e.pts), src = dir > 0 ? line : [...line].reverse(), from = dir > 0 ? e.a : e.b, to = dir > 0 ? e.b : e.a;
     const pts = src.map((q, i) => {
       const a = src[Math.max(0, i - 1)], b = src[Math.min(src.length - 1, i + 1)];
       const u = [q[0] - a[0], q[1] - a[1]], v = [b[0] - q[0], b[1] - q[1]], lu = Math.hypot(...u), lv = Math.hypot(...v);
@@ -277,7 +290,8 @@ export class Flow {
       // half of it each, as far as there is room for that in both
       const room = (o, d, q, right) => { // how far this lane can move
         const [lo, hi] = d > 0 ? o.free : [-o.free[1], -o.free[0]], off = (d > 0 ? o.fwd : o.bwd)[q];
-        return Math.max(0, right ? hi - off : off - (o.one ? lo : Math.max(lo, ((d > 0 ? 1 : -1) * (o.fwd[0] - o.bwd[0])) / 2 + 1.05)));
+        const cars = o.kerbside ? 0.45 : 0; // not all of them are parked as close to the kerb as the map thinks
+        return Math.max(0, right ? hi - cars - off : off - (o.one ? lo + cars : Math.max(lo, ((d > 0 ? 1 : -1) * (o.fwd[0] - o.bwd[0])) / 2 + 1.05)));
       };
       const far = (len) => Math.min(LEAN, len * 0.45), D = far(lengthOf(pts)), E = far(on.len), s = on.s, all = Math.abs(s), ahead = ends ? s > 0 : s < 0, r1 = room(e, dir, k, ahead), r2 = both ? room(on.e, on.dir, on.k, !ahead) : 0;
       // the bit between them is as slanting as the ends are, and makes up for some of it too
@@ -382,8 +396,8 @@ export class Flow {
   }
   /** Where a bus can go on from the end of a street. */
   rides(e, dir, wired) {
-    const { nav } = this, [, , dx, dz] = nav.at(e, e.len - 0.1, dir);
-    return this.onward(e, dir).filter((o) => o.e !== e && this.fits(o.e, o.dir, wired) && (([, , x, z]) => dx * x + dz * z)(nav.at(o.e, 0.1, o.dir)) > -0.4).map((o) => id(o.e, o.dir));
+    const { nav } = this, [, , dx, dz] = tip(nav, e, dir, true);
+    return this.onward(e, dir).filter((o) => o.e !== e && this.fits(o.e, o.dir, wired) && (([, , x, z]) => dx * x + dz * z)(tip(nav, o.e, o.dir)) > -0.4).map((o) => id(o.e, o.dir));
   }
   measure(wired) {
     const { nav } = this, far = new Map(), all = [];
@@ -414,12 +428,12 @@ export class Flow {
   }
   /** Where a bus goes next: on along its line, in its own lane or by the kerb, and never round a corner that is too tight for it. */
   line(L, c) {
-    const wired = c.kind === TROLLEY, [, , dx, dz] = this.nav.at(L.e, L.e.len - 0.1, L.dir);
+    const wired = c.kind === TROLLEY, [, , dx, dz] = tip(this.nav, L.e, L.dir, true);
     let best = null, bw = 0;
     for (const w of wired ? [true, false] : [false]) {
       for (const o of this.onward(L.e, L.dir)) {
         if (o.e === L.e || !this.reach(o.e, o.dir, w)) continue;
-        const [, , ox, oz] = this.nav.at(o.e, 0.1, o.dir), dot = dx * ox + dz * oz, { n, own, lo } = this.lanes(o.e, o.dir);
+        const [, , ox, oz] = tip(this.nav, o.e, o.dir), dot = dx * ox + dz * oz, { n, own, lo } = this.lanes(o.e, o.dir);
         if (dot < -0.4) continue;
         let M = this.lane(o.e, o.dir, own < 0 ? n - 1 : own), t = this.turn(L, M);
         if (dx * oz - dz * ox > 0.5 && t.wide < 6 && n - 1 > lo) (M = this.lane(o.e, o.dir, n - 2)), (t = this.turn(L, M)); // to the right it needs the second lane as well
@@ -435,14 +449,14 @@ export class Flow {
     const line = long(c.kind) && this.line(L, c);
     if (line) return line; // else it goes on like a car: a page that takes over a bus in the middle of nowhere has to get it out of there
     const { nav } = this, { shut } = nav, inside = shut.has(L.e), trapped = this.dead?.[0].has(id(L.e, L.dir)), { n, lo, hi } = this.lanes(L.e, L.dir), top = c.free ? n - 1 : hi; // inside: its own street is closed, and it has to get out of there, trapped: or it leads nowhere but into a closed one
-    const [, , dx, dz] = nav.at(L.e, L.e.len - 0.1, L.dir);
+    const [, , dx, dz] = tip(nav, L.e, L.dir, true);
     let best = null, bw = 0;
     const bend = nav.nodes[L.node].deg <= 2, big = c.kind >= LORRY, rank = { 1: top - L.k, [-1]: L.k - lo }; // how many lanes from the kerb it is, and from the other side
     const ways = this.ways(L), fork = ways.fork, round = this.ring(L.e), on = round && nav.at(round[(round.indexOf(L.e) + 1) % round.length], 0.1, 1); // on: where the ring goes on
     // the usual choice first; where that leads nowhere any street will do, and at a dead end one turns round if the street is wide enough
     for (let last = 0; last < 3 && !best; last++) for (const o of nav.nodes[L.node].out) {
       if (last === 2 ? o.e !== L.e || o.e.hw < 4.5 : o.e === L.e || o.e.cls > (last ? 5 : 4) || !o.e.main) continue;
-      const [, , ox, oz] = nav.at(o.e, 0.1, o.dir), dot = dx * ox + dz * oz, cross = dx * oz - dz * ox;
+      const [, , ox, oz] = tip(nav, o.e, o.dir), dot = dx * ox + dz * oz, cross = dx * oz - dz * ox;
       if (!last && dot < -0.8 || (!inside && shut.has(o.e) && !(trapped && shut.drains(o.e)))) continue;
       const m = this.lanes(o.e, o.dir);
       if (!m.n || (!last && !this.leads(o.e, o.dir) && !(inside && this.outs?.has(id(o.e, o.dir))))) continue;
@@ -509,8 +523,8 @@ export class Flow {
   }
   /** Where a car can go on from the end of a street, without turning round. */
   goes(e, dir) {
-    const { nav } = this, [, , dx, dz] = nav.at(e, e.len - 0.1, dir);
-    return nav.nodes[dir > 0 ? e.b : e.a].out.filter((o) => o.e !== e && o.e.main && o.e.cls <= 4 && (([, , x, z]) => dx * x + dz * z)(nav.at(o.e, 0.1, o.dir)) >= -0.8).map((o) => id(o.e, o.dir));
+    const { nav } = this, [, , dx, dz] = tip(nav, e, dir, true);
+    return nav.nodes[dir > 0 ? e.b : e.a].out.filter((o) => o.e !== e && o.e.main && o.e.cls <= 4 && (([, , x, z]) => dx * x + dz * z)(tip(nav, o.e, o.dir)) >= -0.8).map((o) => id(o.e, o.dir));
   }
 
   // ---------------------------------------------------------------- closed streets, see shut.js
@@ -551,9 +565,9 @@ export class Flow {
   ways(L) {
     const { nav } = this, all = (L.e.ends ??= {});
     if (all[L.dir]) return all[L.dir];
-    const [ex, ez, dx, dz] = nav.at(L.e, L.e.len - 0.1, L.dir), ways = [], on = [];
+    const [ex, ez, dx, dz] = tip(nav, L.e, L.dir, true), ways = [], on = [];
     for (const o of nav.nodes[L.node].out) if (o.e !== L.e && o.e.main && o.e.cls <= 4 && this.lanes(o.e, o.dir).n) {
-      const [px, pz, x, z] = nav.at(o.e, 0.1, o.dir), dot = dx * x + dz * z, cross = dx * z - dz * x;
+      const [px, pz, x, z] = tip(nav, o.e, o.dir), dot = dx * x + dz * z, cross = dx * z - dz * x;
       ways.push(dot < -0.45 ? -2 : dot > 0.75 ? 0 : Math.sign(cross));
       if (dot > 0.75) on.push({ e: o.e, cross: cross + 0.1 * (dx * (pz - ez) - dz * (px - ex)), m: this.lanes(o.e, o.dir) });
     }
@@ -1121,7 +1135,7 @@ export class Flow {
   }
 
   /** Where its lane ends, or the buses get it, whoever still drives there has to be in the next one a few metres on. People see that coming and go over in good time, if there is room and nobody queues there. */
-  early(c, L) {
+  crossover(c, L) {
     let run = L.len - c.s;
     for (let i = c.i + 1; i < c.route.length && run < 110; run += c.route[i++].len) {
       const T = c.route[i];
@@ -1629,7 +1643,7 @@ export class Flow {
       c.think = 0;
       const g = Math.min(gapTo, mine ? mine.gap : 1e9), vl = mine && mine.gap < gapTo ? mine.v : lead?.v ?? 99;
       if (g < 26 && vl < wish - 2.5 && c.pass === null && c.slip === null) this.overtake(c, P, g);
-      else if (c.v > 4 && c.pass === null && c.slip === null) this.early(c, P);
+      else if (c.v > 4 && c.pass === null && c.slip === null) this.crossover(c, P);
     }
 
     // sideways: ease into the lane, or round the cab
