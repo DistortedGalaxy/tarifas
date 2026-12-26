@@ -278,8 +278,15 @@
     {
       "idx": 39,
       "version": "7",
-      "when": 1798301754561,
-      "tag": "0039_friends",
+      "when": 1798300079795,
+      "tag": "0039_ranks",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798303418211,
+      "tag": "0040_friends",
       "breakpoints": true
     }
   ]
