@@ -6,6 +6,7 @@ import { FIRST } from '../src/cities/signs.js';
 import { EVERY } from '../src/game/onair.js';
 import { type Db, db, rows } from './db';
 import { handy } from './handy';
+import { GUARDS } from './shield';
 
 export const FREE = 20; // who can play for nothing at the same time, until an admin says otherwise
 export const MOST = 80; // and the most that an admin can say
@@ -24,6 +25,7 @@ export const Settings = z.object({
   moderate: z.boolean().catch(false), // whether what is said on it is written down and checked (lib/moderate.ts)
   tape: z.boolean().catch(false), // whether the sound of it is kept for 48 hours as well (lib/tapes.ts), which needs the check
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check
+  guard: z.enum(GUARDS).catch('watch'), // whether it also looks after children and after one whom several go for (lib/shield.ts), which needs the check
   friends: z.enum(STANDS).catch('on'), // three friends, a pass (lib/friends.ts). ending: nobody new gets a link, and those that are out there still count. off: nobody hears of it any more; passes that were earned stay good in all three
   rewards: z.number().int().min(0).max(DAILY).catch(10), // and how many of these passes there are in a day, for all together. Whoever comes later gets theirs the next day
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)

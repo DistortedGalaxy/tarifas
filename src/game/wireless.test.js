@@ -296,6 +296,8 @@ test('a strike says for how long, what it was for and what the next one brings',
   for (const kind of kinds) signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind }), assert.match(signs[0], /Λόγος: [α-ωά-ώ ]+\. Την/, kind); // each one that the referee knows has its word here
   signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', twice: true });
   assert.match(signs[0], /Λόγος: δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά\. Την/);
+  signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', pack: true });
+  assert.match(signs[0], /Λόγος: πολλοί μαζί εναντίον ενός οδηγού\. Την/);
   w.hear({ t: 'quiet', secs: 7 * 86400 }), w.hear({ t: 'quiet', secs: 86400 }), w.hear({ t: 'quiet', secs: 600 });
   assert.deepEqual(said.map((s) => s.match(/για ([^.]+)\./)[1]), ['7 μέρες', '24 ώρες', '10 λεπτά']);
   w.hear({ t: 'quiet', secs: 600, mutes: true });
@@ -304,4 +306,18 @@ test('a strike says for how long, what it was for and what the next one brings',
   assert.match(said.pop(), /ασύρματο\. Ακούτε/); // for good: nobody counts the days
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
+});
+test('whoever has said that they are a child reads kind words, and the wireless closes until they say once more that they are an adult', () => {
+  const real = globalThis.localStorage, kept = {}, signs = [], tuned = [];
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem: (k, v) => (kept[k] = JSON.parse(v)) } });
+  try {
+    const w = Object.assign(Object.create(Wireless.prototype), { g: { record: { use() {} }, hud: { toast: () => assert.fail('one sign is enough') } }, since: 5, agreed: true, refused: false, on: true, drop() {}, scold: (...sign) => signs.push(sign), tune: (on) => tuned.push(on) });
+    w.hear({ t: 'quiet', secs: 7 * 86400, young: true });
+    assert.deepEqual([tuned, w.want, w.agreed, w.refused, Object.values(kept)], [[false], false, false, true, [{ since: 5, on: false, rules: 0 }]]);
+    const [[text, head, kind]] = signs;
+    assert.match(text, /^Δεν κάνατε κάτι κακό.* για 7 μέρες\..*hello@tarifas\.cab\.$/), assert.match(head, /18/), assert.ok(kind);
+    assert.doesNotMatch(text + head, /παιδί|ανήλικ|Λόγος|προειδοποίηση/);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+  }
 });
