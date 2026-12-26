@@ -11,7 +11,7 @@ const speed = (...ms: unknown[]): Note[] => ms.map((v, i) => [30 * (i + 1), 'spe
 before(async () => {
   const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
   await migrate(d as never, { migrationsFolder: 'db/migrations' });
-  await d.insert(players).values([1, 2, 3, 4, 5, 6].map((n) => ({ id: id(n) })));
+  await d.insert(players).values([1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: id(n) })));
   let n = 100;
   const visit = async (player: number, minutes: number, system: string, build: string, seconds: number, ...notes: Note[][]) => {
     const v = id(n++);
@@ -23,6 +23,7 @@ before(async () => {
   await visit(3, 20, 'iPhone', 'bbb', 40, speed(90)), await visit(3, 10, 'iPhone', 'bbb', 400, speed(30, 30, 30), [[2, 'killed', { after: 9 }]] as Note[]); // 45 over both
   await visit(4, 20, 'Windows', 'bbb', 500, speed(17, 1000, 'x', null, -4, 19)); // a covered page, and what is no number
   await visit(5, 20, 'iPhone', 'bbb', 5), await visit(6, 700, 'Android', 'old', 60, speed(80));
+  await visit(7, 20, 'Android', 'aaa', 300, [[1, 'picture', { level: 'phone', chosen: true }]] as Note[], speed(363)); // their own wish
 });
 
 test('slow is who has it slow on average, not for a moment', async () => {
