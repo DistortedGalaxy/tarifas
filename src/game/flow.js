@@ -148,8 +148,6 @@ const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
 const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
 const ASIDE = 5; // seconds that a motorcycle waits beside somebody for room to get back into its lane
-const BERTH = 0.35; // metres that whoever moves over leaves between itself and a cab
-const NEWS = 0.5; // seconds: we hear a moment late where a cab is, and its driver sees the others where they were a moment ago. So for them it is that much further on than for us, and who comes in half a length ahead of it here comes in on top of it there
 const RED = 30; // seconds: nobody stands at a light for longer, unless its green did not do them any good
 const DRAW = 10; // so much counts a lane with an alcohol test in it, whatever its street: about as much as five hundred metres of an avenue
 const MEEK = 30; // seconds that they wait in a small street for a gap in the traffic of an avenue, before somebody there lets them in
@@ -804,7 +802,7 @@ export class Flow {
   make(L, s, o) {
     const kind = o.kind || 0, c = {
       route: [L], i: 0, s, v: 0, kind, look: 0, len: LENS[kind], hw: HALF[kind], eager: 1, n: this.born++, late: 0,
-      halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, nigh: null, side: 0, softly: null, owes: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, out: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0,
+      halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, side: 0, softly: null, owes: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, out: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0,
       boxes: null, balk: null, shun: null, enough: ENOUGH, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
     };
     c.side ||= this.shy(c, L);
@@ -1100,38 +1098,6 @@ export class Flow {
       this.boxes.get(node)?.delete(c);
       return false;
     });
-  }
-  /** How far to the side it goes with a cab beside it, or one that will be there in a moment: not onto it, nor in right before its bonnet, but as near as BERTH, until the cab has got ahead or fallen back. to: where it would like to be.
-      A motorcycle also makes room for a cab that comes closer, if nobody is on its other side. c.nigh: how far ahead and how fast the cab beside it is that keeps it from there. */
-  clears(c, P, to) {
-    c.nigh = null;
-    const cabs = this.wary.near(c.x, c.z);
-    if (!cabs.length || c.len > 6) return to;
-    const cs = Math.cos(c.way), sn = Math.sin(c.way), both = c.hw + 0.9, half = c.len / 2 + 2.3;
-    for (const o of cabs) {
-      const dx = o.x - c.x, dz = o.z - c.z;
-      if (dx * dx + dz * dz > 1600 || apart(o, c) || Math.cos(o.h - c.way) < 0.7) continue;
-      const u = dx * cs + dz * sn, w = dz * cs - dx * sn, by = Math.abs(w), dv = o.v - c.v, far = Math.abs(u) > half;
-      if (u > half + 0.5 + Math.max(0, -dv) * 1.5 || u < -half - 1 - Math.max(0, dv) * 1.5 - o.v * NEWS || (far && by < both - 0.15)) continue; // the last one: they are in line
-      const sign = Math.sign(w) || 1, edge = w + c.side - sign * (both + BERTH);
-      if ((to - edge) * sign <= 0) continue;
-      c.nigh = by < both - 0.15 && u < 0 ? null : { u, v: o.v }; // whose bumper is in its back is no reason to fall back
-      to = (c.side - edge) * sign <= 0 ? edge : c.kind === MOTO ? this.shuns(c, P, edge, sign) : c.side;
-    }
-    return to;
-  }
-  /** As far towards `to` as there is room for a motorcycle, away from a cab on the side of `sign`. */
-  shuns(c, P, to, sign) {
-    if (!P.lane) return c.side;
-    const { e, dir } = P, own = dir > 0 ? e.fwd : e.bwd, off = this.off(P), [lo, hi] = dir > 0 ? e.free : [-e.free[1], -e.free[0]], cs = Math.cos(c.way), sn = Math.sin(c.way);
-    let most = (sign > 0 ? (e.one ? lo + 0.4 : (own[0] - (dir > 0 ? e.bwd : e.fwd)[0]) / 2 + ASTRIDE) : hi - 0.4) - off;
-    for (const o of this.around(c.x, c.z)) {
-      const dx = o.x - c.x, dz = o.z - c.z, w = dz * cs - dx * sn;
-      if (o === c || w * sign > 0 || Math.abs(dx * cs + dz * sn) > (o.len + c.len) / 2 + 1 || Math.abs(w) > 5 || apart(o, c)) continue;
-      const at = w + c.side + sign * (o.hw + c.hw + 0.15);
-      if ((at - most) * sign > 0) most = at;
-    }
-    return (most - c.side) * sign >= 0 ? c.side : (to - most) * sign > 0 ? to : most;
   }
   /** The light has changed before it got there: the junctions behind it are for others now. Whoever kept them stood in the way of all who had green, until its own came. */
   yields(c, i) {
@@ -1546,11 +1512,6 @@ export class Flow {
       const near = Math.abs(c.side) > 0.9 && c.slip === null && c.pass === null && !c.halt, by = near && ahead && room < 0.8;
       c.out = by || (near && P.cars.some((o, q) => o !== c && P.on[q] <= c.s && c.s - P.on[q] < half + o.len / 2 + 0.5 + Math.max(0, o.v - c.v))) ? (c.out || 0) + dt : 0; // one from before a release has no `out` yet
       if (by && c.out < ASIDE) wish = Math.min(wish, Math.max(ahead.v - 1.5, 1));
-      if (c.nigh && c.nigh.v > 1 && c.nigh.u > -c.nigh.v * NEWS) { // a cab goes first, and it falls back behind that one without a hurry
-        const v = Math.max(c.nigh.v - 1.5, 1);
-        if (c.v <= v) wish = Math.min(wish, v);
-        else if (a > -1.5) (a = -1.5), (c.why = 'aside');
-      }
     }
 
     // a cab with somebody at the wheel, wherever it is, and where it will be in a moment, or a car at the kerb: the nearest that is in the way
@@ -1648,8 +1609,7 @@ export class Flow {
     if (c.v > wish + 0.3) a = Math.min(a, -1.4 * (c.v - wish));
     // a foot takes its time on the pedals, unless it is a matter of stopping at all. Whoever stands at a red light has to get it off the brake first, some later than others
     const off = a > 0.05; // it wants to go
-    if (c.struck > 0) c.struck -= dt;
-    if (c.struck > 0 && !moto) a = -9; // a motorcycle that a cab has touched gets out of its way: it used to stand there for as long as it was pushed, with the cab against it
+    if (c.struck > 0) (c.struck -= dt), (a = -9);
     else a = a > c.a ? Math.min(a, c.a + (c.a < 0 ? 7 : 3) * dt) : a > -4 ? Math.max(a, c.a - 9 * dt) : a;
     a = clamp(a, -8.5, pull);
     c.v = Math.max(0, c.v + a * dt);
@@ -1687,7 +1647,7 @@ export class Flow {
     }
 
     // sideways: ease into the lane, or round the cab
-    const go = c.v * dt, to = this.clears(c, P, c.pass ?? c.slip ?? (c.out && c.out < ASIDE ? c.side : c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009))), over = to - c.side, far = Math.abs(over);
+    const go = c.v * dt, to = c.pass ?? c.slip ?? (c.out && c.out < ASIDE ? c.side : c.halt ? c.berth : c.hw > 1.05 ? this.shy(c, P) : 0.15 * Math.sin(c.n + c.spin * 0.009)), over = to - c.side, far = Math.abs(over);
     // the wheel is turned, held and turned back: `slope` is how far to the side it goes with every metre, `bend` how much of that may change on the next one. The faster it drives, the longer all of this takes
     const bend = 1 / Math.max(c.pass !== null ? 1.6 : long(c.kind) ? 9 : 5, (c.v * c.v) / (c.pass !== null ? 4 : 1.4)), most = c.pass !== null ? 0.9 : moto ? Math.max(0.2, Math.min(0.35, 1.2 / c.v)) : Math.min(0.2, 1.5 / c.v);
     c.slope += clamp(Math.sign(over) * Math.min(most, Math.sqrt(1.6 * bend * far)) - c.slope, -bend * go, bend * go);

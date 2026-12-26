@@ -176,7 +176,7 @@ export class Record {
     this.note('hit', {
       kind, force: +force.toFixed(1), kmh: kmh(car.v),
       ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10 }),
-      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h), ...(them.kind ? [them.kind] : [])] }),
+      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h)] }),
     });
   }
   /** The next report: as many of the notes as fit. */
