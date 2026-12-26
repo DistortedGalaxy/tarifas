@@ -125,7 +125,7 @@ export const quickAsk = (at: Local) => ({
 } as const);
 /** Asked only if there is a word in it that could mean so (src/game/out.js). */
 export const outAsk = {
-  out: { type: 'noul', instructions: 'In `driver_said` the taxi driver sincerely tells this passenger to get out of the cab, now or as soon as it stops. The same words inside a story, about somebody else, as a joke within a tall tale, or in a question about where the passenger wants to get out, do not count' },
+  out: { type: 'noul', instructions: 'In `driver_said` the taxi driver sincerely tells this passenger to get out of the cab, now or as soon as it stops, or says that they leave them here or go no further, or offers to let them out here. The same words inside a story, about somebody else, as a joke within a tall tale, or in a question about where the passenger wants to get out, do not count' },
 };
 /** Asked only in the first seconds of a ride. */
 export const noAsk = {

@@ -8,7 +8,7 @@ import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
-import { sends } from './out.js';
+import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
@@ -727,6 +727,7 @@ export class Talk {
     if (now?.window) return now.again();
     answers.gone = null; // from here on a yes may be one to something else
     if (sends(text, this.f.here)) return this.f.out('voice');
+    if (doubts(text, this.f.stopFor > 0) && !this.f.refusal.on && this.f.kick('voice')) return;
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
