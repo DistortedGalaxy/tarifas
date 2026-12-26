@@ -723,8 +723,9 @@ export class PaperMap {
     g.fillText(t, a, b + 1);
   }
   /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
-  tells({ what, licence }, a, b) {
+  tells({ what, licence, n }, a, b) {
     const { g } = this;
+    if (what === 'rank') return rank(g, a, b, this.view.k), this.label(g, `${n > 1 ? `Περιμένουν ${n}` : 'Περιμένει ένας'} · ταξί ${licence}`, a, b - 27, TOLD);
     (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
     g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
     this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);

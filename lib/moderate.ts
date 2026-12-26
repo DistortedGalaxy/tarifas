@@ -3,13 +3,13 @@
 // What an admin says from the base is written down between their lines, because they answer it, and judged by nobody.
 // No sound is ever kept. The words are deleted after 48 hours, whether this is on or not, and they are in no copy of the database (deploy/backup.sh).
 import { FIRST } from '../src/cities/signs.js';
-import { sql } from 'drizzle-orm';
+import { inArray, sql } from 'drizzle-orm';
 import { FINE, RATE, decode, isFine } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
 import { rows } from './db';
 import { holds } from './find';
-import { hold, settled } from './settings';
-import { retire } from './strikes';
+import { GOOD, hold, settled } from './settings';
+import { behind, retire } from './strikes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
 import type { Services } from './talk/services';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
@@ -132,8 +132,8 @@ export class Moderator {
   }
 }
 
-/** When the strikes were that still count for somebody, the last one first. */
-export const strikes = async (player: string) => (await rows<{ at: number }>(sql`select (extract(epoch from at) * 1000)::float8 as at from talks where player_id = ${player} and strike is not null and counts and at > now() - make_interval(days => ${SPAN}) order by at desc`)).map((r) => r.at);
+/** When the strikes were that still count for somebody, the last one first. Also those that came with a pass. */
+export const strikes = async (player: string) => (await rows<{ at: number }>(sql`select (extract(epoch from at) * 1000)::float8 as at from talks where ${behind(player)} and strike is not null and counts and at > now() - make_interval(days => ${SPAN}) order by at desc`)).map((r) => r.at);
 
 /** The last quarrel: at least MANY strikes with not more than NEAR minutes from the first to the last of any MANY of them, whoever got them, in the same city: each has a channel of its own. Null: there was none in the last hours. */
 const MANY = 3, NEAR = 10;
@@ -156,18 +156,23 @@ export async function quieten(who: string, until: number) {
 }
 /** An admin lets them speak again: they start anew. */
 export async function pardon(who: string) {
-  await rows(sql`update talks set counts = false where player_id = ${who} and strike is not null and counts returning id`);
+  await rows(sql`update talks set counts = false where ${behind(who)} and strike is not null and counts returning id`);
   await quieten(who, 0);
 }
+/** Who has these passes now. */
+const having = async (passes: string[]) => new Map(passes.length ? (await rows<{ id: string; player: string }>(sql`select id, player_id as player from passes where ${inArray(sql`id`, passes)} and player_id is not null and ${GOOD}`)).map((p) => [p.id, p.player]) : []);
 /** When somebody is back on the air at the latest, if it was the nth strike that cut them off. Longer than that is the word of an admin. */
 const back = (n: number, at: number) => at + LATE + cut(n).mins * 60e3;
 /** An admin takes one strike back, and if they are off the air for that one they may speak again. False: there is none, or it does not count anyway. */
 export async function forgive(strike: string) {
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(strike)) return false;
-  const [r] = await rows<{ player: string; at: number }>(sql`update talks set counts = false where id = ${strike} and strike is not null and counts returning player_id as player, (extract(epoch from at) * 1000)::float8 as at`);
+  // n: which one it was, the same count as in wireless(). They may have given away the pass that the others came with
+  const [r] = await rows<{ player: string; at: number; carried: string[]; n: number }>(sql`
+    update talks t set counts = false where id = ${strike} and strike is not null and counts returning player_id as player, (extract(epoch from at) * 1000)::float8 as at, carried,
+    (select count(*)::int from talks s where s.strike is not null and s.counts and s.at <= t.at and s.at > now() - make_interval(days => ${SPAN}) and (s.player_id = t.player_id or s.carried && (t.carried || array(select id from passes where player_id = t.player_id and ${GOOD})))) as n`);
   if (!r) return false;
-  const [others, { quiet }] = await Promise.all([strikes(r.player), settled()]);
-  if (!(others[0] > r.at) && quiet[r.player] <= back(others.length + 1, r.at)) await quieten(r.player, 0);
+  const { quiet } = await settled();
+  for (const who of new Set([r.player, ...(await having(r.carried)).values()])) if (!((await strikes(who))[0] > r.at) && quiet[who] <= back(r.n, r.at)) await quieten(who, 0);
   return true;
 }
 
@@ -217,19 +222,21 @@ export type Struck = { player: string; licence: number; at: number[]; kinds: Kin
 /** For /admin/wireless. strikes: all of the last week, also those that do not count, without the words once those are gone; nth: which one of theirs it is, 0 if it does not count, and for how long that one took them off the air. And in off who may not speak now, and whether it was the AI. */
 export async function wireless() {
   const [bad, after, { quiet, radio, moderate, thanks }] = await Promise.all([
-    rows<Talk & { player: string; licence: number }>(sql`select ${talk}, case when ${fresh} then t.text else '' end as text, case when ${fresh} then t.why else '' end as why, null as trouble from talks t where t.strike is not null and t.at > now() - make_interval(days => ${SPAN}) order by t.at desc limit 200`),
+    rows<Talk & { player: string; licence: number; carried: string[] }>(sql`select ${talk}, t.carried, case when ${fresh} then t.text else '' end as text, case when ${fresh} then t.why else '' end as why, null as trouble from talks t where t.strike is not null and t.at > now() - make_interval(days => ${SPAN}) order by t.at desc limit 200`),
     rows<{ player: string; n: number }>(sql`
       select t.player_id as player, count(*)::int as n from talks t join (select player_id, min(at) as first from talks where strike is not null and counts and at > now() - make_interval(days => ${SPAN}) group by player_id) f
       on f.player_id = t.player_id and t.at > f.first where t.strike is null and ${fresh} group by t.player_id`),
     settled(),
   ]), now = Date.now(), drivers = new Map<string, Struck>(), nth = new Map<string, number>();
-  for (const t of bad.filter((t) => t.counts).reverse()) {
+  const count = bad.filter((t) => t.counts).reverse(), has = await having([...new Set(count.flatMap((t) => t.carried))]), theirs = (who: string) => (t: (typeof bad)[number]) => t.player === who || t.carried.some((p) => has.get(p) === who);
+  for (const [i, t] of count.entries()) {
     const d = drivers.get(t.player) || { player: t.player, licence: t.licence, at: [], kinds: [], since: after.find((a) => a.player === t.player)?.n || 0 };
-    d.at.push(t.at), d.kinds.push(t.strike!), (d.licence = t.licence), drivers.set(t.player, d), nth.set(t.id, d.at.length);
+    d.at.push(t.at), d.kinds.push(t.strike!), (d.licence = t.licence), drivers.set(t.player, d);
+    nth.set(t.id, 1 + count.slice(0, i).filter((s) => theirs(t.player)(s) || s.carried.some((p) => t.carried.includes(p))).length); // those that came with a pass made it longer
   }
   const off = Object.entries(quiet).filter(([, until]) => until > now).map(([who, until]) => {
-    const at = drivers.get(who)?.at || [];
-    return { player: who, until, licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: at.length, ai: !!at.length && until <= back(at.length, at[at.length - 1]) };
+    const own = count.filter(theirs(who)), last = own.at(-1);
+    return { player: who, until, licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: own.length, ai: !!last && until <= back(nth.get(last.id)!, last.at) };
   });
-  return { on: !!radio && moderate, radio: !!radio, moderate, thanks, strikes: bad.map((t) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: n ? cut(n).is : '' }; }), drivers: [...drivers.values()], off };
+  return { on: !!radio && moderate, radio: !!radio, moderate, thanks, strikes: bad.map(({ carried, ...t }) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: n ? cut(n).is : '' }; }), drivers: [...drivers.values()], off };
 }

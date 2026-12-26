@@ -5,13 +5,13 @@ import { DEFAULTS, FREE, LAST, type Mode, type Settings } from '../lib/settings'
 import type { Kind, Spoken } from '../lib/moderate';
 import type { News } from '../lib/updates';
 import { type Eta, etas } from './eta';
-import { type Around, type Mark, Reports, type What } from './reports';
+import { type Around, type AtRank, type Mark, Reports, type What, atRank } from './reports';
 import { type Spawn, spawn } from './spawns';
 import { type Board, type Ride, type Says, board, stars, taken } from './top';
 import type { Driver as AtWheel } from './traffic';
 import { isFine } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
-import { Stands } from '../src/game/stands.js';
+import { STANDS, Stands } from '../src/game/stands.js';
 
 const S = 1000;
 export const T = {
@@ -47,6 +47,7 @@ const most = (id: string) => (id === BASE ? T.base : T.speech) / 100 + 10; // pi
 const JUMPS = 9; // times in a row that we do not believe it
 const NAME = 120; // letters of where somebody wants to go
 const NEARBY = 800; // metres: the cabs that a page hears of ten times a second. It draws them from 650 on (NEAR in src/actors/others.js), and by then has to know where they are going
+const PASSED = 45; // metres from the front of a taxi rank at which one has seen who waits there
 const BESIDE = 9, BUMPS = 300, HARDEST = 30; // one cab hits another: metres between them at most, milliseconds between two blows, metres a second
 
 /** x, z, heading, speed, flags */
@@ -70,7 +71,7 @@ export type ToPlayer =
   | { t: 'warn'; secs: number | null } // null: never mind
   | { t: 'out'; why: Out; until?: number } // until: an admin keeps them out until then
   | { t: 'ticket'; ticket: string }
-  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; told?: { what: What; ears: number } } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. told: you were the first to tell of it, and so many heard you
+  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number } } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
@@ -152,10 +153,11 @@ export class City {
   constructor(io: Io, settings: Rules = DEFAULTS) {
     this.io = io;
     this.settings = settings;
-    this.reports = new Reports({ now: io.now, there: (x, z) => io.there?.(x, z) ?? [], standing: (x, z) => io.standing?.(x, z) ?? 0 });
     this.born = io.now();
     this.opens = this.born + T.grace;
     this.stands = new Stands({ now: io.now, chance: io.chance, closed: (x: number, z: number) => !!io.closed?.(x, z) });
+    const ranks = (x: number, z: number) => STANDS.filter((s) => Math.hypot(s.x - x, s.z - z) < PASSED && this.stands.spare(s.key)).map((s) => atRank(s.key, s.x, s.z, io.now()));
+    this.reports = new Reports({ now: io.now, there: (x, z) => [...(io.there?.(x, z) ?? []), ...ranks(x, z)], standing: (x, z) => io.standing?.(x, z) ?? 0, spare: (key) => this.stands.spare(key), hold: (key, until) => this.stands.hold(key, until) });
   }
   /** Nobody has handed anything over: from now on people come back with their tickets. */
   begin() {
@@ -611,15 +613,17 @@ export class City {
   }
   /** Remembers what each of them comes by, and tells those who listen what colleagues have told of, if that has changed. */
   private look() {
-    const on = this.praises;
+    const on = this.praises, now = this.io.now(), all = this.all('drive');
     if (on) this.reports.forget((id) => this.people.get(id)?.state === 'drive');
-    for (const p of this.all('drive')) {
+    const empty = on ? all.filter((p) => p.radio && p.stands && p.at && !p.lost && !(p.at[4] & FLAG.ride) && !this.asleep(p, now) && !this.stands.waits(p.id)) : [], keys = this.reports.ranks;
+    const sent = this.reports.sends(empty.map((p) => ({ id: p.id, x: p.at![0], z: p.at![1], deaf: p.muted })));
+    for (const p of all) {
       if (p.lost) continue;
       if (on && p.at) this.reports.at(p.id, p.at[0], p.at[1], p.at[3]);
-      const marks = on && p.radio ? this.reports.marks(p.muted) : null, said = marks ? JSON.stringify(marks) : '';
+      const marks = on && p.radio ? this.reports.marks(p.muted) : null, go = sent.get(p.id), ranks = keys.map((key): AtRank => (key === go?.key ? go : { key })), said = marks ? JSON.stringify([marks, ranks]) : '';
       if (said === p.marks) continue;
       p.marks = said;
-      this.io.send(p.id, { ...this.set(p.id), marks });
+      this.io.send(p.id, { ...this.set(p.id), marks, ...(marks && ranks.length && { ranks }) });
     }
   }
   /** Somebody has said this, in words, and it was no strike. True if they have got a star for it: then they need no other thanks. */

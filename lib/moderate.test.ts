@@ -7,7 +7,7 @@ import { Coder } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, insults, often, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find');
+const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, insults, often, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel');
 
 const [A, B, GONE] = 'abc'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), DAY = 86400e3, MIN = 60e3;
 before(async () => {
@@ -277,6 +277,32 @@ test('an admin takes a strike back, or lets somebody speak again', async () => {
   assert.deepEqual([await forgive(again), await off(A)], [true, 7 * 1440], 'nor does it undo what an admin has said');
   await pardon(A);
   assert.deepEqual([await off(A), (await wireless()).strikes.filter((s) => s.counts).length], [0, 0]);
+});
+test('who is off the air stays so with the same pass in another browser, and only as long as they have it', async () => {
+  const { claim } = await import('./pay'), { give } = await import('./codes'), { forget } = await import('./play'), [C, D] = 'de'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), t = Date.now(), r = radio();
+  await rows(sql`insert into players (id) values (${C}), (${D}) returning id`);
+  const [[code], [other]] = [await give({ kind: 'friend', name: 'x', hours: 48 }), await give({ kind: 'friend', name: 'y', hours: 48 })], air = async () => [await off(A), await off(B), await off(C)];
+  await claim(code, A);
+  await rows(sql`insert into talks (player_id, licence, at, secs, text, strike) values (${A}, 7, now() - interval '3 hours', 2, 'bad 1', 'attack') returning id`);
+  await r.say(A, 7, t - 1000, 'bad 2');
+  assert.deepEqual(await air(), [60, 0, 0]);
+  await claim(code, B);
+  assert.deepEqual([await air(), (await wireless()).off.map((o) => [o.player, o.strikes, o.ai])], [[60, 60, 0], [[A, 2, true], [B, 2, true]]]);
+  await claim(code, C);
+  assert.deepEqual(await air(), [60, 0, 60], 'B only had the pass for a while');
+  await quieten(C, 0);
+  assert.deepEqual(await air(), [60, 0, 0], 'an admin lets them speak');
+  await r.say(C, 9, t, 'bad 3');
+  assert.deepEqual([r.told.at(-1), await air(), (await wireless()).strikes.map((s) => s.nth)], [[C, 1440, 1440, 'attack'], [60, 0, 1440], [3, 2, 1]], 'it is their third');
+  assert.ok(!JSON.stringify([(await (await import('./kept')).copy(A)).wireless, (await wireless()).strikes]).includes('carried'), 'the ids of passes are told to nobody: with one of them anybody could take the pass');
+  await claim(other, C), await claim(other, B);
+  assert.deepEqual([await air(), (await wireless()).off.map((o) => [o.player, o.strikes, o.ai])], [[60, 1440, 1440], [[A, 2, true], [C, 1, true], [B, 3, true]]], 'whichever pass it is, and all of the others that came with it');
+  assert.deepEqual([await forgive((await wireless()).strikes[0].id), await air()], [true, [60, 0, 0]], 'taken back for one, taken back for all');
+  await pardon(B);
+  assert.deepEqual((await wireless()).strikes.map((s) => s.counts), [false, false, false], 'they start anew');
+  await silence(B, t + 7 * DAY), await forget(B), await claim(code, D);
+  assert.equal(await off(D), 7 * 1440, 'also when everything about them has been deleted');
+  await rows(sql`insert into players (id) values (${B}) returning id`);
 });
 test('after 48 hours the words are gone, after a week the strike as well', async () => {
   const put = (hours: number, strike: string | null) => rows(sql`insert into talks (player_id, licence, at, secs, text, strike, why) values (${A}, 7, now() - make_interval(hours => ${hours}), 2, 'words', ${strike}, 'reason') returning id`);
