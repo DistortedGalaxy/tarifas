@@ -211,7 +211,7 @@ export default {
     ['Μαρίνα Θεσ/νίκης', '', 'στην Αρετσού', 'Aretsou', at(700, 6480)],
     ['Νέα Κρήνη', 'station', 'στη Νέα Κρήνη', 'Nea Krini', at(1500, 6950)],
     ['Παλατάκι (Κυβερνείο)', '', 'στο Παλατάκι, στο Καραμπουρνάκι', 'the Palataki'],
-    ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(2950, 11920), at(2947, 11904)],
+    ['Αερολιμένας Μακεδονία', '', 'στο αεροδρόμιο', 'the airport', at(3018, 12030), at(3049, 12000)], // the doors of the arrivals: the way there is the one that the boards show
   ],
   tall: /^(Λεωφόρος Στρατού|Στρατού|Εθνικής Αμύνης|Βασιλέως Γεωργίου Α΄?|Βασιλίσσης Όλγας|Μεγάλου Αλεξάνδρου|Δεσπεραί|Ανθέων|Αγγελάκη|Τρίτης Σεπτεμβρίου|Γ' Σεπτεμβρίου)$/,
   /** Colder winters than in Athens: of the 45,000 trees in the streets most lose their leaves, and only 1,350 are bitter oranges. slim: where a crown has no room before the balconies, a privet (kind 8 here).

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 
 process.env.CITY_ID = 'thessaloniki'; // before anything asks which city it is: every test file is a process of its own
-const [{ found, write }, { everything }, { liftAt, onStreet }, { CHUNK, X0, Z0 }, { boards, walls }, { GANTRIES }, { STANDS }] = await Promise.all(['../../../tools/airport.mjs', '../../../tools/dividers.mjs', '../../game/decks.js', '../../../tools/geo.mjs', './airport.js', './airport-map.js', './stands-map.js'].map((f) => import(f)));
+const [{ found, write }, { everything }, { liftAt, onStreet }, { CHUNK, X0, Z0 }, { boards, walls }, { GANTRIES }, { STANDS }, { Way }] = await Promise.all(['../../../tools/airport.mjs', '../../../tools/dividers.mjs', '../../game/decks.js', '../../../tools/geo.mjs', './airport.js', './airport-map.js', './stands-map.js', '../../game/way.js'].map((f) => import(f)));
 const nav = everything(), forks = found(nav);
 const GATE = [3498, 11727], PIECES = [];
 for (let i = Math.floor((2900 - X0) / CHUNK); i * CHUNK + X0 < 3600; i++) for (let j = Math.floor((11600 - Z0) / CHUNK); j * CHUNK + Z0 < 12250; j++) PIECES.push([i, j]);
@@ -34,6 +34,17 @@ test('the boards lead to the departures, to the arrivals and the taxis, and back
   assert.ok(near(down, tx, tz) && !near(down, ...doors), 'to the taxis'), assert.ok(near(up, ...doors), 'to the departures');
   for (const from of [[tx, tz], [3284, 11905]]) assert.ok(follow(from, 'Θεσσαλονίκη').some((e) => nav.names[e.name]?.[0] === 'Αεροδρομίου' && e.pts.at(-1)[0] > 3350), `to the city from ${from}`);
   assert.ok(near(follow([3284, 11905], 'Αφίξεις'), tx, tz), 'from the departures down to the taxis');
+});
+
+test('a passenger for the airport and the GPS lead the way that the boards say, and up at the departures one has arrived as well', () => {
+  const { famous } = nav.places, [, en, X, Z, i, PX, PZ] = famous.find((f) => f[1] === 'the airport'), x = X / 10, z = Z / 10, e = nav.edges[i], { s } = nav.nearest(x, z, 5, (o) => o === e);
+  const dest = { x, z, px: PX / 10, pz: PZ / 10, e, s, en }, way = new Way(nav, famous.map((f) => [f[0], f[1], f[2] / 10, f[3] / 10]));
+  for (const from of [GATE, [3135, 12033], [3264, 12076]]) {
+    const h = nav.nearest(...from, 15, (o) => o.main && o.one && o.cls < 5), [, , dx, dz] = nav.at(h.e, h.s), legs = way.plan({ x: h.x, z: h.z, h: Math.atan2(dz, dx), v: 0 }, dest).legs.map((l) => l.e), met = forks.filter((f) => legs.includes(f.stem));
+    assert.ok(met.length);
+    for (const f of met) assert.equal((legs[legs.indexOf(f.stem) + 1] === f.L ? f.left : f.right)[0][0], 'Αφίξεις', `from ${from} at ${f.at}`);
+  }
+  assert.ok(follow(GATE, 'Αναχωρήσεις').some((o) => onStreet(o, x, z)[0] < 60));
 });
 
 test('posts and boards leave the road free, and a bus fits under them', () => {
