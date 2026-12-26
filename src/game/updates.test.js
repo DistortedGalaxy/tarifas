@@ -94,3 +94,15 @@ test('what is for this driver alone comes first, once, and nothing that the city
   s.updates.hear([]), s.drive(SHOWN - 1), assert.equal(s.shown.length, 1);
   s.updates.hear([u('a', 1)]), s.drive(60), assert.deepEqual(s.shown.map((v) => v?.[0]), ['friends', undefined, 'a', undefined]);
 });
+test('the menu marks the last one for everybody until its page was open, and nothing that was there before somebody new', () => {
+  const s = set(), city = 'thessaloniki', is = () => s.updates.unread;
+  assert.equal(is(), false), s.updates.hear([{ ...u('s', 0), city }]), assert.equal(is(), false); // the page in the menu does not have those of one city
+  s.updates.hear([u('b', 1), u('a', 5)]), s.drive(60), assert.equal(is(), true); // the line says only its title
+  s.updates.read(['a']), assert.equal(is(), true), s.updates.read(['b', 'a']), assert.equal(is(), false);
+  const next = set().updates;
+  next.hear([u('b', 1), u('a', 5)]), assert.equal(next.unread, false), next.hear([u('c', 0), u('b', 1)]), assert.equal(next.unread, true);
+  next.update(1, s.game), next.open(), assert.equal(next.unread, false); // they have gone to read it
+  kept.clear();
+  const fresh = set({ known: false, age: 2 * MINUTE }).updates;
+  fresh.hear([u('a', 5)]), assert.equal(fresh.unread, false), fresh.hear([u('b', 0), u('a', 6)]), assert.equal(fresh.unread, true);
+});
