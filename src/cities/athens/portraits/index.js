@@ -35,6 +35,13 @@ export const CORNERS = {
   'acharnon-ag-meletiou': [['15_15'], () => import('./acharnon-ag-meletiou.js')],
   'plateia-amerikis': [['17_14'], () => import('./plateia-amerikis.js')],
   'patision-galatsiou': [['18_8', '18_9'], () => import('./patision-galatsiou.js')],
+  'alexandras-loukareos': [['23_21', '24_21'], () => import('./alexandras-loukareos.js')],
+  'alexandras-trikoupi': [['21_20', '21_21', '22_20'], () => import('./alexandras-trikoupi.js')],
+  'kifisias-alexandras': [['27_22'], () => import('./kifisias-alexandras.js')],
+  'kifisias-panormou': [['29_19'], () => import('./kifisias-panormou.js')],
+  'mesogion-michalakopoulou': [['29_21'], () => import('./mesogion-michalakopoulou.js')],
+  'mesogion-katechaki': [['32_18', '32_19'], () => import('./mesogion-katechaki.js')],
+  'chilton': [['23_26'], () => import('./chilton.js')],
 };
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here. */
 export async function portraitsOf(piece) {
