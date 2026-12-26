@@ -306,6 +306,10 @@ export default {
   /** The airport's terminal: its outline has the roofs over both roads to the departures in it. */
   walled: { r18101730: ['w1317852977', 'w1319271186', 'w1319271187', 'w1317852976'] },
   passable: true,
+  /** The road to the departures is a bridge along the whole terminal: it stays one floor up from its first door to its last, and does not come down between the lanes that run under it. */
+  level: ({ x, z }) => Math.hypot(x - 2990, z - 11930) < 260,
+  /** What the map calls a bridge and is the way down from one: from the last door of the departures. */
+  ramps: [[3173, 12145]],
   /** Εγνατία at Παναγίας Δεξιάς: OpenStreetMap has lights for people on the side street, and none on the avenue; drivers say that there are none. */
   unlit: [[1004, 96.8]],
   /** All the big streets had their green together there and stood in each other's way: tools/swaps.mjs. Of 270 junctions tried in the traffic model these eight get much better:
