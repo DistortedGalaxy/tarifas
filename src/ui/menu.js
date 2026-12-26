@@ -5,12 +5,12 @@ import { FIRST, SIGNS, cameFrom, depart, onwards, passed, way } from '../cities/
 import { called, driver } from '../game/driver.js';
 import { INSTAGRAM, PAGE } from '../game/follow.js';
 import { lasts } from '../game/lasts.js';
-import { CALM, fell, restarted } from '../level.js';
+import { fell, restarted } from '../level.js';
 import { sketch } from '../street/onward.js';
 import { CREST, bare, buttonList, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
-import { buy, early, euros, till } from './pay.js';
+import { because, buy, early, euros, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { TOUCH } from './touch.js';
 import { DEAF, beforehand, chrome, elsewhere, leave, posted, sentWord } from './where.js';
@@ -87,7 +87,7 @@ export class Menu {
         <section class="pass" hidden></section>
         ${was ? old(was) : ''}
         ${DEAF ? `<a class="chrome with-talk" href="${esc(chrome())}">Άνοιγμα στον Chrome</a>` : ''}
-        <div class="begin${CALM && !this.trip ? ' calm' : ''}"><div class="road">${this.trip ? '<span class="via"></span>' : hud.follows ? TOW : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}${signs()}</div>
+        <div class="begin"><div class="road">${this.trip ? '<span class="via"></span>' : hud.follows ? TOW : ''}${CAB}</div><button class="start"></button>${was ? '<button class="other" disabled></button>' : ''}${signs()}</div>
         <button class="dumb" hidden>Οδηγήστε χωρίς κουβέντα</button>
         <p class="need" role="status"></p>
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
@@ -95,7 +95,7 @@ export class Menu {
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="own" hidden>Τα κλειδιά σας</button><button class="who"></button></nav>
         <p class="foot"><a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
       </div>
-      ${CAN ? '<button class="help whole"></button>' : ''}
+      <div class="corner">${CAN ? '<button class="help whole"></button>' : ''}</div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
     this.links = [...m.querySelectorAll('.signs a')];
@@ -132,6 +132,8 @@ export class Menu {
       if (was) this.at('.old .rank').textContent = was.rank;
     };
     if (CAN) this.whole();
+    this.at('.corner').prepend(hud.graphics.button('help'));
+    this.at('.more').append(hud.graphics.button('level')); // where there is no room for the corner
     this.who();
     this.progress(0);
     void this.others();
@@ -205,6 +207,7 @@ export class Menu {
   leave() {
     if (!this.fit || !this.may || this.sheets.e || this.gone) return;
     this.gone = true;
+    this.hud.graphics.open(null);
     this.e.classList.add('off');
     setTimeout(() => this.e.remove(), 700);
     this.hud.root.classList.add('playing');
@@ -217,7 +220,7 @@ export class Menu {
   }
   /** The signs are there from the first moment, while the street is still a picture: where they will hang in it, and with their post drawn into it. */
   sketch() {
-    const { room } = this, { boards, post } = room === null ? { boards: [], post: [] } : sketch(this.links.length, room, LOOK.lean), into = document.querySelector('#still .post');
+    const { room } = this, { boards, post } = room === null ? { boards: [], post: [] } : sketch(this.links.length, room, LOOK.lean, LOOK.kerb), into = document.querySelector('#still .post');
     this.hang(boards);
     if (into) into.innerHTML = `<svg>${post.map(([dark, at]) => `<polygon${dark ? ' class="dark"' : ''} points="${at.map((p) => p.map((v) => v.toFixed(1)).join()).join(' ')}"/>`).join('')}</svg>`;
   }
@@ -245,7 +248,7 @@ export class Menu {
     this.at('.road small').textContent = this.trip ? `${Math.round(this.trip.km * (1 - p))} χλμ.` : `${Math.round(p * 100)}%`;
     if (this.trip) this.at('.via').textContent = passed(this.trip, p);
     const tow = this.at('.tow:not(.on)');
-    if (tow && p >= ROOM && (this.going || !CALM)) tow.classList.add('on'), this.hud.onFollows?.();
+    if (tow && p >= ROOM) tow.classList.add('on'), this.hud.onFollows?.();
     this.label();
   }
   ready() {
@@ -309,14 +312,15 @@ export class Menu {
     };
   }
   /** What one can buy from here, as tickets. Each grows into the page about it, which is fetched only now, with the one for paying behind it: whoever has nothing to buy never hears of them. */
-  offer({ passes, fine, paid, plain }) {
+  offer({ passes, fine, paid, plain, drove }) {
+    const shown = passes && (passes.find((p) => p.was) || passes[0]); // the page behind it has the other one too. Whoever has driven for two hours gets the month for less, and in the middle of a ride nobody reads of it
     const list = DEAF ? [] : [
-      passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: passes[0].cents, hours: lasts(passes[0].hours) }, // the page behind it has the longer one
+      passes && { kind: 'talk', name: plain ? 'Με κουβέντα' : 'Χωρίς ουρά', says: drove ? because(drove) : plain ? 'Τους μιλάτε, σας απαντούν.' : 'Μπαίνετε αμέσως.', price: shown.cents, was: shown.was, hours: lasts(shown.hours) },
       fine && { kind: 'fine', name: fine.name.replace(/^Ταρίφας /, ''), says: `${paid ? 'Από τώρα και' : passes ? 'Τα ίδια,' : 'Κουβέντα,'} ${fine.brief}.`, price: fine.cents, hours: `${paid ? '+' : ''}${lasts(fine.hours)}` },
     ].filter(Boolean), e = this.at('.offer'), into = e.lastChild;
     e.hidden = !list.length;
     into.className = 'tickets ' + (list.length === 1 ? 'one' : 'two');
-    into.innerHTML = list.map((t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.hours}</small></em></button>`).join('');
+    into.innerHTML = list.map((t) => `<button class="tick ${t.kind}"><span><b>${t.kind === 'fine' ? CREST : ''}${esc(t.name)}</b><i>${esc(t.says)}</i></span><em><strong>${euros(t.price)}</strong><small>${t.was ? `<s>${euros(t.was)}</s>` : ''}${t.hours}</small></em></button>`).join('');
     if (!list.length) return;
     this.shop ??= import('./sale.js').catch(() => (this.shop = null)); // the next press tries again
     void this.shop.then(early);
