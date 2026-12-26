@@ -713,6 +713,9 @@ body:not(.gps) .with-gps { display: none !important; }
   .more { margin-top: 4px; }
   .more :is(a, button) { padding: 6px 0; }
 }
+@media (max-width: 720px) and (min-height: 521px) { /* a line more, as for whoever was sent by a friend: the road sign stays off the name, and the foot on the screen */
+  .menu:has(.pal:not(:empty)) { --title: min((100vw - 40px) / 3.7, 10.5vh); }
+}
 @media (max-width: 374px) and (min-height: 521px) { /* 360 across: the whole address on one line with the rest */
   .foot { gap: 0 9px; }
   .two .tick strong { font-size: 20.5px; }

@@ -26,7 +26,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/f
         <section>
           <header><h2>Φέρτε τρεις φίλους</h2><span className="soft">από τη σελίδα ως το πάσο</span></header>
           {list.length ? <div className="wide"><table>
-            <thead><tr><th>Ημέρα</th>{STEPS.map((k) => <th key={k} className="n">{NAMES[k]}</th>)}<th className="n">Όλοι οι καινούργιοι</th></tr></thead>
+            <thead><tr><th>Ημέρα</th>{STEPS.map((k) => <th key={k} className="n">{NAMES[k]}</th>)}<th className="n">Όλοι οι νέοι</th></tr></thead>
             <tbody>{list.toReversed().map((d) => <tr key={d.day}><td style={{ whiteSpace: 'nowrap' }}>{dayName(d.day)}</td>{[...STEPS, 'fresh' as const].map((k) => <td key={k} className="n">{n1(d[k])}</td>)}</tr>)}</tbody>
             <tfoot><tr><td>Σύνολο</td>{[...STEPS, 'fresh' as const].map((k) => <td key={k} className="n">{n1(sum(k))}</td>)}</tr></tfoot>
           </table></div> : <p className="soft">Κανείς ακόμα.</p>}
