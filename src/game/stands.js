@@ -9,13 +9,15 @@ export const STANDS = (ROADS.stands || []).map((s) => ({ key: `${Math.round(s[1]
 export const NEAR = 400; // metres: from so near a rank goes on living, and a driver hears of it
 const HALF = 3.7, WIDE = 5.2, AHEAD = 11, BEHIND = 22; // metres from the middle of a place within which a cab stands at it, along the street and across: the lane beside it counts too; before the first place, and behind the last one: three more fit there
 // (26 Dec 2026: with 2.1 across, a cab beside the places waited for nobody, and one that was first in line lost its turn as soon as a second one came. Who was there first decides, so whoever only waits at a red light there takes nothing from anybody.)
+const SEEN = 120; // metres
 const STILL = 0.5, OFF = 2.5, MOVED = 14; // metres a second of a cab that stands, and of one that drives off; metres from where it stood when somebody was sent to it
 
 const S = 1000;
 export const T = {
   walk: 14 * S, // whoever comes is seen for this long before they are there
-  next: [5 * S, 26 * S], // until the next one sets out, as long as a cab waits for them
+  next: [10 * S, 40 * S], // until the next one sets out, as long as a cab waits for them
   quiet: [70 * S, 200 * S], // and while none does
+  stay: [60 * S, 120 * S], // whoever finds no cab there gives up after this long, once nobody sees them go (26 Dec 2026: before, somebody stood at nearly every rank in the centre, as there is always a driver in the neighbourhood, and hardly anybody ever had to wait)
   settle: 1.2 * S, // a cab has to stand for this long before anybody walks over to it
   board: 20 * S, // and they have to be in it after this long, or it is the next one's turn
   lost: 15 * S, // a driver whose line has been cut keeps the place for this long
@@ -83,10 +85,11 @@ export class Stands {
     const waits = (id) => L.cabs.some((q) => q.id === id) || L.given.some((g) => g.id === id);
     const front = (c) => (c.x - s.x) * Math.cos(s.places[0].h) + (c.z - s.z) * Math.sin(s.places[0].h), come = near.filter((c) => !c.ride && Math.abs(c.v) < STILL && !waits(c.id) && within(s, c));
     for (const c of come.sort((a, b) => front(b) - front(a))) L.cabs.push({ id: c.id, since: now, seen: now }); // of two at once the one in front
+    if (!L.cabs.length && !near.some((c) => Math.hypot(c.x - s.x, c.z - s.z) < SEEN)) L.folk = L.folk.filter((f) => now < f.at + T.stay[0] + ((f.seed % 1000) / 1000) * (T.stay[1] - T.stay[0]));
     if (this.closed(s.x, s.z)) return void (L.folk = L.folk.filter((f) => f.at <= now)); // nobody comes any more. Those who are there may still get away
     // somebody sets out for every cab, and when there is none now and then all the same
     const many = L.cabs.length, draw = () => now + (many ? (this.between(T.next) * HASTE[s.busy]) / (1 + CROWD * (many - 1)) : this.between(T.quiet) * HASTE[s.busy]);
-    if (L.folk.length >= Math.max(many, s.busy > 1 ? 2 : 1)) L.next = 0;
+    if (L.folk.length >= Math.max(many, 1)) L.next = 0;
     else if (!L.next) L.next = draw();
     else if (many && !L.soon) L.next = Math.min(L.next, draw());
     L.soon = many > 0;
