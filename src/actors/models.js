@@ -38,9 +38,10 @@ function across(hubs, n, index, at, surf, color, dark) {
     if (l < GAP * 0.6 * UNIT || l > GAP * 1.4 * UNIT || next < l * 1.5) continue;
     for (const [a, b] of [[i, j], [j, i]]) for (let x = 0; x < 3; x++) hubs[a * 4 + x] = ((at[a * 3 + x] - at[b * 3 + x]) / l) * SIDE * UNIT;
   }
+  return hubs;
 }
-/** One of these files, read. bike: it is of a motorbike, whose plainest file says so itself. */
-function open(buf, bike) {
+/** One of these files, read. */
+function open(buf) {
   const n = new DataView(buf).getUint32(0, true), v = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), g = new THREE.BufferGeometry();
   const at = (T, [o, count]) => new T(buf, 4 + n + o, count);
   // The card gets the numbers as small as they are in the file, and the shader makes metres of them (READ). Only the places are made whole here: what draws the shadows reads them as well.
@@ -50,16 +51,13 @@ function open(buf, bike) {
   g.setIndex(new THREE.BufferAttribute(at(v.n > 65535 ? Uint32Array : Uint16Array, v.index), 1));
   g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(at(Int16Array, v.position), (n) => n / UNIT), 3));
   // nothing is written on glass: it is told how high the windows of this car go up and down, see SEATS_GLSL
-  const rows = at(Int16Array, v.lines).slice(), hubs = four(at(Int16Array, v.hub)), kinds = at(Uint8Array, v.surf), places = at(Int16Array, v.position), ways = at(Int8Array, v.normal);
-  if (!bike && !v.schemes) {
-    let top = 0, low = 32767;
-    const panes = (each) => { for (let i = 0; i < v.n; i++) if (kinds[i * 3 + 2] === KIND.glass) each(i); };
-    panes((i) => { (top = Math.max(top, places[i * 3 + 1])), Math.abs(ways[i * 3 + 2]) > 90 && (low = Math.min(low, places[i * 3 + 1])); });
-    panes((i) => { (rows[i * 2] = top), (rows[i * 2 + 1] = Math.min(low, top - 0.3 * UNIT)); });
-    across(hubs, v.n, g.index.array, places, kinds, at(Uint16Array, v.color), (i) => Math.abs(ways[i * 3 + 2]) > 76 && places[i * 3 + 1] > low); // black: the posts between the side windows
-  }
+  const rows = at(Int16Array, v.lines).slice(), kinds = at(Uint8Array, v.surf), places = at(Int16Array, v.position), ways = at(Int8Array, v.normal);
+  let top = 0, low = 32767;
+  const panes = (each) => { for (let i = 0; i < v.n; i++) if (kinds[i * 3 + 2] === KIND.glass) each(i); };
+  panes((i) => { (top = Math.max(top, places[i * 3 + 1])), Math.abs(ways[i * 3 + 2]) > 90 && (low = Math.min(low, places[i * 3 + 1])); });
+  panes((i) => { (rows[i * 2] = top), (rows[i * 2 + 1] = Math.min(low, top - 0.3 * UNIT)); });
   set('rows', rows, 2);
-  set('hubs', hubs, 4, 3);
+  set('hubs', across(four(at(Int16Array, v.hub)), v.n, g.index.array, places, kinds, at(Uint16Array, v.color), (i) => Math.abs(ways[i * 3 + 2]) > 76 && places[i * 3 + 1] > low), 4, 3); // black: the posts between the side windows
   set('normal', four(at(Int8Array, v.normal)), 4, 3);
   set('color', four(at(Uint16Array, v.color)), 4, 3);
   set('surfs', four(at(Uint8Array, v.surf)), 4, 3);
@@ -96,12 +94,12 @@ export class Model {
   /** Fetches a version. Whoever waits for a finer one wears it meanwhile. */
   async finer(version) {
     this.asked.add(version);
-    const { g } = await load(file(this.id, version), 'arrayBuffer', (b) => open(b, !!this.schemes), { priority: 'low' });
+    const { g } = await load(file(this.id, version), 'arrayBuffer', open, { priority: 'low' });
     for (const w of this.worn) if (w.version <= version && version < w.has) share(g, w.g), (w.has = version);
   }
 }
 /** Each of these cars in its plainest version, a thirteenth of all that there is of them. Where one did not come there is nothing in its place. */
-export const first = (all) => Promise.all(all.map((m) => load(file(m.id, PLAIN), 'arrayBuffer', (b) => open(b)).then((v) => new Model(m, v), (e) => void console.warn(e))));
+export const first = (all) => Promise.all(all.map((m) => load(file(m.id, PLAIN), 'arrayBuffer', open).then((v) => new Model(m, v), (e) => void console.warn(e))));
 
 const nap = (ms) => new Promise((ok) => setTimeout(ok, ms)), AT_ONCE = 6, DRIVING = 2;
 /** As long as the page is open: whatever is in the street gets better, the plainest first. The others only take up memory, of which a phone has little.
