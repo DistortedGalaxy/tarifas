@@ -109,6 +109,16 @@ test('round a full square somebody gives up and turns off, and who has waited fo
     assert.ok(long.size <= most, `${name}: ${long.size} have waited for three minutes`);
   }
 });
+test('a square that is one large roundabout does not fill up', { timeout: 120_000 }, () => {
+  // Πλατεία Βαρνάβα, where many a shift starts: they went round and round, and it took four minutes to get out of there
+  const waited = new Set();
+  let most = 0;
+  for (const hour of [14, 18]) stand(748, 1090, hour, 480, (flow, k) => {
+    if (k % 10) return;
+    for (const c of flow.cars) if (!c.halt && c.stood > 60 && Math.hypot(c.x - 748, c.z - 1090) < 100) waited.add(c), (most = Math.max(most, c.stood));
+  });
+  assert.ok(waited.size < 3, `${waited.size} have stood for more than a minute, one of them for ${Math.round(most)} s`);
+});
 test('nobody drives round and round a small roundabout until it is full', () => {
   // Φλώρου and Ντόρτογλου in Thessaloniki, more or less: six short streets, three that lead to them, and a large ring that joins their ends
   const round = [...Array(6)].map((_, k) => [Math.round(65 * Math.cos((-k * Math.PI) / 3)), Math.round(65 * Math.sin((-k * Math.PI) / 3))]), N = [...round, ...round.map((at) => at.map((v) => v * 28))];
