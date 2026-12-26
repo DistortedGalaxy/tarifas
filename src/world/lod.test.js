@@ -69,3 +69,19 @@ test('without better models there is only the order, and whoever looks at the sk
   t.sight.look(eye(0, 0, 0, { pitch: 1.3, far: 1000 }), eye(0, 0, 3));
   assert.equal(drawn(t, street).length, t.all.length);
 });
+test('who stands where is in userData.src, whatever order they are drawn in', () => {
+  const t = town();
+  let moved = 0;
+  for (let k = 0; k < 6; k++) {
+    t.lod.update(k * 8, 0), t.sight.look(eye(k * 8, 0, k), eye(k * 8, 0, k + Math.PI));
+    t.chunks.forEach(({ mesh, ox, oz }, c) => {
+      const S = mesh.userData.src, M = mesh.instanceMatrix.array;
+      for (let i = 0; i < 90; i++) {
+        const o = t.all[c * 90 + i];
+        assert.ok(Math.abs(S[i * 16 + 12] + ox - o.x) + Math.abs(S[i * 16 + 14] + oz - o.z) < 1e-3);
+        if (Math.abs(M[i * 16 + 12] - S[i * 16 + 12]) > 1e-3) moved++;
+      }
+    });
+  }
+  assert.ok(moved > 100, 'the order of drawing never changed');
+});

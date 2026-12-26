@@ -277,7 +277,7 @@ export class Places {
     for (const c of this.city.around(x, z, R)) for (const mesh of c.d?.group.children || []) {
       const kind = mesh.isInstancedMesh ? V.material.indexOf(mesh.material) : -1;
       if (kind < 0) continue;
-      const M = mesh.instanceMatrix.array, o = c.group.position;
+      const M = mesh.userData.src, o = c.group.position;
       for (let k = 0; k < M.length; k += 16) if (Math.hypot(M[k + 12] + o.x - x, M[k + 14] + o.z - z) < R) {
         p.set(...V.topsOf(mesh, k / 16)[0], 0).applyMatrix4(m.fromArray(M, k)).add(o);
         yield { x: p.x, y: p.y, z: p.z, h: Math.atan2(M[k + 2], M[k]) };
@@ -303,7 +303,7 @@ export class Places {
     for (const mesh of c.d.group.children) {
       const kind = mesh.isInstancedMesh ? V.material.indexOf(mesh.material) : -1;
       if (kind < 0) continue;
-      const M = mesh.instanceMatrix.array;
+      const M = mesh.userData.src;
       for (let k = 0; k < M.length; k += 16) {
         if (r() > 0.07 || n > 4) continue;
         const [lx, ly] = V.topsOf(mesh, k / 16)[r() < 0.45 ? 0 : 1];

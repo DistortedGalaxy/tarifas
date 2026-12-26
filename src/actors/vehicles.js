@@ -446,7 +446,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     return this.lods;
   }
 
-  /** Roof and bonnet of one of the cars of such a mesh: see tops() in models.js. */
+  /** Roof and bonnet of one of the cars of such a mesh: see tops() in models.js. i: its number in userData.src, for the instances lie in another order (lod.js). */
   topsOf(mesh, i) {
     const m = loaded[mesh.userData.which?.[i] - KINDS.length];
     return m ? m.tops : this.tops[this.material.indexOf(mesh.material)];
