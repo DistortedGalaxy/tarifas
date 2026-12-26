@@ -12,6 +12,7 @@ import { LEVELS } from './levels';
 import { Log } from './log';
 import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
+import { VOICE } from './talk/voices';
 
 const words = (max: number) => z.string().transform((s) => s.slice(0, max)), num = (max: number) => z.number().transform((n) => Math.min(max, Math.max(0, n)));
 /** Metres from the middle of the city. A page from before this was added does not send them. */
@@ -33,7 +34,7 @@ export const Ride = z.object({
 /** Lines of a conversation that go to Claude at the most. */
 const TALK = 40;
 export const Turn = z.object({
-  ...ride, city, who: z.enum(['anna', 'chrysa', 'stavros', 'miltiadis', 'sloane']), english: z.boolean().default(false),
+  ...ride, city, who: z.enum(Object.keys(VOICE)), english: z.boolean().default(false),
   person: z.object({ name: words(60), about: words(260), woman: z.boolean().optional(), away: z.boolean().optional(), facts: z.array(words(120)).max(3).optional() }), scene: words(700), talk: z.array(line).min(1).max(TALK),
   asked: z.array(words(120)).max(40), rumour: words(90).optional(), map: words(4000).optional(), rhythm: z.enum(RHYTHMS),
   prompt: words(40).optional(), fresh: z.boolean().optional(), typed: z.boolean().default(false),
