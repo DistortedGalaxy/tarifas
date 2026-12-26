@@ -119,6 +119,10 @@ test('the pages that only show something', async () => {
   assert.deepEqual([columns.length, levels.length, levels.every((r: unknown[]) => r.length === columns.length), after_going_down.length], [4, 8, true, 3]);
   const { from_the_centre: far } = st;
   assert.deepEqual([far.rows.length, far.rows[0].length, far.all_together.length, far.rows.reduce((n: number, r: unknown[]) => n + (r[8] as number), 0)], [1, far.columns.length, far.columns.length - 1, 3]);
+  await (await db()).insert(s.events).values([['repair', 'brakes', 40], ['cut', 'arrow', 2]].map(([what, how, euros], t) => ({ visit: ride(101), what: what as string, how: how as string, euros: euros as number, t })));
+  const purse = await good('get_economy');
+  assert.deepEqual([purse.these_days.paid_rides, purse.these_days.brought_in, purse.these_days.of_that, purse.these_days.spent, purse.bought.rows, purse.by_day.rows.length], [3, 30, { fares: 15, tips: 3, stories: 12 }, 40, [['brakes', 40, 1, 1]], 7]);
+  assert.deepEqual([purse.pockets.median, purse.pockets.rows[0], purse.pockets.rows.at(-1), purse.by_rank.rows[0]], [0, [0, 10, 1], [200, null, 0], ['Πρωτάρης', 0, 1, 0.5, 60]]);
   const now = await good('get_city');
   assert.deepEqual(now.other_cars, { now: 900, percent_of_the_usual_number: 80 });
   assert.deepEqual(now.last_new_version, { at: '2026-12-25 12:00', taken_over_in_ms: 250, were_driving: 4, back_within_3_seconds: 2, half_of_them_after_ms: 500, back_later: 1 });

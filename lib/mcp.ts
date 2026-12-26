@@ -28,6 +28,7 @@ import { type Away, LONG_RIDE, RINGS, afar } from './afar';
 import { sharing } from './bans';
 import { db, rows } from './db';
 import { DOORS, doors } from './doors';
+import { EDGES, LOSSES, RANKS, SHELVES, economy, type Sums } from './economy';
 import { DID, KINDS, type Kind, met, talk } from './events';
 import { named as rankOf, ranks } from './ranks';
 import { HEAVY, Refused, file, fit, loudness } from './files';
@@ -208,6 +209,23 @@ export const TOOLS: Record<string, Tool> = {
           columns: ['from', 'hours', 'half_within_km', ...RINGS.map((k, i) => `percent_${RINGS[i - 1] ?? 0}_to_${k}_km`), `percent_beyond_${RINGS.at(-1)}_km`, 'rides', 'half_of_rides_under_km', `percent_of_rides_over_${LONG_RIDE}_km`],
           rows: away.list.filter((a) => a.hours || a.rides).map((a) => [when(a.from), ...far(a)]), all_together: far(away.all),
         },
+      };
+    },
+  }),
+  get_economy: tool({
+    title: 'The money of the game', reads: true,
+    about: 'The economy inside the game, none of it real money: what drivers bring in with their rides, what passengers keep of it, what drivers buy and what they have in their pockets. In the last 24 hours (days: 1) or in the last 7, 14, 30 or 90 days next to the same time before, for one city or all. What players pay us for passes is in get_stats, under money and sold.',
+    takes: z.strictObject({ days: z.union([z.literal(1), z.literal(7), z.literal(14), z.literal(30), z.literal(90)]).default(7).describe('1: the last 24 hours up to this minute, by the hour'), city: City.optional().describe('Only what was driven and bought in this city. Left out: in all of them') }),
+    async run({ days, city }) {
+      const e = await economy(days, city), so = (s: Sums) => ({ paid_rides: s.rides, drivers: s.drivers, brought_in: n1(s.brought), of_that: { fares: n1(s.fare), tips: n1(s.tip), stories: n1(s.story) }, passengers_kept: n1(s.lost), spent: n1(s.spent), into_the_pocket_per_hour_at_the_wheel: n1(s.each, 2) });
+      return {
+        means: `Euros of the game. brought_in: before the passengers kept anything. passengers_kept: crash (they pay less of the tip), arrow (half of the fare, for the arrow that shows the way), asked (questions about the way), swap (they paid with something that is no money); which of these it was is known from the notes, whose shares are put on the whole. spent: gps, ${SHELVES.garage.join(', ')}, and what is sold in the street; kalanta: a euro for carols, washer: one for the windscreen. pockets: of everybody with a paid ride in these days, what their rides brought in up to 90 days less what they were seen to buy, in all cities; the real sum is only in their browser. by_rank: the rank a driver had when the shift began`,
+        days, ...(city && { only_in: city }), these_days: so(e.now), the_same_time_before: so(e.before),
+        by_day: { columns: ['day', 'brought_in', 'passengers_kept', 'spent'], rows: e.days.map((d) => [d.day, n1(d.brought), n1(d.lost), n1(d.spent)]) },
+        passengers_kept: Object.fromEntries(LOSSES.map((why) => [why, n1(e.losses.find((l) => l.why === why)?.euros ?? 0)])),
+        bought: { columns: ['what', 'euros', 'times', 'drivers'], rows: e.sales.map((s) => [s.ware, n1(s.euros), s.times, s.drivers]) },
+        pockets: { drivers: e.pockets.drivers, median: n1(e.pockets.median), one_in_ten_over: n1(e.pockets.long), columns: ['from', 'to', 'drivers'], rows: e.pockets.bins.map((n, i) => [EDGES[i - 1] ?? 0, EDGES[i] ?? null, n]) },
+        by_rank: { columns: ['rank', 'from_good_rides', 'drivers', 'hours', 'into_the_pocket_per_hour'], rows: e.ranks.map((r, i) => [RANKS[i][1], r.from, r.drivers, n1(r.hours), n1(r.each, 2)]) },
       };
     },
   }),
