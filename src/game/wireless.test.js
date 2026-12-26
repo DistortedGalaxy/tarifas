@@ -228,13 +228,20 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
   const el = () => ({ style: {}, dataset: {}, append() {}, addEventListener() {}, querySelector: () => el() }), doc = globalThis.document, win = globalThis.window;
   globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
   try {
-    let asked = null; // what the page leads to, while it is there
-    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    let asked = null, said = []; // what the page leads to, while it is there, and the lines that were shown
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast: (t) => said.push(t) }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
     let w = make();
     w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
     w.press(), assert.ok(asked && !w.on);
-    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false }]);
-    asked = null, w.turn(true), assert.ok(asked && !w.on, 'who said no has not agreed');
+    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 0 }]);
+    for (const again of [w, make()]) {
+      w = again, asked = null, said.length = 0;
+      w.press(), assert.deepEqual([w.on, asked, said.length], [false, null, 1], 'who said no reads one line, also in the next shift: it was perhaps only a thumb');
+      w.turn(true), assert.ok(asked && !w.on && said.length === 1, 'and the whole page if they press again');
+      asked(false), asked = null, w.turn(true), assert.deepEqual([asked, said.length], [null, 2]);
+      w.anew = performance.now() - 1, w.turn(true), assert.deepEqual([asked, said.length], [null, 3], 'much later is not again');
+    }
+    w.turn(true);
     asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: 1 }]);
     w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 1 }]);
     w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
@@ -244,7 +251,7 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
     was({ since: 4, on: true, rules: 1 }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
     const ear = Object.assign(Object.create(Ear.prototype), { on: false, since: 5, agreed: false, g: { licence: { explain: (_, then) => (asked = then) } } });
     asked = null, ear.turn(true), assert.ok(asked && !ear.on, 'the menu');
-    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false }]);
+    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false, rules: 0 }]);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
     (globalThis.document = doc), (globalThis.window = win);
