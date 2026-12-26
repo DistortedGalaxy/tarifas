@@ -542,7 +542,7 @@ export async function makeMaterials(csm) {
                 ${FACED ? `
                 // faced from the street up: offices in stone, blocks of the seventies in brick or mosaic, ministries in bare concrete. The numbers go on from WALL in photo.js
                 float z = h21(vec2(seed, 25.)); int faced = -1;
-                if (flag == 1) {
+                if (flag == 1 && vBal.w < 199.5) { // of a photographed wall one knows what it is of
                   if (style == 2) faced = z < .26 ? 7 : z < .36 ? 17 : z < .44 ? 15 : z < .54 ? 18 : -1;
                   else if (style == 5) faced = z < .35 ? 18 : z < .45 ? 16 : -1;
                   else if (style == 3) faced = z < .2 ? 16 : z < .35 ? 17 : -1;
