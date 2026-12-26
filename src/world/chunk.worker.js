@@ -37,7 +37,7 @@ import { lifted } from './free.js';
 import * as lowly from './lowly.js';
 import * as plots from './plots.js';
 import { waiting, waits } from './unfinished.js';
-import { poles, polesIn, ready } from './poles.js';
+import { fell, poles, polesIn, ready } from './poles.js';
 import { wireAt } from './wires.js';
 import { gone, leaning, RISE, up } from './halfup.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
@@ -78,6 +78,7 @@ async function load(i, j, from = 'map') {
     for (const s of sites) s.tend?.(c, i, j, FINE);
     metro.tend(c, i, j);
     greens.tend(c, i, j, FINE);
+    portrait.tend(c, fell);
     arrows(c, c.ox, c.oz);
     last(c, c.ox, c.oz);
     front(c, i, j);

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CORNERS, portraitsOf } from '../cities/athens/portraits/index.js';
-import { build, forced, glows, pose, UNLIT, walls, write } from './portrait.js';
+import { build, forced, glows, pose, tend, UNLIT, walls, write } from './portrait.js';
 
 const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
 const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
@@ -85,4 +85,14 @@ test('a portrait can say what railings and awnings its flats have, and that they
   assert.ok(!coloured(plain, 0x123456) && coloured(made, 0x123456) > 20);
   assert.ok(made.props.lay.length - bare.props.lay.length >= 4 * 3 * 7, 'three sides of each');
   assert.ok(coloured(cloth, 0x654321) > 10 && !coloured(plain, 0x654321) && none.props.lay.length < cloth.props.lay.length);
+});
+
+test('a corner can take away what the map has before its houses: trees, poles, walls and what lies about', () => {
+  const at = (x, z) => [x * 50, z * 50], row = (...xs) => xs.flatMap((x) => [...at(x, -2), 0, 100]), felled = [];
+  const c = () => ({ ox: 0, oz: 0, portraits: { street: [{ ...house().portrait, frames: { N: { wall: 0 } }, street: [['clear', 'N', 3, 2, 1]] }] }, s: { trees: Int16Array.from(row(1, 5, 7, 9)), stuff: Int16Array.from(row(6.5, 7.5, 9)), fences: Int16Array.from([...at(6, -2), ...at(8, -2), 20, 0, ...at(0, -2), ...at(4, -2), 20, 0]) } });
+  const all = c(); tend(all, (ox, oz, gone) => felled.push(gone(7.4, -2.3), gone(8.4, -2)));
+  assert.deepEqual([[...all.s.trees].filter((_, k) => k % 4 === 0), all.s.stuff.length, all.s.fences.length, felled], [[50, 250, 450], 4, 6, [true, false]]); // u runs from the right end of this wall as the map has it: 3 is at x = 7
+  const some = c(); some.portraits.street[0].street = [['clear', 'N', 3, 2, 1, 'tree']]; tend(some, () => assert.fail('no pole was meant'));
+  assert.deepEqual([some.s.trees.length, some.s.stuff.length, some.s.fences.length], [12, 12, 12]);
+  tend({ portraits: null }), tend({ portraits: {} });
 });

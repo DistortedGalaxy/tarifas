@@ -64,5 +64,7 @@ export async function portraitsOf(piece) {
   const here = Object.values(CORNERS).filter(([pieces]) => pieces.includes(piece));
   if (!here.length) return null;
   const all = await Promise.all(here.map(([, load]) => load().catch(() => null)));
-  return Object.assign({}, ...all.map((m) => m?.PORTRAITS[piece]));
+  // what stands before a house may stand on the next piece already
+  const street = all.flatMap((m) => Object.values(m?.PORTRAITS || {})).flatMap((of) => Object.values(of)).filter((p) => p.street);
+  return Object.assign({}, ...all.map((m) => m?.PORTRAITS[piece]), street.length && { street });
 }

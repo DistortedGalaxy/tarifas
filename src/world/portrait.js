@@ -1,6 +1,6 @@
 // Houses that have been measured on photographs, front by front: where the shops, the pillars, the balconies and the walls without windows are. A city keeps them in `portraits` of its ground.js.
 // Everything is in metres. A front is seen from the street: u to the right from its left end, o out of its wall, y up from the pavement.
-const DOWN = [0, -1, 0], UP = [0, 1, 0], RAW = 200;
+const DOWN = [0, -1, 0], UP = [0, 1, 0], RAW = 200, Q = 1 / 50;
 /** What the wall shader takes instead of throwing dice, in place of the number of a door: see pickLayer in materials.js. */
 export const forced = (layer) => RAW + layer;
 
@@ -8,14 +8,19 @@ function between(A, B, base = [0, 0]) {
   const len = Math.hypot(A[0] - B[0], A[1] - B[1]), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]];
   return { len, r, n, N3: [n[0], 0, n[1]], R3: [r[0], 0, r[1]], at: (u, o = 0, y = 0) => [B[0] + r[0] * u + n[0] * o + base[0], y, B[1] + r[1] * u + n[1] * o + base[1]] };
 }
-/** Gives a house of the map the outline, the storeys and the fronts of its portrait. What `flats` says of the balconies that the game makes ({ rail: 'wall', 'bars', 'ornate', 'glass' or 'none', iron: colour, cloth: colour or false, stripes }) holds for the whole house, and what a part of a front says for that part. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
-export function pose(b, p, ox, oz) {
-  const ring = p.ring.map(([x, z, sort]) => [x + p.at[0] - ox, z + p.at[1] - oz, sort, 0]), n = ring.length, frames = {};
+/** The outline and the fronts of a portrait on the piece of the map whose corner is at ox, oz. */
+function sites(p, ox, oz) {
+  const ring = p.ring.map(([x, z, sort]) => [x + p.at[0] - ox, z + p.at[1] - oz, sort, 0]), frames = {};
   for (const [name, f] of Object.entries(p.frames)) {
-    const whole = between(ring[f.wall], ring[(f.wall + 1) % n]);
+    const whole = between(ring[f.wall], ring[(f.wall + 1) % ring.length]);
     if (!f.from) frames[name] = whole;
     else { const [L, R] = [f.from, f.to].map(([u, o]) => { const [x, , z] = whole.at(u, o); return [x, z]; }); frames[name] = between(R, L); }
   }
+  return { ring, frames };
+}
+/** Gives a house of the map the outline, the storeys and the fronts of its portrait. What `flats` says of the balconies that the game makes ({ rail: 'wall', 'bars', 'ornate', 'glass' or 'none', iron: colour, cloth: colour or false, stripes }) holds for the whole house, and what a part of a front says for that part. A front of several parts becomes as many walls, so that all that is made wall by wall goes on working. */
+export function pose(b, p, ox, oz) {
+  const { ring, frames } = sites(p, ox, oz), n = ring.length;
   const out = [];
   ring.forEach((A, i) => {
     const parts = p.storeys[i];
@@ -27,6 +32,26 @@ export function pose(b, p, ox, oz) {
     }
   });
   Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: p.style ?? 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
+}
+
+const near = (l, x, z, r) => (l.x - x) ** 2 + (l.z - z) ** 2 < r * r;
+/** What the photographs show on the pavement before the houses of a corner, in the lists of a piece of the map: `street` of a portrait, u and o as everywhere in it. Before anything has been made of them.
+    ['clear', front, u, o, metres round it, 'tree', 'pole', 'fence' or 'stuff' if not all of the four]. fell: see poles.js. */
+export function tend(c, fell) {
+  for (const p of c.portraits?.street || []) {
+    const { frames } = sites(p, c.ox, c.oz);
+    for (const [what, front, u, o, ...more] of p.street) {
+      const [x, , z] = frames[front].at(u, o);
+      if (what === 'clear') {
+        const [far = 1.5, only] = more, gone = (kind) => !only || only === kind, by = (list, four, place) => { if (list?.length) { const stay = []; for (let k = 0; k < list.length; k += four) if (!near(place(k, list), x, z, far)) stay.push(...list.slice(k, k + four)); if (stay.length < list.length) return list.constructor.from(stay); } return list; };
+        const spot = (k, l) => ({ x: l[k] * Q, z: l[k + 1] * Q });
+        if (gone('tree')) c.s.trees = by(c.s.trees, 4, spot);
+        if (gone('stuff')) c.s.stuff = by(c.s.stuff, 4, spot);
+        if (gone('fence')) c.s.fences = by(c.s.fences, 6, (k, l) => ({ x: ((l[k] + l[k + 2]) / 2) * Q, z: ((l[k + 1] + l[k + 3]) / 2) * Q }));
+        if (gone('pole')) fell(c.ox, c.oz, (X, Z) => near({ x: X - c.ox, z: Z - c.oz }, x, z, far));
+      }
+    }
+  }
 }
 
 /** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal, how many bays, storey, layer or null, room, colour) */
