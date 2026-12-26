@@ -4,6 +4,7 @@ import { NOTHING, aloud } from './aloud.js';
 import { Coder, Gate, Queue, RATE, Stretch, decode } from './adpcm.js';
 import { Line } from './line.js';
 import { Nudge } from './nudge.js';
+import { STANDS } from './stands.js';
 import { BASE } from './wire.js';
 import { cap } from '../ui/bits.js';
 
@@ -476,7 +477,7 @@ export default class Wireless {
     this.shine('Ευχαριστούμε που μιλάτε με τους συναδέλφους ταρίφες.', more && '+½ αστέρι');
     record.note('thanks', { stars: more ? 0.5 : 0, rating: +fares.rating.toFixed(2) });
   }
-  /** They were the first to tell the others of a check, a closed street or a jam, and it is true. ears: how many have heard it. */
+  /** They were the first to tell the others of a check, a closed street, a jam or passengers at a taxi rank, and it is true. ears: how many have heard it. */
   told({ what, ears }) {
     const { fares, record } = this.g, asked = this.nudge.star(), more = fares.lift(2);
     this.shine(`Το είπατε σε ${ears === 1 ? 'έναν συνάδελφο' : `${ears} συναδέλφους`}.`, more && '+1 αστέρι');
@@ -489,10 +490,10 @@ export default class Wireless {
     if (star) hud.to.firstChild.append(Object.assign(document.createElement('b'), { textContent: star }));
     sound.cash();
   }
-  /** What colleagues have told of, for the map. Null: nobody writes down what is said, so that it brings nothing either. */
-  mark(marks) {
-    this.marks = marks;
-    if (this.g.map) this.g.map.marks = marks;
+  /** What colleagues have told of, for the map. Null: nobody writes down what is said, so that it brings nothing either. ranks: the taxi ranks among it, and how many wait there (n) if we are to go there. */
+  mark(marks, ranks = []) {
+    Object.assign(this, { marks, ranks });
+    if (this.g.map) this.g.map.marks = marks && [...marks, ...ranks.flatMap((r) => (r.n ? STANDS.filter((s) => s.key === r.key).map(({ x, z }) => ({ ...r, what: 'rank', x, z })) : []))];
   }
   /** A tenth of a second of somebody. */
   sound(piece) {

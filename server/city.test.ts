@@ -702,6 +702,19 @@ test('who tells of a check gets a star, and those who listen find it on their ma
   on({ moderate: true, thanks: 'off' }), c.wait(1);
   assert.deepEqual(marks('b').at(-1), null);
 });
+test('who tells of passengers at a taxi rank gets a star, and only the nearest empty cab finds it on the map', () => {
+  const c = open(9, 0, true, { chance: () => 0 }), [s] = STANDS, ids = ['a', 'b', 'c', 'd'], at: Record<string, [number, number]> = { a: [20, FLAG.ride], b: [900, 0], c: [500, 0], d: [300, FLAG.ride] };
+  const go = (secs: number) => { for (let i = 0; i < secs; i++) { for (const id of ids) for (let k = 0; k < 40; k++) c.city.at(id, [s.x + at[id][0], s.z, 0, 0, at[id][1], c.t]); c.city.queues(), c.wait(1); } };
+  const last = (id: string) => { const m = c.got[id].filter((m) => m.t === 'set' && 'marks' in m).at(-1) as { marks: unknown; ranks?: unknown }; return [m.marks, m.ranks]; };
+  c.city.change({ ...c.city.settings, radio: 1, moderate: true });
+  for (const id of ids) c.city.join(id, undefined, null, true), c.city.take(id), c.city.radio(id, true);
+  go(3), assert.deepEqual([last('a'), c.city.ranks.find((r) => r.key === s.key)?.folk], [[[], undefined], 1]);
+  assert.ok(c.city.told({ id: 'a', licence: 1, at: c.t }, 'έχει κόσμο στην πιάτσα'));
+  assert.deepEqual(c.got.a.at(-1), { t: 'set', licences: 9, radio: 1, told: { what: 'rank', ears: 3 } });
+  const known = [[], [{ key: s.key }]];
+  go(1), assert.deepEqual(ids.map(last), [known, known, [[], [{ key: s.key, n: 1, licence: 1 }]], known]);
+  at.c = [0, FLAG.ride], go(1), assert.deepEqual([last('b'), last('c')], [[[], [{ key: s.key, n: 1, licence: 1 }]], known], 'c has a passenger now');
+});
 /** a has bought a pass, b was given one and c has none. All three drive and hear the radio. */
 function speakers() {
   const c = open(3), until = c.t + 3600_000, rules = { licences: 3, radio: 5, moderate: false, quiet: {} }, to = (speak?: 'open' | 'paid' | 'closed') => c.city.change({ ...rules, ...(speak && { speak }) });

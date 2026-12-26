@@ -114,6 +114,8 @@ test('who tells of the street first reads how many have heard it, and gets a who
     assert.deepEqual(say({ told: { what: 'jam', ears: 1 } }), ['Το είπατε σε έναν συνάδελφο.', ['told', { what: 'jam', stars: 0, asked: true, rating: 5 }]]);
     say({ marks: [{ id: 'check 1' }] }), assert.equal(map.marks.length, 1);
     say({ ears: 3 }), assert.equal(map.marks.length, 1);
+    const { STANDS: [{ key, x, z }] } = await import('./stands.js');
+    say({ marks: [], ranks: [{ key }, { key, n: 2, licence: 9 }, { key: 'of another map', n: 1, licence: 9 }] }), assert.deepEqual(map.marks, [{ key, n: 2, licence: 9, what: 'rank', x, z }], 'only where we are to go');
     say({ marks: null }), assert.equal(map.marks, null);
   } finally {
     globalThis.document = real;
