@@ -95,6 +95,8 @@ const stood = observe(), built = {};
 const next = (to) => ((took[stage] = Math.round(performance.now() - since)), (since = performance.now()), (stage = to), stood.next(to), record.alive());
 const silent = () => arriving.turns && { silent: arriving.turns };
 record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves before there is a game: where it stood
+record.loads = () => ({ files: arriving.names });
+const looks = setInterval(() => record.step() || clearInterval(looks), 2e3);
 const hud = new Hud(root);
 const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => record.note('pad', what) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
@@ -338,6 +340,7 @@ const fares = (game.fares = new Fares(game));
 map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
 record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
+record.loads = () => ({ files: arriving.names, asked: city.workers.reduce((n, w) => n + w.asked.size, 0) }); // asked: squares that are being built
 next('life');
 const street = (game.street = new Street({ scene, camera, mats, vehicles, sky, ...game }, LEVEL));
 shaders();

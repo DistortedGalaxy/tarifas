@@ -30,7 +30,19 @@ const before = (() => {
     return null;
   }
 })();
+const LEFT = 'tarifas-left';
+/** The page of the game that was here in the same tab before this one, if it went in the ordinary way: { city, secs: how long it had been open, ago: seconds since it went }. */
+const prior = (() => {
+  try {
+    const { at, ...was } = JSON.parse(sessionStorage.getItem(LEFT));
+    sessionStorage.removeItem(LEFT);
+    return { ...was, ago: Math.round((Date.now() - at) / 100) / 10 };
+  } catch {
+    return null;
+  }
+})();
 const EVERY = 30e3; // ms between two reports
+const FIRST = 60, STEPS = 6; // seconds that are looked at more closely, and how many of the last looks are kept
 const ROUTINE = new Set(['trail', 'used', 'speed']); // notes that come by the clock: nothing has happened
 const MOST = 3000, BATCH = 500, LETTERS = 14e3; // notes in a shift; notes and letters in a report
 /** On an iPhone or iPad: what it says about its iOS, and whether its Safari, which draws for every browser there, is one from before 26. Some of them say less than they are, so it is asked what it can do, too. On 25 Dec 2026 older iPhones
@@ -64,7 +76,7 @@ export class Record {
     onAllow((yes) => yes || this.clear());
     const by = came();
     if (!before) quiet(send('open', by));
-    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }) });
+    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }), ...(prior && { prior }) });
     if (killed) this.note('killed', killed);
     this.alive();
     addEventListener('error', (e) => this.fault('page', `${e.message} ${e.filename?.split('?')[0].split('/').pop() || ''}:${e.lineno}:${e.colno}`));
@@ -83,13 +95,27 @@ export class Record {
       this.beat(true);
       if (this.ride) this.end(this.ride, 'left', null, true);
       this.mark(null);
+      try {
+        sessionStorage.setItem(LEFT, JSON.stringify({ city: CITY.id, secs: Math.round(performance.now() / 1000), at: Date.now() }));
+      } catch {}
     });
   }
   /** Still here, and how full: see killed in level.js. Whoever is killed cannot say any more what it was. */
   alive() {
     if (document.hidden) return;
     const { stage, rides } = this.look?.() ?? {};
-    this.mark({ since: this.since, build: process.env.BUILD, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.() });
+    this.mark({ since: this.since, build: process.env.BUILD, city: CITY.id, level: LEVEL, stage, rides, ...(this.films && { film: true }), ...this.full?.(), ...(this.steps && { steps: this.steps, ...this.loads?.(), ...(prior && { prior }) }) });
+  }
+  /** Every two seconds of the first minute: what is on its way, and how the graphics card fills. Most pages that a phone closes are closed then, on 26 Dec 2026 on one in seven
+      iPhones in Thessaloniki, and they cannot send anything any more: the next page tells it. False once the minute is over. */
+  step() {
+    const at = Math.round(performance.now() / 1000), on = at < FIRST;
+    if (on) {
+      const { stage } = this.look?.() ?? {}, { geometries, textures, shaders, squares } = this.full?.() ?? {};
+      this.steps = [...(this.steps || []), [at, stage, geometries, textures, shaders, squares]].slice(-STEPS);
+    } else this.steps = null;
+    this.alive();
+    return on;
   }
   /** Whether the film of a ride is being drawn, which has been too much for some phones (FILMS in level.js). */
   filming(on) {
