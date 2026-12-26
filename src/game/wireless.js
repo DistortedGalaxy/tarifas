@@ -148,6 +148,7 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .scold button { min-height: 46px; padding: 10px 30px 11px; border: 0; border-radius: 5px; background: #fffdf4; color: #16150f; font: inherit; font-size: 18px; font-weight: 700; cursor: pointer; transition: opacity .2s; }
 .scold button:disabled { opacity: .35; cursor: default; }
 .scold button:focus-visible { outline: 3px solid #ffc400; outline-offset: 3px; }
+@media (max-height: 350px) { .scold { padding-block: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-bottom)); } .scold > div { gap: 8px; padding-block: 12px; } .scold h2 { font-size: 34px; } } /* a small phone on its side: all of it has to fit, down to the button */
 @keyframes scold { from { transform: scale(.9); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .scold > div { animation: none; } }
 .menu .ear-to button { position: relative; display: flex; align-items: center; gap: 8px; padding: 7px 13px 8px 11px; border: 0; background: rgba(10,14,22,.84); color: #fff; font-size: 14px; line-height: 1.15; font-weight: 700; white-space: nowrap; cursor: pointer; transition: background .15s, color .15s; }
@@ -168,7 +169,7 @@ const READ = 1200; // milliseconds before the sign can be put away: a key or a t
 /** So many seconds, in words. */
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
 /** The small line on the sign. */
-export const strike = ({ kind, twice, pack, secs, next, soon, again }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : pack ? PACK : WRONG[kind]}${again ? ', μόλις επιστρέψατε' : ''}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}${soon ? ` Αν γίνει μόλις επιστρέψετε: ${long(soon)}.` : ''}`;
+export const strike = ({ kind, twice, pack, secs, next, soon, within, again }) => `Για ${long(secs)} ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: ${twice ? TWICE : pack ? PACK : WRONG[kind]}${again ? ', μόλις επιστρέψατε' : ''}.${next > secs ? ` Την επόμενη φορά: ${long(next)}.` : ''}${soon ? ` Αν γίνει στα πρώτα ${long(within)} αφού επιστρέψετε: ${long(soon)}.` : ''}`;
 const hushed = (since) => {
   try {
     const was = JSON.parse(sessionStorage.getItem(HUSHED));

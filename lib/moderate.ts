@@ -20,7 +20,7 @@ import { why } from './why';
 export const CUTS = [{ mins: 5, is: '5 λεπτά' }, { mins: 60, is: '1 ώρα' }, { mins: 24 * 60, is: '1 μέρα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ...
 export const SPAN = 7; // ... in so many days
 const cut = (n: number) => CUTS[Math.min(n, CUTS.length) - 1];
-export const SOON = 60_000; // whoever gets the next one so soon after they were back has learned nothing: that takes them off the air for as long as the last of CUTS, at once
+export const SOON = 2 * 60_000; // whoever gets the next one so soon after they were back has learned nothing: that takes them off the air for as long as the last of CUTS, at once
 export { KEEP, sheet, wav };
 export const DOUBT = 0.15; // of Jev, from 0 to 1: from here on Claude is asked, first the small one ...
 export const SURE = 0.4; // ... and from here on the large one at once: the worst is what has to end first
@@ -40,8 +40,8 @@ export type Kind = Exclude<Ruling['verdict'], 'none'>;
 export type Mark = Kind | 'young';
 /** What somebody has just said, as it came from their page: a tenth of a second in each piece, all of them as the others heard it or all of them finer. licence: BASE if it was an admin. agreed: it is recorded, and to these rules they have said yes. */
 export type Spoken = { id: string; licence: Heard['licence']; at: number; pieces: Uint8Array[]; agreed?: number };
-/** secs: so long they are off the air. next: and so long the next time. soon: and so long if that comes within SOON of when they are back, if it is longer still. again: this one did. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. */
-export type Strike = { secs: number; next: number; soon?: number; again?: true; kind: Kind; twice?: true; pack?: true };
+/** secs: so long they are off the air. next: and so long the next time. soon: and so long if that comes within so many seconds (within) of when they are back, if it is longer still. again: this one did. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. */
+export type Strike = { secs: number; next: number; soon?: number; within?: number; again?: true; kind: Kind; twice?: true; pack?: true };
 /** No strike: they have said that they are a child. */
 export type Young = { secs: number; young: true };
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
@@ -143,7 +143,7 @@ export class Moderator {
     this.cut.set(id, from);
     await quieten(id, until); // the city hears of it at once, and if they speak at this moment it ends there
     await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
-    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60 }), ...(again && mins > cut(n).mins && { again: true }), ...how });
+    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how });
   }
   /** Why, if they have just said that they are a child, and null if not. */
   private async child(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
