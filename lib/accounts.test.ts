@@ -6,7 +6,7 @@ import { eq, sql } from 'drizzle-orm';
 // a database of its own, in memory, and a Resend that says what it is told to
 const OLD = 'ο κωδικός μου εδώ', SITE = 'https://game.example';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), ADMIN_PASSWORD: OLD, SITE_URL: SITE, RESEND_API_KEY: 're_none' });
-const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { bearer, pass, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard');
+const { db, rows } = await import('./db'), { accounts, links, usage } = await import('../db/schema'), { add, address, ask, drop, everybody, setRole, use } = await import('./accounts'), { bearer, lock, pass, whose } = await import('./admin'), { counts } = await import('./log'), { sweep } = await import('./guard'), { scouts } = await import('./cities');
 
 type Letter = { to: string; subject: string; text: string; html: string };
 let sent: Letter[] = [], answers: (() => Response)[] = [], said: string[] = [], n = 0;
@@ -86,7 +86,9 @@ test('only so many letters: from one place, to one account, and to all together,
   assert.equal(got, 3);
   assert.ok(said.some((l) => l.includes('no more links')) && !said.join().includes(MAIL));
   await (await db()).delete(usage);
-  await rows(sql`insert into usage (day, key, n) values ((now() at time zone 'Europe/Athens')::date, 'login:to', 20), ((now() at time zone 'Europe/Athens')::date, 'login:sure', 19) returning n`);
+  await rows(sql`insert into usage (day, key, n) values ((now() at time zone 'Europe/Athens')::date, 'login:more', 15), ((now() at time zone 'Europe/Athens')::date, 'login:first', 14), ((now() at time zone 'Europe/Athens')::date, 'login:sure', 14) returning n`);
+  await asks(MAIL);
+  assert.equal(take().length, 1); // the first of the day, however many others have asked for
   await asks(MAIL);
   assert.equal(take().length, 0);
   assert.match((await add('two@home.example', 'reader', BOSS))!.ok!, /έφυγε με/); // strangers have not used up those
@@ -127,6 +129,15 @@ test('who is removed is out at once, and who gets another role has it at once', 
   assert.deepEqual([await whose(cookie), await use(token), (await drop(id, BOSS))!.error, (await setRole(id, 'admin', BOSS))!.error], [null, null, 'Δεν υπάρχει πια.', 'Δεν υπάρχει πια.']);
   await add(MAIL, 'admin', BOSS); // the same address again is somebody new
   assert.equal(await whose(cookie), null);
+});
+test('whoever may look at closed cities may do so as long as they are an admin, and a silent database stops nobody at the start page', async () => {
+  await add(MAIL, 'admin', BOSS);
+  const { id } = await one(), what = lock('scout'), cookie = pass(id, { what });
+  assert.deepEqual([await scouts(cookie), await scouts(pass(null, { what })), await scouts(pass(id)), await scouts(undefined)], [true, true, false, false]);
+  assert.equal(await scouts(cookie, async () => { throw new Error('no database'); }), false);
+  assert.equal(await scouts(cookie, () => new Promise(() => {})), false); // after a second
+  await setRole(id, 'reader', BOSS);
+  assert.equal(await scouts(cookie), false);
 });
 test('nobody locks themselves out, and an address has one account', async () => {
   await add(MAIL, 'admin', BOSS);

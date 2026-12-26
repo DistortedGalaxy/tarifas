@@ -3,7 +3,7 @@
 import { randomBytes } from 'node:crypto';
 import { asc, eq, lt, sql } from 'drizzle-orm';
 import { accounts, links } from '../db/schema';
-import { type Me, type Role, SLOWLY, closed, eager, enough, lock, quarterly } from './admin';
+import { type Me, type Role, SLOWLY, closed, eager, enough, lock, quarterly, tally } from './admin';
 import { db, rows } from './db';
 import { count } from './guard';
 import { FAINT, type Letter, button, carry, mails, mute, para, sheet } from './mail';
@@ -17,7 +17,7 @@ export const ROLES: Record<Role, { is: string; may: string }> = {
   reader: { is: 'Αναγνώστης', may: 'Βλέπετε τα πάντα, εκτός από κωδικούς και διευθύνσεις IP. Δεν αλλάζετε τίποτα.' },
 };
 const MINS = 15, HOURS = 24; // how long a link is good that somebody asked for, and the first one, which comes without asking
-const EACH = { quarter: 3, day: 10 }, ALL = 20; // letters to one account, and in a day to all of them: Resend takes 100 a day from us, and buyers get their codes out of the same hundred. Both are counted twice: once for what anybody has asked for, and once for what we know to be wanted, so that no stranger can use up somebody's links
+const EACH = { quarter: 3, day: 10 }, ALL = 15; // letters to one account, and in a day to all of them: Resend takes 100 a day from us, and buyers get their codes out of the same hundred. What we know to be wanted is counted apart from what anybody has asked for, and so is the first letter of the day to each account: whoever keeps asking in the name of some does not keep out the others
 const WAITS = [0, 5e3, 60e3]; // milliseconds before each try. Later than that the link would be half over
 
 export type Account = { id: string; email: string; role: Role; at: Date; seen: Date | null };
@@ -50,7 +50,9 @@ ${para(once)}${para(mine, FAINT)}`),
 /** Writes to one of them. sure: an admin has just added them, or they ask from a browser in which they were in before. 'many': they, or all together, have had enough letters for now. */
 async function write({ id, email, role }: Pick<Account, 'id' | 'email' | 'role'>, { first = false, sure = first, waits }: { first?: boolean; sure?: boolean; waits: number[] }): Promise<'sent' | 'failed' | 'many'> {
   const which = sure ? 'sure' : 'to';
-  if ((await enough(quarterly(`${which}:${id}`), EACH.quarter)) || (await enough(`login:${which}:${id}`, EACH.day)) || (await enough(`login:${which}`, ALL))) return 'many';
+  if (await enough(quarterly(`${which}:${id}`), EACH.quarter)) return 'many';
+  const today = await tally(`login:${which}:${id}`);
+  if (today > EACH.day || (await enough(`login:${sure ? 'sure' : today === 1 ? 'first' : 'more'}`, ALL))) return 'many';
   const token = randomBytes(32).toString('base64url'), d = await db();
   await d.delete(links).where(lt(links.until, sql`now()`));
   await d.insert(links).values({ hash: hash(token), accountId: id, until: new Date(Date.now() + (first ? HOURS * 60 : MINS) * 60e3) });

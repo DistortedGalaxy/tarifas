@@ -2,7 +2,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE, FIRST, SIGNS } from '../src/cities/signs.js';
-import { bearer, lock, me, pass } from './admin';
+import { type Me, bearer, lock, pass } from './admin';
 import { IDS, type Id, built, cityOf } from './city';
 import { type Doors, doors, leads } from './doors';
 import { PLAYER, cookie, signed } from './guard';
@@ -11,13 +11,17 @@ import { held } from './hours';
 import { current, settled } from './settings';
 
 // The admin's own cookie is only for /admin. This one says no more than that its owner may look at a city before it opens, for as long as they are an admin.
-const NAME = 'tarifas_scout', DAYS = 30;
-export async function letIn() {
-  (await cookies()).set(NAME, pass((await me())?.id, { days: DAYS, what: lock('scout') }), { ...cookie, maxAge: DAYS * 86400 });
+const NAME = 'tarifas_scout', DAYS = 30, PATIENCE = 1000; // milliseconds
+/** who: the admin whose request it is, as it was checked. Asked for a second time they could be gone by now, and a cookie without an account is that of the password. */
+export async function letIn(who: Me) {
+  (await cookies()).set(NAME, pass(who.id, { days: DAYS, what: lock('scout') }), { ...cookie, maxAge: DAYS * 86400 });
 }
+/** Whether that cookie is still an admin's. Every page of the game asks, so it never fails and keeps nobody waiting: when the database is silent there are only the cities that all can see. */
+export const scouts = (cookie: string | undefined, look = bearer): Promise<boolean> =>
+  cookie ? Promise.race([look(cookie, lock('scout')).then((who) => who?.role === 'admin', () => false), new Promise<boolean>((ok) => setTimeout(ok, PATIENCE, false))]) : Promise.resolve(false);
 export async function cities(): Promise<Id[]> {
   const jar = await cookies(), { open } = await current();
-  const scout = process.env.NODE_ENV !== 'production' || (jar.has(NAME) && (await bearer(jar.get(NAME)!.value, lock('scout')))?.role === 'admin');
+  const scout = process.env.NODE_ENV !== 'production' || (await scouts(jar.get(NAME)?.value));
   return IDS.filter((id) => id === FIRST || scout || open.includes(id));
 }
 /** Who may drive in each of the others. */

@@ -50,11 +50,13 @@ export async function requireReader(): Promise<Me> {
 }
 /** The key under which something about the way in is counted for a quarter of an hour. They all begin like this, and sweep() in lib/guard.ts drops them. */
 export const quarterly = (what: string) => `login:${what}:${Math.floor(Date.now() / QUARTER)}`;
-/** Counts one more. Whether there were too many already. */
-export async function enough(name: string, most: number) {
+/** Counts one more. How many there are now. */
+export async function tally(name: string) {
   const [r] = await rows<{ n: number }>(sql`insert into usage (day, key, n) values (${today}, ${name}, 1) on conflict (day, key) do update set n = usage.n + 1 returning n`);
-  return r.n > most;
+  return r.n;
 }
+/** The same, and whether that is too many. */
+export const enough = async (name: string, most: number) => (await tally(name)) > most;
 export const SLOWLY = 'Πολλές προσπάθειες. Δοκιμάστε ξανά σε ένα τέταρτο.';
 /** Whether somebody tries too often to come in, by whichever way. */
 export const eager = (from: Headers) => enough(quarterly(where(from)), TRIES);
