@@ -330,8 +330,8 @@ export const talks = pgTable('talks', {
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
   text: text().notNull().default(''),
-  strike: text({ enum: ['attack', 'hate', 'filth', 'contact'] }), // null: nothing wrong with it
-  why: text().notNull().default(''), // for the admin, in Greek
+  strike: text({ enum: ['attack', 'hate', 'filth', 'contact', 'young'] }), // null: nothing wrong with it. young: none either, and it never counts, but they said that they are a child, and are off the air for it
+  why: text().notNull().default(''), // for the admin, in Greek. Without a strike: what lib/shield.ts would have done, while it only watches
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
   carried: text().array().notNull().default([]), // of a strike: the passes that have gone to another browser since then, by their ids. It counts there as well: see follow() in lib/strikes.ts
   trouble: text(), // why it was not written down, or not checked
@@ -339,6 +339,34 @@ export const talks = pgTable('talks', {
   thanks: text({ enum: ['sent', 'soon', 'most', 'told'] }), // what came of it. null: it did not sound like one
   amiss: boolean().notNull().default(false), // an admin says that this was wrong
 }, (t) => [index('talks_at').on(t.at), index('talks_player').on(t.playerId, t.at)]);
+/** How such a line sounded, while an admin has it recorded (lib/tapes.ts, which also deletes it after 48 hours). It goes with its line, and with the player. Only of drivers who have agreed to it. */
+export const tapes = pgTable('tapes', {
+  talkId: uuid('talk_id').primaryKey().references(() => talks.id, { onDelete: 'cascade' }),
+  at: timestamp({ withTimezone: true }).notNull(), // that of the line
+  agreed: smallint().notNull(), // to which rules of the wireless they had said yes (RULES in src/game/wire.js)
+  sound: bytes().notNull(),
+}, (t) => [index('tapes_at').on(t.at)]);
+/** A stretch of the wireless that an admin keeps for longer, because the police may want it, until an admin deletes it. */
+export const held = pgTable('held', {
+  id: text().primaryKey(),
+  city: city(),
+  since: timestamp({ withTimezone: true }).notNull(),
+  till: timestamp({ withTimezone: true }).notNull(),
+  why: text().notNull(),
+  createdAt: now('created_at'),
+});
+/** What was said in it, copied from `talks` and `tapes`. Tied to neither, nor to `players`: it stays when those are deleted. */
+export const heldLines = pgTable('held_lines', {
+  heldId: text('held_id').notNull().references(() => held.id, { onDelete: 'cascade' }),
+  talkId: uuid('talk_id').notNull(),
+  playerId: uuid('player_id'), // null: an admin, from the base
+  licence: integer(),
+  at: timestamp({ withTimezone: true }).notNull(),
+  secs: real().notNull(),
+  text: text().notNull(),
+  strike: text(),
+  sound: bytes(), // null: it was not recorded
+}, (t) => [primaryKey({ columns: [t.heldId, t.talkId] })]);
 
 /** From which addresses each player came to the city, and when: see lib/bans.ts, which also deletes them. Not tied to `players`: somebody who is kept out and has everything about them deleted is still kept out. */
 export const addresses = pgTable('addresses', {

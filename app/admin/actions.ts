@@ -8,6 +8,7 @@ import { add as addTo, ask, drop as dropFrom, setRole as putRole, use } from '@/
 import { headed, heading, known, me, onward, requireAdmin, requireReader, signIn, signOut, welcome } from '@/lib/admin';
 import { light, takeDown } from '@/lib/ads';
 import { built, cityOf, putOut } from '@/lib/city';
+import { moment } from '@/lib/crowd';
 import { allow as allowPass, drop as dropPass } from '@/lib/codes';
 import { disconnect } from '@/lib/connect';
 import { forgive as takeBack } from '@/lib/moderate';
@@ -16,7 +17,9 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { MODES, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
+import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
+import { hold as holdStretch, release as letGo } from '@/lib/tapes';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
 import { LIMIT as HEAVY } from '@/src/game/onair.js';
@@ -192,10 +195,37 @@ export async function moderate(f: FormData) {
   await changeCity({ moderate: text(f, 'to') === 'on' });
   revalidatePath('/admin/wireless/settings');
 }
+/** Whether the sound of it is kept for as long as the words. */
+export async function record(f: FormData) {
+  await requireAdmin();
+  await changeCity({ tape: text(f, 'to') === 'on' });
+  revalidatePath('/admin/wireless/settings');
+}
+/** Keeps a stretch of the wireless for longer than that. since, till: as somebody types them, in the time of Athens. */
+export async function hold(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const [since, till] = ['since', 'till'].map((name) => moment(text(f, name, 19)));
+  if (!since || !till) return { error: 'Γράψτε από πότε ως πότε.' };
+  const r = await holdStretch(town(f), since, till, text(f, 'why'));
+  revalidatePath('/admin/wireless/held');
+  return 'error' in r ? r : { ok: `Κρατήθηκε: ${r.lines === 1 ? '1 γραμμή' : `${r.lines} γραμμές`}, με ήχο ${r.taped}.` };
+}
+export async function release(f: FormData) {
+  await requireAdmin();
+  await letGo(text(f, 'id', 20));
+  revalidatePath('/admin/wireless/held');
+}
 /** Whether drivers who talk like cabbies are thanked. */
 export async function thank(f: FormData) {
   await requireAdmin();
   await changeCity({ thanks: text(f, 'to') === 'on' ? 'on' : 'off' });
+  revalidatePath('/admin/wireless/settings');
+}
+/** Whether the check also looks after children and after one whom several go for (lib/shield.ts): not at all, only on paper, or really. */
+export async function guard(f: FormData) {
+  await requireAdmin();
+  const to = GUARDS.find((g) => g === text(f, 'to'));
+  if (to) await changeCity({ guard: to });
   revalidatePath('/admin/wireless/settings');
 }
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */
