@@ -1,4 +1,5 @@
 // The referee of the wireless, with a database in memory. What Jev and Claude say is made up here, and so is what was said: how well they judge is tried with try_moderation (lib/mcp.ts).
+import '../tools/clock.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, beforeEach, test } from 'node:test';
