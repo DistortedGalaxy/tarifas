@@ -32,6 +32,8 @@ import { cinemasIn, marquee, stretch } from './cinema.js';
 import { shopIn } from './inside.js';
 import { arcades } from './arcades.js';
 import { paving, turns } from './paving.js';
+import * as streets from './streets.js';
+import * as edges from './edges.js';
 import { bin, free, own } from './bins.js';
 import * as kerbs from './kerbs.js';
 import { lifted } from './free.js';
@@ -82,6 +84,7 @@ async function load(i, j, from = 'map') {
     greens.tend(c, i, j, FINE);
     portrait.tend(c, CHUNK, fell);
     arrows(c, c.ox, c.oz);
+    if (!LIST) streets.lines(c, c.ox, c.oz), edges.edges(c);
     last(c, c.ox, c.oz);
     front(c, i, j);
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
@@ -130,13 +133,13 @@ function surfaces(c, ox, oz, road) {
   for (const l of LAYERS) if (c.s[l + 'P']) (nv += c.s[l + 'P'].length / 2), (ni += c.s[l + 'I'].length);
   const K = c.s.kerb || NONE;
   const nk = K.length / 4, stone = nk - (c.soft || 0), tops = NEW ? stone : 0, // stone: how many are kerbs; after them come the banks of tracks
-    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs, plots.yarded(c.plots)) : { guides: [], fronts: [] }, laid = guides.length + fronts.length, painted = NEW ? kerbs.yellow(c) : NONE;
-  nv += (nk + tops) * 4 + laid * 4 + W.length + (road ? road.pos.length / 3 : 0);
+    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs, plots.yarded(c.plots)) : { guides: [], fronts: [] }, laid = guides.length + fronts.length, painted = NEW ? kerbs.yellow(c, streets.painted(c)) : NONE, split = NEW && c.s.walkP ? streets.sorted(c.s.walkP, c.s.walkI, ox, oz) : null; // split: the pavements by what is laid there
+  nv += (split ? split.from.length - c.s.walkP.length / 2 : 0) + (nk + tops) * 4 + laid * 4 + W.length + (road ? road.pos.length / 3 : 0);
   ni += (nk + tops) * 6 + laid * 6 + W.length * 1.5 + (road ? road.idx.length : 0);
   const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 4), lay = new Uint8Array(nv), turn = new Uint8Array(nv), idx = new Uint32Array(ni);
   let v = 0, q = 0;
   LAYERS.forEach((l, li) => {
-    const P = c.s[l + 'P'], I = c.s[l + 'I'];
+    const P = c.s[l + 'P'], I = c.s[l + 'I'], kinds = li === 1 && split;
     if (!P) return;
     const lift = li === 0 || l === 'track' ? 0 : li === 6 ? -0.1 : KERB;
     const base = v;
@@ -155,7 +158,11 @@ function surfaces(c, ox, oz, road) {
       nrm[v * 4 + 2] = n[2] * 127;
       lay[v] = li;
     }
-    for (let k = 0; k < I.length; k++) idx[q++] = I[k] + base;
+    if (kinds) for (let k = P.length / 2; k < kinds.from.length; k++, v++) {
+      const o = base + kinds.from[k];
+      pos.copyWithin(v * 3, o * 3, o * 3 + 3), nrm.copyWithin(v * 4, o * 4, o * 4 + 4), (turn[v] = turn[o]), (lay[v] = streets.TINTED + kinds.kind[k]);
+    }
+    for (let k = 0; k < I.length; k++) idx[q++] = (kinds ? kinds.index : I)[k] + base;
   });
   for (let k = 0; k < K.length; k += 4) {
     const ax = K[k] * Q, az = K[k + 1] * Q, bx = K[k + 2] * Q, bz = K[k + 3] * Q;
@@ -194,11 +201,11 @@ function surfaces(c, ox, oz, road) {
   }
   for (const [list, layer, lift] of [[fronts, 1, 0.004], [guides, STRIP, 0.009]])
     for (const [f, g, G1, F1, t] of list) {
-      const base = v;
+      const base = v, what = layer === 1 && streets.paved(ox + ((f[0] + G1[0]) * Q) / 2, oz + ((f[1] + G1[1]) * Q) / 2);
       for (const [px, pz] of [f, g, G1, F1]) {
         const x = px * Q, z = pz * Q;
         pos.set([x, H(ox + x, oz + z) + KERB + lift, z], v * 3);
-        (nrm[v * 4 + 1] = 127), (turn[v] = t), (lay[v++] = layer);
+        (nrm[v * 4 + 1] = 127), (turn[v] = t), (lay[v++] = what ? streets.TINTED + what : layer);
       }
       idx.set([base, base + 1, base + 2, base, base + 2, base + 3], q);
       q += 6;
@@ -235,7 +242,7 @@ function markings(c, ox, oz) {
       pos[v * 3] = x;
       pos[v * 3 + 1] = H(ox + x, oz + z) + 0.018 + up(k, i);
       pos[v * 3 + 2] = z;
-      typ[v] = M[o + 5] & 1;
+      typ[v] = M[o + 5] & ~POINT;
     });
     idx.set([k * 4, k * 4 + 2, k * 4 + 1, k * 4, k * 4 + 3, k * 4 + 2], k * 6);
   }
@@ -662,6 +669,7 @@ function fences(c, ox, oz, tri, idx, p, col) {
   for (const [ax, az, bx, bz] of [...yards.walls(...at), ...metro.walls(...at), ...fromSites('walls').flatMap((f) => f(...at))]) col.push(ax, az, bx, bz, Math.max(H(ax, az), H(bx, bz)) + 2);
   for (const b of eachBuilding(c)) if (b.own) for (const [a, z] of lowly.walls(b)) col.push(ox + a[0], oz + a[1], ox + z[0], oz + z[1], b.y + 1.5);
   for (const [ax, az, bx, bz, h] of plots.walls(c.plots)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
+  for (const [ax, az, bx, bz, h] of edges.walls(c)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
   const W = c.s.quay || NONE; // nobody drives into the sea
   for (let k = 0; k < W.length; k += 4) { const [ax, az, bx, bz] = [W[k], W[k + 1], W[k + 2], W[k + 3]].map((v) => v * Q); col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + 0.6); }
   const F = c.s.fences || NONE, none = { flag: 0, n: 1, b0: 0, b1: 0, door: 0 };
@@ -1236,7 +1244,7 @@ function signsMesh(c, ox, oz, P, shops) {
       for (const [q, side] of [[8, 1], [4, -1]]) SQUARE.forEach(([a, b], k) => (glow[glow.length - q + k] = held(side * 0.78 + a * 0.72, h - 2.41 + b * 0.18)));
     });
   }
-  for (const b of [yards.boards, metro.boards, ...fromSites('boards')].flatMap((f) => f((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit);
+  for (const b of [yards.boards, metro.boards, ...fromSites('boards')].flatMap((f) => f((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, b.pts);
   for (const s of shops) {
     if (s.cinema) {
       marquee(P, L, s, want, flat);
@@ -1732,6 +1740,7 @@ function detail(c, i, j) {
     furniture(P, 1, x, H(ox + x, oz + z), z, a, look, ox, oz, sides);
     spots.push(ox + x, oz + z, kerbs.GIRTH);
   }
+  edges.build(P, c, (x, z) => H(ox + x, oz + z) + KERB, FINE);
   // light spilling from kiosks and lit shops, and (stops.js) bus shelters: x, y, z, reach, colour
   const glows = [];
   for (const [x, z] of c.kiosks) glows.push(x * Q, H(ox + x * Q, oz + z * Q) + KERB, z * Q, 3.6, 4.6, 4.5, 3.9);

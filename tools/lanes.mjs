@@ -74,7 +74,7 @@ export function lanes(nav, hash, bans) {
   return { list: out, lost };
 }
 
-const KERB = 0.7, WIDE = 90, ISLAND = 11, TRAM = 1.75; // metres from the edge of the lanes to a new post, and round a junction where its posts are. ISLAND: from the front of the first car to the end of the one between the two sides of an avenue. TRAM: from the middle of a track
+const KERB = 0.7, WIDE = 90, ISLAND = 11, SEEN = 40, TRAM = 1.75; // metres from the edge of the lanes to a new post, and round a junction where its posts are. ISLAND: from the front of the first car to the end of the one between the two sides of an avenue. SEEN: and from there to one across the junction, at most. TRAM: from the middle of a track
 /** The junctions of PLACE.turns: what turns.js calls plans, greens and walks, and all their posts. known: from lanes(), and gets the light of each lane. */
 export function lights(nav, known, pieces) {
   const plans = [], greens = [], walks = [], posts = [];
@@ -130,7 +130,7 @@ function beside(nav, pieces, stop, here) {
   const { e, dir, s } = stop, [x, z, u, v] = nav.at(e, s, dir), side = dir > 0 ? e.fwd : e.bwd, w = side[0] - (side[1] - side[0]) / 2 - KERB, lights = standing(x, z, pieces);
   const railed = (p, q) => nav.trams?.lines.some(({ rail: { pts } }) => pts.some(([bx, bz], k) => { const [ax, az] = pts[k - 1] || [bx, bz], l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = max(0, min(1, ((p - ax) * (bx - ax) + (q - az) * (bz - az)) / l)); return hypot(ax + (bx - ax) * t - p, az + (bz - az) * t - q) < TRAM; }));
   const at = (d, by, no) => place(nav, pieces, stop, x + d * u - v * w, z + d * v + u * w, 0, lights, (p, q) => no((p - x) * u + (q - z) * v) || -(p - x) * v + (q - z) * u > by || railed(p, q));
-  const near = here && at(3, side[0], (d) => d > ISLAND), far = at(26, side[0] / 2, (d) => d < ISLAND + 5);
+  const near = here && at(3, side[0], (d) => d > ISLAND), far = at(26, side[0] / 2, (d) => d < ISLAND + 5 || d > SEEN);
   if (process.env.V) console.log(nav.names[e.name][0], 'left kerb', near, 'across', far);
   return [near && [near.x, near.z, atan2(-v, -u)], far && [far.x, far.z, atan2(z - far.z, x - far.x)]].filter(Boolean);
 }
