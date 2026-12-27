@@ -90,7 +90,7 @@ export class City {
     this.box.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.box.attributes.position.count * 3).fill(255), 3, true));
     this.box.setIndex([...this.box.index.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the bottoms
     this.lampHead = new THREE.MeshBasicMaterial({ color: 0xffd6a0 });
-    this.afarLod = SMALL && new Lod(scene, ONE(this.box, 3000), this.m.gloss, { color: 3 });
+    this.afarLod = SMALL && new Lod(scene, ONE(this.box, 3000), this.m.gloss, { color: 3 }, undefined, true);
     this.lampLods = [[this.lamp, CLOSE | MIDDLE], [this.bracket, 0]].flatMap(([{ metal, head }, rings]) => [[metal, this.m.metal, CASTING, rings], [head, this.lampHead, ONE, 0]])
       .flatMap(([of, mat, all, rings]) => all(of, 400, { rings, receive: false }).map((step) => Object.assign(new Lod(scene, [step], mat), { of })));
     this.lods = [...this.treeLods, ...this.wood, this.scooterLod, ...this.tombLods, ...(this.afarLod ? [this.afarLod] : []), ...this.lampLods];

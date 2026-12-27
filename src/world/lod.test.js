@@ -5,8 +5,8 @@ import { Lod, pooled, Sight } from './lod.js';
 
 const near = new THREE.BoxGeometry(2, 3, 2), afar = new THREE.BoxGeometry(2, 3, 2), mat = new THREE.MeshBasicMaterial(), m = new THREE.Matrix4(), v = new THREE.Vector3();
 /** Four chunks round a crossing, with things all over them, each of its own colour. */
-function town(steps = [[near, 40, 60]], extras = { color: 3 }) {
-  const scene = new THREE.Scene(), lod = new Lod(scene, steps, mat, extras), chunks = [], all = [];
+function town(steps = [[near, 40, 60]], extras = { color: 3 }, coarse = false) {
+  const scene = new THREE.Scene(), lod = new Lod(scene, steps, mat, extras, undefined, coarse), chunks = [], all = [];
   for (const [ox, oz] of [[0, 0], [-250, 0], [0, -250], [-250, -250]]) {
     const n = 90, mesh = new THREE.InstancedMesh(afar, mat, n), group = new THREE.Group();
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
@@ -68,19 +68,21 @@ test('where shadows are short, only what stands near the picture throws one, and
   assert.ok(most < t.all.length * 0.75, `${most} of ${t.all.length}`);
 });
 test('with a pool for all chunks everything is still drawn once and where it stands, in one call for each model', () => {
-  const t = town([[near, 40, 60], pooled(afar, 400, { rings: 7 })]), mirror = { fov: 17, aspect: 3.3, far: 240 };
-  for (let k = 0; k < 160; k++) {
-    const x = Math.sin(k / 9) * 60, z = k * 2.6 - 200, yaw = k * 0.05 + Math.sin(k / 5), front = eye(x, z, yaw, { pitch: Math.sin(k) * 0.2 }), rear = eye(x, z, yaw + Math.PI, mirror);
-    t.lod.update(x, z), t.sight.look(front, rear);
-    for (const { mesh } of t.chunks) assert.ok(!mesh.visible, 'a chunk draws its own');
-    const now = drawn(t, street), ids = new Set(now.map((o) => o.id));
-    assert.equal(ids.size, now.length, 'one of them twice');
-    for (const o of now) assert.ok(Math.abs(o.x - t.all[o.id].x) + Math.abs(o.z - t.all[o.id].z) < 1e-3, 'somebody else’s colour');
-    for (const o of t.all) assert.ok(!seen(front, o) || ids.has(o.id), `${o.id} is missing at ${k}`);
-    t.sight.mirror(true);
-    const back = new Set(drawn(t, street).map((o) => o.id));
-    for (const o of t.all) assert.ok(!seen(rear, o) || back.has(o.id), `${o.id} is missing in the mirror at ${k}`);
-    t.sight.mirror(false), t.sight.shadows(), assert.equal(new Set(drawn(t, shade).map((o) => o.id)).size, t.all.length, 'everything throws its shadow');
+  for (const [steps, coarse] of [[[[near, 40, 60], pooled(afar, 400, { rings: 7 })], false], [[pooled(afar, 400, { rings: 7 })], true]]) {
+    const t = town(steps, { color: 3 }, coarse), mirror = { fov: 17, aspect: 3.3, far: 240 };
+    for (let k = 0; k < 160; k++) {
+      const x = Math.sin(k / 9) * 60, z = k * 2.6 - 200, yaw = k * 0.05 + Math.sin(k / 5), front = eye(x, z, yaw, { pitch: Math.sin(k) * 0.2 }), rear = eye(x, z, yaw + Math.PI, mirror);
+      t.lod.update(x, z), t.sight.look(front, rear);
+      for (const { mesh } of t.chunks) assert.ok(!mesh.visible, 'a chunk draws its own');
+      const now = drawn(t, street), ids = new Set(now.map((o) => o.id));
+      assert.equal(ids.size, now.length, 'one of them twice');
+      for (const o of now) assert.ok(Math.abs(o.x - t.all[o.id].x) + Math.abs(o.z - t.all[o.id].z) < 1e-3, 'somebody else’s colour');
+      for (const o of t.all) assert.ok(!seen(front, o) || ids.has(o.id), `${o.id} is missing at ${k}`);
+      t.sight.mirror(true);
+      const back = new Set(drawn(t, street).map((o) => o.id));
+      for (const o of t.all) assert.ok(!seen(rear, o) || back.has(o.id), `${o.id} is missing in the mirror at ${k}`);
+      t.sight.mirror(false), t.sight.shadows(), assert.equal(new Set(drawn(t, shade).map((o) => o.id)).size, t.all.length, 'everything throws its shadow');
+    }
   }
 });
 test('what a pool has no room for is drawn by its chunk, and a chunk that is hidden is in no pool', () => {

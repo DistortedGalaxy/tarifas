@@ -7,6 +7,8 @@ import { casts, CLOSE, MIDDLE } from './rings.js';
 
 /** The last step of a Lod on a phone (SMALL in level.js): the light model itself, with no end to how far it reaches. Then the meshes of the chunks draw nothing, unless there are more than cap. rings: into which it throws shadows. */
 export const pooled = (geo, cap, { rings = 0, receive = true, ...of } = {}) => [geo, Infinity, cap, , { rings, receive, ...of }];
+/** Whether one step draws all of a chunk, and all of it in the same pictures. */
+const whole = (g) => g.same > 0 && g.all >= 0;
 
 /** So many metres the player drives before we look again who is near. */
 export const STRIDE = 4;
@@ -76,10 +78,11 @@ export class Lod {
   /** steps: [model, how far it reaches, how many at most, for which of them], the best one first. The last is asked with a number for each, and is not needed when a model is for all.
       A step can have a number and a material of its own, [..., { of, mat }]: then add() is told for every instance which of the numbers it is, and only those steps are for it. Their models are not copied: somebody may still give them a finer shape.
       None at all: there is only what each chunk has. One that reaches Infinity (`pooled`) takes in all whose light mesh is of its material and that no other step stands in for.
-      extras: per-instance attributes and their sizes; `color` means the mesh's own instance colour. shade: what draws their shadows, if not the usual. */
-  constructor(scene, steps, mat, extras = {}, shade) {
+      extras: per-instance attributes and their sizes; `color` means the mesh's own instance colour. shade: what draws their shadows, if not the usual.
+      coarse: a chunk is in a picture as a whole or not at all, for shapes so simple that asking for each of them costs more. */
+  constructor(scene, steps, mat, extras = {}, shade, coarse = false) {
     const best = Math.min(...steps.map((s) => s[1])), ends = steps.map((s) => s[1]).filter((r) => r < Infinity);
-    Object.assign(this, { reach: Math.max(...ends), extras: Object.entries(extras), groups: new Set(), dirty: true, stale: true, x: 1e9, z: 1e9 });
+    Object.assign(this, { coarse, reach: Math.max(...ends), extras: Object.entries(extras), groups: new Set(), dirty: true, stale: true, x: 1e9, z: 1e9 });
     this.steps = steps.map(([geo, radius, cap, fits, { of = 0, mat: own = mat, rings = radius > best ? MIDDLE : CLOSE | MIDDLE, receive = true } = {}]) => {
       const g = own === mat ? geo.clone() : geo, mesh = new THREE.InstancedMesh(g, own, cap);
       const more = this.extras.map(([name, size]) => {
@@ -150,13 +153,14 @@ export class Lod {
     if (!moved && !this.stale) return;
     this.stale = false;
     for (const s of this.steps) s.at.fill(0);
+    const some = (sure) => (this.coarse ? sure : -1);
     for (const g of this.groups) {
       const { src: S, in: where, ball, r } = g, n = where.length, shade = r * (1 + throws); // as if it were as high as it is wide
       let all = -1, news = g.stale;
       if (moved || news) {
         if (ball) { // mostly the whole chunk is in a picture, or none of it
           const [a, b] = eyes.map((o) => inside(o, ball.center.x + g.ox, ball.center.z + g.oz));
-          all = a > ball.radius ? FRONT : a > -ball.radius - r ? -1 : b > ball.radius ? REAR : b > -ball.radius - r ? -1 : throws === Infinity ? REST : Math.max(a, b) > -ball.radius - shade ? -1 : AWAY;
+          all = a > ball.radius ? FRONT : a > -ball.radius - r ? some(FRONT) : b > ball.radius ? REAR : b > -ball.radius - r ? some(REAR) : throws === Infinity ? REST : Math.max(a, b) > -ball.radius - shade ? some(REST) : AWAY;
         }
         if (all < 0) for (let k = 0; k < n; k++) {
           const x = S[k * 16 + 12] + g.ox, z = S[k * 16 + 14] + g.oz, a = inside(eyes[0], x, z), b = a > -r ? 0 : inside(eyes[1], x, z), to = a > -r ? FRONT : b > -r ? REAR : Math.max(a, b) > -shade ? REST : AWAY;
@@ -165,7 +169,8 @@ export class Lod {
         else if (all !== g.all) where.fill(all), (news = true);
         g.all = all;
       }
-      if (counts(g)) for (let k = 0; k < n; k++) if (g.to[k]) this.steps[g.to[k] - 1].at[where[k]]++;
+      if (counts(g) && whole(g)) this.steps[g.same - 1].at[g.all] += n;
+      else if (counts(g)) for (let k = 0; k < n; k++) if (g.to[k]) this.steps[g.to[k] - 1].at[where[k]]++;
       if (news) this.lay(g);
     }
     for (const { mesh, at } of this.steps) {
@@ -173,7 +178,13 @@ export class Lod {
       mesh.upTo = [a, a + b, a + b + c];
       (at[0] = 0), (at[1] = a), (at[2] = a + b), (at[3] = a + b + c); // where the next one of each goes
     }
-    for (const g of this.groups) if (counts(g)) for (let k = 0; k < g.to.length; k++) if (g.to[k]) {
+    for (const g of this.groups) if (counts(g) && whole(g)) {
+      const { mesh, more, at, last } = this.steps[g.same - 1], n = at[g.all], out = mesh.instanceMatrix.array, end = (at[g.all] += g.to.length) * 16;
+      if (g.all > last) continue;
+      out.set(g.src, n * 16);
+      for (let i = n * 16; i < end; i += 16) (out[i + 12] += g.ox), (out[i + 14] += g.oz);
+      for (const [j, { size, a }] of more.entries()) a.array.set(g.more[j].src, n * size);
+    } else if (counts(g)) for (let k = 0; k < g.to.length; k++) if (g.to[k]) {
       const { mesh, more, at, last } = this.steps[g.to[k] - 1];
       if (g.in[k] > last) continue;
       const n = at[g.in[k]]++, out = mesh.instanceMatrix.array, i = k * 16;
