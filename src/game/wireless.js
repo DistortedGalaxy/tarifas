@@ -18,6 +18,7 @@ const DEAF = 4; // seconds: a microphone that has given nothing at all for so lo
 const KEPT = 22, SOME = 8; // pieces of a tenth of a second that are kept while the city lets others go first (TURN in server/turns.ts), and how many of them go out in any case
 const WORD = 0.02; // how loud a word is at least. Whatever is a third as loud as the loudest of it is one
 const TAIL = 150; // milliseconds: the last syllable often comes after the finger
+const TAP = 450; // milliseconds: whoever lets go sooner has only tapped the button, and has said nothing
 const HELD = 500; // milliseconds: a city that answers later than this has let others go first
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
@@ -723,7 +724,21 @@ export default class Wireless {
     this.seat.line.say({ t: 'talk' });
     this.g.record.use('air');
   }
+  /** They hold the button and talk: they have not only tapped it. */
+  get talks() {
+    return !!this.mine && performance.now() - this.pressed > TAP;
+  }
+  /** They have let go after so many milliseconds. On a phone the button for the passenger begins with a tap, and this one does not: more than one driver in four taps it the first time (27 Dec 2026), and one in ten never gets any further. So it says so, until they have spoken once. */
+  held(ms) {
+    const { hud, pad, record, touch } = this.g;
+    if (ms > 1000) this.able = true;
+    if (ms > TAP || this.able) return;
+    record.use('air tap');
+    hud.toast(`Κρατήστε το ${pad?.on ? pad.names.y : touch ? 'κουμπί' : 'C'} όσο μιλάτε`);
+    this.nudge?.again();
+  }
   async release() {
+    if (!this.gone && (this.mine || this.asking)) this.held(performance.now() - this.pressed);
     this.gone ||= performance.now();
     if (!this.mine || this.ending) return;
     this.ending = true;
