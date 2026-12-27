@@ -30,6 +30,9 @@ export const TUNES = {
 /** What a workshop does to any cab (game/workshop.js): brakes that one feels, at 50 km/h they stop it in 8.6 m and not in 10.7, on the finer one too, whose own need 9.6 (the owner, 26 Dec 2026),
     and tyres that lose only half as much on a wet road. */
 export const PARTS = { brakes: 1.25, tyres: 0.5 };
+/** The finer petrol (game/petrol.js): a fifth more pull, on the finer cab too, for as long as there is some of it in the tank. All of it up to so many metres a second, and none of it any more from the second number on: one feels it at the
+    lights, and nobody drives faster down an avenue than before. */
+export const FINER = { pull: 1.2, from: 14, to: 23 };
 export const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
 
 const BODY = { pitch: [90, 9, 0.62], roll: [80, 8, 0.62] }; // how the body leans when it brakes and turns: spring, damper, and how much of the push it gets
@@ -40,6 +43,7 @@ export class Car {
     this.nav = nav;
     this.tune = TUNES.plain;
     this.brakes = this.tyres = false; // from the workshop
+    this.finer = this.dry = false; // what is in the tank: something better, or nothing (game/petrol.js)
     this.x = this.z = 0;
     this.h = 0; // heading: angle in the x,z plane, 0 = east, PI/2 = south
     this.v = 0; // forward speed m/s
@@ -109,7 +113,7 @@ export class Car {
   step(dt, input, wet, movers) {
     const c = Math.cos(this.h), s = Math.sin(this.h);
     const mu = DRY - WET * wet * (this.tyres ? PARTS.tyres : 1), T = this.tune, bite = this.brakes ? PARTS.brakes : T.brake;
-    const speed = Math.abs(this.v);
+    const speed = Math.abs(this.v), gas = this.dry ? 0 : input.gas, kick = this.finer ? 1 + (FINER.pull - 1) * clamp((FINER.to - speed) / (FINER.to - FINER.from), 0, 1) : 1;
 
     // steering eases in, and full lock shrinks with speed
     const want = input.steer * lockAt(speed);
@@ -119,19 +123,20 @@ export class Car {
     // engine, brakes, drag, hill
     const grade = (this.road(this.x + c, this.z + s) - this.road(this.x - c, this.z - s)) / 2;
     let a = -G * grade * 0.85 - 0.0011 * T.drag * this.v * speed - Math.sign(this.v) * 0.14;
-    if (input.gas > 0) {
+    if (gas > 0) {
       if (this.v < -0.4) a += 7;
-      else a += input.gas * T.pull * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
+      else a += gas * T.pull * kick * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
     }
     let brake = 0;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
       if (this.v > 0.4) (brake = input.brake * 9.2 * mu * bite), (this.hold = 1.2);
       else if (input.stay || (this.hold -= dt) > 0) brake = 9;
-      else if (this.v > -7) a -= input.brake * 2.6; // reverse
+      else if (this.v > -7 && !this.dry) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
     if (input.hand) brake = Math.max(brake, 5.2 * mu * (1 - 0.8 * Math.abs(input.steer)));
-    if (!input.gas && !input.brake && speed < 0.35) brake = Math.max(brake, 2.5);
+    if (this.dry) brake = Math.max(brake, 1); // an engine that turns without burning anything
+    if (!gas && !input.brake && speed < 0.35) brake = Math.max(brake, 2.5);
     if (brake) {
       const dv = brake * dt;
       if (speed <= dv) (this.v = 0), (a = 0);
@@ -161,7 +166,7 @@ export class Car {
     if (kmh > ups[g] && this.gear < 5) this.gear++;
     else if (g > 0 && kmh < ups[g - 1] - 9) this.gear--;
     const top = [30, 52, 78, 108, 170][this.gear - 1];
-    const target = Math.max(0.82, (kmh / top) * 5 * T.revs + (input.gas ? 0.5 : 0) + (speed < 1.5 ? input.gas * 1.1 : 0));
+    const target = this.dry ? 0 : Math.max(0.82, (kmh / top) * 5 * T.revs + (gas ? 0.5 : 0) + (speed < 1.5 ? gas * 1.1 : 0));
     this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
   }
 

@@ -6,6 +6,8 @@ import { TALK } from '#talk';
 import { Coder } from './adpcm.js';
 import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
+import { TRACES } from './bougatsa.js';
+import { bought } from './bought.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
 import { doubts, sends } from './out.js';
@@ -623,6 +625,7 @@ export class Talk {
     this.g.record.note('asks', o.id);
     R.waiting = o;
     R.still = R.run = 0;
+    this.f.answers.gone = null; // what they say next is about this, and no answer to what was offered before
     // one that was written a minute ago has no recording yet: a live voice reads it
     const line = [o.el, o.en, o.id];
     if (this.g.sound.recorded(line[R.tourist ? 1 : 0], R.p.voice) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
@@ -791,7 +794,7 @@ export class Talk {
     try {
       // the oldest lines go twenty at a time: as long as the beginning stays the same, the server has it in its cache
       const from = Math.max(0, Math.ceil((R.talk.length - 40) / 20) * 20);
-      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }) };
+      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }) };
       const res = await post('turn', q, AbortSignal.any([my.signal, net.signal]));
       if (res.status === 429) return this.enough({ message: 'enough', ...(await res.json()) });
       if (!res.ok) throw new Error('talk ' + res.status);
@@ -808,6 +811,7 @@ export class Talk {
             // «από πού πάμε;» is a question for the passenger, not a story, unless there was one in it as well
             if (m.marks?.absurd > 3.5) this.mark(m.marks);
             else R.turns--;
+            if (m.way === 'take') return this.stop(), void this.f.answers.takes('dealer');
             if (m.way === 'other') {
               this.f.charge(R); // something the map cannot put into words by itself: the passenger does
               continue;
@@ -877,7 +881,7 @@ export class Talk {
   }
   ride(R) {
     const { clock, weather, car, cabin } = this.g, h = Math.floor(clock.hour), m = Math.floor((clock.hour % 1) * 60), [k] = this.f.closest(car.x, car.z);
-    return `${h}:${String(m).padStart(2, '0')}, ${weather.rain > 0.3 ? 'raining' : weather.rain > 0.03 ? 'raining a little' : 'dry'}, minute ${Math.ceil(R.t / 60)} of the ride to ${R.dest.en}, ${Math.abs(car.v) < 1 ? 'standing still' : 'driving'} near ${k[1]}.${R.smells ? ' The cab smells of souvlaki with onion.' : ''}${cabin?.smoker?.cigar ? ' The driver is smoking a fat cigar at the wheel.' : ''}${this.f.state === 'paying' ? ' They have arrived, and the passenger is about to pay and get out.' : ''}${R.quits?.what === 'had enough' ? ' The driver has crashed so often that the passenger wants to get out now.' : R.notice ? ' The driver has crashed again and again, and the passenger has said that at the next crash they get out.' : R.hits ? ' The driver has already hit something.' : ''}${R.lost ? ' The driver seems lost.' : ''}${deal(R.repair)}${R.extra ? ` The driver did not want to go there at first, and the passenger has promised ${R.extra} euros more.` : ''}${sight(clock.hour)}`;
+    return `${h}:${String(m).padStart(2, '0')}, ${weather.rain > 0.3 ? 'raining' : weather.rain > 0.03 ? 'raining a little' : 'dry'}, minute ${Math.ceil(R.t / 60)} of the ride to ${R.dest.en}, ${Math.abs(car.v) < 1 ? 'standing still' : 'driving'} near ${k[1]}.${R.smells ? ' The cab smells of souvlaki with onion.' : ''}${R.sugar ? ` ${TRACES[bought.inside]}` : ''}${cabin?.smoker?.cigar ? ' The driver is smoking a fat cigar at the wheel.' : ''}${this.f.state === 'paying' ? ' They have arrived, and the passenger is about to pay and get out.' : ''}${R.quits?.what === 'had enough' ? ' The driver has crashed so often that the passenger wants to get out now.' : R.notice ? ' The driver has crashed again and again, and the passenger has said that at the next crash they get out.' : R.hits ? ' The driver has already hit something.' : ''}${R.lost ? ' The driver seems lost.' : ''}${deal(R.repair)}${R.extra ? ` The driver did not want to go there at first, and the passenger has promised ${R.extra} euros more.` : ''}${sight(clock.hour)}`;
   }
 
   /** Lines with street names in them, which nobody could record beforehand, in the passenger's voice. False if there is no such voice. */

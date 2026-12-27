@@ -40,6 +40,9 @@ export function midnight(ms) {
 }
 /** Seconds until the year turns, negative after it. */
 export const until = (ms) => (midnight(ms) - ms) / 1000;
+const PARKED = 600e3;
+/** Ten minutes before the year turns people park and look up, until ten minutes after it, and nobody has to touch anything meanwhile to be at the wheel. The last moment of that: now, or its end once it is over. Before it begins there is none. */
+export const watched = (ms) => (ms < midnight(ms) - PARKED ? -Infinity : Math.min(ms, midnight(ms) + PARKED));
 
 // ---- fireworks: a first salvo when the year turns, which is at midnight in the city too (clock.js), and the great show a little later in the same night
 /** When there is something in the sky, in seconds after midnight: [from, to] twice. */

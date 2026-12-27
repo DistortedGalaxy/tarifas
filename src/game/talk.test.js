@@ -110,20 +110,24 @@ test('a driver who only nods along is not talked to: a word if they were asked s
 });
 test('one thing at a time: a word at once comes before the answer only to a wild story, and whoever is asked again where to says it as part of the talk', async () => {
   const { t } = set({ think: true }), said = [], sounds = [], R = { ...rider('anna'), turns: 1, used: new Set(), talk: [{ who: 'd', text: 'Χθες είδα έναν.' }] };
-  Object.assign(t, { log: [], tales: [], can: { think: true, quick: true }, ride: () => '' });
-  Object.assign(t.f, { ride: R, hush: 0, tape: { put() {}, mark() {} }, refusal: { settle() {} }, facts: () => '', shown: () => 0, show() {}, ask: (kind) => said.push(kind), repeat: () => said.push('repeat'), say: (...l) => said.push(l[0]) });
+  Object.assign(t, { log: [], tales: [], can: { think: true, quick: true }, ride: () => '', mic: {} });
+  Object.assign(t.f, { ride: R, hush: 0, tape: { put() {}, mark() {}, stop() {} }, refusal: { settle() {} }, workshop: { sells: () => sells }, answers: { takes: (to) => said.push(to) }, facts: () => '', shown: () => 0, show() {}, ask: (kind) => said.push(kind), repeat: () => said.push('repeat'), say: (...l) => said.push(l[0]) });
   t.g = { hud: { thirst() {}, advice() {} }, sound: { ...t.g.sound, deaf: false, say: (text) => sounds.push(text) }, record: { ...t.g.record, session: 's', fault: (...e) => assert.fail(e.join()) } };
+  let sells = false, sent;
   const of = async (quick, rhythm = 'give') => {
     said.length = sounds.length = t.f.hush = 0;
     const rows = [{ t: 'quick', reply: true, ...quick }, { t: 'words', line: 'Α.', other: '' }, { t: 'end' }];
-    globalThis.fetch = async () => new Response(rows.map((r) => JSON.stringify(r) + '\n').join(''));
-    const talk = R.talk.length;
-    await t.answer(R, rhythm, {}, { signal: new AbortController().signal });
+    globalThis.fetch = async (_, o) => ((sent = JSON.parse(o.body)), new Response(rows.map((r) => JSON.stringify(r) + '\n').join('')));
+    const talk = R.talk.length, my = (t.abort = new AbortController());
+    await t.answer(R, rhythm, {}, my);
     return [said.length, sounds.length, R.talk.length - talk];
   };
   const wild = { absurd: 8, real: 5, taxi: 5 }, sane = { absurd: 1, real: 5, taxi: 1 };
   const all = [await of({ mood: 'wow', firm: true, marks: wild }), await of({ mood: 'agree', firm: true, marks: wild }), await of({ mood: 'wow', firm: true, marks: sane }), await of({ way: 'again', marks: sane })];
   assert.deepEqual(all, [[1, 0, 1], [0, 1, 1], [0, 1, 1], [0, 0, 1]]);
+  assert.equal(sent.sells, undefined);
+  sells = true; // they have taken the GPS: that is done at once, and nothing of what the passenger was about to say is heard
+  assert.deepEqual([await of({ way: 'take', marks: sane }), said, sent.sells], [[1, 0, 0], ['dealer'], true]);
 });
 test('everybody has a few things to tell about themselves', () => {
   for (const p of Object.values(CITIES).flatMap(({ talk }) => talk.people)) assert.ok(p.facts.length >= 5 && p.facts.every((f) => f.length <= 120), p.name);

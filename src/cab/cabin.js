@@ -120,6 +120,7 @@ export class Cabin {
     this.camera.rotation.order = 'YXZ';
     view.cabin = S;
     view.cabinCamera = this.camera;
+    this.eaters = []; // what the driver eats, once there is any (own.js)
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
     PARTS.on = SMALL;
@@ -925,11 +926,12 @@ export class Cabin {
   }
 
   /** The needles move every frame; the printed face is redrawn only when its text changes. */
-  drawDials(speed, rpm, fuel, flags) {
+  drawDials(speed, rpm, tank, flags) {
     const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
     this.needles[0].rotation.z = -(a0 + span * Math.min(rpm / 7, 1));
     this.needles[1].rotation.z = -(a0 + span * Math.min(speed / 200, 1));
-    if (flags.gear + flags.clock !== this.infoKey) (this.infoKey = flags.gear + flags.clock), this.drawInfo(flags), this.watch.set(flags.clock);
+    const { shown, low, finer } = tank, info = [flags.gear, flags.clock, Math.round(shown * 40), low, finer].join();
+    if (info !== this.infoKey) (this.infoKey = info), this.drawInfo(flags, shown, low, finer), this.watch.set(flags.clock);
     const key = '' + flags.lights + flags.brake;
     if (key === this.dialKey) return;
     this.dialKey = key;
@@ -991,12 +993,12 @@ export class Cabin {
       g.font = '700 32px Arial';
       g.fillText('P', W / 2 + 43, 132);
     }
-    void fuel;
     t.needsUpdate = true;
   }
 
-  drawInfo({ gear, clock }) {
-    const { g, t } = this.info;
+  /** The gear, the clock, and how much petrol there is, from 0 to 1: a bar beside a pump, which is the lamp as well. low: that is on. finer: there is some of the finer sort in it. */
+  drawInfo({ gear, clock }, fuel, low, finer) {
+    const { g, t } = this.info, text = (s, x, y, font, colour) => ((g.font = `${font} "Helvetica Neue", Arial`), (g.fillStyle = colour), g.fillText(s, x, y));
     g.clearRect(0, 0, 172, 268);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -1004,20 +1006,24 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    g.fillStyle = '#e9f1f5';
-    g.font = '600 88px "Helvetica Neue", Arial';
-    g.fillText(gear, 86, 72);
-    g.font = '500 44px "Helvetica Neue", Arial';
-    g.fillText(clock, 86, 164);
-    g.fillStyle = '#87939a';
-    g.font = '500 26px "Helvetica Neue", Arial';
-    g.fillText(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 228);
+    text(gear, 86, 54, '600 76px', '#e9f1f5');
+    text(clock, 86, 120, '500 44px', '#e9f1f5');
+    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
+    const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
+    g.fillStyle = g.strokeStyle = ink;
+    g.fillRect(14, 196, 26, 42), g.fillRect(9, 240, 36, 6);
+    g.fillStyle = '#0b1116', g.fillRect(19, 202, 16, 12);
+    g.lineWidth = 4, g.beginPath(), g.moveTo(40, 220), g.lineTo(46, 220), g.lineTo(46, 234), g.lineTo(53, 234), g.lineTo(53, 208), g.lineTo(44, 199), g.stroke();
+    g.fillStyle = '#263138', g.fillRect(64, 204, 98, 32);
+    g.fillStyle = ink, g.fillRect(64, 204, 98 * fuel, 32);
+    g.fillStyle = '#0b1116';
+    for (const k of [1, 2, 3]) g.fillRect(64 + k * 24.5 - 1.5, 204, 3, 32);
     t.needsUpdate = true;
   }
 
   /** The right hand is off the wheel. */
   get rightBusy() {
-    return !!(this.crosser?.on || this.drinker?.on || this.eater?.on || this.tuning?.on || this.palms?.[1].on);
+    return !!(this.crosser?.on || this.drinker?.on || this.eaters.some((e) => e.on) || this.tuning?.on || this.palms?.[1].on);
   }
   get leftBusy() {
     return !!(this.smoker?.on || this.palms?.[0].on);

@@ -37,7 +37,7 @@ export function dullBeam(text) {
 export const wall = (shops, own = '') => /* glsl */ `
         fGlow = vec3(0.);
         int style = int(vInfo.y + .5), flag = int(vInfo.z + .5);
-        float seed = vInfo.x; vec3 dayIn = vec3(0.);
+        float seed = vInfo.x;
         vec4 big = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .6) * .031 + seed * .17), wm;
         if (flag >= 3) {
           float n = texture2D(tNoise, vWP.xz * .013 + seed).r;
@@ -82,12 +82,12 @@ export const wall = (shops, own = '') => /* glsl */ `
               room = wares(ware, ${shops}, vec2(odd > .5 ? 1. - u : u, (at.y - .035) * 1.3), gx * 1.6, gy * 1.6).rgb;
               at = f + go * .17; n = floor(at.x); u = at.x - n; odd = mod(n + cell.x, 2.);
               vec4 front = wares(ware, ${shops + 4}, vec2(odd > .5 ? 1. - u : u, (at.y - .035) * 1.3), gx * 1.1, gy * 1.1);
-              day = mix(room * .06, front.rgb * .7, front.a); room = mix(room * .6, front.rgb * .94, front.a);
+              day = mix(room * .3, front.rgb * .7, front.a); room = mix(room * .6, front.rgb * .94, front.a);
             }
             // drawn curtains catch lamplight inside; and from behind closed blinds some of it comes out between the slats, from afar an even glimmer and never dots
             fGlow = fPane * mix(t.rgb * lamp * uNight * .62, room * lamp * max(uNight, shop ? .16 : 0.), clear);
             if (layer < 6 && layer != 3 || layer == 10 || layer == 20) fGlow += lamp * ((1. - fPane) * clamp(((layer < 6 ? .44 : .5) - m.a) / .07, 0., 1.) * smoothstep(.47, .54, m.b) * uNight * .5);
-            dayIn = day * (fPane * clear);
+            fGlow += day * (fPane * clear * .3 * uDay); // what comes in at the window and out again
             t.rgb = mix(t.rgb, vec3(.004), clear * fPane);
           }
           // the wall in its own colour. Street level is often darker, and one owner has painted his floor as he likes
@@ -135,8 +135,7 @@ export const wall = (shops, own = '') => /* glsl */ `
           fNormal = normalize(vWN + T * (nn.x * 1.2) + vec3(0., nn.y * 1.2, 0.));
           fLampK = fCave;
         }
-        ambientAt(vWP, vWN);
-        fGlow += (ambK > .5 ? ambientE(vWN) * .16 : vec3(.18 * uDay)) * dayIn;`;
+        ambientAt(vWP, vWN);`;
 
 /** What replaces aomap_fragment there: panes mirror the sky, and below it the light that comes from the houses opposite, without their windows. */
 export const PANES = /* glsl */ `

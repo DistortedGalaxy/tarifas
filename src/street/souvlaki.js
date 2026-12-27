@@ -11,8 +11,9 @@ import { may, NEAR, REFUSE, SAY, TAKE, turning, YES } from '../game/souvlaki.js'
 import { Kit } from './kit.js';
 import { Seller } from './seller.js';
 
-const PACE = 1.8, RUN = 3, SOON = 9, AWAY = NEAR + 6; // m/s, and how fast he comes at most when it is far, for he wants to be there within so many seconds; metres from the grill until a driver who has had his answer may be asked there again
-const SEEN = [8, 34, 16]; // from how far ahead of the cab to how far a passenger points at one, and how far to the side, in metres
+export const PACE = 1.8; // m/s
+const RUN = 3, SOON = 9, AWAY = NEAR + 6; // m/s: how fast he comes at most when it is far, for he wants to be there within so many seconds; metres from the grill until a driver who has had his answer may be asked there again
+export const SEEN = [8, 34, 16]; // from how far ahead of the cab to how far a passenger points at one, and how far to the side, in metres
 const REACH = 5.5, TURNS = 60, SMOKES = 75, WET = 0.55; // metres of pavement between the spit and the street, for one can stop only there; how near a cab has to be for it to turn and to smoke; and how much rain is too much
 const SPIN = 0.55; // radians in a second
 const SPIT = [0.05, -0.34], MAN = -1.03; // where on the counter the meat turns, ahead and along it, and where he stands, beyond its end
@@ -152,8 +153,8 @@ export class Grills {
   }
 }
 
-/** How many metres it is from place to place. */
-const long = (way) => way.reduce((sum, [x, z], i) => sum + (i && Math.hypot(x - way[i - 1][0], z - way[i - 1][1])), 0);
+/** How fast one goes who has all this way to the cab. */
+export const brisk = ({ x, z, way }) => Math.min(RUN, Math.max(PACE, [[x, z], ...way].reduce((sum, [a, b], i, all) => sum + (i && Math.hypot(a - all[i - 1][0], b - all[i - 1][1])), 0) / SOON));
 
 export class Souvlaki extends Seller {
   constructor(street) {
@@ -183,7 +184,7 @@ export class Souvlaki extends Seller {
     const him = { phase: 0, stride: 0, wave: 0, umbrella: false, v: 0, on: false, ...found };
     him.pita = things.put('pita', him.x, -50, him.z, 0, { far: 50, s: 1.3 });
     this.g.sound.preload([...this.says[this.offer], ...this.says.souvlaki_sold], this.voice);
-    this.pace = Math.min(RUN, Math.max(PACE, long([[him.x, him.z], ...him.way]) / SOON));
+    this.pace = brisk(him);
     this.who.push(him), this.g.people.actors.push(him);
     this.hold(him, true);
     this.go('come');

@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { U } from '../world/materials.js';
+import { shadeFirst } from '../world/sun.js';
+import { SMALL } from '../level.js';
 import { atOnce } from '../breathe.js';
 
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -355,6 +357,7 @@ export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dus
         normal = normalize(normal - normalMatrix * gG * gAmt);`)
       // only the lining of the roof has any light in it: thrown up from seats and street, most of it close to the glass
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= (.8 + .4 * gH) * (.5 + 1.1 * exp(-3.2 * max(0., .26 - vOP.x)) + .6 * smoothstep(.25, .6, abs(vOP.z)));');
+    if (SMALL) s.fragmentShader = shadeFirst(s.fragmentShader, THREE.ShaderChunk.lights_fragment_begin);
   };
   return m;
 }

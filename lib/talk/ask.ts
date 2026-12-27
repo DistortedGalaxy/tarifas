@@ -9,6 +9,7 @@ export type Question = {
   rumour?: string; news?: string; map?: string; rhythm: (typeof RHYTHMS)[number];
   role?: string; // of one who is not like the others, see roles.ts. Whoever asks brings it along
   fresh?: boolean; // the passenger has just said where to go, and the driver may still refuse (src/game/refuse.js)
+  sells?: boolean; // they have a GPS for sale, and the driver has the money (src/game/dealer.js)
 };
 
 /** What suits the passenger now, see RHYTHM. The game chooses. */
@@ -130,6 +131,10 @@ export const outAsk = {
 /** Asked only in the first seconds of a ride. */
 export const noAsk = {
   no: { type: 'noul', instructions: 'The passenger has just got into the cab and named a destination, or offered more money to be taken there. In `driver_said` the taxi driver refuses to take them: says no, that they do not go there, that their shift is over, that it is too far, gives any other excuse for not going, however absurd, or says that they only go for more money. Agreeing, a greeting, a question about the way, not knowing the place, or going by another street does not count' },
+};
+/** Asked only while a passenger has a GPS for sale that the driver can pay. */
+export const takeAsk = {
+  take: { type: 'noul', instructions: 'In this ride the passenger has offered to sell the driver a GPS for ninety euros. In `driver_said` the taxi driver clearly wants to buy it now: says that they take it, asks for it to be handed over, or holds out the money. A plain yes counts only if `passenger_said` has just asked whether they take it. A question about it, such as the price, whether it works or where it comes from, haggling, saying that they have no money or will think about it, or talk of another GPS or of anything else does not count' },
 };
 export const WHICH = /(από|προς τα) πού|πώς (πάω|πάμε|να πάω)|πού (να )?(στρίβω|στρίψω)|(δεξιά|αριστερά) ή /i;
 

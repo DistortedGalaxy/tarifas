@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { hourAt } from './clock.js';
 import { nextTalk } from './chat.js';
-import { aloft, bare, carol, christmas, dayAt, decked, hot, LIFE, midnight, shells, SHOW, until } from './season.js';
+import { aloft, bare, carol, christmas, dayAt, decked, hot, LIFE, midnight, shells, SHOW, until, watched } from './season.js';
 import { LOOK } from '#look';
 
 const SHELLS = shells(LOOK.life.rockets);
@@ -43,6 +43,13 @@ test('the year turns when a real hour begins, and then it is midnight in the cit
   assert.equal(midnight(at('2026-12-24T10:00:00')), m), assert.equal(midnight(m + 5e3), m), assert.equal(midnight(at('2027-01-06T23:00:00')), m);
   assert.equal(until(m - 10e3), 10);
   assert.equal(hourAt(m), 0);
+});
+test('for ten minutes on both sides of the turn of the year nobody has to touch anything, and the show ends before that does', () => {
+  const m = at('2027-01-01T00:00:00'), end = m + 600e3;
+  for (const t of [at('2026-12-27T12:00:00'), m - 600e3 - 1]) assert.equal(watched(t), -Infinity);
+  for (const t of [m - 600e3, m, end]) assert.equal(watched(t), t);
+  assert.equal(watched(end + 5e3), end);
+  assert.ok(end > m + SHOW[1][1] * 1000);
 });
 test('a first salvo at midnight, and the show in the same night of the city', () => {
   const m = at('2027-01-01T00:00:00'), [[a0, a1], [b0, b1]] = SHOW, burst = (s) => s.at + s.up;

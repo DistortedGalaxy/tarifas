@@ -378,6 +378,7 @@ export class People {
     this.cab = player;
     const c = Math.cos(player.h), s = Math.sin(player.h);
     this.near = [...this.city.around(player.x, player.z, 60)];
+    const stands = Math.abs(player.v) < 1 && this.nav.offRoad(player.x, player.z); // on the pavement: at a petrol station, say, whose pumps are right behind it
     for (let i = W.length - 1; i >= 0; i--) {
       const p = W[i];
       const dx = p.x - player.x, dz = p.z - player.z, d = Math.hypot(dx, dz);
@@ -436,12 +437,14 @@ export class People {
         for (const c of this.near) for (const S of [c.solid, c.d?.spots, c.d?.soft]) if (S) for (let k = 0; k < S.length; k += 3) if (Math.abs(S[k] - p.x) < 3.2 && Math.abs(S[k + 1] - p.z) < 3.2) dodge(S[k], S[k + 1], S[k + 2]);
         for (const o of this.others) if (Math.abs(o.x - p.x) < 3.2 && Math.abs(o.z - p.z) < 3.2) dodge(o.x, o.z, 0.45);
         for (const o of W) if (o !== p && Math.abs(o.x - p.x) < 2.4 && Math.abs(o.z - p.z) < 2.4) dodge(o.x, o.z, 0.2), (slow = Math.min(slow, this.behind(p, o, fx, fz)));
+        if (stands) { const f = -dx * fx - dz * fz, l = (player.x - tx) * px + (player.z - tz) * pz; if (f > 0 && f < 4.4 && Math.abs(l) < 1.35 + 1.35 * Math.abs(c * px + s * pz)) this.enter(p, p.e, p.sgn, p.s, -p.dir); } // nobody walks through it
         p.shy += (Math.max(-1.2, Math.min(1.2, want)) - p.shy) * Math.min(1, dt * 3);
         [tx, tz] = this.spot(p.e, p.sgn, p.s, p.lane, p.shy);
       }
       // jump clear of the cab
       const u = dx * c + dz * s, w = -dx * s + dz * c;
       const fast = Math.abs(player.v);
+      if (stands && Math.abs(w) < 1.2 && Math.abs(u) < 2.7) { const k = (Math.sign(w) || 1) * dt * 3; (p.x -= s * k), (p.z += c * k); }
       if (Math.abs(w) < 1.75 && u * Math.sign(player.v || 1) > -2.6 && Math.abs(u) < 3 + fast * 0.75 && fast > 1) {
         const k = Math.sign(w) || 1;
         p.dodge = 0.9;
