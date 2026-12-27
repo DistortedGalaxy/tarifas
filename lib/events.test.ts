@@ -92,3 +92,20 @@ test('who speaks on the wireless, and whether somebody answers', async () => {
   assert.deepEqual([now.hours.length, now.hours.at(-1)!.people, now.hours.at(-1)!.times, now.days.at(-1)!.minutes, now.people, now.again], [24, 2, 2, 5, 3, 1]);
   assert.ok(hours.every((h) => h.people <= h.times));
 });
+test('beside today stands yesterday until this time of day, and not the whole of it', async () => {
+  const d = await db(), day = (back: number, secs: number) => sql`((now() at time zone 'Europe/Athens')::date - ${back}::int + ${secs}::int * interval '1 second') at time zone 'Europe/Athens'` as never, who = (n: number) => id(20 + n), END = 86399;
+  await d.delete(events);
+  let t = 100;
+  const said = (n: number, at: unknown, what = 'air', how = 'spoke') => ({ visit: who(n), t: ++t, what, how, at: at as never });
+  await d.insert(events).values([
+    ...[1, 7].flatMap((back) => [said(1, day(back, 0)), said(2, day(back, 0)), said(1, day(back, END)), said(2, day(back, END)), said(3, day(back, END))]), // both spoke as the day began, and with a third in its last second
+    said(1, day(1, 0), 'market', 'near'), said(2, day(1, END), 'market', 'near'),
+  ]);
+  const { days, yesterday, week } = await talk(14);
+  assert.deepEqual([days.at(-2)!.people, days.at(-2)!.minutes, yesterday, week], [3, 10, { people: 2, back: 2, minutes: 5 }, null]); // a week ago somebody counted, but not since that day began: nothing was noted before it
+  await d.insert(events).values(said(1, day(8, 0)));
+  assert.deepEqual((await talk(7)).week, { people: 2, back: 1, minutes: 5 });
+  assert.deepEqual([(await talk(1)).yesterday, (await talk(1)).week], [null, null]);
+  const [market] = (await met(7)).filter((m) => m.what === 'market');
+  assert.deepEqual([market.players, market.yesterday], [2, 1]);
+});

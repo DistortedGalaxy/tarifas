@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { requireReader } from '@/lib/admin';
 import { built } from '@/lib/city';
 import { CUTS, KEEP, SPAN, wireless } from '@/lib/moderate';
-import { PACK, WITHIN } from '@/lib/shield';
+import { CHILD, PACK, WITHIN } from '@/lib/shield';
 import { taped } from '@/lib/tapes';
 import { APART, DAILY, ENOUGH, thanked } from '@/lib/thanks';
 import { guard, moderate, record, thank, wireless as turn } from '../../../actions';
@@ -34,7 +34,7 @@ export default async function Page() {
         </form>
         <form className="form" action={guard}>
           <h2>Παιδιά, και πολλοί εναντίον ενός <span className="soft">{{ on: 'ενεργό', watch: 'δοκιμή', off: 'ανενεργό' }[w.guard]}</span></h2>
-          <p className="soft">Όποιος πει ότι είναι κάτω από 18 δεν μιλάει στον ασύρματο για μία εβδομάδα και συνεχίζει να παίζει. Δεν είναι προειδοποίηση, και το διαβάζει με καλό τρόπο. Όταν τουλάχιστον {PACK} οδηγοί τα βάλουν με έναν μέσα σε {WITHIN / 60e3} λεπτά, παίρνουν όλοι προειδοποίηση, ακόμα και για λόγια που ένα ένα περνάνε. Όποιον κυνηγάνε, δεν κόβεται επειδή απαντάει. Σας έρχεται και ένα σύντομο email με σύνδεσμο. Στη δοκιμή δεν κόβεται κανείς και δεν φεύγει email: γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{!w.moderate && ' Δουλεύει μόνο όσο ο έλεγχος είναι ενεργός.'}</p>
+          <p className="soft">Όποιος πει ότι είναι ως {CHILD} χρονών δεν μιλάει ξανά στον ασύρματο και συνεχίζει να παίζει. Δεν είναι προειδοποίηση, και το διαβάζει με καλό τρόπο. Αν έγινε λάθος, μας γράφει με έναν κωδικό, και του τον ανοίγετε από την κάρτα του. Όταν τουλάχιστον {PACK} οδηγοί τα βάλουν με έναν μέσα σε {WITHIN / 60e3} λεπτά, παίρνουν όλοι προειδοποίηση, ακόμα και για λόγια που ένα ένα περνάνε. Όποιον κυνηγάνε, δεν κόβεται επειδή απαντάει. Σας έρχεται και ένα σύντομο email με σύνδεσμο. Στη δοκιμή δεν κόβεται κανείς και δεν φεύγει email: γράφεται μόνο δίπλα στη γραμμή ποιος θα κοβόταν.{!w.moderate && ' Δουλεύει μόνο όσο ο έλεγχος είναι ενεργός.'}</p>
           <Only><div className="row">{([['on', 'Ενεργοποίηση'], ['watch', 'Μόνο δοκιμή'], ['off', 'Απενεργοποίηση']] as const).filter(([to]) => to !== w.guard).map(([to, is]) => <button key={to} name="to" value={to} className={to === 'on' ? 'go' : 'plain'}>{is}</button>)}</div></Only>
         </form>
         <form className="form" action={record}>
