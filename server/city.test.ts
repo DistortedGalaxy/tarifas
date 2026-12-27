@@ -1135,6 +1135,17 @@ test('on two channels two speak at a time, and each hears their own', () => {
   c.city.channel('a', 3), c.city.channel('a', '1'), c.city.channel('a', null);
   assert.equal(c.on('a'), 2);
 });
+test('those on the first hear how many are on the second, only when that has changed', () => {
+  const c = talkers('abcd'), told = (id: string) => c.got[id].flatMap((m) => (m.t === 'set' && m.there !== undefined ? [m.there] : []));
+  c.wait(2), assert.deepEqual(told('a'), [], 'there is only one');
+  c.city.radio('b', true, 2), c.city.change({ ...c.city.settings, second: 'on' }), c.wait(2);
+  c.city.channel('c', 2), c.wait(2), c.city.channel('d', 2), c.wait(20);
+  assert.deepEqual([...'abcd'].map(told), [[0, 1, 2], [], [0], [0, 1]], 'an old page has no switch');
+  c.city.radio('d', false), c.wait(2), c.city.channel('c', 1), c.wait(2);
+  assert.deepEqual([told('a'), told('c')], [[0, 1, 2, 1, 0], [0, 0]], 'also when somebody has closed it there');
+  c.city.change({ ...c.city.settings, second: 'off' }), c.wait(2);
+  assert.deepEqual([told('a').length, c.city.save().second], [5, 0]);
+});
 test('whoever is cut off, muted or silent is so on both channels', () => {
   const c = talkers('abcd'), quiet = () => c.got.a.at(-1)?.t === 'quiet';
   c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1);
