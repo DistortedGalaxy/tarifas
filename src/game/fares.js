@@ -16,6 +16,7 @@ import { kept } from './kept.js';
 import { STAR, kick } from './kick.js';
 import { told } from './local.js';
 import { HALT, PUTOUT } from './out.js';
+import { adds, drove } from './proper.js';
 import { remark, words } from './remarks.js';
 import { Rare } from './rare.js';
 import { Refusal } from './refuse.js';
@@ -218,7 +219,7 @@ export class Fares {
   progress(R) {
     const n = (v) => Math.round(v || 0);
     return {
-      ride: R.key, t: n(R.t), stuck: n(R.held), expected: n(R.expect), km: +R.km.toFixed(2), metres: n(R.dist), left: n(R.left), astray: R.lost || 0, hits: R.hits, asked: R.asks, arrow: !!R.arrow, stories: R.turns || 0,
+      ride: R.key, t: n(R.t), stuck: n(R.held), expected: n(R.expect), km: +R.km.toFixed(2), metres: n(R.dist), left: n(R.left), astray: R.lost || 0, kerb: n(R.kerb), against: n(R.against), hits: R.hits, asked: R.asks, arrow: !!R.arrow, stories: R.turns || 0,
     };
   }
   /** What the driver is in the middle of. */
@@ -720,6 +721,7 @@ export class Fares {
     const step = Math.abs(car.travel - R.travel) / 1000;
     R.travel = car.travel;
     R.km += step;
+    drove(R, step * 1000, car, this.g.nav);
     if (speed < 3) R.wait += dt;
     const tariff = clock.hour < 5 ? 2 : 1;
     R.way = (R.way ?? (R.km - step) * RATES[tariff]) + step * RATES[tariff]; // each kilometre at the tariff of its own hour: what has been driven gets no dearer at midnight, and no cheaper at five
@@ -983,15 +985,14 @@ export class Fares {
     if (ahead < 1) return hud.flag(null);
     hud.flag(((x * m[0] + y * m[1] + z * m[2]) / ahead) * lens[0], ((x * m[4] + y * m[5] + z * m[6]) / ahead) * lens[5]);
   }
-  /** A question about the way. kind: place, turn, right (am I going right?), far or again. */
+  /** A question about the way. kind: place, turn, right (am I going right?) or far. */
   ask(kind) {
     const R = this.ride;
     if (this.state !== 'ride') return;
     R.ask = null;
-    const which = kind !== 'far' && kind !== 'again', plain = which && kind !== 'place' && R.t - R.askedAt < TWICE; // they did not follow, or did not know the streets
+    const which = kind !== 'far', plain = which && kind !== 'place' && R.t - R.askedAt < TWICE; // they did not follow, or did not know the streets
     if (which) R.askedAt = R.t;
     this.g.record.note('way', { kind, cost: which ? this.price(R) : 0, ...(plain && { plain }) });
-    if (kind === 'again') return this.repeat();
     if (which) this.charge(R);
     const lines = Object.assign([], { 3: true, way: () => this.lines(R, kind, plain) });
     this.queue.unshift(lines);
@@ -1136,14 +1137,14 @@ export class Fares {
     const bumps = Math.round((tip + story - cut) * Math.min(1, R.hurt || 0) * 10) / 10;
     const half = R.arrow && !R.first && !own?.free ? Math.round(fare * ARROW * 10) / 10 : 0, swap = own?.free ? fare : 0; // what was paid with something else than money
     if (R.turns) this.talk.keep(verdict, times);
-    const before = this.rank, extra = R.extra || 0; // promised when the driver would not go there
-    this.money += fare + tip + story + extra - cut - bumps - half - swap;
+    const before = this.rank, extra = R.extra || 0, proper = own?.free ? 0 : adds(R, fare); // extra: promised when the driver would not go there
+    this.money += fare + tip + proper + story + extra - cut - bumps - half - swap;
     this.done++;
     if (stars >= 3) this.good++;
-    this.g.record.note('paid', { ...this.progress(R), fare, tip, story, cut, ...(R.hurt && { bumps, hurt: Math.round(R.hurt * 100) / 100 }), half, ...(extra && { extra }), ...(swap && { swap }), tour, stars, times, ...(R.turns && !verdict && { unmarked: true }) });
+    this.g.record.note('paid', { ...this.progress(R), fare, tip, ...(proper && { proper }), story, cut, ...(R.hurt && { bumps, hurt: Math.round(R.hurt * 100) / 100 }), half, ...(extra && { extra }), ...(swap && { swap }), tour, stars, times, ...(R.turns && !verdict && { unmarked: true }) });
     this.shift++;
     this.freeAt = this.t;
-    this.g.record.end(R, 'paid', { fare, tip: tip + extra, story, cut: Math.round((cut + bumps + half + swap) * 100) / 100, stars, times });
+    this.g.record.end(R, 'paid', { fare, tip: tip + proper + extra, story, cut: Math.round((cut + bumps + half + swap) * 100) / 100, stars, times });
     this.stars.push(stars);
     this.save();
     this.g.streets?.settle();
@@ -1156,7 +1157,7 @@ export class Fares {
     const deal = this.talk.tells(), pass = !deal && this.shift === 1 && this.talk.price; // on the first one of a shift
     if (pass) this.g.record.note('pass', { at: 'receipt' });
     if (verdict?.mean) this.tape.mark(0, true);
-    const film = this.tape.cut() ?? this.tape.quick(last), paper = { remark: words(line, TALK), to: plain(R.dest.el.replace(/^(στ[ηο]ν?|στους|στις|στα) /, '')), fare, tour, tip, extra, cut, bumps, half, ...(swap && { swap }), stars, story: R.turns ? { sum: story, times, el: verdict?.title, remark: own ? words(own.line) : verdict?.remark } : null };
+    const film = this.tape.cut() ?? this.tape.quick(last), paper = { remark: words(line, TALK), to: plain(R.dest.el.replace(/^(στ[ηο]ν?|στους|στις|στα) /, '')), fare, tour, tip, proper, extra, cut, bumps, half, ...(swap && { swap }), stars, story: R.turns ? { sum: story, times, el: verdict?.title, remark: own ? words(own.line) : verdict?.remark } : null };
     this.slip = this.g.record.session ? { ride: R.key, line, clip: film && { ...film, paper, mark: { x: R.dest.px, z: R.dest.pz }, meter: film.peak?.meter ?? [R.shown, R.tariff], who: R.p, mood: film.peak?.force ? Math.min(-1, R.mood) : R.mood } } : null;
     if (this.slip?.clip) this.g.record.note('film', { of: film.lines ? 'talk' : film.flat ? 'map' : film.peak.force ? 'crash' : 'speed' });
     hud.receipt({ ...paper, pass, deal, sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });

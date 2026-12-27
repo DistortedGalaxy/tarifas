@@ -6,7 +6,7 @@ import { CITIES } from '../cities/all.js';
 
 globalThis.location = new URL('http://localhost/');
 globalThis.localStorage = { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; } };
-const { decode } = await import('./adpcm.js'), { Ear, Talk, status: ask } = await import('./talk.js'), { HEAVY, OPENERS, OPENERS_EN, REACT } = await import('./tales.js'), { even, key, voices } = await import('./cast.js');
+const { decode } = await import('./adpcm.js'), { Ear, Talk, status: ask } = await import('./talk.js'), { HEARD, HEAVY, LOUD, OPENERS, OPENERS_EN, REACT, nodding } = await import('./tales.js'), { even, key, voices } = await import('./cast.js');
 const BOOK = JSON.parse(readFileSync(new URL('../../public/voices/voices.json', import.meta.url), 'utf8'));
 const shipped = Object.fromEntries(Object.entries(BOOK.secs).map(([who, sets]) => [who, new Set(Object.entries(sets).flatMap(([set, secs]) => secs.flatMap((s, i) => (s ? [key(BOOK.lines[set][i])] : []))))]));
 
@@ -89,7 +89,41 @@ test('a reaction is one that can be heard and has not been said yet, and else on
   t.f.ride = R;
   const got = Array.from({ length: 4 }, () => t.line(REACT.laugh)[0]);
   assert.deepEqual([new Set(got).size, got.includes('Καλό αυτό.'), REACT.plain.some((l) => l[0] === got[2]), REACT.plain.some((l) => l[0] === got[3])], [4, false, true, true]);
-  assert.ok(HEAVY.every((k) => REACT[k]));
+  assert.ok([...HEAVY, ...LOUD].every((k) => REACT[k]));
+});
+test('a driver who only nods along is not talked to: a word if they were asked something, or else a small sound', async () => {
+  for (const yes of ['Ναι.', 'Ναι, ναι', 'ΝΑΙ!', 'Εεε, όχι.', 'Ακριβώς αυτό.', 'Πάλι καλά.', 'Μμμμ', 'Yeah, right.']) assert.ok(nodding(yes), yes);
+  for (const no of ['Ναι, ο θείος μου.', 'Τετρακόσιες χιλιάδες.', '400.000', 'Από τη Λαμία.', '…', 'Ναι ναι ναι ναι ναι']) assert.ok(!nodding(no), no);
+  const { t, notes } = set({ think: true }), said = [], sounds = [], R = { ...rider('anna'), t: 100, openAt: 90, turns: 2, run: 2, questioned: true, used: new Set(), talk: [] };
+  Object.assign(t.f, { ride: R, tape: { heard() {}, done() {} }, refusal: {}, answers: { hears: () => false }, say: (...l) => { said.push(l[0]); R.talk.push({ who: 'p', text: l[0] }); } });
+  t.g.sound.say = (text) => sounds.push(text);
+  t.answer = async (R, rhythm) => said.push(rhythm);
+  const of = async (before, text, more) => (Object.assign(R, { waiting: null }, more), R.talk.push({ who: 'p', text: before }), await t.turn(text));
+  for (let i = 0; i < 5; i++) await of('Έχετε χωριό;', 'Ναι.');
+  assert.ok(said.length === 5 && said.every((l) => HEARD.some(([el]) => el === l)) && new Set(said.slice(0, 3)).size === 3);
+  assert.deepEqual([sounds.length, R.turns, R.questioned, R.openAt, notes.at(-1)], [0, 2, false, 130, ['answer', { rhythm: 'none', short: true }]]);
+  await of('Εγώ έχω χωριό.', 'Μάλιστα.');
+  assert.deepEqual([said.length, sounds.length], [5, 1]);
+  await of('Λέτε να κάνει σεισμό;', 'Ναι.', { waiting: { id: 'quake' } }), await of('Έχετε χωριό;', 'Ναι, στην Εύβοια.'), await of('Εγώ έχω χωριό.', 'Αλήθεια;');
+  assert.equal(said.length, 8, 'what they brought up themselves, an answer with something in it, and a question get a proper one');
+  assert.ok(R.openAt >= 155 && R.openAt <= 180);
+});
+test('one thing at a time: a word at once comes before the answer only to a wild story, and whoever is asked again where to says it as part of the talk', async () => {
+  const { t } = set({ think: true }), said = [], sounds = [], R = { ...rider('anna'), turns: 1, used: new Set(), talk: [{ who: 'd', text: 'Χθες είδα έναν.' }] };
+  Object.assign(t, { log: [], tales: [], can: { think: true, quick: true }, ride: () => '' });
+  Object.assign(t.f, { ride: R, hush: 0, tape: { put() {}, mark() {} }, refusal: { settle() {} }, facts: () => '', shown: () => 0, show() {}, ask: (kind) => said.push(kind), repeat: () => said.push('repeat'), say: (...l) => said.push(l[0]) });
+  t.g = { hud: { thirst() {}, advice() {} }, sound: { ...t.g.sound, deaf: false, say: (text) => sounds.push(text) }, record: { ...t.g.record, session: 's', fault: (...e) => assert.fail(e.join()) } };
+  const of = async (quick, rhythm = 'give') => {
+    said.length = sounds.length = t.f.hush = 0;
+    const rows = [{ t: 'quick', reply: true, ...quick }, { t: 'words', line: 'Α.', other: '' }, { t: 'end' }];
+    globalThis.fetch = async () => new Response(rows.map((r) => JSON.stringify(r) + '\n').join(''));
+    const talk = R.talk.length;
+    await t.answer(R, rhythm, {}, { signal: new AbortController().signal });
+    return [said.length, sounds.length, R.talk.length - talk];
+  };
+  const wild = { absurd: 8, real: 5, taxi: 5 }, sane = { absurd: 1, real: 5, taxi: 1 };
+  const all = [await of({ mood: 'wow', firm: true, marks: wild }), await of({ mood: 'agree', firm: true, marks: wild }), await of({ mood: 'wow', firm: true, marks: sane }), await of({ way: 'again', marks: sane })];
+  assert.deepEqual(all, [[1, 0, 1], [0, 1, 1], [0, 1, 1], [0, 0, 1]]);
 });
 test('everybody has a few things to tell about themselves', () => {
   for (const p of Object.values(CITIES).flatMap(({ talk }) => talk.people)) assert.ok(p.facts.length >= 5 && p.facts.every((f) => f.length <= 120), p.name);
