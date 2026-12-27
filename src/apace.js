@@ -1,8 +1,8 @@
 import { load } from './files.js';
 
 /** Once the game is built, import() in a worker is importScripts, and that stops the whole worker until the file is here: one file after another, no street is built meanwhile, and over a
-    connection that has gone silent it waits for minutes, whatever limit whoever asked has set. There are two dozen measured corners round a start in Athens (src/cities/athens/portraits), and on
-    27 December 2026 the first street came twelve seconds later for them. So the file is fetched first, as all others are (files.js), and only run once it is here.
+    connection that has gone silent it waits for minutes, whatever limit whoever asked has set. There are two dozen measured corners round a start in Athens (src/cities/athens/portraits), and
+    one of them that never came left the page without a street for good. So the file is fetched first, as all others are (files.js), and only run once it is here.
     names: what the bundler calls the files that it is about to run, the last one first; each takes its own name from there. Without that list this is another bundler, and all stays as it is. */
 export function apace(worker, fetched = load) {
   const { importScripts: run, TURBOPACK_NEXT_CHUNK_URLS: names } = worker;
