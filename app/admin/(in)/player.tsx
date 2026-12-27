@@ -12,6 +12,7 @@ import { ban, expel, silence } from '../actions';
 import { Columns, Gauge } from './charts';
 import { useEdits } from './only';
 import { CLOCK, at, cents, dayName, n1 } from './say';
+import { around } from './wireless/to';
 
 type Asked = { id?: string; licence?: number | null; city?: string; sought?: boolean }; // sought: somebody typed it, so there may never have been such a player
 const OPEN = 'player', EVERY = 10_000; // milliseconds between two looks at somebody whose card is open
@@ -166,9 +167,9 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         <h4>Κούρσες</h4>
         <Columns data={p.byDay.map((d, i) => ({ at: days[i], n: d.rides }))} unit={['κούρσα', 'κούρσες']} ends={foot} tall={46} wide={14} lines={2} />
       </section>}
-      {p.said.length > 0 && <section>
+      {p.said.length > 0 && <section className="said">
         <h3>Τελευταία στον ασύρματο</h3>
-        <ul>{p.said.map((l) => <li key={l.id} className={l.strike ? 'bad' : undefined}><span className="soft">{at(l.at, CLOCK)}</span> {l.text || (l.trouble ? 'Δεν γράφτηκε.' : 'Χωρίς λόγια.')}</li>)}</ul>
+        <ul>{p.said.map((l) => <li key={l.id} className={l.strike ? 'bad' : undefined}><Link href={around(l)} onClick={small} title="Τι ειπώθηκε πριν και μετά"><span className="soft">{at(l.at, CLOCK)}</span> {l.text || (l.trouble ? 'Δεν γράφτηκε.' : 'Χωρίς λόγια.')}</Link></li>)}</ul>
       </section>}
       {p.known.near.length > 0 && <section>
         <h3>Από την ίδια διεύθυνση ({n1(p.known.of)})</h3>

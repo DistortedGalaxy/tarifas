@@ -12,12 +12,10 @@ import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
 import { KIND } from '../words';
 import { Play } from './play';
-import { to } from './to';
+import { around } from './to';
 
 const CAME: Record<Outcome, string> = { sent: 'Πήρε ευχαριστώ', soon: 'Σαν ταρίφας, αλλά είχε πάρει ευχαριστώ πριν από λίγο', most: `Σαν ταρίφας, αλλά είχε πάρει ήδη ${DAILY} σήμερα`, told: 'Είπε πρώτος τι γίνεται στον δρόμο, και πήρε ένα αστέρι' };
 export const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK });
-/** What everybody said before and after it, in its city: each has a channel of its own. */
-const around = (t: Talk) => to({ at: t.at, on: t.id, city: t.city });
 
 /** What Jev made of a line, and a button for when it was wrong. all: these are the lines to go through, so the button is there without a mouse on it. */
 function Role({ t, all }: { t: Talk; all?: boolean }) {
