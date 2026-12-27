@@ -24,7 +24,7 @@ export function parcel() {
   }
   return k.done();
 }
-export const bougatsaModels = () => ({ parcel: parcel(), bib: apron(0x6d1f24, 0.212, 0.258) });
+export const bougatsaModels = () => ({ parcel: parcel(), bib: apron(0x6d1f24, 0.24, 0.265) });
 
 /** The same one everywhere, who has eaten his own for forty years. */
 export function baker() {
