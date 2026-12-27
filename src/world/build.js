@@ -166,6 +166,7 @@ export class Works {
   }
   /** Nothing of it is there any more, until the next update. */
   clear() {
+    this.at = null;
     for (const o of this.list) this.drop(o);
   }
   drop(o) {
@@ -173,6 +174,8 @@ export class Works {
     o.meshes = null;
   }
   update(x, z) {
+    if (this.at?.n === this.list.length && Math.hypot(this.at.x - x, this.at.z - z) < 2) return; // some have hundreds of places, and this is asked in every picture
+    this.at = { x, z, n: this.list.length };
     for (const o of this.list) {
       let d = 1e9;
       for (const e of o.all) d = Math.min(d, Math.hypot(e[0] - x, e[1] - z));

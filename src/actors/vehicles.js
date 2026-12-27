@@ -448,12 +448,12 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     }, { relief: [PEEL, 0.3, 0.05, 0.25], moves: true });
   }
 
-  /** The motorbikes on the pavements, or nothing if there are only the old ones. */
-  standing(scene, near = 42 * KEEN) {
+  /** The motorbikes on the pavements, or nothing if there are only the old ones. far: what they look like from afar, in its material. */
+  standing(scene, near = 42 * KEEN, far, mat) {
     if (!bikes) return null;
-    const steps = bikes.all.flatMap((m, of) => (m ? [[m.wear(LEAN ? 2 : 1), LEAN ? near * 0.6 : near, 24], [m.wear(PLAIN), near * 1.5, 40]].map((s) => [...s, , { of, mat: this.bikeCoat }]) : []));
-    this.stand = new Lod(scene, steps, null, { iPaint: 3, iState: 4 });
-    for (const { mesh, geo, of } of this.stand.steps) bikes.all[of].on(mesh, geo);
+    const steps = bikes.all.flatMap((m, of) => (m ? [[m.wear(LEAN ? 2 : 1), LEAN ? near * 0.6 : near, 24], [m.wear(PLAIN), near * 1.5, 40]].map((s) => [...s, , { of, mat: this.bikeCoat, wears: ['iPaint', 'iState'] }]) : []));
+    this.stand = new Lod(scene, SMALL ? [...steps, pooled(far, 400, { mat, wears: ['color'] })] : steps, null, { iPaint: 3, iState: 4, ...(SMALL && { color: 3 }) });
+    for (const { mesh, geo, of } of this.stand.steps) bikes.all[of]?.on(mesh, geo);
     return this.stand;
   }
   /** Those of one chunk: mesh is what they look like from afar, and gets their colours. */
@@ -463,7 +463,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       const no = plate((ox + m[i * 16 + 12]) * 50 + (oz + m[i * 16 + 14]) * 7919), k = bikes.parked(no);
       (which[i] = k), bikes.dress(k, no).toArray(paint, i * 3), bikes.tint(k, no).toArray(mesh.instanceColor.array, i * 3);
     }
-    return this.stand.add(mesh, ox, oz, { iPaint: paint, iState: new Float32Array(n * 4) }, which);
+    return this.stand.add(mesh, ox, oz, { iPaint: paint, iState: new Float32Array(n * 4), color: mesh.instanceColor.array }, which);
   }
 
   /** Static cars of one chunk; returns things to dispose. */

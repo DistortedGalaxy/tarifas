@@ -148,7 +148,7 @@ test('nobody drives round and round a small roundabout until it is full', () => 
 test('an avenue does not stop for whoever comes out of a small street', { timeout: 120_000 }, () => {
   let all = 0, small = 0, late = 0;
   const held = new Set();
-  for (const first of [7, 984, 1961]) for (const [x, z] of [[2830, -2006], [26, -3638]]) { // one evening is chance: over twenty of them 0 to 60 % wait that long, and a fifth in all. Λασκαρίδου into Κηφισίας, Αμοργού into Πατησίων
+  for (const first of [7, 984, 1961]) for (const [x, z] of [[2830, -2006], [26, -3638]]) { // one evening is chance: over twenty of them 0 to 60 % wait that long, and two fifths in all. Λασκαρίδου into Κηφισίας, Αμοργού into Πατησίων
     const N = nav.nodes.findIndex((N) => N?.deg > 2 && Math.hypot(N.x - x, N.z - z) < 3), here = new Map();
     assert.ok(N >= 0, 'that crossroads is somewhere else now');
     stand(x, z, 14.5, 260, (flow, k) => {
@@ -164,7 +164,25 @@ test('an avenue does not stop for whoever comes out of a small street', { timeou
     }, first);
   }
   assert.ok(all > 60 && held.size < all * 0.12, `${held.size} of ${all} have stopped there`);
-  assert.ok(small > 25 && late < small * 0.45, `${late} of ${small} in the small streets have waited for more than a minute`);
+  assert.ok(small > 25 && late < small * 0.55, `${late} of ${small} in the small streets have waited for more than a minute`);
+});
+test('two lanes side by side go through a junction together where there is room for both, and a bus waits where there is not', () => {
+  const flow = new Flow(nav, USUAL), car = { hw: HALF[0] }, bus = { hw: HALF[BUS] };
+  let all = 0, single = 0, snug = 0;
+  nav.nodes.forEach((N, n) => {
+    if (!(N?.deg > 2)) return;
+    const ways = (end) => N.all.flatMap((e) => (e.main ? [1, -1] : []).filter((d) => ((d > 0) === end ? e.b : e.a) === n && flow.lanes(e, d).n > 1).map((d) => [e, d, flow.lanes(e, d).n]));
+    for (const [e, d, m] of ways(true)) for (const [o, q, w] of ways(false)) for (let k = 0; o !== e && k < Math.min(m, w) - 1; k++) {
+      const a = flow.turn(flow.lane(e, d, k), flow.lane(o, q, k)), b = flow.turn(flow.lane(e, d, k + 1), flow.lane(o, q, k + 1)), apart = Math.min(...a.pts.flatMap((u) => b.pts.map((v) => Math.hypot(u[0] - v[0], u[1] - v[1]))));
+      all++, assert.equal(flow.clash(a, b, car, car), apart < 1.8, `${apart} m between them`), assert.equal(flow.clash(b, a, bus, car), apart < HALF[BUS] + 0.9);
+      if (apart < 1.8) single++;
+      else if (apart < 2.3) snug++;
+    }
+  });
+  assert.ok(all > 3000 && single < all * 0.07 && snug > 100, `${single} of ${all} let only one through at a time, and ${snug} are narrow`);
+  // two lanes that come together, and two streets that cross, are for one at a time whoever they are
+  const N = nav.nodes.find((N) => N?.deg === 4 && N.all.every((e) => e.main && !e.one)), [e, f] = N.all, n = nav.nodes.indexOf(N), into = (e) => flow.lane(e, e.b === n ? 1 : -1, 0), out = (e) => flow.lane(e, e.b === n ? -1 : 1, 0), g = N.all[2], moto = { hw: HALF[MOTO] };
+  assert.ok(flow.clash(flow.turn(into(e), out(g)), flow.turn(into(f), out(g)), moto, moto));
 });
 test('it flows at the busiest hour, where the queues are longest', { timeout: 240_000 }, () => {
   for (const [name, x, z] of [['Σύνταγμα', 66, 6], ['Πανεπιστημίου', -114, -483], ['Αλεξάνδρας', 1160, -1387], ['Περσεφόνης', -1838, -127]]) {

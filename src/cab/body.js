@@ -125,7 +125,7 @@ export function* buildBody(cab, { add, facing }) {
   out(skin([[-0.004, 0.905], [0.012, 0.88], [0.02, 0.78]].map(([d, y]) => Z(0.8, 13).map((z) => [wb(z)[0] + d, y, z]))), M.void);
   for (const s of [-1, 1]) out(skin([0.3, 0.7, 0.97].map((x) => [[0.93, 0.783], [0.8, 0.8], [0.3, 0.8]].map(([y, z]) => [x, y, s * z]))), M.void);
   cab.wipers = buildWipers(S, M.wiper, cab.screenAt);
-  for (const { at } of [cab.wipers[0], cab.wipers[2]].map((m) => m.userData)) {
+  for (const at of cab.wipers.spindles) {
     const p = cab.screenAt(at[0], at[1]).addScaledVector(V(0.56, 0.83, 0), 0.034), g = facing(p.x, p.y, p.z, 1.05);
     out(new THREE.CylinderGeometry(0.0125, 0.017, 0.03, 20).rotateX(Math.PI / 2), M.wiper, 0, 0, -0.012, g);
     out(puff(0.0115, 0.0115, 0.006, 0.8, 1, 16, 8), M.wiper, 0, 0, 0.006, g);

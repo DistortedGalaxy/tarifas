@@ -366,16 +366,18 @@ export class Flow {
     this.pieces.set(key, p);
     return p;
   }
-  /** Do two curves through the same junction get in each other's way? */
-  clash(p, q) {
+  /** Do two who go through the same junction on these curves get in each other's way? Two lanes that go on beside each other are often as narrow in the junction as before it: there it depends on how wide the two of them are. */
+  clash(p, q, c, o) {
     if (p === q || p.from === q.from) return false;
-    let h = p.hits.get(q);
-    if (h === undefined) {
-      h = p.to === q.to || p.pts.some((a) => q.pts.some((b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2 < 5.3));
-      p.hits.set(q, h);
-      q.hits.set(p, h);
+    let far = p.hits.get(q);
+    if (far === undefined) {
+      const A = p.from, B = q.from, C = p.to, D = q.to, abreast = A.e === B.e && A.dir === B.dir && C.e === D.e && C.dir === D.dir && C !== D && A.k < B.k === C.k < D.k;
+      const near = C === D ? 0 : Math.sqrt(p.pts.reduce((m, a) => q.pts.reduce((m, b) => Math.min(m, (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2), m), 1e9));
+      far = abreast ? near : near < 2.3 ? 0 : 9;
+      p.hits.set(q, far);
+      q.hits.set(p, far);
     }
-    return h;
+    return far < c.hw + o.hw;
   }
 
   /** How many lanes there are, the first of them that is not for buses from the other side, and the last one that is for everybody. */
@@ -954,7 +956,7 @@ export class Flow {
     const first = box.first;
     const small = !chain && this.small(N, T.from), patience = small ? MEEK : 9;
     if (!chain) (c.since ??= this.time), (c.queued = (c.queued || 0) + this.dt) > patience && (next ||= 1);
-    if (first && first.c !== c && next < 2 && !(next && c.since < first.c.since) && this.time - first.t < TURN && this.clash(T, first.T)) return (c.no = 'turn'), false;
+    if (first && first.c !== c && next < 2 && !(next && c.since < first.c.since) && this.time - first.t < TURN && this.clash(T, first.T, c, first.c)) return (c.no = 'turn'), false;
     if (!chain && c.queued > patience) {
       if (first?.c === c && this.time - first.t < TURN) {
         first.t = this.time;
@@ -962,7 +964,7 @@ export class Flow {
       } else box.first = { c, T, t: this.time, from: this.time };
     } else if (chain && next === 1) box.first = { c, T, t: this.time, from: this.time }; // its turn there as well
     // nobody waits for ever because somebody is stuck in there, but whoever is only just setting off is not stuck
-    for (const [o, P] of box) if (o !== c && this.clash(T, P) && !(T.to !== P.to && o.v < 0.3 && this.time - o.got > 5 && c.stuck > (next > 1 ? 14 : 20))) return (c.no = 'box'), false;
+    for (const [o, P] of box) if (o !== c && this.clash(T, P, c, o) && !(T.to !== P.to && o.v < 0.3 && this.time - o.got > 5 && c.stuck > (next > 1 ? 14 : 20))) return (c.no = 'box'), false;
     // never stop in the middle: there must be space on the far side, once everybody on the way there has come up to the last one who stands, or to a red light
     const from = c.route.indexOf(T, c.i), rears = (this.rears ??= []);
     let wall = 1e9, m = 0;
@@ -998,7 +1000,7 @@ export class Flow {
         let i = o.i, od = -o.s - o.len / 2;
         while (small && i < o.route.length - 2 && od < far && !(o.route[i].lane && o.route[i + 1].node === node) && !(o.route[i].sig && this.state(o.route[i]) === 2)) od += o.route[i++].len;
         const L = o.route[i], P = L.lane && o.route[i + 1];
-        if (!P || P.node !== node || !this.clash(T, P)) continue;
+        if (!P || P.node !== node || !this.clash(T, P, c, o)) continue;
         if (L.sig && this.state(L) === 2) continue;
         const prior = L.e.cls < mine || (L.e.cls === mine && T.ang < -0.5 && Math.abs(P.ang) < 0.5);
         od += L.len;
