@@ -5,7 +5,7 @@ import { test } from 'node:test';
 const nothing = () => null, kept = {};
 Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] }, document: { createElement: () => ({ getContext: () => new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 9 }) : `${String(k)}`.startsWith('create') ? () => ({ addColorStop() {} }) : nothing), set: () => true }), style: {} }), body: { classList: { add() {} } }, addEventListener() {} } });
 globalThis.location = { search: '?q=high', href: 'http://x/', protocol: 'http:', host: 'x' };
-const { Bougatsa, bougatsaModels } = await import('./bougatsa.js'), { Souvlaki } = await import('./souvlaki.js'), { bought, SLICES } = await import('../game/bought.js'), { Fares } = await import('../game/fares.js'), { Answers } = await import('../game/answers.js'), { NEAR, REFUSE, SAY } = await import('../game/bougatsa.js');
+const { Bougatsa, bougatsaModels } = await import('./bougatsa.js'), { Souvlaki } = await import('./souvlaki.js'), { bought, SLICES } = await import('../game/bought.js'), { Fares } = await import('../game/fares.js'), { Answers } = await import('../game/answers.js'), { NEAR, REFUSE, SAY, TAKE, THEN } = await import('../game/bougatsa.js');
 
 /** A cab in the right lane, and the door of a shop so many metres ahead of it and to its right. grill: the shop next door sells souvlaki. */
 function street({ door = 1, wall = 6, hour = 14, rain = 0, room = () => true, grill, ...fares } = {}) {
@@ -32,11 +32,13 @@ test('whoever stops before such a shop has him at the window, at any hour, in th
     assert.equal(s.him.step, 'ask');
     const [u, v] = s.where(s.him.who[0]);
     assert.ok(u > 0.5 && u < 3 && v > 1 && v < 2.2, `${u.toFixed(2)} ahead, ${v.toFixed(2)} to the right`);
-    assert.deepEqual([s.heard, s.seen.at(-1), s.names()], [[`Μπουγατσατζής: ${SAY.bougatsa[0]}`], ['Με κρέμα, 3 €', REFUSE], ['bib', 'parcel']]);
+    assert.deepEqual([s.heard, s.seen.at(-1), s.names()], [[`Μπουγατσατζής: ${SAY.bougatsa[0]}`], [`${TAKE}, 3 €`, REFUSE], ['bib', 'parcel']]);
     assert.equal(s.f.answers.give(0, 'key'), true);
-    assert.deepEqual([s.f.money, bought.slices, s.toasts, s.notes, s.names()], [17, SLICES, ['Μπουγάτσα: −3 €'], [['seller', { ware: 'bougatsa', yes: true }]], ['bib']]);
+    assert.deepEqual([s.heard.at(-1), s.seen.at(-1), s.f.money, s.names()], [`Μπουγατσατζής: ${SAY.taste[0]}`, THEN.taste[0], 20, ['bib', 'parcel']], 'nothing is paid before it is known which');
+    assert.equal(s.f.answers.give(0, 'key'), true);
+    assert.deepEqual([s.f.money, bought.slices, bought.inside, s.toasts, s.notes, s.names()], [17, SLICES, 'cream', ['Μπουγάτσα: −3 €'], [['seller', { ware: 'bougatsa', yes: true, of: 'cream' }]], ['bib']]);
     s.go(20);
-    assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, s.put.size, s.heard.at(-1)], [[], null, [], 0, `Μπουγατσατζής: ${SAY.bougatsa_sold[0]}`]);
+    assert.deepEqual([s.him.who, s.him.step, s.g.people.actors, s.put.size, s.heard.at(-1)], [[], null, [], 0, `Μπουγατσατζής: ${SAY.cream[0]}`]);
     bought.slice(Infinity), s.go(400), assert.equal(s.notes.length, 1, 'nobody asks twice at the same stop');
     assert.equal(s.him.offer, 'again', 'but the next one knows');
   }
@@ -45,6 +47,29 @@ test('he comes from as far as one sees his sign, and stays in when that is too f
   const far = street({ door: 20, wall: 7 });
   far.go(14), assert.equal(far.him.step, 'ask');
   for (const more of [{ door: NEAR + 1 }, { money: 2 }, { room: () => false }]) { const s = street(more); s.go(25), assert.equal(s.him.who.length + s.notes.length, 0, JSON.stringify(more)); }
+});
+test('the one with cheese and the one with mince are one question further, and whoever names one is not asked for it', () => {
+  for (const [given, inside, asked] of [[[0, 1, 0], 'cheese', 3], [[0, 1, 1], 'mince', 3], [['μία με κιμά'], 'mince', 1], [['ναι', 'με τυρί'], 'cheese', 2], [['ναι', 'αλμυρή', 'κιμά'], 'mince', 3], [['μια γλυκιά'], 'cream', 1], [['μία αλμυρή', 0], 'cheese', 2]]) {
+    const s = street();
+    s.go(12);
+    for (const a of given) assert.ok(typeof a === 'number' ? s.f.answers.give(a, 'button') : s.f.answers.hears(a), `${given}: ${a}`), s.go(0.2);
+    s.go(2);
+    assert.deepEqual([bought.inside, bought.slices, s.f.money, s.notes, s.heard.at(-1), s.heard.length], [inside, SLICES, 17, [['seller', { ware: 'bougatsa', yes: true, of: inside }]], `Μπουγατσατζής: ${SAY[inside][0]}`, asked + 1], `${given}`);
+  }
+});
+test('whoever has said yes and then nothing gets the first of the two, and a no is a no even then', () => {
+  const s = street();
+  s.go(12), s.f.answers.give(0, 'key'), s.go(30);
+  assert.deepEqual([bought.inside, bought.slices, s.f.money], ['cream', SLICES, 17]);
+  const salty = street();
+  salty.go(12), salty.f.answers.give(0, 'key'), salty.f.answers.give(1, 'key'), salty.go(30);
+  assert.deepEqual([bought.inside, bought.slices, salty.f.money], ['cheese', SLICES, 17]);
+  const no = street();
+  no.go(12), no.f.answers.give(0, 'key'), no.go(0.5), no.f.answers.hears('όχι, άστο'), no.go(2);
+  assert.deepEqual([bought.slices, no.f.money, no.notes[0][1].yes, no.heard.at(-1)], [0, 20, false, `Μπουγατσατζής: ${SAY.no[0]}`]);
+  const left = street();
+  left.go(12), left.f.answers.give(0, 'key'), left.go(2, 6);
+  assert.deepEqual([bought.slices, left.f.money, left.f.answers.now, left.heard.at(-1)], [0, 20, undefined, `Μπουγατσατζής: ${SAY.left[0]}`]);
 });
 test('a no, no answer and driving off cost nothing, and each has its own word', () => {
   const no = street();
@@ -59,7 +84,7 @@ test('a no, no answer and driving off cost nothing, and each has its own word', 
 test('when the cab stands right at the glass he hands it out of the window', () => {
   const s = street({ door: -0.5, wall: 1.4, room: (x, z) => s.where({ x, z })[1] < 1.1 });
   s.go(8), assert.equal(s.him.step, 'ask');
-  s.f.answers.give(0, 'key'), s.go(12);
+  s.f.answers.give(0, 'key'), s.f.answers.give(0, 'key'), s.go(12);
   assert.deepEqual([s.f.money, s.him.who, s.put.size], [17, [], 0]);
 });
 test('beside a grill he comes first, and the other one after him, not both at once', () => {

@@ -6,7 +6,8 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 const kept = {};
 globalThis.localStorage = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { Bought, bought, PRICES, RIDES, SLICES } = await import('./bought.js'), { LINES, may, REFUSE, REMARKS, SAY, Sugar, TAKE, TIPS, YES } = await import('./bougatsa.js'), { REMARKS: OTHERS, Smell, choose } = await import('./souvlaki.js'), { Fares } = await import('./fares.js'), { Answers, means } = await import('./answers.js');
+const { Bought, bought, INSIDE, PRICES, RIDES, SLICES } = await import('./bought.js'), { fed, LINES, may, REFUSE, remark, REMARKS, SAY, Sugar, TAKE, TIPS, TRACES, wants, YES } = await import('./bougatsa.js'), { REMARKS: OTHERS, Smell, choose } = await import('./souvlaki.js'), { Fares } = await import('./fares.js'), { Answers, means } = await import('./answers.js');
+const { TALK } = await import('#talk');
 const of = (id) => REMARKS.find((r) => r.id === id);
 
 function ride(p = {}, more = {}, g = {}) {
@@ -25,7 +26,7 @@ function ride(p = {}, more = {}, g = {}) {
   };
   return { f, R: f.ride, said, notes, go };
 }
-const fresh = () => (bought.clear(), bought.add('bougatsa'));
+const fresh = (inside = 'cream') => (bought.clear(), (bought.inside = inside), bought.add('bougatsa'));
 
 test('one is eaten piece by piece, its sugar lies about for three rides, and both are still there after a reload', () => {
   fresh();
@@ -41,6 +42,18 @@ test('one is eaten piece by piece, its sugar lies about for three rides, and bot
   assert.equal(bought.sugary, 1, 'as long as there is a piece there is sugar');
   bought.clear();
   assert.deepEqual([bought.slices, bought.sugary, new Bought().sugary, bought.lasting], [0, 0, 0, []]);
+});
+test('what is in it is still known after a reload, and only the one with custard leaves sugar for three rides', () => {
+  for (const inside of INSIDE) fresh(inside), assert.deepEqual([new Bought().inside, bought.sugary, !!TRACES[inside]], [inside, inside === 'cream' ? RIDES : 1, true]);
+  bought.clear(), assert.equal(bought.inside, 'cream');
+});
+test('nobody speaks of sugar over cheese, nor of cheese over custard', () => {
+  const all = (inside) => { const said = []; for (let i = 0; i < 40; i++) for (const is of [{}, { away: true }, { tourist: true }]) { const r = remark({ left: 5, luck: (i % 10) / 10, ...is, inside }, said); if (r) said.push(r.id); } return [...new Set(said)].sort(); };
+  assert.deepEqual(INSIDE.map(all), [['cheese', 'cinnamon', 'dessert', 'piece', 'trousers'], ['pie', 'taste'], ['cheese', 'mince']].map((l) => l.filter((id) => TALK.snack.bougatsa || !['cheese', 'pie'].includes(id))));
+});
+test('what the driver says of it is understood', () => {
+  for (const [text, is] of [['Με κιμά', 'mince'], ['μια τυρί', 'cheese'], ['Τυρί έχεις;', 'cheese'], ['γλυκιά', 'cream'], ['με κρέμα', 'cream'], ['αλμυρή', 'salty'], ['ναι', undefined]]) assert.equal(wants(text), is, text);
+  assert.deepEqual(['Έχω φάει', 'έφαγα μπουγάτσα με κρέμα', 'μία'].map(fed), [true, true, false]);
 });
 test('somebody asks for a piece as long as there is more than one, once in a ride', () => {
   fresh();
@@ -61,7 +74,7 @@ test('whoever still has a souvlaki hears of one of the two in a ride, and never 
   assert.equal(r.notes.length, 1), assert.equal(r.said.length, 3);
 });
 test('what has been said comes again only after everything else, and each line goes to whom it fits', () => {
-  const said = [], pick = (is) => choose(REMARKS, { left: 0, luck: 0, ...is }, said);
+  const said = [], pick = (is) => choose(REMARKS.filter((r) => r.of.includes('cream')), { left: 0, luck: 0, ...is }, said);
   for (let i = 0; i < 4; i++) said.push(pick({}).id);
   assert.deepEqual(said, ['trousers', 'cinnamon', 'trousers', 'cinnamon']);
   assert.equal(pick({ away: true, home: true }).id, 'cheese');

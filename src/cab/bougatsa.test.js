@@ -5,12 +5,12 @@ import * as THREE from 'three';
 
 const nothing = () => null, brush = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : nothing), set: () => true });
 Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: nothing, setItem() {}, removeItem() {} }, location: { search: '' }, document: { body: { classList: { add() {} } }, createElement: () => ({ getContext: () => brush, style: {} }), addEventListener() {} } });
-const { CUT, opened, Pie } = await import('./bougatsa.js'), { bought, RIDES, SLICES } = await import('../game/bought.js');
+const { CUT, opened, Pie } = await import('./bougatsa.js'), { bought, INSIDE, RIDES, SLICES } = await import('../game/bought.js');
 
 const driver = () => {
   const heard = [];
   bought.clear(), bought.add('bougatsa');
-  return Object.assign(Object.create(Pie.prototype), { pie: opened(), sugar: { visible: false, material: {} }, left: SLICES, wait: 1, heard, steps: null, fingers: { twin: { ready: true }, make() {} }, sound: (of) => heard.push(of), calm: () => false });
+  return Object.assign(Object.create(Pie.prototype), { pie: opened(), sugar: { visible: false, material: { color: new THREE.Color() } }, left: SLICES, wait: 1, heard, steps: null, fingers: { twin: { ready: true }, make() {} }, sound: (of) => heard.push(of), calm: () => false });
 };
 test('eight pieces lie in the paper and none in another, and each that is eaten is gone', () => {
   const all = opened(), [paper, pie] = all.children, box = (m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
@@ -37,4 +37,19 @@ test('the more is eaten the more sugar there is, and it leaves with the passenge
   assert.ok(sugar.every((v, i) => !i || v > sugar[i - 1]), sugar.join());
   for (let i = RIDES; i > 0; i--) d.update(0.1, true), assert.deepEqual([d.pie.visible, d.sugar.visible, d.sugar.material.opacity], [true, true, i / RIDES]), bought.sweep();
   d.update(0.1, true), assert.deepEqual([d.pie.visible, d.sugar.visible], [false, false]);
+});
+test('each filling is painted once and has its own look, and only the one with custard leaves sugar', () => {
+  const made = [], real = globalThis.document.createElement;
+  globalThis.document.createElement = () => ({ getContext: () => new Proxy({}, { get: (_, k) => brush[k], set: (_, k, v) => (k === 'fillStyle' && made.push(v), true) }) });
+  const d = driver(), looks = {};
+  globalThis.document.createElement = real;
+  for (const inside of INSIDE) {
+    bought.clear(), (bought.inside = inside), bought.add('bougatsa'), (made.length = 0);
+    d.update(0.1, false), (looks[inside] = [...new Set(made)].filter((c) => /^#|255,253,248/.test(c)).length), (made.length = 0);
+    d.update(0.1, false), assert.equal(made.length, 0, `${inside}: painted again in every picture`);
+    assert.equal(d.sugar.material.color.getHex() === 0xffffff, inside === 'cream', inside);
+    looks[inside + 'Sugar'] = bought.sugary;
+  }
+  assert.ok(looks.cream > looks.cheese + 1000 && looks.cream > looks.mince + 1000, 'no sugar on the salty ones');
+  assert.deepEqual([looks.creamSugar, looks.cheeseSugar, looks.minceSugar], [RIDES, 1, 1]);
 });

@@ -7,6 +7,7 @@ const DEAREST = 7; // coffee: each costs a euro more than the one before, until 
 export const PIECES = 6; // chestnuts in a paper cone, and one of them is bad
 export const CIGARS = 3; // in a box, and until the last of them is lit the driver smokes no cigarettes
 export const BITES = 8, RIDES = 3; // in a souvlaki, and for how many rides the cab smells of it
+export const INSIDE = ['cream', 'cheese', 'mince']; // what there is in a bougatsa
 export const SLICES = 8; // of a bougatsa, and its icing sugar lies about for as many rides as a souvlaki smells
 const HEARD = 12; // remarks about either that are kept, so that none of them comes twice in a row
 /** What it is called where the money is taken. */
@@ -27,15 +28,16 @@ export class Bought {
     this.bites = 0; // how much there is of a souvlaki
     this.smell = 0; // and for how many rides more it will be noticed
     this.slices = 0; // how many pieces there are of a bougatsa
-    this.sugar = 0; // and for how many rides more its sugar lies about
+    this.sugar = 0; // for how many rides more its sugar lies about, or its crumbs
+    this.inside = INSIDE[0]; // and what is in it
     this.said = []; // what passengers have said to that and to the smell, see REMARKS in souvlaki.js and bougatsa.js
     this.cups = 0; // how many coffees that was so far
     this.dirt = 0; // how dirty the windscreen is, from 0 to 1 (cab/dirt.js)
     this.off = false; // whether the driver has switched the GPS off
     this.dim = false; // and the blue lights
     try {
-      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, cigars = 0, bites = 0, smell = 0, slices = 0, sugar = 0, said = [], cups = 0, off = false, dim = false } = JSON.parse(localStorage.getItem(STORE)) || {};
-      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'cigar' || cigars > 0) && (id !== 'souvlaki' || bites > 0) && (id !== 'bougatsa' || slices > 0))), nos, called, nuts, bad, cigars, bites, smell, slices, sugar, said, cups, off, dim, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
+      const { has = [], nos = {}, called = {}, nuts = 0, bad = false, dirt = 0, cigars = 0, bites = 0, smell = 0, slices = 0, sugar = 0, inside, said = [], cups = 0, off = false, dim = false } = JSON.parse(localStorage.getItem(STORE)) || {};
+      Object.assign(this, { has: new Set(has.filter((id) => PRICES[id] && (id !== 'nuts' || nuts > 0) && (id !== 'cigar' || cigars > 0) && (id !== 'souvlaki' || bites > 0) && (id !== 'bougatsa' || slices > 0))), nos, called, nuts, bad, cigars, bites, smell, slices, sugar, inside: INSIDE.includes(inside) ? inside : INSIDE[0], said, cups, off, dim, dirt: Math.min(1, Math.max(0, +dirt || 0)) });
     } catch {}
   }
   /** What somebody who sells these would offer now, or undefined: only what the driver can pay and does not have. First what was refused least, of those the cheapest. */
@@ -66,7 +68,7 @@ export class Bought {
     if (id === 'nuts') (this.nuts = PIECES), (this.bad = true);
     if (id === 'cigar') this.cigars = CIGARS;
     if (id === 'souvlaki') (this.bites = BITES), (this.smell = RIDES);
-    if (id === 'bougatsa') (this.slices = SLICES), (this.sugar = RIDES);
+    if (id === 'bougatsa') (this.slices = SLICES), (this.sugar = this.inside === 'cream' ? RIDES : 1); // only that one has sugar on it
     delete this.nos[id];
     this.save();
   }
@@ -152,6 +154,7 @@ export class Bought {
     this.nuts = 0;
     this.bad = false;
     this.cigars = this.bites = this.smell = this.slices = this.sugar = 0;
+    this.inside = INSIDE[0];
     this.said = [];
     this.cups = 0;
     this.dirt = 0;
@@ -162,7 +165,7 @@ export class Bought {
   }
   save() {
     try {
-      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, cigars: this.cigars, bites: this.bites, smell: this.smell, slices: this.slices, sugar: this.sugar, said: this.said, cups: this.cups, off: this.off, dim: this.dim, dirt: Math.round(this.dirt * 100) / 100 }));
+      localStorage.setItem(STORE, JSON.stringify({ has: [...this.has], nos: this.nos, called: this.called, nuts: this.nuts, bad: this.bad, cigars: this.cigars, bites: this.bites, smell: this.smell, slices: this.slices, sugar: this.sugar, inside: this.inside, said: this.said, cups: this.cups, off: this.off, dim: this.dim, dirt: Math.round(this.dirt * 100) / 100 }));
     } catch {}
   }
 }

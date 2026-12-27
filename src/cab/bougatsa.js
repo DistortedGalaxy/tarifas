@@ -13,6 +13,7 @@ const FIRST = [5, 9], AGAIN = [24, 44]; // seconds until the first piece, and fr
 const LIES = { x: 0.634, z: 0.146, turn: -0.1 }; // the middle of the paper: ahead, to the right of the middle of the cab
 const W = 0.036, D = 0.034, H = 0.021, GAP = 0.0035; // metres of a piece: across, ahead and up, and what the knife has left between two
 const PAPER = [0.112, 0.196], UP = 0.0038; // ahead and across; above the dashboard, for there may be a doily under it
+const CRUMBS = 0xa8713a; // what falls from the ones without sugar
 const noise = (a, b) => { const s = Math.sin(a * 91.7 + b * 47.3) * 43758.5; return s - Math.floor(s); };
 /** The dashboard at a place, however far ahead. */
 function under(x, z) {
@@ -23,29 +24,39 @@ function under(x, z) {
 
 /** Everything of it in one picture: the paper on the left, the baked top on the right, and below them what one sees where it is cut. */
 const SIDE = 0.25; // of the height of the picture
-function picture() {
-  const c = document.createElement('canvas');
-  c.width = 1024, c.height = 512;
-  const g = c.getContext('2d'), blot = (x, y, r, colour, a) => { const b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, colour), b.addColorStop(1, colour.replace(',1)', ',0)')), (g.globalAlpha = a), (g.fillStyle = b), g.fillRect(x - r, y - r, 2 * r, 2 * r), (g.globalAlpha = 1); };
+/** What one sees where it is cut: the colour of it, and what is in that: [how many, how large, colours, how strong]. */
+const FILLS = {
+  cream: ['#f8e6a8', [90, 22, ['rgba(255,246,210,1)', 'rgba(236,200,120,1)'], 0.45]],
+  cheese: ['#f3eddb', [420, 7, ['rgba(255,254,248,1)', 'rgba(196,182,146,1)', 'rgba(255,252,240,1)'], 0.8]],
+  mince: ['#8c6852', [620, 6, ['rgba(88,58,42,1)', 'rgba(186,146,118,1)', 'rgba(112,78,58,1)', 'rgba(228,200,166,1)'], 0.85]],
+};
+function paint(c, inside) {
+  const g = c.getContext('2d'), sweet = inside === 'cream', blot = (x, y, r, colour, a) => { const b = g.createRadialGradient(x, y, 0, x, y, r); b.addColorStop(0, colour), b.addColorStop(1, colour.replace(',1)', ',0)')), (g.globalAlpha = a), (g.fillStyle = b), g.fillRect(x - r, y - r, 2 * r, 2 * r), (g.globalAlpha = 1); };
   const part = (x, colour, paint) => (g.save(), g.beginPath(), g.rect(x, 0, 512, 384), g.clip(), (g.fillStyle = colour), g.fillRect(x, 0, 512, 384), paint(), g.restore());
   const dust = (x, n, a) => { for (let i = 0; i < n; i++) (g.fillStyle = `rgba(255,253,248,${a * noise(i, 31)})`), g.beginPath(), g.arc(x + noise(i, 32) * 512, noise(i, 33) * 384, 1 + 3.4 * noise(i, 34) ** 2, 0, 7), g.fill(); };
   part(0, '#f3f1ea', () => {
     for (let i = 0; i < 26; i++) blot(80 + noise(i, 1) * 352, 60 + noise(i, 2) * 264, 16 + 40 * noise(i, 3), 'rgba(206,176,112,1)', 0.35); // butter comes through
     for (let i = 0; i < 90; i++) (g.fillStyle = ['#b9792f', '#d9a552', '#8f5420'][i % 3]), g.fillRect(90 + noise(i, 4) * 332, 70 + noise(i, 5) * 244, 2 + 7 * noise(i, 6), 2 + 3 * noise(i, 7)); // crumbs
-    dust(0, 500, 0.9);
+    if (sweet) dust(0, 500, 0.9);
   });
   part(512, '#d6993f', () => {
     for (let i = 0; i < 150; i++) blot(512 + noise(i, 8) * 512, noise(i, 9) * 384, 10 + 34 * noise(i, 10), i % 3 ? 'rgba(126,66,20,1)' : 'rgba(248,212,132,1)', 0.62); // blisters
     g.lineWidth = 1.5;
     for (let i = 0; i < 70; i++) { const x = 512 + noise(i, 11) * 512, y = noise(i, 12) * 384, a = noise(i, 13) * 6; (g.strokeStyle = i % 2 ? 'rgba(98,50,14,.6)' : 'rgba(255,232,176,.7)'), g.beginPath(), g.moveTo(x, y), g.quadraticCurveTo(x + 26 * Math.cos(a), y + 26 * Math.sin(a), x + 46 * Math.cos(a + 0.7), y + 46 * Math.sin(a + 0.7)), g.stroke(); } // where the leaves of it have cracked
+    if (!sweet) return; // baked, and that is all
     for (let i = 0; i < 170; i++) blot(512 + noise(i, 14) * 512, noise(i, 15) * 384, 24 + 46 * noise(i, 16), 'rgba(255,252,246,1)', 0.8); // sugar, a lot of it
     dust(512, 5200, 1);
     for (let i = 0; i < 1100; i++) (g.fillStyle = `rgba(122,62,24,${0.25 + 0.6 * noise(i, 17)})`), g.fillRect(512 + noise(i, 18) * 512, noise(i, 19) * 384, 1.5 + 1.8 * noise(i, 20), 1.5 + 1.8 * noise(i, 21)); // and cinnamon
   });
-  // from the foot up: thin leaves of pastry, a lot of custard, and leaves again
-  g.fillStyle = '#f8e6a8', g.fillRect(0, 384, 1024, 128);
-  for (let i = 0; i < 90; i++) blot(noise(i, 22) * 1024, 410 + noise(i, 23) * 70, 8 + 22 * noise(i, 24), i % 2 ? 'rgba(255,246,210,1)' : 'rgba(236,200,120,1)', 0.45);
+  // from the foot up: thin leaves of pastry, a lot of what is in it, and leaves again
+  const [ground, [n, size, colours, strong]] = FILLS[inside];
+  g.fillStyle = ground, g.fillRect(0, 384, 1024, 128);
+  for (let i = 0; i < n; i++) blot(noise(i, 22) * 1024, 410 + noise(i, 23) * 70, size * (0.36 + noise(i, 24)), colours[i % colours.length], strong);
   for (const [y, n, step] of [[384, 13, 2.6], [490, 8, 2.8]]) for (let k = 0; k < n; k++) for (let x = 0; x < 1024; x += 16) (g.fillStyle = ['#c98a38', '#8f5420', '#e6b766', '#b06f2a'][(k + (noise(x, k) > 0.6 ? 1 : 0)) % 4]), g.fillRect(x, y + k * step + 1.6 * noise(x, k + 40), 17, step + 0.4);
+}
+function picture() {
+  const c = document.createElement('canvas');
+  c.width = 1024, c.height = 512;
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace, t.anisotropy = 8;
   return t;
@@ -74,12 +85,13 @@ function paper() {
   for (let i = 0; i < U.count; i++) U.setXY(i, (1 - U.getX(i)) * 0.5, SIDE + (1 - SIDE) * (0.985 - 0.97 * U.getY(i)));
   return g;
 }
-/** The whole of it, lying at the origin. `show(n)`: how many pieces are in the paper. */
+/** The whole of it, lying at the origin. `fill(inside)`: with what, one of INSIDE. `show(n)`: how many pieces are in the paper. */
 export function opened() {
   const all = new THREE.Group(), looks = stuff({ map: picture(), roughness: 0.82 }), pieces = CUT.map(([u, v], i) => piece(i).rotateY(0.09 * (noise(i, 50) - 0.5)).translate(u, 0.0024, v)), each = pieces[0].index.count;
   mesh(paper(), looks, all);
   const pie = mesh(mergeGeometries(pieces), looks, all), bit = mesh(piece(0), looks, all);
-  Object.assign(all.userData, { bit, show(n) { pie.geometry.setDrawRange(0, n * each), (pie.visible = n > 0); } });
+  let filled;
+  Object.assign(all.userData, { bit, fill(inside) { if (inside !== filled) paint(looks.map.image, (filled = inside)), (looks.map.needsUpdate = true); }, show(n) { pie.geometry.setDrawRange(0, n * each), (pie.visible = n > 0); } });
   bit.visible = false;
   return all;
 }
@@ -122,6 +134,7 @@ export class Pie extends Eater {
     all.traverse((o) => (o.userData.loose = true));
     pie.visible = sugar.visible = false;
     cabin.scene.add(all), cabin.hideRear.push(all); // the mirror does without, and shows it again after that
+    pie.userData.fill(bought.inside);
     await compiled(this.view, cabin, [all]);
     Object.assign(this, { pie, sugar });
   }
@@ -162,8 +175,11 @@ export class Pie extends Eater {
     sugar.visible = pie.visible;
     if (slices > this.left) this.wait = between(FIRST); // a new one
     this.left = slices;
+    pie.userData.fill(bought.inside);
     pie.userData.show(Math.max(0, slices - (this.taken ? 1 : 0)));
-    sugar.material.opacity = slices ? lerp(0.35, 1, 1 - slices / SLICES) : Math.min(1, sugary / RIDES);
+    const sweet = bought.inside === 'cream';
+    sugar.material.color.set(sweet ? 0xffffff : CRUMBS);
+    sugar.material.opacity = (slices ? lerp(0.35, 1, 1 - slices / SLICES) : Math.min(1, sugary / RIDES)) * (sweet ? 1 : 0.55);
     pie.userData.bit.visible = !!this.taken;
     if (!playing) return;
     if (!this.on) {
