@@ -727,8 +727,11 @@ body:not(.geared) .with-gears { display: none !important; }
 }
 @media (max-height: 520px) { .spot { max-width: 230px; padding: 12px 15px 14px; } .spot b { font-size: 23px; } .spot p { font-size: 13.5px; } .spot button { margin-top: 10px; font-size: 17px; } }
 @media (max-height: 520px) {
-  .arrow, .touch .arrow { --size: 64px; top: 68px; }
-  .touch .playing:has(.arrow.on) .advice { top: 162px; }
+  /* small, right under the street's name, and the word beside it: below it the word would lie on the road ahead */
+  .arrow, .touch .arrow { --size: min(64px, 15vh); top: 68px; }
+  .touch .arrow { top: 56px; }
+  .arrow b { position: absolute; left: calc(100% + 6px); top: 50%; translate: 0 -50%; white-space: nowrap; }
+  .touch .playing:has(.arrow.on) .advice { top: calc(62px + min(64px, 15vh)); }
   .menu { --edge: 84vw; padding: 14px max(26px, env(safe-area-inset-right)) 12px max(26px, env(safe-area-inset-left)); align-items: center; }
   .panel { width: calc(84vw - 26px); display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 30px; align-items: center; }
   .about { width: 32vw; }

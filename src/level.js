@@ -27,7 +27,8 @@ export const LEVELS = {
   // And for one that is too slow even so: the same picture with less in it that is far away or small. On 25 Dec 2026 12 of 43 Android phones showed less than 20 pictures a second on average, all of them on the
   // level above with half the pixels, and what they waited for went with the number of triangles.
   // share: of the houses far away, the largest. nearby: metres up to which balconies, awnings and what stands on the pavement are drawn. bits: what lies about. rarely: shadows and the mirror are drawn so many times less often
-  bare: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 60, traffic: 12, cars: 30, people: 5, near: 12, close: 16, skyline: 400, slow: 40, tile: 256, sheet: 512, share: 0.4, nearby: 80, bits: 0, rarely: 2 },
+  // cars: with 30 somebody close by was left out about once a kilometre in thick traffic, and then stood there all of a sudden. With 34 nobody is
+  bare: { squares: 5, mirror: [256, 77], pixelRatio: 0.75, most: 0.35e6, screen: 0.7e6, msaa: 0, shadow: 512, radius: 240, detail: 60, traffic: 12, cars: 34, people: 5, near: 12, close: 16, skyline: 400, slow: 40, tile: 256, sheet: 512, share: 0.4, nearby: 80, bits: 0, rarely: 2 },
 };
 export const BELOW = { ultra: 'high', high: 'medium', medium: 'low', low: 'light', phone: 'light', light: 'least', least: 'bare' };
 /** And back up, on a trial, see higher(). */

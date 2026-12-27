@@ -13,8 +13,9 @@ export class Soon {
     const { port1, port2 } = new MessageChannel();
     this.begin = begin;
     this.at = Infinity;
-    port1.onmessage = () => this.turn();
-    this.again = () => port2.postMessage(0);
+    this.sent = false;
+    port1.onmessage = () => ((this.sent = false), this.turn());
+    this.again = () => this.sent || ((this.sent = true), port2.postMessage(0));
   }
   /** It was too early for the next picture. drawn: when the last one was to begin (pace.js), busy: our own code takes long for one. */
   ask(drawn, busy) {
@@ -24,9 +25,15 @@ export class Soon {
     if (left > 0) this.timer = setTimeout(() => this.turn(), left);
     else this.again();
   }
+  /** It cannot begin just yet, for another reason than the time: asks once more in a moment. */
+  retry() {
+    this.drop();
+    this.at = performance.now() + 1;
+    this.again();
+  }
   turn() {
     const now = performance.now();
-    if (now < this.at) return this.at < Infinity && this.again();
+    if (now < this.at) return void (this.at < Infinity && this.again());
     this.drop();
     this.begin(now);
   }
