@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { Fragment } from 'react';
 import { opened } from '@/lib/cities';
-import { runs, trying } from '@/lib/drama';
 import { PLAIN } from '@/lib/passes';
 import { sells } from '@/lib/pay';
 import { shared } from '@/app/shared';
@@ -17,7 +16,7 @@ const FROM = (Math.min(...PLAIN.map((p) => p.cents)) / 100).toFixed(2).replace('
 
 export default async function Page() {
   await connection(); // the keys may have come after the last build
-  const pay = sells(), more = await opened(), other = runs(await trying());
+  const pay = sells(), more = await opened();
   return (
     <main>
       <h1>Παιχνίδι με ταξί, στην αληθινή Αθήνα</h1>
@@ -46,7 +45,6 @@ export default async function Page() {
       ))}
       <h2>Η κουβέντα</h2>
       <p>Ο πελάτης κάτι θα πει, συχνά για τις ειδήσεις της ημέρας. {pay ? `Χωρίς πάσο οδηγείτε και τον ακούτε. Με πάσο, από ${FROM} ευρώ, του μιλάτε από το μικρόφωνο και σας απαντάει.` : 'Του μιλάτε από το μικρόφωνο και σας απαντάει.'} Όσο πιο τρελή η ιστορία, τόσο μεγαλύτερο το τιπ. Αν έγινε στ’ αλήθεια, δεν το ελέγχει κανείς.</p>
-      {other && <p>Οι φωνές είναι τεχνητές. Μέρος τους το κάνει το ανοιχτό μοντέλο Drama 3. <a href="https://fish.audio" rel="noopener">Built with Fish Audio</a>.</p>}
       <h2>Είναι δωρεάν;</h2>
       <p>Η οδήγηση ναι. Οι άδειες είναι μετρημένες, και όταν τις έχουν όλες άλλοι περιμένετε στην ουρά, όπως σε κάθε πιάτσα.{pay && <> Με πάσο μπαίνετε πάντα χωρίς ουρά. <a href="/oroi">Τι παίρνετε με το πάσο</a></>}</p>
       <h2>Παίζεται στο κινητό;</h2>

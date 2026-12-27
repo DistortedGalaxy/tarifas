@@ -232,6 +232,8 @@ test('what players said comes marked as theirs, a page at a time', async () => {
     seen.push(...said.from_players.map((v: Got) => v.at));
   } while (next);
   assert.deepEqual([seen.length, parts > 1], [4, true]);
+  const whole = await good('read_log', { what: 'visits', letters: 1_000_000 });
+  assert.deepEqual([whole.from_players.map((v: Got) => v.at), whole.next], [seen, undefined], 'all of it at once, for who can put it into a file');
 });
 test('who sees and opens our Instagram is counted by day, each once in a report, and nothing that we do not know', async () => {
   const { keep } = await import('./log'), report = (n: number, ...notes: unknown[]) => keep({ visit: ride(300 + n), items: notes.map((more) => [1, 'insta', more]) as never }, new Headers());
@@ -290,12 +292,8 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, other_voice: 'on', other_voice_at: 'https://verysecret@card.example', business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, other_voice: 'on', other_voice_has_a_place: true, business_address: 'Οδός 1, Αθήνα' });
-  const voices = await good('read_log', { what: 'voices' });
-  assert.deepEqual([voices.on, voices.rows.length, voices.rows.every((r: unknown[]) => r.length === voices.columns.length), voices.changes.length], [true, 8, true, 2]);
-  await bad('change_settings', { other_voice_at: 'http://card.example' }, /https/);
-  await bad('change_settings', { other_voice: 50 }, /nvalid/);
+  const { now } = await good('change_settings', { licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { licences: 0 }, /nvalid|mall/);
@@ -602,7 +600,7 @@ test('a story is deleted with its whole ride', async () => {
 });
 test('no secret comes out, what was changed is written down without what was sent, and every tool was tried', async () => {
   const all = heard.join('\n');
-  for (const secret of [...Object.values(SECRETS), 'pi_payment', 'verysecret@card', ME, process.env.CITY_URL!]) assert.ok(!all.includes(secret), secret);
+  for (const secret of [...Object.values(SECRETS), 'pi_payment', ME, process.env.CITY_URL!]) assert.ok(!all.includes(secret), secret);
   const mine = logged.filter((l) => l.startsWith('[mcp]'));
   assert.ok(mine.some((l) => /^\[mcp\] \w{16} give_codes: for kind hours finer count$/.test(l)) && mine.some((l) => /^\[mcp\] \w{16} delete_item: what=story id=/.test(l)) && mine.some((l) => /\(refused\)/.test(l)), mine.join('\n'));
   assert.ok(!mine.some((l) => /Εφημερίδα|Πού πάμε|get_|list_|read_/.test(l)));

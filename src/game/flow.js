@@ -278,18 +278,19 @@ export class Flow {
   lean(e, dir, k, pts) {
     const at = (n, ends) => {
       // of all lanes that go straight on, the nearest
-      const mine = brink(pts, ends), next = (from, ends, but) => beyond(from, ends, but).reduce((best, o) => (best && Math.abs(best.s) < Math.abs(o.s) + 0.01 ? best : o), null), beyond = (from, ends, but) => {
+      const mine = brink(pts, ends), next = (from, ends, me) => beyond(from, ends, me).reduce((best, o) => (best && Math.abs(best.s) < Math.abs(o.s) + 0.01 ? best : o), null), beyond = (from, ends, me) => {
         const all = [];
-        for (const o of this.nav.nodes[n].all) if (o !== but && o.main && o.cls <= 4) for (const d of o.one ? [1] : [1, -1]) if ((d > 0 ? o.b : o.a) === n !== ends) for (let { lo: q, n: most } = this.lanes(o, d); q < most; q++) {
+        for (const o of this.nav.nodes[n].all) if (o !== me.e && o.main && o.cls <= 4) for (const d of o.one ? [1] : [1, -1]) if ((d > 0 ? o.b : o.a) === n !== ends) for (let { lo: q, n: most } = this.lanes(o, d); q < most; q++) {
+          if (!(ends ? this.pair(me.e, me.dir, me.k, o, d, q) : this.pair(o, d, q, me.e, me.dir, me.k))) continue;
           const line = this.bare(o, d, q), j = joint(ends ? from : brink(line, true), ends ? brink(line, false) : from);
           if (j) all.push({ ...j, e: o, dir: d, k: q, len: lengthOf(line) });
         }
         return all;
       };
-      const on = next(mine, ends, e);
+      const on = next(mine, ends, { e, dir, k });
       if (!on || Math.abs(on.s) < 0.25) return null;
-      const from = (o) => { const b = next(brink(this.bare(o.e, o.dir, o.k), !ends), !ends, o.e); return b && b.e === e && b.dir === dir && b.k === k; }, both = from(on);
-      if (!both && beyond(mine, ends, e).some(from)) return null; // that one goes on from another, and another from this one
+      const from = (o) => { const b = next(brink(this.bare(o.e, o.dir, o.k), !ends), !ends, o); return b && b.e === e && b.dir === dir && b.k === k; }, both = from(on);
+      if (!both && beyond(mine, ends, { e, dir, k }).some(from)) return null; // that one goes on from another, and another from this one
       // half of it each, as far as there is room for that in both
       const room = (o, d, q, right) => { // how far this lane can move
         const [lo, hi] = d > 0 ? o.free : [-o.free[1], -o.free[0]], off = (d > 0 ? o.fwd : o.bwd)[q];
@@ -306,6 +307,25 @@ export class Flow {
     };
     const a = at(dir > 0 ? e.a : e.b, false), b = at(dir > 0 ? e.b : e.a, true);
     return a || b ? { a, b } : null;
+  }
+  /** Before a junction a street is often a lane wider, for those who turn off there. The ones that go straight on have a lane each beyond it, in the same order, and none of the others leads there: may lane k go on into lane q of the street o?
+      By the nearest one two of three went into the same lane, a car at a time, and the lane beside it stayed empty. */
+  pair(e, dir, k, o, d, q) {
+    const own = this.heir(e, dir, k, o, d);
+    return own === null || own === q;
+  }
+  /** Which lane that is. Null: any, -1: none. */
+  heir(e, dir, k, o, d) {
+    const { lo, hi } = this.lanes(e, dir), m = this.lanes(o, d), more = hi - lo - (m.hi - m.lo);
+    if (more <= 0 || k > hi) return null;
+    const node = dir > 0 ? e.b : e.a, ways = this.ways({ e, dir, node }), right = ways.includes(1), left = ways.includes(-1);
+    if (ways.fork || (!right && !left)) return null;
+    const [x, z, dx, dz] = tip(this.nav, e, dir, true), [ox, oz, ex, ez] = tip(this.nav, o, d), first = right ? (left ? 1 : 0) : more; // so many turn off to the left
+    if (dx * ex + dz * ez <= 0.75) return null;
+    const cx = dx + ex, cz = dz + ez, aside = (cx * (oz - z) - cz * (ox - x)) / Math.hypot(cx, cz) + (d > 0 ? o.fwd : o.bwd)[m.lo] - (dir > 0 ? e.fwd : e.bwd)[lo + first];
+    if (Math.abs(aside) > 2.9) return null; // a whole lane aside, as where the lane straight ahead is for buses: that would be a swerve for all of them
+    const at = k - lo - first;
+    return at >= 0 && at <= m.hi - m.lo ? m.lo + at : -1;
   }
   /** Bends in the map are drawn as corners; nobody drives like that. */
   round(pts) {
@@ -485,7 +505,8 @@ export class Flow {
         const at = L.k - lo - (ways.includes(1) ? (ways.includes(-1) ? 1 : 0) : top - lo - (end - m.lo));
         if ((at < 0 || at > end - m.lo) && ways.some((q) => q === 1 || q === -1)) w *= 0.03;
         // the next one over there, and not the one with the same number: that may be on the other side of it, and a few metres on they have to come back
-        k = this.beside(L, o, k, m.lo, end);
+        const own = this.heir(L.e, L.dir, L.k, o.e, o.dir);
+        k = own >= 0 && own !== null ? own : this.beside(L, o, k, m.lo, end);
       }
       let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
       if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { DAYS } from '@/lib/bans';
-import { runs, trying } from '@/lib/drama';
 import { connected } from '@/lib/insta';
 import { BACK, GONE, NOTES } from '@/lib/kept';
 import { mails } from '@/lib/letters';
@@ -22,7 +21,7 @@ const YEAR = GONE === 365 ? 'έναν χρόνο' : `${GONE} μέρες`;
 export default async function Page() {
   await connection(); // an admin may have switched something on since the last build
   const { radio, moderate, guard, tape, thanks, friends } = await settled().catch(() => ({ radio: 0, moderate: false, guard: 'off', tape: false, thanks: 'off', friends: 'on' })), sold = sells(), letters = sold && mails();
-  const recorded = !!radio && moderate && tape, other = runs(await trying());
+  const recorded = !!radio && moderate && tape;
   return (
     <main>
       <h1>Τι κρατάμε</h1>
@@ -64,7 +63,7 @@ export default async function Page() {
       <p>Σβήνονται {YEAR} αφού παίξετε για τελευταία φορά.</p>
 
       <h2>Όσα λέτε στους πελάτες</h2>
-      <p>Το μικρόφωνο είναι ανοιχτό όσο έχετε πελάτη, αλλά φεύγει μόνο ό,τι πείτε με πατημένο το «Μιλήστε» και μια στιγμή πριν. Ο ήχος πηγαίνει κατευθείαν από τον browser σας στην ElevenLabs, που τον κάνει κείμενο και βλέπει έτσι και τη διεύθυνση IP σας. Αν κάτι τον εμποδίζει, περνάει από τον διακομιστή μας. Τις απαντήσεις τις γράφει τεχνητή νοημοσύνη της Anthropic και της TypeSafe και τις εκφωνεί η ElevenLabs{other && ' ή, για μέρος των παικτών, το μοντέλο Drama 3 της Fish Audio, που το τρέχουμε εμείς σε νοικιασμένο υπολογιστή'}. Σε αυτές στέλνουμε μόνο την κουβέντα, όχι ποιοι είστε.</p>
+      <p>Το μικρόφωνο είναι ανοιχτό όσο έχετε πελάτη, αλλά φεύγει μόνο ό,τι πείτε με πατημένο το «Μιλήστε» και μια στιγμή πριν. Ο ήχος πηγαίνει κατευθείαν από τον browser σας στην ElevenLabs, που τον κάνει κείμενο και βλέπει έτσι και τη διεύθυνση IP σας. Αν κάτι τον εμποδίζει, περνάει από τον διακομιστή μας. Τις απαντήσεις τις γράφει τεχνητή νοημοσύνη της Anthropic και της TypeSafe και τις εκφωνεί η ElevenLabs. Σε αυτές στέλνουμε μόνο την κουβέντα, όχι ποιοι είστε.</p>
       <p>Κρατάμε το κείμενο της κουβέντας και τη βαθμολογία, όσο και τις βάρδιες. Τα διαβάζουμε για να βελτιώνουμε το παιχνίδι. Μια αστεία ατάκα μπορεί να τη δημοσιεύσουμε ανώνυμα, για παράδειγμα στο Instagram. Αν δεν το θέλετε, γράψτε μας.</p>
 
       {!!radio && (
@@ -115,7 +114,6 @@ export default async function Page() {
           <tr><th><b>ElevenLabs</b>, ΗΠΑ<br />Η φωνή και το κείμενο όσων λέτε.</th></tr>
           <tr><th><b>Anthropic</b>, ΗΠΑ<br />Το κείμενο όσων λέτε. Με την τεχνητή νοημοσύνη της διαβάζουμε και όσα κρατάμε, για να βελτιώνουμε το παιχνίδι, και τα email σας{connected() && ' ή τα μηνύματά σας στο Instagram'}, για να απαντάμε.</th></tr>
           <tr><th><b>TypeSafe</b>, ΗΠΑ<br />Το κείμενο όσων λέτε.</th></tr>
-          {other && <tr><th><b>RunPod</b>, ΗΠΑ<br />Εκεί νοικιάζουμε τον υπολογιστή για τη δεύτερη φωνή. Παίρνει μόνο τα λόγια του πελάτη, όχι όσα λέτε εσείς.</th></tr>}
           {sold && <tr><th><b>Stripe</b>, Ιρλανδία και ΗΠΑ<br />Η πληρωμή.</th></tr>}
           <tr><th><b>Google</b>, <b>Resend</b> και <b>Forward Email</b>, ΗΠΑ<br />Τα email.</th></tr>
         </tbody>

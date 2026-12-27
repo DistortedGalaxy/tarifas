@@ -2,7 +2,5 @@ export const VOICE: Record<string, string> = { anna: 'SXis7Zh2pKqhz6qTddlt', chr
   // the rare passengers, each their own: src/game/guests.js. Voices of the library, like the others, and nobody's in particular
   frapes: 'yIu7mbQog7oMPZBvUQA2', influencer: 'ZvNtavtkYB5WSlSIOcoj', airbnb: 'BbaKfkUxNfvcfAmNo76e',
   pateras: 'QpnXVbX7RkmUGDwpJh5v', astrologos: 'T6NabghTdZ1K1TRF4KuA', marathonios: 'aiLoXPalsEy9XgwZza9g', reporter: '7smwXrU3C1PfaspIIUZB', proedros: 'ejJ1ETWS2ohLMMeCu1H3' };
-/** Those who speak with our own model (./drama.ts), and who each of them is with ElevenLabs. */
-export const DRAMA: Record<string, string> = { 'drama-anna': 'anna', 'drama-chrysa': 'chrysa', 'drama-stavros': 'stavros', 'drama-miltiadis': 'miltiadis' };
 export const SPEAKS = 'eleven_v4_turbo'; // another one has to read everything anew: lib/takes.ts
 export const RATE = 24000; // of the live voice, as in src/game/talk.js

@@ -6,12 +6,10 @@ import { TALK } from '#talk';
 import { Coder } from './adpcm.js';
 import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
-import { BOTH, DRAMA, tongue } from './cast.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
 import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
-import { taste } from './taste.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
 import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
@@ -21,7 +19,6 @@ import { OWNERS, deal } from './workshop.js';
 const RATE = 24000; // of the live voice, as in lib/talk/voices.ts
 const LONGEST = 45; // seconds of holding the key
 const SHY = 2, SEEN = 2; // questions left without an answer before a passenger leaves the driver in peace, until spoken to, and odd sights they remark on in one ride
-const RESTS = 60e3; // milliseconds that nobody new speaks in B after it has failed again and again
 const SOON = 5; // minutes before a pass is over: who has a story to tell should not be cut off without a word
 const AGAIN = 25; // seconds that the way to another one stands there when it is
 const ASKED = 15; // seconds, from when the passenger brings something up, in which somebody without a pass is shown how one would answer
@@ -296,7 +293,6 @@ export class Talk {
   async streets(who) {
     if (this.can.speak || this.named.has(who)) return;
     this.named.add(who);
-    if (this.side === 'B' && BOTH.includes(who)) await this.streets(DRAMA + who); // those that the server has recorded. The others come with the usual ones (twin in audio.js)
     const all = await fetch(`prompts/streets?who=${who}&city=${CITY.id}`).then((r) => r.json()).catch(() => (this.named.delete(who), []));
     for (const [text, plain, id, secs] of all) this.g.sound.learn(who, text, { url: 'spoken/' + id, secs, raw: true, street: plain || true });
   }
@@ -333,7 +329,6 @@ export class Talk {
       if (v || !keep) this.can = { ...v, told: this.told };
       if (APP && v?.paid?.code) this.carry(v.paid.code);
       this.g.hud.plain(this.plain);
-      this.second();
       return this.can;
     });
   }
@@ -498,47 +493,6 @@ export class Talk {
     if (had && !paid && this.plain) this.over('off'), this.offers(AGAIN);
   }
 
-  // ---- the two ways in which passengers speak: A, ElevenLabs, and B, our own model (lib/drama.ts)
-  /** Which of them this driver hears: what they have chosen, or else what the server says. null: there is only one. */
-  get side() {
-    const { voices } = this.can;
-    return voices ? (taste.pick ?? voices) : null;
-  }
-  /** From the next passenger on. */
-  wants(to) {
-    const was = this.side;
-    if (!was || to === was) return;
-    this.g.record.note('voices', { to, was, rule: this.can.voices, rides: taste.rides });
-    taste.choose(to);
-    this.second();
-  }
-  /** The recordings of B, for those who hear it. */
-  second() {
-    if (this.side === 'B') void this.g.sound.loadSecond();
-  }
-  /** Settles how somebody speaks who is about to be heard: each time anew until they are in the cab, for meanwhile the driver may want the other one. Tourists, children and the rare ones have only one voice. */
-  casts(p) {
-    const { side } = this;
-    if (!side || p.tourist || p.guest || !BOTH.includes(p.voice)) p.model = undefined;
-    else p.model = side === 'A' ? 'eleven' : this.g.sound.second && !(performance.now() < this.rests) ? 'drama' : 'fell';
-  }
-  /** The page was loaded again in the middle of a ride: they go on as before, if there is still a B. That is known a moment later, and so are its recordings. */
-  goesOn(p) {
-    if (p.model === 'drama') void this.ready.then(() => this.side || (p.model = 'fell'));
-  }
-  /** It was too slow, or failed, and their usual voice had to say it: that is the one they keep for the rest of the ride. rests: it fails all the time, so nobody else gets it for a while. off: there is no B any more. */
-  fell(R, why) {
-    R.p.model = 'fell';
-    if (why === 'rests') this.rests = performance.now() + RESTS;
-    if (why === 'off') this.can = { ...this.can, voices: undefined };
-  }
-  /** Such a line can be read live, if nothing is lost by the moment that it takes: it waits its turn anyway. aside: directions, which have been through that already. */
-  lends([el, en, who, aside, id]) {
-    const { ride: R } = this.f;
-    if (who || aside || R?.p.model !== 'drama' || !this.g.sound.clips(told([el, en], R)[0], tongue(R.p)).left) return false;
-    return this.speak([[...told([el, en], R), id]]);
-  }
-
   // ---- a ride
   board(R, was) {
     this.leave();
@@ -552,10 +506,9 @@ export class Talk {
     }
     const known = this.tales.filter((t) => t.worth >= 2 && t.title);
     if (!was && known.length && Math.random() < 0.3) R.rumour = pick(known).title;
-    if (!was && R.p.model) taste.heard();
     this.mic.open(this.on);
     // what may be needed later, once the address has had the connection to itself
-    if (this.on) setTimeout(() => this.f.ride === R && this.g.sound.preload([...all(REACT), ...all(ASK), ...NODS, ...(R.tourist ? ABROAD : [])].map((l) => told(l, R)[R.tourist ? 1 : 0]), tongue(R.p)), 4000);
+    if (this.on) setTimeout(() => this.f.ride === R && this.g.sound.preload([...all(REACT), ...all(ASK), ...NODS, ...(R.tourist ? ABROAD : [])].map((l) => told(l, R)[R.tourist ? 1 : 0]), R.p.voice), 4000);
   }
   /** A new game: nobody has heard any stories yet. */
   forget() {
@@ -657,7 +610,7 @@ export class Talk {
   }
   /** Nobody can answer them, or there is no microphone: they bring something up all the same. Only what is recorded: a live voice would cost money. */
   bring(R) {
-    const o = this.choose(R, (o) => this.g.sound.recorded(R.tourist ? o.en : o.el, tongue(R.p)));
+    const o = this.choose(R, (o) => this.g.sound.recorded(R.tourist ? o.en : o.el, R.p.voice));
     if (!o) return false;
     this.g.record.note('says', o.id);
     this.f.tell([[o.el, o.en, undefined, undefined, this.can.think ? o.id : undefined]]); // a question that nobody can answer does not count as one without an answer
@@ -672,7 +625,7 @@ export class Talk {
     R.still = R.run = 0;
     // one that was written a minute ago has no recording yet: a live voice reads it
     const line = [o.el, o.en, o.id];
-    if (this.g.sound.recorded(line[R.tourist ? 1 : 0], tongue(R.p)) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
+    if (this.g.sound.recorded(line[R.tourist ? 1 : 0], R.p.voice) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
     if (this.tales.length < 4 && o.go) setTimeout(() => R === this.f.ride && R.waiting === o && this.g.hud.advice(this.tales.length ? null : ADVICE.start, o.go), 2200);
   }
 
@@ -751,7 +704,7 @@ export class Talk {
   // ---- an answer
   line(set) {
     // one that this passenger has not said yet, and that can be heard: new ones are recorded within minutes of an update
-    const R = this.f.ride, here = set.map((l) => told(l, R)), fresh = (of) => of.filter((l) => !R.used.has(l[0]) && this.g.sound.recorded(l[R.tourist ? 1 : 0], tongue(R.p))), l = pick([fresh(here), fresh(REACT.plain), here].find((a) => a.length));
+    const R = this.f.ride, here = set.map((l) => told(l, R)), fresh = (of) => of.filter((l) => !R.used.has(l[0]) && this.g.sound.recorded(l[R.tourist ? 1 : 0], R.p.voice)), l = pick([fresh(here), fresh(REACT.plain), here].find((a) => a.length));
     R.used.add(l[0]);
     return l;
   }
@@ -783,11 +736,11 @@ export class Talk {
     const asks = /[;?]\s*$/.test(text), rhythm = this.beat(R, asks, !!R.waiting);
     R.waiting = null;
     R.questioned = rhythm !== 'give';
-    const log = { heard, words: text.length, asks }, { model } = R.p, t0 = performance.now(), take = tape.heard(text, sound);
+    const log = { heard, words: text.length, asks }, t0 = performance.now(), take = tape.heard(text, sound);
     await this.answer(R, rhythm, log, my);
     if (!my.signal.aborted && !log.unheard) tape.done(take);
-    const { react, begun, first, voice, short, unheard, fell } = log; // milliseconds after the words were clear
-    this.g.record.note('answer', { rhythm, short, react, begun, first, voice, over: Math.round(performance.now() - t0), ...(model && { model }), ...(fell && { fell }), ...(unheard && { unheard }), ...(my.signal.aborted && { cut: true }) });
+    const { react, begun, first, voice, short, unheard } = log; // milliseconds after the words were clear
+    this.g.record.note('answer', { rhythm, short, react, begun, first, voice, over: Math.round(performance.now() - t0), ...(unheard && { unheard }), ...(my.signal.aborted && { cut: true }) });
     if (first !== undefined && rhythm === 'back') R.recalled = true;
     if (first !== undefined && rhythm === 'odd') R.baited = true;
     const over = rhythm === 'rest' || rhythm === 'back';
@@ -822,7 +775,7 @@ export class Talk {
     try {
       // the oldest lines go twenty at a time: as long as the beginning stays the same, the server has it in its cache
       const from = Math.max(0, Math.ceil((R.talk.length - 40) / 20) * 20);
-      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: tongue(R.p), english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }) };
+      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }) };
       const res = await post('turn', q, AbortSignal.any([my.signal, net.signal]));
       if (res.status === 429) return this.enough({ message: 'enough', ...(await res.json()) });
       if (!res.ok) throw new Error('talk ' + res.status);
@@ -858,7 +811,7 @@ export class Talk {
           if (!m.reply) (log.short = true), astray ? react(ABROAD) : rhythm === 'ask' ? react(ASK[m.follow], true) : react(fits);
           else if (spent) continue;
           else if (fits && m.firm && !astray && !log.asks && (m.mood !== 'curious' || rhythm === 'ask')) react(fits);
-          else sound.say(pick(NODS)[R.tourist ? 1 : 0], tongue(R.p), 'soft');
+          else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
         } else if (m.t === 'say') {
           line += m.text;
           if (showAt) show();
@@ -868,12 +821,9 @@ export class Talk {
           (log.begun = m.begun), (log.first = m.first);
           if (showAt) show();
         } else if (m.t === 'pcm') {
-          voice ??= sound.ctx && !sound.mute ? sound.stream(RATE, tongue(R.p), (s) => ((log.voice = at() + Math.round(s * 1000)), setTimeout(() => ((showAt = 1), show()), s * 1000)), kept) : { push() {}, end() {} };
+          voice ??= sound.ctx && !sound.mute ? sound.stream(RATE, R.p.voice, (s) => ((log.voice = at() + Math.round(s * 1000)), setTimeout(() => ((showAt = 1), show()), s * 1000)), kept) : { push() {}, end() {} };
           this.state = 'answering';
           voice.push(m.a);
-        } else if (m.t === 'fell') {
-          log.fell = m.why;
-          this.fell(R, m.why);
         } else if (m.t === 'end') {
           if (m.error) this.g.record.fault('talk', m.error);
           break; // the server still has things to write down
@@ -933,13 +883,12 @@ export class Talk {
       if (voice || my.signal.aborted) return;
       this.g.record.fault('talk speak', 'too slow');
       my.abort();
-    }, lines.every((l) => sound.clips(l[i], tongue(R.p)).length) ? 2500 : 7000);
+    }, lines.every((l) => sound.clips(l[i], R.p.voice).length) ? 2500 : 7000);
     try {
-      const res = await post('speak', { who: tongue(R.p), english: !!R.tourist, text: lines.map((l) => l[i]).join(' ') }, my.signal);
+      const res = await post('speak', { who: R.p.voice, english: !!R.tourist, text: lines.map((l) => l[i]).join(' ') }, my.signal);
       if (!res.ok) throw new Error('speak ' + res.status);
       for await (const m of rows(res)) {
-        if (m.t === 'pcm') (voice ??= sound.stream(RATE, tongue(R.p), captions, kept)).push(m.a);
-        else if (m.t === 'fell') this.fell(R, m.why);
+        if (m.t === 'pcm') (voice ??= sound.stream(RATE, R.p.voice, captions, kept)).push(m.a);
         else if (m.t === 'enough') this.enough({ message: 'enough', who: m.who });
       }
       if (voice) voice.end(), await voice.done;
@@ -952,7 +901,7 @@ export class Talk {
     this.state = 'idle';
     this.f.hush = 0.4;
     if (voice) this.note('p', mute(lines.map((l) => l[i]).join(' ')), lines[0][2]), lines[0][2] && this.f.tape.put({ who: 'p', text: lines.map((l) => l[0]).join(' '), sound: kept, gap: 0 }, true);
-    else R.p.model === 'drama' && this.fell(R, 'failed'), this.f.queue.unshift(...lines.map(([el, en, id]) => [mute(el), en, undefined, !id, id]));
+    else this.f.queue.unshift(...lines.map(([el, en, id]) => [mute(el), en, undefined, !id, id]));
   }
 
   // ---- what it is worth
