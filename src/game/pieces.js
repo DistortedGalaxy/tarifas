@@ -35,7 +35,7 @@ export function* rows(nav, t) {
     for (let n = t.bends[k]; n--; ) flat.push(flat.at(-2) + t.p[p++], flat.at(-1) + t.p[p++]);
     flat.push(X[b], Z[b]);
     for (const m of [0, 1]) if (t.has[k] & (1 << m)) for (let n = 0; n < 4; n++) sides[m * 4 + n] = t.sides[q++];
-    yield [i, [at[a], at[b], t.cls[k], called[t.name[k]], t.one[k], t.hw[k], t.speed[k], t.main[k], t.lanes[k], flat, t.walk[k], t.park[k], sides, t.own[k]], ups.get(k)];
+    yield [i, [at[a], at[b], t.cls[k], called[t.name[k]], t.one[k], t.hw[k], t.speed[k], t.main[k], t.lanes[k], flat, t.walk[k], t.park[k], sides, t.own[k], t.laid?.[k]], ups.get(k)];
   }
 }
 /** Puts them into the network, with all that Nav and Flow would have worked out about them from the whole map. all: the streets, to be taken out again. */

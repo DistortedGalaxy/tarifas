@@ -50,6 +50,7 @@ export function cut(g, p, halts, made = MADE) {
       lights: N.flatMap((n, k) => (n.cl ? [[k, n.cl, n.axis, n.cross ? 1 : 0, ...(n.split ? [n.split] : [])]] : [])),
       i: toSteps(list.map((e) => e.i)), a: col((e) => at.get(e.a)), b: col((e) => at.get(e.b) - at.get(e.a)), cls: col((e) => e.cls), name: col((e) => names.indexOf(e.name)), one: col((e) => e.one), hw: col((e, r) => r[5]),
       speed: col((e) => e.speed), main: col((e) => e.main), lanes: col((e) => e.lanes), walk: col((e, r) => r[10] ?? 15), park: col((e, r) => r[11] || 0), own: col((e, r) => r[13] || 0),
+      ...(raw.some((r) => r[14]) && { laid: col((e, r) => r[14] || 0) }),
       bends: col((e, r) => r[9].length / 2 - 2), p: raw.flatMap((r) => r[9].slice(2, -2).map((v, k) => v - r[9][k])),
       has: sides.map(([a, b]) => (a ? 1 : 0) + (b ? 2 : 0)), sides: sides.flat(2).filter((v) => v !== null),
       up: list.flatMap((e, k) => (e.up ? [[k, ...e.up.map((v) => Math.round(v * 100))]] : [])),
