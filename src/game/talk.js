@@ -729,7 +729,7 @@ export class Talk {
     if (sends(text, this.f.here)) return this.f.out('voice');
     if (doubts(text, this.f.stopFor > 0) && !this.f.refusal.on && this.f.kick('voice')) return;
     const asks = /[;?]\s*$/.test(text);
-    if (!asks && !R.waiting && !R.p.guest && !this.f.refusal.on && nodding(text)) return this.nods(R, tape.heard(text, sound));
+    if (nodding(text) && !asks && !R.waiting && !R.p.guest && !this.f.refusal.on) return this.nods(R, tape.heard(text, sound));
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
