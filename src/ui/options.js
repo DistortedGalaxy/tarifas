@@ -8,9 +8,8 @@ import { CAN, turn, whole } from './whole.js';
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
 
 /** Something that is on or off. key: does the same. now(): whether it is on. */
-function toggle({ id, name, key, now, turn }, tell) {
+function toggle({ name, key, now, turn }, tell) {
   const b = el('button', 'switch', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span><i></i>`);
-  if (id) b.id = id;
   b.setAttribute('role', 'switch');
   b.tell = () => b.setAttribute('aria-checked', !!now());
   b.onclick = () => (turn(), tell());
@@ -36,18 +35,6 @@ function who(hud) {
   return e;
 }
 
-/** In which of two ways the passengers speak, where there are two (game/talk.js). Nothing here says what they are: one should only go by what one hears. now(): A or B. choose(to). street: there may be somebody in the cab, who goes on as they are. */
-function ways({ now, choose }, street) {
-  const e = el('div', 'who ways', `<h3>Εκδοχή φωνών${street ? '<small></small>' : ''}</h3><div class="chips" role="group" aria-label="Εκδοχή φωνών"><button>Α</button><button>Β</button></div>`), both = e.querySelectorAll('button'), first = now();
-  e.tell = () => both.forEach((b, i) => b.setAttribute('aria-pressed', now() === 'AB'[i]));
-  both.forEach((b, i) => (b.onclick = () => {
-    choose('AB'[i]);
-    if (street) e.querySelector('small').textContent = now() === first ? '' : 'Από τον επόμενο πελάτη';
-    e.tell();
-  }));
-  return e;
-}
-
 export class Options {
   constructor(hud) {
     this.hud = hud;
@@ -56,17 +43,12 @@ export class Options {
   switches() {
     return [];
   }
-  /** The same for ways(), or nothing where there is only one. */
-  voices() {
-    return null;
-  }
   /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, home(): back to the first page. */
   show(sheets, from, street, move = street?.move) {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
-    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), voices = this.voices();
-    if (voices) all.splice(all.findIndex((b) => b.id === 'voices') + 1 || all.length, 0, ways(voices, !!street)); // right below the one that switches them off
+    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
     page.append(graphics, ...all, ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
     if (street) this.road(e, page, street);
     tell();
