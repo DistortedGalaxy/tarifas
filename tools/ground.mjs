@@ -1,7 +1,7 @@
 // Gives Athens the hills it has. The map was made with one survey by radar, blurred over 80 m, and in the south with nothing higher than 150 m: 124 km of streets of Ilioupoli, Argyroupoli, Glyfada and Voula
 // lay on a table, and the hills of Piraeus lost up to half of their height. This lays better heights under the map that is there; streets, houses and pieces stay as they are.
 //   python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4       both surveys without the roofs, in data/raw/land.bin, half a minute (it needs data/raw/dem, tools/fetch-dem.mjs)
-//   node tools/ground.mjs [out: a folder instead of public/, to compare]       then more, hills, beyond, pieces. It starts from the heights in public/ and keeps their level, so give it those of tools/build-map.mjs and not its own
+//   node tools/ground.mjs [out: a folder instead of public/, to compare]       then more, hills, beyond, fuel, pieces. It starts from the heights in public/ and keeps their level, so give it those of tools/build-map.mjs and not its own
 // Compared with cars that have a barometer in their camera (Mapillary, two drives or more over the same stretch): over 50 m (3,006 stretches) the slopes agree at 0.75 and not 0.68, over 100 m (1,280) at 0.81 and not 0.74, over 200 m (354) at 0.89 and not 0.80.
 import fs from 'node:fs';
 import path from 'node:path';
