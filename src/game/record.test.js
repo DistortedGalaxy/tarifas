@@ -132,3 +132,16 @@ test('only a report whose answer somebody waits for asks what has become of thei
   r.beat(), r.tick(1, 0), r.beat(true);
   assert.deepEqual(sent.filter((b) => b.session === 'y').map((b) => b.hear), [true, undefined]);
 });
+
+test('a bump says where it was, and how far the cab had turned away from its street', () => {
+  allow(true);
+  const r = new Record({ ms: 30 }), east = { e: { len: 100 }, s: 5 }, nav = { under: () => east, at: () => [0, 0, 1, 0] }, says = (car) => {
+    r.hitAt = -10;
+    r.hit({ force: 3, kind: 'car', way: [1, 0], was: 9, them: { v: 5, h: 0 } }, { v: 8, x: 12.4, z: -7.6, nav, ...car }, { steer: 0 });
+    return r.log.findLast(([, what]) => what === 'hit')[2].on;
+  };
+  assert.deepEqual(says({ h: 0.2 }), [12, -8, 11], 'to the right');
+  assert.deepEqual(says({ h: -0.2 }), [12, -8, -11]);
+  assert.deepEqual(says({ h: Math.PI + 0.2 }), [12, -8, 11], 'the other way along a street is along it too');
+  assert.deepEqual(says({ h: 0, nav: { under: () => null } }), [12, -8], 'no street near by');
+});

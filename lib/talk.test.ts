@@ -171,6 +171,18 @@ test('the rules of the last word on the wireless stay for an hour too, and each 
   await S.referee(said, []);
   assert.deepEqual(of('ruling'), { 'for:ruling': 45 + 45 + 1200, 'asked:ruling': 3 });
 });
+test('whether a few chat with each other: the large one is asked when the small one finds something, and has the last word', async (t) => {
+  const asked: string[] = [], used: string[] = [], talk = [1, 2, 3, 1, 2, 3, 1, 2, 3].map((licence) => ({ licence, text: 'Τι λέτε;' })), says: Record<string, number[]> = { 'claude-opus-5-6': [1, 2, 3, 4, 5, 6, 7, 8, 9] };
+  t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => {
+    const { model } = JSON.parse(String(init.body));
+    asked.push(model);
+    return Response.json({ id: 'm', type: 'message', role: 'assistant', model, content: [{ type: 'text', text: JSON.stringify({ lines: says[model] }) }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+  });
+  const S = services(() => 'key', (what) => void used.push(what), CITIES.athens.air), of = async (small: number[]) => ((asked.length = 0), (says['claude-haiku-5-5'] = small), [(await S.company(talk)).lines.length, asked.length]);
+  assert.deepEqual(await of([1, 2, 3, 4, 5]), [0, 1], 'two of them, and a word of the third');
+  assert.deepEqual(await of([1, 2, 3, 4, 5, 6]), [9, 2]);
+  assert.equal(used.filter((what) => what === 'air-company').length, 2);
+});
 test('the map answers only what is surely about the way. In doubt the passenger gets it, and sees for themselves', async (t) => {
   const none = { choice: 'none', confidence: 0 }, score = { score: 0 };
   let lost = 0, way = 'place';
