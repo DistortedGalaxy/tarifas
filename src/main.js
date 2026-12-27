@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -248,9 +248,8 @@ await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   const asked = performance.now(), first = ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n));
   void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
-/** How far the corners of the cab may move for fewer triangles, in metres: less than a pixel at arm's length, and those of the lower levels are larger. */
-const COARSE = { light: 0.001, least: 0.001, bare: 0.0015 }; // from 0.0025 on there are gaps in the bonnet and round the dials
-const lean = LEAN && lighter(cabin.scene, COARSE[LEVEL] ?? 0.0007);
+/** How far the corners of the cab may move for fewer triangles, in metres: less than a pixel at arm's length, and those of the lower levels are larger. At 0.0015 the light on the pillars got stains, and at 0.0025 there were gaps in the bonnet. */
+const FEWER = 0.001, lean = LEAN && lighter(cabin.scene, LIGHT ? FEWER : 0.0007);
 hud.onDriver = (woman) => cabin.dress(woman);
 view.glass = cabin.glass;
 view.resize();
@@ -287,15 +286,14 @@ people.traffic = traffic; // they look before they cross ...
 traffic.people = people; // ... and drivers stop for them
 people.seat(cabin.scene);
 // Who cannot keep up in the middle of a shift gets less round them from now on, a level at a time: what was built for this one stays, but there are fewer to draw and nothing new so far away
-let about = LEVEL, coarser;
+let about = LEVEL;
 view.onThin = () => {
   if (!(about = BELOW[about])) return;
   const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
-  clearTimeout(coarser);
-  if (COARSE[about]) coarser = setTimeout(() => lighter(cabin.scene, COARSE[about]).then(() => view.hole?.again(view)), 500); // it may be on its way further down
+  if (about === 'light') void lighter(cabin.scene, FEWER).then(() => view.hole?.again(view)); // the levels below have the same cab
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
 /** A phone that is slow on the lowest level finds out what its time goes into and tells us, each thing once: picture/costs.js. */
