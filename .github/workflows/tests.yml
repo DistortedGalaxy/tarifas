@@ -46,7 +46,7 @@ jobs:
           - { part: picture, files: "{src,src/!(game|cities)}/*.test.js" }
           - { part: server and cities, files: "{server/*.test.ts,lib/*.test.ts,src/cities/**/*.test.js}" }
     steps:
-      # The repository as main had it a while ago, put there by `image`: git then fetches only what has changed, and not 480 MB. If it is not there or does not come, it fetches everything
+      # The repository as main had it a while ago, put there by `store`: git then fetches only what has changed, and not 480 MB. If it is not there or does not come, it fetches everything
       - &before { uses: actions/cache/restore@v6, with: { path: .git, key: code-, restore-keys: code- }, timeout-minutes: 1, continue-on-error: true }
       # Without it that takes three quarters of a minute. Once it hung for good, and all that was merged after it had to wait: so there is a limit, and a second try
       - &code { id: code, uses: actions/checkout@v7, with: { persist-credentials: false }, timeout-minutes: 2, continue-on-error: true }
@@ -88,6 +88,7 @@ jobs:
     timeout-minutes: 15
     permissions: { contents: read, packages: write }
     steps:
+      - *before
       - *code
       - *again
       - run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
@@ -102,9 +103,18 @@ jobs:
           }
           go || { echo '::warning::No image: once more' && go; }
         env: { IMAGE: ghcr.io/christosporios/tarifas }
-      # For the checkouts of the other jobs, whenever something in public/ has changed. This job itself fetches everything: on top of what was saved before, it would grow for ever
-      - { id: public, run: 'echo "tree=$(git rev-parse HEAD:public)" >> "$GITHUB_OUTPUT"' }
-      - { uses: actions/cache/save@v6, with: { path: .git, key: "code-${{ steps.public.outputs.tree }}" }, timeout-minutes: 2, continue-on-error: true }
+  # For the checkouts of all other jobs, whenever something in public/ has changed. This job itself fetches everything: on top of what was saved before, it would grow for ever
+  store:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - id: public
+        run: echo "tree=$(gh api "repos/$GITHUB_REPOSITORY/git/trees/$GITHUB_SHA" --jq '.tree[] | select(.path == "public").sha')" >> "$GITHUB_OUTPUT"
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - { id: there, uses: actions/cache/restore@v6, with: { path: .git, key: "code-${{ steps.public.outputs.tree }}", lookup-only: true } }
+      - { if: steps.there.outputs.cache-hit != 'true', uses: actions/checkout@v7, with: { persist-credentials: false } }
+      - { if: steps.there.outputs.cache-hit != 'true', uses: actions/cache/save@v6, with: { path: .git, key: "code-${{ steps.public.outputs.tree }}" } }
   passed:
     if: always()
     needs: [known, test, build]
