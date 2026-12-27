@@ -1,5 +1,7 @@
 // Athens, for the tools that make its map: what no map data says, and what this city has that others do not. See index.mjs.
 import { SITE, inside } from '../../src/cities/athens/airfield-plan.js';
+import ground from './athens-ground.json' with { type: 'json' };
+import { AVENUES } from './athens-avenues.mjs';
 import * as G from '../geo.mjs';
 import { KOLONAKI, PLAKA, quarter } from '../../src/world/quarters.js';
 
@@ -103,6 +105,9 @@ export default {
   },
   /** What is painted in the bus lanes. */
   buses: 'ΟΑΣΑ',
+  /** How streets are marked and paved, for tools/lines.mjs. ground: what photographs of measured corners show of each arm: [street, x and z of the corner, { paving, guide: the strip for the blind, middle: the middle line, wear from 0 to 2,
+      kerb: the side with a yellow line, island: a middle strip with a yellow kerb, edge: what stands along the kerb }], only what could be told for certain. avenues: what holds for a whole one. */
+  ground, avenues: AVENUES,
   metro: {
     /** Lines of every station, for the coloured stripe on its sign. Those not named are on line 2. */
     lines: {
