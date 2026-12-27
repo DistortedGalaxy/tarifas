@@ -37,19 +37,25 @@ export class Options {
   switches() {
     return [];
   }
-  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, home(): back to the first page. */
+  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, news(from): what is new, unread: and they have not read it, home(): back to the first page. */
   show(sheets, from, street) {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
     const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
-    page.append(graphics, ...all, who(hud));
+    page.append(graphics, ...all, ...(street ? [this.news(street)] : []), who(hud));
     if (street) this.road(e, page, street);
     tell();
     const beat = setInterval(tell, BEAT), stop = new AbortController();
     document.addEventListener('fullscreenchange', tell, { signal: stop.signal });
     sheets.gone = () => (clearInterval(beat), stop.abort());
     return e;
+  }
+  /** One line for what is new in the game, with a mark as long as they have not read it. */
+  news({ news, unread }) {
+    const b = el('button', 'switch', `<span>Τα νέα${unread ? ' <b>Νέο</b>' : ''}</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 1.5 8 8l-6.5 6.5"/></svg>`);
+    b.onclick = () => news(b);
+    return b;
   }
   road(e, page, { can, shop, home }) {
     e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';

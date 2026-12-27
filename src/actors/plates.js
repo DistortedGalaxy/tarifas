@@ -76,9 +76,9 @@ export const PLATE_GLSL = /* glsl */ `
     float w = max(length(dx), length(dy));
     if (max(abs(q.x) - .2565, abs(q.y) - .0525) > 0.) return vec3(.05); // the rim: a yellow one could not be seen on a yellow cab
     if (q.x < -.222) {
-      // the strip: twelve stars, which from here are a ring, and the country
+      // the strip: twelve stars, which from here are a ring, and the country. The further away, the fainter the ring: as a yellow spot on blue it looked like the flag of Ukraine
       c = vec3(.01, .06, .4);
-      float ring = 1. - smoothstep(.0025, .0025 + w, abs(length(q - vec2(-.241, .022)) - .0105));
+      float ring = (1. - smoothstep(.0018, .0018 + w, abs(length(q - vec2(-.241, .022)) - .0105))) * .0024 / (.0036 + w);
       const vec2 G = vec2(.032, .03);
       return mix(mix(c, vec3(.75, .55, .02), ring), vec3(.8), glyph(map, rows, ${at('GR')}, (q - vec2(-.241, -.026)) / G + .5, dx / G, dy / G));
     }
