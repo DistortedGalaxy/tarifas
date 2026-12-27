@@ -35,9 +35,10 @@ import { waiting, waits } from './unfinished.js';
 import { poles, polesIn, ready } from './poles.js';
 import { gone, leaning, RISE, up } from './halfup.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
+import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
 import { aside } from '../street/late.js';
-import { PICTURES, within, beside, kept, forsaken, homely, works, flats, lived, rooftop, sideWalls, scaffold, recess, church } from './houses.js';
+import { PICTURES, within, beside, kept, forsaken, homely, aloof, works, flats, lived, rooftop, sideWalls, scaffold, recess, church } from './houses.js';
 
 const KERB = 0.14;
 const PARISH = [0xf0ebe0, 0xf0ebe0, 0xf0e6cd, 0xe9d8b4, 0xe6cfae, 0xe4c9b4]; // what churches are painted
@@ -60,9 +61,9 @@ const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[
 async function load(i, j, from = 'map') {
   const k = i + '_' + j, name = `${from === 'map' && levels.has(k) ? 'levels' : from}/c/${k}.bin`;
   if (files.has(name)) return files.get(name);
-  const [c, more] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), ready(fetched, i, j)]);
+  const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), ready(fetched, i, j), sold(fetched, from, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
-  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]);
+  (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells);
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
     yards.tend(c, i, j, FINE);
     plant(c, c.ox, c.oz, Q);
@@ -236,9 +237,9 @@ function markings(c, ox, oz) {
 const eachBuilding = (c) => (c.list ??= [...readBuildings(c)]);
 function* readBuildings(c) {
   const B = c.s.bld || NONE, shops = c.shops.map(([x, z]) => [x * Q, z * Q]);
-  let p = 0, no = 0;
+  let p = 0, no = 0, front = 0;
   while (p < B.length) {
-    const b = { style: B[p], levels: B[p + 1], height: B[p + 2] / 10, seed: B[p + 3], area: B[p + 4], rings: [], shops };
+    const b = { style: B[p], levels: B[p + 1], height: B[p + 2] / 10, seed: B[p + 3], area: B[p + 4], rings: [], shops, told: !!c.sold };
     const nr = B[p + 5];
     p += 6;
     for (let r = 0; r < nr; r++) {
@@ -247,7 +248,9 @@ function* readBuildings(c) {
       for (let i = 0; i < n; i++, p += 3) {
         ring.push([B[p] * Q, B[p + 1] * Q, ...lowly.wall(B[p + 2])]); // x, z, sort of wall, how busy the street before it is, and the number of the house there
         const e = from + ((i + 1) % n) * 3;
-        if (c.numbers && doors(B[p], B[p + 1], B[e], B[e + 1], B[p + 2])) ring[i][4] = c.numbers[no++];
+        const faces = doors(B[p], B[p + 1], B[e], B[e + 1], B[p + 2]);
+        if (c.numbers && faces) ring[i][4] = c.numbers[no++];
+        if (c.sold) ring[i][3] = faces ? c.sold[front++] : 0; // what is sold there, better known than by the map: trade.js
         const back = lowly.yard(B[p + 2]);
         if (back >= 0) b.own = { i, back };
       }
@@ -352,8 +355,8 @@ function terraces(b) {
   b.railed = rnd(b.seed, 86) < 0.62; // a railing round the terraces, or a wall
 }
 
-/** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. */
-function wallPlan(b, w, len, up = false) {
+/** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. A: the corner where it begins, if there is one. */
+function wallPlan(b, w, len, up = false, A = null) {
   const flag = len < 1.7 ? 0 : w;
   const n = Math.max(1, Math.round(len / (b.folk ? GROUND.folk.BAY : 3.1)));
   if (b.folk) return GROUND.folk.wall(b, flag, n);
@@ -370,7 +373,7 @@ function wallPlan(b, w, len, up = false) {
   else if (b.style === 1 && flag === 1 && n >= 3 && b.levels > 1) (b0 = n >> 1), (b1 = b0 + 1);
   // the bay with the front door, counted from one
   const door = !NEW || flag !== 1 ? 0 : b.style === 0 && (b.levels > 1 || b.low) && !b.quiet ? 1 + Math.floor(rnd(b.seed, 52) * n) : b.style === 1 && b.low ? 1 + (n >> 1) : 0;
-  return { flag, n, b0, b1, door, homely: b.homely && flag === 1 };
+  return { flag, n, b0, b1, door, homely: (b.homely || (!!A && aloof(b, A))) && flag === 1 };
 }
 
 /** Whether wall i of a house is where it was on all the floors above; these leave it out then. */
@@ -543,7 +546,7 @@ function buildings(c, ox, oz) {
         const A = ring[i], B = ring[(i + 1) % ring.length];
         const dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz);
         if (len < 0.05) continue;
-        const w = wallPlan(b, A[2], len);
+        const w = wallPlan(b, A[2], len, false, A);
         w.rooms = b.rooms?.[i + ri * 50];
         if (b.folk) w.door = 4;
         else if (b.style === 1) w.door = left ? 1 : w.door && b.levels < 2 ? 2 : 0; // an old house has its door in the middle, if it has an upper floor. So this tells the shader to brick up the windows, or that there is a door without one
@@ -821,7 +824,7 @@ function facadeProps(P, b, ox, oz, c) {
     for (let i = 0; i < ring.length; i++) {
       const A = ring[i], B = ring[(i + 1) % ring.length];
       const dx = B[0] - A[0], dz = B[1] - A[1], len = Math.hypot(dx, dz);
-      const w = wallPlan(b, A[2], len);
+      const w = wallPlan(b, A[2], len, false, A);
       if (!w.flag) continue;
       const nx = dz / len, nz = -dx / len, rx = -dx / len, rz = -dz / len;
       const N3 = [nx, 0, nz], R3 = [rx, 0, rz], LL = [-rx, 0, -rz], UP = [0, 1, 0], DN = [0, -1, 0];
@@ -917,7 +920,7 @@ function facadeProps(P, b, ox, oz, c) {
       }
       // shop awnings
       const old = OLD.in.includes(b.q) && b.style === 1 && !empty;
-      if (w.flag === 1 && !b.homely && (b.style !== 1 || old) && b.style !== 4 && b.style !== 7 && b.levels > 1)
+      if (w.flag === 1 && !w.homely && (b.style !== 1 || old) && b.style !== 4 && b.style !== 7 && b.levels > 1)
         for (let k = 0; k < w.n; k++) {
           if (back && k >= back.k0 && k < back.k1) continue;
           const g = at((k + 0.5) * bay, 0.7, 0), q = over ? (rnd(b.seed + k * 5, i, 70) * 0.24) / over[0] : rnd(b.seed + k * 5, i, 70); // below a quarter there is one
@@ -1053,7 +1056,7 @@ function fronts(c, ox, oz) {
     b.rings.forEach((ring, ri) => ring.forEach((A, i) => {
       const B = ring[(i + 1) % ring.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
       if (A[2] !== 1 || len < 2.4) return;
-      const w = wallPlan(b, 1, len), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]], back = behind(b, ri, i, w, len, ox, oz);
+      const w = wallPlan(b, 1, len, false, A), r = [(A[0] - B[0]) / len, (A[1] - B[1]) / len], n = [-r[1], r[0]], back = behind(b, ri, i, w, len, ox, oz);
       walls.push({ b, i: i + ri * 50, B, len, w, bay: len / w.n, r, n, back, busy: A[3], rooms: [], bays: Array.from({ length: w.n }, (_, k) => ((back?.kind === 'open' || back?.kind === 'room') && k >= back.k0 && k < back.k1 ? '' : bayOf(b, w, k, NEW))), by: [] });
     }));
   }
