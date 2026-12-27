@@ -73,7 +73,7 @@ export class Washer extends Seller {
     const { fares, cabin: { soap }, sound } = this.g, S = this.step;
     this.t += dt;
     if (S === 'come' || S === 'wash') {
-      const drove = v > 0.9;
+      const drove = this.drives(v);
       if (drove || !playing || /boarding|paying|leaving/.test(fares.state)) {
         if (S === 'wash' && drove) this.say('left'), this.note({ ...this.said, left: true });
         return S === 'come' ? this.miss(drove ? 'drove' : 'other') : this.leave();

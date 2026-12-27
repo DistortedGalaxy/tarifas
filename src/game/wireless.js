@@ -2,6 +2,7 @@
 // nothing on the page knows about it.
 import { NOTHING, aloud } from './aloud.js';
 import { Coder, Gate, Queue, RATE, Stretch, decode } from './adpcm.js';
+import { lull } from './follow.js';
 import { Line } from './line.js';
 import { Nudge } from './nudge.js';
 import { STANDS } from './stands.js';
@@ -53,8 +54,11 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .air .mute { order: -2; white-space: nowrap; }
 /* which of the two channels, while there are two. It stands above the button on every screen: whatever a finger aims at stays where it is, and what there is for the passenger, beside it, has its room */
 .air .ways { position: absolute; right: 0; bottom: calc(100% + 8px); display: flex; align-items: center; gap: 3px; padding: 5px; }
+.air .ways kbd { margin: 0 5px 0 3px; }
 .air .ways b { min-width: 27px; padding: 4px 0; border-radius: 3px; color: #b9bec7; line-height: 1.15; text-align: center; }
 .air .ways b.on { background: #ffc400; color: #16150f; }
+.air .ways em { display: none; margin-left: 6px; font-style: normal; }
+@media (hover: hover) { .air .ways:hover em { display: inline; } .air .ways:hover b { padding: 4px 8px; } } /* what each is for, for whoever points at it. It is no rule: nobody is sent away */
 body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132px; }
 /* there is something to tell the others, and it is worth a star (nudge.js). It covers ✕ and its own place, so that nothing else moves */
 .air[data-now=lit] .key { min-width: var(--row, 0); padding-left: 52px; border-radius: 8px; color: #1b1a17; background: linear-gradient(165deg, #ffe98f, #ffc400 48%, #ffae00); box-shadow: 0 0 0 2.5px #fff6cf, 0 0 30px rgba(255,196,0,.75); animation: lit .5s cubic-bezier(.2,1.7,.4,1); }
@@ -187,6 +191,7 @@ body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132
 @media (prefers-reduced-motion: reduce) { .menu .ear-to button::before { animation: none !important; } }
 `;
 const ANEW = 5; // seconds in which whoever has refused the rules can press again to read them
+const LATELY = 180_000; // milliseconds: what is not read by then is about nothing any more
 const READ = 1200; // milliseconds before the sign can be put away: a key or a thumb was perhaps already on its way down
 /** So many seconds, in words. */
 const long = (secs) => (secs > 129600 ? `${Math.round(secs / 86400)} μέρες` : secs > 5400 ? `${Math.round(secs / 3600)} ώρες` : secs > 3540 ? 'μία ώρα' : secs > 90 ? `${Math.ceil(secs / 60)} λεπτά` : 'ένα λεπτό');
@@ -397,15 +402,17 @@ export default class Wireless {
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     const e = (this.e = document.createElement('div'));
     e.className = 'air';
-    e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="ways" hidden><b>1</b><b>2</b></button><button class="mute" hidden></button>`;
+    e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="ways" hidden><kbd class="for-keys">Tab</kbd><b>1<em>Δουλειά</em></b><b>2<em>Κουβέντα</em></b></button><button class="mute" hidden></button>`;
     this.g.hud.root.append(e);
     this.key = e.querySelector('.key');
+    this.ways = e.querySelector('.ways');
     this.life = new AbortController();
     const listen = (what, f, on = window) => on.addEventListener(what, f, { signal: this.life.signal });
     listen('keydown', (ev) => {
       if (ev.repeat || ev.target.closest?.('input, textarea') || !seat.started) return;
       if (ev.code === 'KeyC') this.press();
       if (ev.code === 'KeyL') this.turn(!this.on); // beside K, which does the same for the passenger's voice. On X, where it was, the indicator is
+      if (ev.code === 'Tab' && !this.ways.hidden && !ev.altKey && !this.g.hud.card && !this.g.map.open && !document.querySelector('[aria-modal=true]')) ev.preventDefault(), this.ways.disabled || this.go(); // beside the hand that drives. Where there is only one channel, or a sheet is open, it goes from button to button as everywhere
     });
     listen('keyup', (ev) => ev.code === 'KeyC' && this.release());
     window.addEventListener('keydown', (ev) => (this.sign || seat.door.chosen) && ev.stopImmediatePropagation(), { signal: this.life.signal, capture: true }); // while the sign or the rules are there no key does anything in the game
@@ -415,8 +422,8 @@ export default class Wireless {
     listen('contextmenu', (ev) => ev.preventDefault(), this.key);
     e.querySelector('.off').onclick = () => this.turn(false);
     e.querySelector('.mute').onclick = () => this.mute();
-    e.querySelector('.ways').onclick = (ev) => (ev.currentTarget.blur(), this.go()); // or Enter would press it again
-    e.querySelector('.ways').onpointerup = (ev) => ev.isPrimary || this.go(); // with a thumb on the wheel or the gas there is no click
+    this.ways.onclick = (ev) => (ev.currentTarget.blur(), this.go()); // or Enter would press it again
+    this.ways.onpointerup = (ev) => ev.isPrimary || this.go(); // with a thumb on the wheel or the gas there is no click
     this.show();
   }
   /** An admin has switched it off. */
@@ -491,8 +498,9 @@ export default class Wireless {
   // ---- what the city says
   hear(m) {
     const { hud } = this.g;
-    if (m.t === 'busy') return this.drop(), this.click(0.12), this.seat.only ? this.only() : m.mum ? (this.g.record.use('air held'), hud.toast(`Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ${m.mum === 1 ? 'ένα δευτερόλεπτο' : `${m.mum} δευτερόλεπτα`}, για να μιλήσουν και οι άλλοι.`, 5)) : hud.toast(this.channel && this.theirs !== BASE ? 'Μιλάει άλλος. Περιμένετε, ή αλλάξτε κανάλι.' : 'Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
+    if (m.t === 'busy') return this.drop(), this.click(0.12), this.seat.only ? this.only() : m.mum ? (this.g.record.use('air held'), hud.toast(`Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ${m.mum === 1 ? 'ένα δευτερόλεπτο' : `${m.mum} δευτερόλεπτα`}, για να μιλήσουν και οι άλλοι.`, 5)) : hud.toast(this.channel && this.theirs !== BASE && this.g.fares.done ? 'Μιλάει άλλος. Περιμένετε, ή αλλάξτε κανάλι.' : 'Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
     if (m.t === 'quiet' && this.nudge) this.nudge.shut = performance.now() + m.secs * 1000;
+    if (m.t === 'quiet' && m.later) return this.drop(), this.g.record.use('air later'), hud.toast(`Για εσάς ο ασύρματος ανοίγει σε ${long(m.secs)}. Ως τότε ακούτε, αλλά δεν μιλάτε.`, 7); // they have done nothing: somebody else at their address was cut off
     if (m.t === 'quiet') return this.drop(), m.young ? this.adults(m) : m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : m.ai ? 'Το AI σας έκλεισε τον ασύρματο' : 'Ο ασύρματός σας είναι κλειστός'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. ${m.ai ? 'Δεν σας ανέφερε κανείς. ' : ''}Ακούτε, αλλά δεν μιλάτε.`, 7);
     if (m.licence === null) {
       if (this.mine) this.drop(true), this.seat.only && this.only(); // it was changed while they spoke
@@ -655,13 +663,19 @@ export default class Wireless {
     else if (was === 2) hud.toast('Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.', 4), hud.to.classList.add('aside');
   }
 
-  /** That there are two now: once, and only while there is nothing else to read. */
+  /** That there are two now: once, and only while there is nothing else to read or to do. Never before the first passenger has paid. */
   learn() {
-    const { hud } = this.g;
-    if (!this.channel || this.knows || !this.on || !this.seat.started || hud.to?.classList.contains('on')) return;
-    this.knows = true;
-    hud.toast('Πολλή κουβέντα στον ασύρματο. Τώρα υπάρχει και κανάλι 2.', 6);
+    const { hud } = this.g, sings = this.room && performance.now() - this.room < LATELY;
+    if (!this.channel || (this.knows && !sings) || !this.on || !this.seat.started || hud.to?.classList.contains('on') || hud.pr.classList.contains('on') || !lull(this.g)) return;
+    this.knows = true, (this.room = 0);
+    if (sings && this.channel === 2) return; // they have found it themselves
+    if (sings) this.g.record.use('air roomy');
+    hud.toast(sings ? 'Τραγούδι και κουβέντα χωράνε καλύτερα στο κανάλι 2.' : 'Ο ασύρματος γέμισε. Άνοιξε και κανάλι 2, για κουβέντα.', 6);
     hud.to.classList.add('aside');
+  }
+  /** They keep singing or chattering on the first channel, says the city, once in a shift. They read it in the next quiet moment, or if there is none for a while not at all. Nothing else comes of it. */
+  roomy() {
+    this.room = performance.now();
   }
 
   // ---- hold to talk
@@ -767,8 +781,8 @@ export default class Wireless {
     this.key.querySelector('small').textContent = now === 'lit' ? (this.g.fares.lacks ? 'Πείτε το: +1 αστέρι' : 'Πείτε το στους άλλους') : now === 'free' ? [this.on ? number && `ταξί ${number}` : 'κλειστός', only ? this.on && 'μόνο ακούτε' : (this.on || ears) && hearing(ears)].filter(Boolean).join(' · ') : now === 'mine' ? (ears ? `σας ${ears === 1 ? 'ακούει' : 'ακούν'} ${ears}` : 'στον αέρα') : '';
     this.key.ariaLabel = shut ? 'Ανοίξτε τον ασύρματο' : null;
     off.hidden = this.asked || shut || now === 'mine' || now === 'lit';
-    ways.hidden = !this.on || !channel || !this.seat.started || now === 'mine' || now === 'lit';
-    if (!ways.hidden) ways.childNodes.forEach((b, i) => b.classList.toggle('on', channel === i + 1)), (ways.ariaLabel = `Κανάλι ${channel} από 2. Αλλάξτε στο ${3 - channel}`);
+    ways.hidden = !this.on || !channel || !this.seat.started || now === 'mine' || now === 'lit' || (channel === 1 && !this.g.fares.done); // somebody new is on the first, like everybody, and does not hear of another one before their first passenger has paid
+    if (!ways.hidden) ways.querySelectorAll('b').forEach((b, i) => b.classList.toggle('on', channel === i + 1)), (ways.ariaLabel = `Κανάλι ${channel} από 2. Αλλάξτε στο ${3 - channel}, για ${channel === 1 ? 'κουβέντα' : 'δουλειά'}`);
     mute.hidden = now !== 'theirs' || this.theirs === BASE;
     if (this.sure !== this.theirs) this.sure = null;
     mute.textContent = this.sure ? `Σίγαση στο ${this.sure};` : 'Σίγαση';

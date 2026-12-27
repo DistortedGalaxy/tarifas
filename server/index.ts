@@ -4,7 +4,7 @@ import { CITY } from '#here';
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { warn } from '../lib/alarm';
-import { came, played, seen, shut } from '../lib/bans';
+import { came, newcomers, played, seen, shut } from '../lib/bans';
 import { PLAYER, count as use, reopened, seal, signed } from '../lib/guard';
 import { lent, look as machine, meter, pulse, stroll, ticks } from '../lib/box';
 import { DESK, FRESH, type OnAir, WEB, stamp } from '../lib/city';
@@ -96,6 +96,8 @@ const moderator = new Moderator({
   thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(id), thanks: true } satisfies ToPlayer)),
   report: (said, text) => city.told(said, text),
   held: (id, nothing, secs) => city.held(id, nothing, secs),
+  two: () => !!city.two,
+  roomy: (id) => city.roomy(id),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
 let traffic: Streets | Quarters; // who drives the other cars: we do, or several threads on a machine that has the processors for it
@@ -379,6 +381,7 @@ if (key('DATABASE_URL')) {
     if (!closing) city.books(back, of), city.change(now), city.tell(news, (id, n) => isFor(n, been.get(id), CITY.id)); // who has handed over changes nothing any more
     await plan(now.breaks);
     doors = await shut();
+    city.waits = await newcomers(now.quiet);
   }).catch((e) => console.warn('[city] settings:', why(e))));
   const { default: postgres } = await import('postgres');
   if (CITY.id !== FIRST) city.change({ ...city.settings, members: true }); // until the database has said whether it is open to everybody: it may be silent for a while

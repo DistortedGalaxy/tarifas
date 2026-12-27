@@ -952,6 +952,17 @@ test('whoever presses the key while the AI has them off the air hears that it wa
   const { ai, ...older } = c.city.save();
   open(3).city.load(older); // the one before does not know of it
 });
+test('somebody new from the address of one who has just been cut off only listens for a while, and is told until when and nothing else', () => {
+  const c = radio(), rules = { licences: 3, radio: 5, moderate: true, quiet: {} }, talk = () => (c.city.talk('a'), c.last('a', 'quiet'));
+  c.city.waits = new Map([['a', c.t + 1500_000]]);
+  assert.deepEqual([talk(), c.air('b')], [{ t: 'quiet', secs: 1500, later: true }, undefined]);
+  c.city.change({ ...rules, quiet: { a: c.t + 60_000 } });
+  assert.deepEqual(talk(), { t: 'quiet', secs: 60 }, 'what they have done themselves comes first');
+  c.city.change({ ...rules, speak: 'closed' }), talk();
+  assert.equal(c.last('a', 'busy')?.t, 'busy', 'nobody is promised that it opens while it is closed for all');
+  c.city.change(rules), c.skip(1500_000), talk();
+  assert.equal(c.air('b'), 1);
+});
 test('the others at the wheel who have the radio on read that somebody was cut and why, but not who, and at most once in ten minutes', () => {
   const c = radio(), told = () => Object.fromEntries(Object.entries(c.got).map(([id, got]) => [id, got.splice(0).flatMap((m) => (m.t === 'set' && m.cut ? [m.cut] : []))]).filter(([, cuts]) => cuts.length));
   c.city.radio('c', true), c.city.radio('b', false), told();
@@ -1058,6 +1069,12 @@ test('whoever cannot speak, or speaks nearly as much, keeps nobody waiting', () 
   c.city.want('c'), c.city.lost('c'), c.say('b', 1), c.step(300), c.city.talk('a'), assert.ok(c.speaks('a')), c.city.over('a'), c.wait(3), c.city.join('c'), c.city.radio('c', true, 2, true);
   c.say('d', 14), c.wait(3), c.say('d', 3), c.wait(3), assert.equal(late('d'), false, 'd has spoken for more than half of it');
 });
+test('nor does somebody new who only listens for now, because somebody else at their address was cut off', () => {
+  const c = talkers('abc'), free = () => (c.city.want('c'), c.say('b', 1), c.step(300), c.city.talk('a'), c.speaks('a'));
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  c.city.waits = new Map([['c', c.t + 1e6]]), assert.equal(free(), true);
+  c.city.over('a'), c.wait(3), c.city.waits = new Map(), assert.equal(free(), false);
+});
 test('a page from before is never kept waiting: it would not know why nobody answers', () => {
   const c = talkers('abc', 'a');
   c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'), c.step(300), c.city.talk('a');
@@ -1145,6 +1162,14 @@ test('an admin speaks on both channels at once', () => {
   c.city.sound(BASE, SOME), c.city.talk('d'), c.city.talk('b');
   assert.deepEqual([[...'abcd'].map((id) => c.last(id, 'air')?.licence), c.heard, c.got.d.at(-1), c.spoken.map((s) => s.channel)], [[BASE, BASE, BASE, BASE], ['abcd'], { t: 'busy' }, [1, 2]]);
   c.city.over(BASE), assert.deepEqual([c.city.speaks(1), c.city.speaks(2), c.spoken.at(-1)?.channel], [null, null, 0]);
+});
+test('whoever sings on the first channel hears once in a shift that there is room on the second, while there is one', () => {
+  const c = talkers('abcdef'), roomy = (id: string) => c.got[id].filter((m) => m.t === 'set' && 'roomy' in m).length;
+  c.city.roomy('a'), assert.equal(roomy('a'), 0, 'there is only one');
+  c.chat('abcdef', 290, 1), assert.ok(c.city.two);
+  c.city.channel('b', 2);
+  for (const id of ['a', 'a', 'b', 'nobody']) c.city.roomy(id);
+  assert.deepEqual([roomy('a'), roomy('b'), roomy('c'), c.on('a')], [1, 0, 0, 1], 'only they, only once, and they stay where they are');
 });
 test('an admin closes the second channel at once, or the whole of it', () => {
   const c = talkers('abc');

@@ -69,6 +69,17 @@ test('a no, no answer, and driving off cost nothing and are told apart', () => {
   left.go(12), left.go(1, 5);
   assert.deepEqual([left.f.money, left.notes, left.seen.at(-1), left.seller.step], [20, [['seller', { ware: 'dog', left: true }]], null, 'go']);
 });
+test('a foot that slips on the gas sends nobody away, and rolling on slowly does', () => {
+  const roll = (s, metres, v = 1.2) => { for (let on = 0; on < metres; on += v * 0.05) (s.car.x += v * 0.05), s.go(0.05, v); s.go(0.5); };
+  const slip = street();
+  slip.go(12), roll(slip, 1);
+  assert.deepEqual([slip.notes, slip.seller.step], [[], 'ask']);
+  slip.f.answers.give(0, 'key');
+  assert.deepEqual(slip.notes, [['seller', { ware: 'dog', yes: true }]]);
+  const on = street();
+  on.go(12), roll(on, 2);
+  assert.deepEqual([on.notes, on.seller.step], [[['seller', { ware: 'dog', left: true }]], 'go']);
+});
 test('he sets out while the passenger talks and a turn is near, and waits at the window until they are silent', () => {
   const far = { x: 100, z: 250, px: 100, pz: 250 }, s = street({ state: 'ride', ride: { t: 12, dest: far, p: {} } }), talks = (secs) => { for (let i = 0; i < secs * 20; i++) (s.f.hush = 2), s.go(0.05); };
   s.g.hud.busy = true; // a hint in the corner

@@ -136,6 +136,10 @@ export const noAsk = {
 export const takeAsk = {
   take: { type: 'noul', instructions: 'In this ride the passenger has offered to sell the driver a GPS for ninety euros. In `driver_said` the taxi driver clearly wants to buy it now: says that they take it, asks for it to be handed over, or holds out the money. A plain yes counts only if `passenger_said` has just asked whether they take it. A question about it, such as the price, whether it works or where it comes from, haggling, saying that they have no money or will think about it, or talk of another GPS or of anything else does not count' },
 };
+/** Other words that such a question may have. Without any of these it takes more certainty: on 27 Dec 2026 somebody who only asked what takes the passenger there paid a fifth of the tip for it. */
+export const OWN = /ξέρω|χάθηκ|χαμέν|μπερδ|διεύθυνσ|\bknow|\blost|straight|\bturn|address|street|\bway\b/i;
+/** Where does the passenger want to go? They say it once more, and that costs nothing. */
+export const WHITHER = /πο[ύυ] (πας|πάτε|πηγαίν\S+|θέλ\S+ να (πας|πάτε))|where (are|were|do|did) you (going|head\S+|want to go|wanna go)/i;
 export const WHICH = /(από|προς τα) πού|πώς (πάω|πάμε|να πάω)|πού (να )?(στρίβω|στρίψω)|(δεξιά|αριστερά) ή /i;
 
 export const lines = (talk: Said[]) => talk.map((l) => `${l.who === 'd' ? 'Driver' : 'Passenger'}: ${l.text}`).join('\n');

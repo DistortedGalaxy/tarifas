@@ -97,7 +97,7 @@ export class Seller extends Caller {
     const { fares } = this.g, S = this.step;
     this.t += dt;
     if (S === 'come' || S === 'ask') {
-      const drove = v > 0.9;
+      const drove = this.drives(v);
       if (drove || !playing || /boarding|paying|leaving/.test(fares.state)) {
         if (S === 'ask' && drove) this.say('left'), this.note({ left: true });
         return this.leave();
