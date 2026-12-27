@@ -5,7 +5,7 @@ import { apart, liftAt, onStreet } from './decks.js';
 import { LENS } from './lens.js';
 import { FROM, lookOf } from './lines.js';
 import { lightState } from './nav.js';
-import { takes } from './check.js';
+import { CAB, takes } from './check.js';
 import { Squares } from './squares.js';
 import { STANDS } from './stands.js';
 import { ASKED } from './tram.js';
@@ -143,7 +143,7 @@ const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
 const RING = 45; // seconds: when they still wait for each other after that there are more than two of them, in a ring, and it no longer matters whose turn it is
 const HELD = 3; // seconds that somebody who stands in one junction leaves the next one to those whose turn it is
-const ROUND = 185; // metres: round less than that is a roundabout, or a square like one
+const ROUND = 185, SQUARE = 300; // metres: round less than that is a roundabout, or a square like one. A longer one has to be one street all the way round, or half of the blocks of the city would be one
 const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
@@ -1036,13 +1036,16 @@ export class Flow {
   /** The streets of the small roundabout that a street is a part of, or null. */
   ring(e) {
     if (e.ring !== undefined) return e.ring;
-    let best = null, least = ROUND;
+    let best = null, least = ROUND, name = null;
     const go = (n, len, on) => {
       if (len > least) return;
       if (n === e.a) return void ((best = on), (least = len));
-      for (const { e: o, dir, to } of this.nav.nodes[n].out) if (o.one && o.main && dir > 0 && !on.includes(o)) go(to, len + o.len, [...on, o]);
+      for (const { e: o, dir, to } of this.nav.nodes[n].out) if (o.one && o.main && dir > 0 && !on.includes(o) && (name === null || o.name === name)) go(to, len + o.len, [...on, o]);
     };
-    if (e.one && e.main) go(e.b, e.len, [e]);
+    if (e.one && e.main) {
+      go(e.b, e.len, [e]);
+      if (!best && e.name) (least = SQUARE), (name = e.name), go(e.b, e.len, [e]);
+    }
     return (e.ring = best?.length > 2 ? best : null);
   }
   /** How much longer than c a street between two junctions has to be for it to wait in there. Where four of them make a ring, all four are hardly ever free at the same time:
@@ -1459,12 +1462,12 @@ export class Flow {
     const n = this.waiting(c, L), more = n > 6 ? 2 : n > 3 ? 1 : 0, next = L.cars.filter((o, q) => o !== c && L.on[q] < c.s && o.clear !== check).sort((a, b) => b.s - a.s).slice(0, more);
     for (const o of [c, ...next]) (o.clear = check), (o.tested = 0);
   }
-  /** How many wait behind the first car of a queue. A cab counts for two: somebody sits in it for whom this is a long time. */
+  /** How many wait behind the first car of a queue. A cab counts for more, see CAB in check.js. */
   waiting(c, L) {
     const cs = Math.cos(c.h), sn = Math.sin(c.h);
     let n = 0;
     for (let q = 0; q < L.cars.length; q++) if (L.on[q] < c.s) n++;
-    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += 2; }
+    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += CAB; }
     return n;
   }
   /** What one of them makes of what it sees. */

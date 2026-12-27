@@ -111,6 +111,16 @@ test('a level that somebody has chosen is drawn with all that belongs to it, and
   between(fine.scale, 1.33, 1.34, 'and with more if there is time'), assert.deepEqual(fine.said, []);
   assert.equal(drive({ q: PHONE, most: 1, beat: 16.67, needs: card(5, 5, 5), hot: 2.2, held: true }).every, 2, 'a phone still gets its rest');
 });
+test('a phone that is slow with a level that somebody has chosen gives up pixels for it, and nothing else', () => {
+  const how = { q: PHONE, most: 1, beat: 16.67, held: true };
+  for (const meant of [false, true]) {
+    const r = drive({ ...how, meant, needs: card(12, 10, 70) }), all = drive({ ...how, meant, needs: card(12, 8, 16) });
+    between(r.scale, 0.5, 0.75, 'scale'), between(r.fps, 22, 40, 'fps'), assert.deepEqual([r.thinned, r.lowered, r.said], [0, false, []]);
+    assert.ok(r.kept.at(-1) < 0.8, 'and the next visit begins there');
+    between(all.scale, 1, 1, 'scale, where 24 pictures a second are left with every pixel');
+  }
+  between(drive({ ...how, scale: 0.6, needs: card(8, 6, 6) }).scale, 0.85, 1, 'and takes them back');
+});
 test('with less than 15 pictures a second it is given up after half a minute, once', () => {
   const how = { q: { least: 0.5 }, most: 1, beat: 16.67, held: true, minutes: 4 }, gone = (more) => drive({ ...how, ...more }).said.map((s) => s.split(' '))[0];
   for (const [ms, from, to] of [[75, 26, 38], [110, 17, 28], [230, 14, 24]]) {

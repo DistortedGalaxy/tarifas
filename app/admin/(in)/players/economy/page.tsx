@@ -13,10 +13,10 @@ import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Οικονομία του παιχνιδιού' };
 const KEPT = 'var(--data)', SPENT = 'var(--queue)', LOST = 'var(--bad)'; // everywhere on this page
-const SHELF: Record<Shelf, string> = { gps: 'GPS', garage: 'Συνεργείο', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς' };
+const SHELF: Record<Shelf, string> = { gps: 'GPS', garage: 'Συνεργείο', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς, πρόστιμα' };
 const LOSS: Record<Loss, string> = { crash: 'Τρακαρίσματα', arrow: 'Το βελάκι', asked: 'Ρωτούσαν τον δρόμο', swap: 'Πληρωμή σε είδος' };
 const LASTS: readonly Ware[] = [...SHELVES.gps, ...SHELVES.garage, ...SHELVES.cab]; // what stays in the cab: each is bought once
-const nameOf = (w: Ware) => (w === 'kalanta' ? 'Κάλαντα' : w === 'washer' ? 'Τζαμάς' : NAMES[w]), whole = (v: number) => euro(Math.round(v)), percent = (v: number) => `${n1(v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100))}%`;
+const nameOf = (w: Ware) => (w === 'kalanta' ? 'Κάλαντα' : w === 'washer' ? 'Τζαμάς' : w === 'check' ? 'Πρόστιμο σε αλκοτέστ' : NAMES[w]), whole = (v: number) => euro(Math.round(v)), percent = (v: number) => `${n1(v < 0.0995 ? Math.round(v * 1000) / 10 : Math.round(v * 100))}%`;
 
 /** The money of the game, none of it real: what the rides bring, where it goes, what the drivers have in their pockets, what they buy and what an hour at the wheel is worth. */
 export default async function Page({ searchParams }: PageProps<'/admin/players/economy'>) {
@@ -64,7 +64,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
             <Columns tall={226} wide={44} unit={['οδηγός', 'οδηγοί']} tops={names.map((_, i) => i)} ends={names} data={pockets.bins.map((n, i) => ({ at: `${names[i]} €`, n, more: `${percent(n / pockets.drivers)} όλων` }))} />
           </section>
           <section className="c7">
-            <header><h2>Τι αγοράζουν</h2><span className="soft">από {n1(now.drivers)} οδηγούς</span></header>
+            <header><h2>Τι πληρώνουν</h2><span className="soft">από {n1(now.drivers)} οδηγούς</span></header>
             {sales.length ? <div className="wide"><table className="bars">
               <thead><tr><th /><th /><th className="n">Ευρώ</th><th className="n">Φορές</th><th className="n">Οδηγοί</th></tr></thead>
               <tbody>{sales.map((s) => <tr key={s.ware}><td>{nameOf(s.ware)} <span className="soft small">{euro(Math.round((s.euros / s.times) * 10) / 10)}</span></td><td><i className="meter" style={{ width: `${(s.euros / best) * 100}%`, background: SPENT }} /></td><td className="n"><b>{whole(s.euros)}</b></td><td className="n">{n1(s.times)}</td><td className="n">{percent(s.drivers / now.drivers)}</td></tr>)}</tbody>

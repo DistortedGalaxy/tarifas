@@ -1,6 +1,7 @@
 import { ABROAD } from '../../src/game/tales.js';
 import { LOST, astray, type Question } from './ask';
-import type { Quick, Services, Voice } from './services';
+import type { Speaker } from './drama';
+import type { Quick, Services } from './services';
 
 /** For races. unref: whoever has lost one should not keep a process that has nothing else to do. */
 export const late = <T,>(ms: number, v?: T) => new Promise<T | undefined>((ok) => void setTimeout(ok, ms, v).unref());
@@ -21,7 +22,7 @@ export function enough(q: Question, quick: Quick) {
 }
 
 /** One answer: a quick reaction first, then, if it is due, a line of the passenger's own, as text and as sound. */
-export async function answer(S: Services, q: Question, out: (m: Record<string, unknown>) => void, signal: AbortSignal, voice: Voice | null) {
+export async function answer(S: Services, q: Question, out: (m: Record<string, unknown>) => void, signal: AbortSignal, voice: Speaker | null) {
   const t0 = performance.now(), ms = () => Math.round(performance.now() - t0), can = S.can();
   let pieces: string[] = [], wake = () => {}, over = false, begun = 0, failed: Error | null = null, stop = () => {};
   signal.addEventListener('abort', () => stop());

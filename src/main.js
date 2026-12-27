@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -334,7 +334,8 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
   },
 }));
-picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
+// not where something has been taken out of it since. And whoever has just chosen it begins with every pixel
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on && holds(), meant()), on && holds() && view.pace.scale < 1 && view.pace.rescale(1), true);
 let asked = false;
 view.onSlow = () => {
   if (asked) return;
@@ -640,11 +641,12 @@ hud.onMenu = menu;
 hud.options.switches = () => {
   const { extra } = licence;
   return [
-    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    { id: 'voices', name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
     ...(extra?.switches || []),
   ];
 };
+hud.options.voices = () => fares.talk.side && { now: () => fares.talk.side, choose: (to) => fares.talk.wants(to) };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
 const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));

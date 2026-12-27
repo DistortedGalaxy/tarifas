@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import { half, pass } from './quad.js';
 
+const WIDER = 0.82; // how much each wider ring counts against the one inside it
+
 export class Glow {
   /** coarse: begins with a quarter of the width and not with half of it. For a card that every picture of its own costs time, however small it is: three levels are five of them, five are nine. */
   constructor(levels = 6, coarse = false) {
@@ -50,4 +52,19 @@ export class Glow {
     r.autoClear = auto;
   }
 }
-const WIDER = 0.82; // how much each wider ring counts against the one inside it
+/** The same out of the smaller copies that the street's picture has anyway: a narrow ring and a wide one, from two of them. For a card that every picture of its own costs time.
+    Four dots of each, weighed as above, and between them smooth. t: the picture, u: where in it. Where the cabin covers the street it holds no light (a = 0). */
+export const SPILLS = /* glsl */ `
+  vec3 spilt(sampler2D t, vec2 u){
+    vec3 all = vec3(0.); float k = 1., sum = 0.;
+    for (int l = 3; l < 6; l += 2) {
+      vec2 p = .75 / vec2(textureSize(t, l)); vec4 s = vec4(0.);
+      for (int i = 0; i < 4; i++) {
+        vec4 q = textureLod(t, u + p * (vec2(i & 1, i >> 1) * 2. - 1.), float(l)); vec3 a = min(q.rgb * min(q.a, 1.), vec3(40.));
+        if (!wild(q.rgb)) s += vec4(a, 1.) / (1. + max(a.r, max(a.g, a.b)) * .25);
+      }
+      if (s.a > 0.) all += s.rgb / s.a * k;
+      sum += k; k = ${(WIDER + WIDER ** 2 / 2).toFixed(3)};
+    }
+    return all / sum;
+  }`;

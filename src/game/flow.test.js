@@ -145,6 +145,17 @@ test('nobody drives round and round a small roundabout until it is full', () => 
   }
   assert.ok(came > 150 && through > came * 0.9 && !long, `${through} of ${came} got through, ${long / 10} s of waiting too long`);
 });
+test('a longer way round is a square only where it is one street all the way', () => {
+  // Πλατεία Καραϊσκάκη is 257 metres round, and it filled up until nobody moved. Four one-way streets round a block of houses can be as long, and are none
+  const N = [...Array(8)].map((_, k) => [Math.round(410 * Math.cos((-k * Math.PI) / 4)), Math.round(410 * Math.sin((-k * Math.PI) / 4))]);
+  const rings = (name) => {
+    const town = new Nav().read({ names: [['', ''], ['Πλατεία', ''], ['Οδός', '']], boundary: [], nodes: N, edges: N.map((at, k) => [k, (k + 1) % 8, 1, name(k), 1, 45, 50, 1, 1, [at, N[(k + 1) % 8]].flat(), 15, 0, 0]) });
+    return town.edges.map((e) => new Flow(town, 0).ring(e)?.length);
+  };
+  assert.deepEqual(rings(() => 1), Array(8).fill(8));
+  assert.deepEqual(rings((k) => (k < 4 ? 1 : 2)), Array(8).fill(undefined));
+  assert.deepEqual(rings(() => 0), Array(8).fill(undefined), 'streets without a name have none in common');
+});
 test('an avenue does not stop for whoever comes out of a small street', { timeout: 120_000 }, () => {
   let all = 0, small = 0, late = 0;
   const held = new Set();
