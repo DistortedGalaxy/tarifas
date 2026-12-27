@@ -22,6 +22,7 @@ import { AMBER, dress, rail } from './coat.js';
 import { shell } from './shell.js';
 import { heavyMaterial, SHAPES as HEAVY } from './heavy.js';
 import { FINER, RUBBER, TURNS, WHEEL, WHEEL_GLSL } from './sway.js';
+import { together } from './together.js';
 
 const DARK = [0.012, 0.013, 0.015];
 // what a surface is: 0 plain, 3 taxi sign, 4 cabin, 5 lower body, 6 mirror housing
@@ -452,7 +453,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     if (!bikes) return null;
     const steps = bikes.all.flatMap((m, of) => (m ? [[m.wear(LEAN ? 2 : 1), LEAN ? near * 0.6 : near, 24], [m.wear(PLAIN), near * 1.5, 40]].map((s) => [...s, , { of, mat: this.bikeCoat }]) : []));
     this.stand = new Lod(scene, steps, null, { iPaint: 3, iState: 4 });
-    for (const { mesh, of } of this.stand.steps) bikes.all[of].on(mesh);
+    for (const { mesh, geo, of } of this.stand.steps) bikes.all[of].on(mesh, geo);
     return this.stand;
   }
   /** Those of one chunk: mesh is what they look like from afar, and gets their colours. */
@@ -475,7 +476,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     const steps = this.still[0].flatMap((g, k) => [[g, near, 70, , { of: k }], [this.still[1][k], near * 2.4, 170, , { of: k }]].map((s) => ((s[4].mat = this.material[k]), s)));
     loaded.forEach((m, i) => [[m.wear(LEAN ? 2 : 1), near, 30], [m.wear(PLAIN), near * 2.4, 90]].forEach((s) => steps.push([...s, , { of: KINDS.length + i, mat: this.coat }])));
     this.lods = [new Lod(scene, [...steps, ...this.material.slice(0, KINDS.length).flatMap((_, k) => one(k))], null, extras)];
-    for (const { mesh, of } of this.lods[0].steps) loaded[of - KINDS.length]?.on(mesh);
+    for (const { mesh, geo, of } of this.lods[0].steps) loaded[of - KINDS.length]?.on(mesh, geo);
     return all();
   }
 
@@ -533,8 +534,9 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       const paint = own(3), state = own(4);
       g.setAttribute('iPaint', paint);
       g.setAttribute('iState', state);
-      const p = { mesh: adds(new THREE.InstancedMesh(g, mat, most), rings), paint, state, most };
+      const p = { mesh: adds(new THREE.InstancedMesh(g, mat, most), rings), geo: g, paint, state, most };
       if (more) g.setAttribute('iMore', (p.more = own(3)));
+      p.send = together(p.mesh, { instanceMatrix: p.mesh.instanceMatrix, iPaint: paint, iState: state, ...(more && { iMore: p.more }) }, SMALL);
       return p;
     };
     // three models of each, lighter and lighter further down the street: up to how many metres
@@ -544,7 +546,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     // far down the street the real ones are as all the others
     loaded.forEach((m, i) => {
       const list = (LEAN ? [1, 2] : [0, 1, 2]).map((v, n) => make(m.wear(v), this.coat, n ? MIDDLE : CLOSE | MIDDLE, max));
-      for (const { mesh } of list) m.on(mesh);
+      for (const { mesh, geo } of list) m.on(mesh, geo);
       pools[FIRST + i] = { list: [...list, pools[m.body].list.at(-1)], to: LEAN ? [19, 40] : [14 * KEEN, 38 * KEEN, 90 * KEEN] };
     });
     pools[VAN] = set(this.goods, this.material[3], Math.ceil(max / 2), [38, 80]);
@@ -556,13 +558,13 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     const moto = (g, rings) => {
       const mesh = adds(new THREE.InstancedMesh(g, this.mats.gloss, max), rings);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(max * 3), 3);
-      return { mesh, paint: mesh.instanceColor, most: max };
+      return { mesh, paint: mesh.instanceColor, most: max, send: together(mesh, { instanceMatrix: mesh.instanceMatrix, instanceColor: mesh.instanceColor }, SMALL) };
     };
     pools[MOTO] = { to: [30 * KEEN], list: [moto(scooterGeometry({ rider: true }), CLOSE | MIDDLE), moto(scooterGeometry({ rider: true, lite: true }), MIDDLE)], box: [moto(scooterGeometry({ rider: true, box: true }), CLOSE | MIDDLE), moto(scooterGeometry({ rider: true, box: true, lite: true }), MIDDLE)] };
     bikes?.all.forEach((m, i) => {
       if (!m) return;
       const list = (LEAN ? [1, 2] : [0, 1, 2]).map((v, n) => make(m.wear(v), this.bikeCoat, n ? MIDDLE : CLOSE | MIDDLE, 40));
-      for (const { mesh } of list) m.on(mesh);
+      for (const { mesh, geo } of list) m.on(mesh, geo);
       // further away all of them are one shape with somebody on it, each in its own colour: 33 models would be drawn 33 times for a few pixels
       pools[BIKES + i] = { bike: i, list, to: LEAN ? [9, 32] : [9 * KEEN, 26 * KEEN, 60 * KEEN], far: pools[MOTO] };
     });

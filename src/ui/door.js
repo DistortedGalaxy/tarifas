@@ -41,7 +41,7 @@ export class Door {
     this.towns.onclick = () => this.onTown?.();
     this.back.onclick = () => this.onBack?.(this.to);
     this.back.before((this.code = codeForm((text) => this.onCode?.(text))));
-    this.open = false;
+    this.open = this.first = false; // first: the ticket stands over the other prices
   }
   /** look: which of the parts are there. says: a list in it is one with numbers. to: another city, to which the last button leads. */
   show(look, { sign = '', head, says = [], go = '', also = '', back = '', to = '' }) {
@@ -82,14 +82,16 @@ export class Door {
     this.towns.hidden = !to;
     if (this.towns.textContent !== text) this.towns.textContent = text;
   }
-  /** What gets them in at once: a button for each length of the plain pass, of which the longest is the one that we suggest and the others are quiet, and the ticket of the finer one. */
-  buy(sale) {
-    const { passes = [], busy } = sale || {};
+  /** What gets them in at once: a button for each length of the plain pass, of which the longest is the one that we suggest and the others are quiet, and the ticket of the finer one. queue: they stand in it, so that ticket comes first, but not before a price that is only for them. */
+  buy(sale, queue) {
+    const { passes = [], busy } = sale || {}, first = !!queue && !passes.some((p) => p.was);
     this.now.hidden = !passes.length;
     this.now.innerHTML = passes.map((p, i) => `<button data-hours="${p.hours}"${passes[i + 1] ? ' class="quiet"' : ''}${busy ? ' disabled' : ''}><b>${lasts(p.hours)}</b>${p.was ? `<s>${euros(p.was)}</s>` : ''}<span>${busy?.hours === p.hours ? 'Ανοίγει…' : euros(p.cents)}</span></button>`).join('');
     for (const b of this.now.querySelectorAll('button')) b.onclick = () => this.onBuy?.(passes.find((p) => p.hours === +b.dataset.hours));
-    finer(this.e, (this.fine = sale?.fine), !!busy?.fine);
-    this.e.querySelector('.fine').disabled = !!busy;
+    finer(this.e, (this.fine = sale?.fine), !!busy?.fine, first);
+    const ticket = this.e.querySelector('.fine');
+    ticket.disabled = !!busy;
+    if (sale && first !== this.first) this.now[(this.first = first) ? 'before' : 'after'](ticket); // only when it changes, or a press would be lost
   }
   /** Where the page to pay grows out of. The buttons for the plain pass are new ones by then. */
   till(what) {
@@ -144,7 +146,7 @@ export class Door {
     });
     this.air(extra);
     this.town(pass ? null : to);
-    this.buy(sale);
+    this.buy(sale, !pass);
   }
   /** The licence, for whoever comes with a pass or out of the queue. until: when their pass ends, and the code of it. plain: they do not talk to the passengers. short: they have read it before. */
   offer(licence, until, code, plain, short) {

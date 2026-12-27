@@ -376,7 +376,8 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .ticket.fine[hidden] { display: none; }
 .ticket:disabled { opacity: .6; cursor: default; }
 .ticket.fine { padding: 10px 24px; font: inherit; }
-.door .ticket.fine { grid-column: 1 / -1; margin-top: 8px; }
+.door .ticket.fine { grid-column: 1 / -1; margin-top: var(--pay); }
+.door .now + .ticket.fine, .door .ticket.fine:not([hidden]) + .now { margin-top: 8px; }
 @media (min-width: 1000px) and (min-height: 501px) { .door .ticket.fine { grid-column: 1; } }
 @media (max-width: 720px), (max-height: 520px) {
   .door .ticket.fine { grid-column: 1 / 3; }
@@ -392,7 +393,8 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 @media (max-width: 720px) and (max-height: 760px) { /* both ways to pay on the first page */
   .door:has(.fine:not([hidden])) { padding-top: max(20px, env(safe-area-inset-top)); }
   .door:has(.fine:not([hidden])) .sign { margin-bottom: 18px; font-size: 60px; }
-  .door:has(.fine:not([hidden])) :is(.go, .now) { margin-top: 20px; }
+  .door:has(.fine:not([hidden])) { --pay: 20px; }
+  .door:has(.fine:not([hidden])) .go { margin-top: 20px; }
 }
 .ticket.fine:focus-visible { outline-offset: -7px; } /* outside, the bites would cut it off */
 .ears p { margin: 0; }
@@ -875,7 +877,7 @@ body:not(.gps) .with-gps { display: none !important; }
 @media (orientation: landscape) and (max-width: 760px) { .touch .plate { left: calc(50% - 56px); } .touch .prompt { top: 10px; padding: 6px 14px; } } /* between the money and the buttons, and above the lines */
 
 /* the black screen between the menu and the street */
-.door { --cab: #ffc400; --ink: #16150f; position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow-y: auto; background: #0b0b0a; color: #f3eee0; font-family: var(--text); visibility: hidden; opacity: 0; transition: opacity .7s, visibility 0s .7s; pointer-events: auto; }
+.door { --cab: #ffc400; --ink: #16150f; --pay: 30px; position: fixed; inset: 0; z-index: 15; display: grid; place-items: center; padding: max(28px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(28px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left)); overflow-y: auto; background: #0b0b0a; color: #f3eee0; font-family: var(--text); visibility: hidden; opacity: 0; transition: opacity .7s, visibility 0s .7s; pointer-events: auto; }
 .door.on { visibility: visible; opacity: 1; transition: opacity .35s; }
 .door > div { width: min(100%, 590px); }
 .door p { margin: 0; }
@@ -889,8 +891,9 @@ body:not(.gps) .with-gps { display: none !important; }
 .door button { font: inherit; cursor: pointer; pointer-events: auto; }
 .door .go { display: block; width: 100%; margin-top: 30px; padding: 20px 24px; border: 0; background: linear-gradient(#ffc400 0 0) 0 / var(--done, 100%) 100% no-repeat #b98f0a; color: #16150f; font-size: 22px; font-weight: 900; letter-spacing: -.015em; text-align: left; font-variant-numeric: tabular-nums; }
 .door .go:hover:not(:disabled) { background: #fff; }
-.door .now { display: grid; grid-template-columns: 3fr 4fr; gap: 10px; margin-top: 30px; }
+.door .now { display: grid; grid-template-columns: 3fr 4fr; gap: 10px; margin-top: var(--pay); }
 .door .now button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; padding: 17px 20px; border: 0; background: #ffc400; color: #16150f; font-size: 22px; font-weight: 900; letter-spacing: -.015em; text-align: left; font-variant-numeric: tabular-nums; }
+@media (max-width: 340px) { .door .now button { padding: 11px 14px; font-size: 19px; } } /* under the ticket of the finer one, and still on the first page */
 .door .now button:only-child { grid-column: 1 / -1; }
 .door .now .quiet { background: none; color: #ffc400; box-shadow: inset 0 0 0 2px #ffc400; }
 .door .now b { font-weight: inherit; }
@@ -936,7 +939,7 @@ body:not(.gps) .with-gps { display: none !important; }
   .door[data-look=waiting] .athens { grid-area: 1 / 2 / 10 / 3; align-self: center; width: 100%; margin: 0; }
 }
 @media (max-height: 520px) { /* a phone lying down: everything on one page */
-  .door { padding-block: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom)); }
+  .door { --pay: 14px; padding-block: max(14px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-bottom)); }
   .door > div { width: min(100%, 680px); display: grid; grid-template-columns: auto 1fr; column-gap: 22px; align-items: center; }
   .door .sign { margin: 0 0 8px; font-size: 44px; }
   .door .sign:empty + h2, .door .says, .door .go, .door .now, .door .also, .door .town, .door .code, .door .back { grid-column: 1 / -1; }
@@ -948,7 +951,6 @@ body:not(.gps) .with-gps { display: none !important; }
   .door h2 { font-size: 25px; }
   .door .says { margin-top: 10px; gap: 7px; font-size: 15px; line-height: 1.36; }
   .door .go { margin-top: 14px; padding: 13px 20px; font-size: 19px; }
-  .door .now { margin-top: 14px; }
   .door .now button { padding: 11px 18px; font-size: 19px; }
   .door .back { margin-top: 10px; justify-self: start; }
   .door[data-look=waiting] > div { grid-template-columns: auto 1fr auto; }

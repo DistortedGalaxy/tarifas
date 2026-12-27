@@ -108,6 +108,13 @@ export const spoken = pgTable('spoken', {
   wantedAt: now('wanted_at'), // when it was last among what passengers may say, to the hour
 });
 
+/** What a live voice has read before and may have to say again: directions with the names of streets, and remarks. See lib/takes.ts. */
+export const takes = pgTable('takes', {
+  id: text().primaryKey(), // made from the voice and the words
+  sound: bytes().notNull(), // as it came: 16 bits, 24,000 times a second
+  usedAt: now('used_at'), // when it was last said, to the day
+}, (t) => [index('takes_used').on(t.usedAt)]);
+
 /** Every time a driver said something, word for word as the server got it, with what it answered. */
 export const answers = pgTable('answers', {
   id: uuid().primaryKey().defaultRandom(),

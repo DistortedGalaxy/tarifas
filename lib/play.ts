@@ -11,6 +11,7 @@ import { db } from './db';
 import { alone } from './hours';
 import { LEVELS } from './levels';
 import { Log } from './log';
+import { former } from './moves';
 import { settled } from './settings';
 import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
@@ -116,7 +117,11 @@ export async function unlog(player: string) {
   for (const t of [logs, events]) await d.delete(t).where(inArray(t.visit, d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(eq(sessions.playerId, player), isNotNull(sessions.visit)))));
   await d.update(sessions).set({ quality: null, frameMs: null, loadMs: null, thinned: null }).where(eq(sessions.playerId, player));
 }
+/** Everything about this player is to go, also what stands under the numbers that they gave up when something came here from another device. */
 export async function forget(player: string) {
+  for (const one of [player, ...(await former(player))]) await drop(one);
+}
+async function drop(player: string) {
   const d = await db();
   await unlog(player);
   const { quiet, banned } = await settled(), nobody = Math.max(quiet[player] || 0, banned[player] || 0) > Date.now() ? player : randomUUID(); // who is off the air or kept out is still so, and what we keep for that is this number: with another one the code would bring them back as if nothing had been
