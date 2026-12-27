@@ -1014,6 +1014,13 @@ test('who speaks a lot lets somebody go first who has tried in vain, for a momen
   c.city.over('c'), c.step(500), c.city.talk('a');
   assert.ok(c.speaks('a'), 'c has had a turn');
 });
+test('whoever has let somebody go first is not asked to do so again before they have spoken', () => {
+  const c = talkers('abcd'), late = (who: string) => (c.say('b', 1), c.city.want(who), c.step(300), c.city.talk('a'), !c.speaks('a'));
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  assert.ok(late('c')), assert.ok(c.say('c', 2)), c.wait(1);
+  assert.equal(late('d'), false, 'd wants to as well, but it is their turn');
+  c.wait(1), c.city.over('a'), c.wait(3), assert.ok(late('d'), 'and after that it begins anew');
+});
 test('and if nobody comes they speak all the same, a moment later, and nobody waits for more than that', () => {
   const c = talkers('abcd'), much = () => { c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'); };
   much(), c.step(600), c.city.talk('a');

@@ -95,7 +95,7 @@ export type Word = { was: Bought; now: Bought | 'elsewhere' | 'refund' | 'over' 
 
 type Person = {
   id: string; state: 'wait' | 'offer' | 'drive';
-  channel: Channel; two: boolean; vain: number; // which one they are on, on both of which they are muted, cut off and counted alike. two: their page knows that there may be two, and how to wait for a turn (turns.ts). vain: when they last wanted to speak and could not, because somebody else did
+  channel: Channel; two: boolean; vain: number; gave: boolean; // which one they are on, on both of which they are muted, cut off and counted alike. two: their page knows that there may be two, and how to wait for a turn (turns.ts). vain: when they last wanted to speak and could not, because somebody else did. gave: they have let somebody go first, and have not spoken since
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
   mum: number; // how many times in a row they have held the key for nothing
   rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
@@ -302,7 +302,7 @@ export class City {
   /** Somebody new. */
   private person(id: string): Person {
     const now = this.io.now();
-    return { id, state: 'wait', hope: null, channel: 1, two: false, vain: -TURN.vain, radio: false, muted: new Set(), spoke: 0, late: 0, mum: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '', top: false, board: '', says: null };
+    return { id, state: 'wait', hope: null, channel: 1, two: false, vain: -TURN.vain, gave: false, radio: false, muted: new Set(), spoke: 0, late: 0, mum: 0, ears: -1, only: undefined, marks: '', paid: null, first: false, paying: false, busy: 0, since: now, licence: 0, spawn: null, offered: 0, hurry: 0, started: 0, touched: now, warned: 0, lost: 0, at: null, atTime: 0, jumps: 0, bumped: 0, trip: null, told: '', of: 0, ticketAt: 0, stands: false, line: '', top: false, board: '', says: null };
   }
   /** After a restart people come back with what they had, signed by us. They have as long for it as if there had been none: ten minutes for a place in the queue, one for a licence,
       which after the first moments may be somebody else's. Each ticket is good once, or it would be a way past the queue. */
@@ -611,7 +611,7 @@ export class City {
     if (other) p.vain = now;
     if (other || wait > 0) return this.io.send(id, { t: 'busy' });
     if (!waited && this.yields(p, now)) return void this.asks.add(id);
-    p.vain = -TURN.vain;
+    Object.assign(p, { vain: -TURN.vain, gave: false });
     const air: Air = { id, licence: p.licence, channel: p.channel, since: now, last: 0, late: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
     this.airs.push(air);
     this.tune({ ...this.speaks(p.channel)!, ...(air.pieces && { fine: true }) }, air);
@@ -624,10 +624,10 @@ export class City {
   }
   /** Whether they could speak, if nobody else did. */
   private may = (p: Person, now: number) => p.radio && p.state === 'drive' && !p.lost && this.off(p.id).until <= now && !this.only(p);
-  /** Whether they let others go first: they have spoken a lot, and somebody who has not has just tried to. Only for a moment after the last one has finished, and only if their page knows that it may take one. */
+  /** Whether they let others go first: they have spoken a lot, and somebody who has not has just tried to. Only for a moment after the last one has finished, only once before they speak themselves, and only if their page knows that it may take one. */
   private yields(p: Person, now: number) {
     const mine = this.airtime.of(p.id, now);
-    return p.two && now - this.freed[p.channel] < TURN.waits && mine >= TURN.much
+    return p.two && !p.gave && now - this.freed[p.channel] < TURN.waits && mine >= TURN.much
       && [...this.people.values()].some((o) => o !== p && o.channel === p.channel && now - o.vain < TURN.vain && this.may(o, now) && this.airtime.of(o.id, now) * 2 <= mine);
   }
   /** Ten times a second: nobody who was to go first has come, and whoever has let them may speak now. Among several it is whoever has spoken the least. */
@@ -645,7 +645,7 @@ export class City {
       const p = this.people.get(id);
       if (p && channel && p.channel !== channel) continue;
       this.asks.delete(id);
-      if (p) (p.vain = this.io.now()), this.io.send(id, { t: 'busy' });
+      if (p) Object.assign(p, { vain: this.io.now(), gave: true }), this.io.send(id, { t: 'busy' });
     }
   }
   /** An admin wants to, from /admin, on all channels. Whoever speaks at this moment has to stop, and nobody can mute it. Says how many in the city hear it, or null if another admin speaks or there is no radio. */
