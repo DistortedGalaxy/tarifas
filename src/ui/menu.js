@@ -6,6 +6,7 @@ import { INSTAGRAM, PAGE } from '../game/follow.js';
 import { lasts } from '../game/lasts.js';
 import { fell, restarted } from '../level.js';
 import { sketch } from '../street/onward.js';
+import { anew } from './anew.js';
 import { CREST, bare, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
@@ -51,12 +52,13 @@ function wrongKey({ error, why }) {
   return `Το κλειδί ${name} δεν δουλεύει. Δείτε αν το αντιγράψατε ολόκληρο${error === 'eleven' ? ' και αν επιτρέπει Text to Speech και Speech to Text' : ''}.`;
 }
 /** The last shift: what was earned, and where it stopped. */
-function old({ money, stars, rank, spot }) {
+function old({ money, stars, secs, rank, spot }) {
   const mean = stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 5, { ride } = spot || {};
   const where = spot?.street ? `${spot.street}.` : '', rider = ride ? ` Μέσα περιμένει ${ride.p.woman ? 'μια πελάτισσα' : 'ένας πελάτης'} για ${bare(ride.dest.el)}.` : '';
+  const goes = anew({ money, stars, secs }, 1 + onwards(CITY.id, document.documentElement.dataset.cities).length);
   return `<div class="old"><p><b>Η βάρδια σας</b><strong>${euro(money)}</strong><span>★ ${mean.toFixed(1).replace('.', ',')}</span><span class="rank">${esc(rank)}</span></p>
     ${where || rider ? `<p>${esc((where + rider).trim())}</p>` : ''}
-    <p class="wipe">Ξεκινάτε από την αρχή. Η παλιά βάρδια σβήνεται μόλις πατήσετε το κουμπί.</p></div>`;
+    ${goes ? `<p class="wipe">${esc(goes)}</p>` : ''}</div>`;
 }
 
 /** Where else one can drive: road signs over the street outside, one for each city. A link like any other: whoever wants it in a new tab gets it. The post stands in the street: street/onward.js. */
