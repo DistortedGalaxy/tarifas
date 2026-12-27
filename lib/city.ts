@@ -19,8 +19,10 @@ export type Trip = { from: Place; to: Place; street: string; name: string };
 export const EDGE = 20_000;
 /** A taxi rank where a cab or a passenger waits. key: which one (lib/ranks.ts). cabs: their numbers, the first in line first. folk: how many passengers stand there. */
 export type AtRank = { key: string; cabs: number[]; folk: number };
-/** licences: how many drive there at the same time, all together. ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). second: since when the wireless has a second channel, or 0. */
-export type State = { licences: number; offered: number; waiting: number; drivers: Driver[]; ranks?: AtRank[]; second?: number; traffic?: { cars: number; thin: number }; handover?: Handover | null };
+/** licences: how many drive there at the same time, all together. ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). second: since when the wireless has a second channel, or 0. fill: not from a city server of before 27 Dec 2026, 21:00. */
+export type State = { licences: number; offered: number; waiting: number; drivers: Driver[]; ranks?: AtRank[]; second?: number; fill?: Fill; traffic?: { cars: number; thin: number }; handover?: Handover | null };
+/** The channels of the wireless, the first one first. full: which part of the last five minutes somebody was speaking there, 0 to 1. voices: how many different ones did. opens: from where on the first is too full, and there is a second one (server/turns.ts). */
+export type Fill = { of: { full: number; voices: number }[]; opens: { full: number; voices: number } };
 /** The last time that a new version of the city took over: how many drove, and after how many milliseconds each of them was back, the quickest first. */
 export type Handover = { at: number; took: number; drove: number; back: number[] };
 /** WEB: what the web asks. DESK: that an admin may speak on the drivers' radio, which their browser shows to the city (app/admin/voice/route.ts). */

@@ -41,7 +41,7 @@ import { waiting, waits } from './unfinished.js';
 import { fell, poles, polesIn, ready } from './poles.js';
 import { wireAt } from './wires.js';
 import { gone, leaning, RISE, up } from './halfup.js';
-import { forecourt, front as garage, garagesIn } from './garage.js';
+import { forecourt, front as garage, garagesIn, garaged } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
 import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
@@ -63,7 +63,7 @@ const ROOMS = fromSites('rooms');
 /** The shops under the arcades of modelled buildings: arcades.js. */
 const ARCADES = fromSites('arcades'), under = (c, ox, oz) => (c.under ??= ARCADES.length ? arcades(ARCADES, eachBuilding(c), ox, oz, CHUNK, H, KERB) : []);
 /** What is hollow behind wall i of a house on the ground floor: such a shop, or an arcade. ri: which of its outlines. */
-const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[0], i, w, ox, oz) || (FINE ? recess(b, i, w, len, H, ox, oz) : null));
+const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[0], i, w, ox, oz) || (FINE && !garaged(b.rings[0][i], b.rings[0][(i + 1) % b.rings[0].length], ox, oz, CHUNK) ? recess(b, i, w, len, H, ox, oz) : null));
 
 /** from: the sheet that has it, map or south. */
 async function load(i, j, from = 'map') {

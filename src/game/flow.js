@@ -150,6 +150,7 @@ const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
 const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
 const SHOCK = 2.5, SORE = 8; // seconds: whoever is run into stands for so long, and drives on although the cab still pushes. Every touch used to begin it anew, so the car before a driver who kept the gas on at a red light stood through every green (27 Dec 2026). And for as long as that it minds no other touch
+const COMES = 32, BESIDE = 9, PARTS = 6; // metres behind them within which a cab wants to get past two that drive side by side, how far apart those are at most, and for how many seconds they make a way for it, see `parting`
 const GRAZE = 0.5; // metres: so far somebody pushes a cab aside that has been leaning on it for longer than that
 const ASIDE = 5; // seconds that a motorcycle waits beside somebody for room to get back into its lane
 const BERTH = 0.35; // metres that whoever moves over leaves between itself and a cab
@@ -854,7 +855,7 @@ export class Flow {
     const kind = o.kind || 0, c = {
       route: [L], i: 0, s, v: 0, kind, look: 0, len: LENS[kind], hw: HALF[kind], eager: 1, n: this.born++, late: 0,
       halt: 0, spot: 0, berth: 0, left: 0, heard: -99, before: -99, reply: 0, temper: 0, got: 0, asked: -99, past: false, pace: 99, quay: null, last: null, rails: null, nigh: null, side: 0, softly: null, owes: 0, pass: null, slip: null, wait: 0, spin: 0, brake: 0, blink: 0, stuck: 0, stood: 0, over: null, until: 0, struck: 0, fed: 0, think: 0, out: 0, x: 0, z: 0, h: 0, way: 0, slope: 0, a: 0, roll: 0, front: null, ahead: 0, beat: 0, queued: 0, since: undefined, pd: undefined, id: undefined, honk: 0, clear: 0, tested: 0, lined: 0,
-      boxes: null, balk: null, shun: null, enough: ENOUGH, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
+      parts: -99, share: 1, boxes: null, balk: null, shun: null, enough: ENOUGH, slipOn: null, pass0: 0, round: null, why: '', no: '', guest: false, done: false, atLight: false, honked: false, free: false, end: false, ...o, // all of them from the start: the same kind of object is what makes this fast
     };
     c.side ||= this.shy(c, L);
     this.pose(c, true);
@@ -1228,6 +1229,24 @@ export class Flow {
     }
   }
 
+  /** Side by side at the same speed they are a wall for a cab that comes up behind them. So whoever is on the left goes a little faster for some seconds, and whoever is beside it a little slower, until one gets through between them. */
+  parting(c, L) {
+    const { n, lo, hi } = this.lanes(L.e, L.dir);
+    if (n < 2 || this.time < c.parts || long(c.kind)) return;
+    const cs = Math.cos(c.h), sn = Math.sin(c.h);
+    if (!this.cabs.some((o) => {
+      const dx = c.x - o.x, dz = c.z - o.z, u = dx * cs + dz * sn - c.len / 2;
+      return u > 0 && u < COMES && o.v > c.v - 1 && Math.abs(dz * cs - dx * sn) < 1.8 && Math.cos(o.h - c.h) > 0.8 && !apart(o, c);
+    })) return;
+    for (const k of L.k > lo ? [L.k - 1, L.k + 1] : [L.k + 1]) {
+      if (k > hi) continue;
+      const M = this.lane(L.e, L.dir, k), s = (c.s / L.len) * M.len, q = M.on.findIndex((at) => Math.abs(at - s) < BESIDE), o = M.cars[q];
+      if (!o || o.halt || o.v < 4 || long(o.kind)) continue;
+      const [first, next] = k < L.k ? [o, c] : [c, o];
+      (first.parts = next.parts = this.time + PARTS), (first.share = 1.2), (next.share = 0.88);
+      return;
+    }
+  }
   /** Where its lane ends, or the buses get it, whoever still drives there has to be in the next one a few metres on. People see that coming and go over in good time, if there is room and nobody queues there. */
   crossover(c, L) {
     let run = L.len - c.s;
@@ -1530,7 +1549,7 @@ export class Flow {
     c.done = false;
     const soon = (this.soon ??= {}), P = c.route[c.i], brakes = 1.9, moto = c.kind === MOTO, half = c.len / 2;
     // speed for the street, and for the bends to come
-    let wish = Math.min(P.v * c.eager, 17) * (1 - 0.18 * wet), a = 1e9;
+    let wish = Math.min(P.v * c.eager, 17) * (1 - 0.18 * wet) * (this.time < c.parts ? c.share : 1), a = 1e9;
     const stops = this.nav.checks.lines, police = P.lane ? stops.get(id(P.e, P.dir)) : null, queues = !!police && c.clear !== police.id && !long(c.kind) && this.before(police, P) > c.s; // it stands in the queue of an alcohol test
     if (c.lined && !queues) c.lined = 0; // from now on it is one of the others
     if (P.ang) wish = Math.min(Math.sqrt(wish * wish + 3 * Math.max(0, c.s - P.len * 0.55)), Math.min(P.to.v * c.eager, 17)); // out of a bend one speeds up before it ends
@@ -1750,7 +1769,7 @@ export class Flow {
       c.think = 0;
       const g = Math.min(gapTo, mine ? mine.gap : 1e9), vl = mine && mine.gap < gapTo ? mine.v : lead?.v ?? 99;
       if (g < 26 && vl < wish - 2.5 && c.pass === null && c.slip === null) this.overtake(c, P, g);
-      else if (c.v > 4 && c.pass === null && c.slip === null) this.crossover(c, P);
+      else if (c.v > 4 && c.pass === null && c.slip === null) this.crossover(c, P), this.parting(c, P);
     }
 
     // sideways: ease into the lane, or round the cab
