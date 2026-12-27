@@ -12,6 +12,7 @@ import { CREAM, paintBand, paintTotem, TEAL, TOTEM } from './totem.js';
 const KERB = 0.14, PLAIN = 0, GLOBE = 14, UP = [0, 1, 0];
 const ISLAND = [4.7, 0.6], PUMP = [0.42, 0.27, 1.72], POST = 4.15; // half as long and wide as the island is; half as wide and deep as a pump is, and how high; where the posts of the roof stand
 const ROOF = [7.6, 4.5, 4.55, 0.82]; // half as long and wide, how high it is, and how thick
+const HALT = [5, 6]; // the signs that forbid to park and to stop, as in tools/signs.mjs: before the pumps one may
 const STEEL = 0xb9bdbf, WHITE = 0xefece4, DARK = 0x24272a, STONE = 0xc9c5ba, GLASS = 0x2b3a42;
 const BRANDS = /(^|[^\p{L}])(bp|shell|eko|εκο|avin|aegean|revoil|jetoil|elin|ελιν|cyclon|eteka|silk ?oil|kaoil|argo|coral)([^\p{L}]|$)/iu;
 
@@ -29,6 +30,7 @@ export function stations(list = []) {
         const S = c.s[kind];
         if (S) c.s[kind] = S.filter((_, k) => { const q = k - (k % 4); return (kind === 'lamps' && S[q + 3] === 2) || !within(s, c.ox + S[q] / 50, c.oz + S[q + 1] / 50, m); });
       }
+      c.traffic = c.traffic?.flatMap((p) => { const [x, z, a, on] = p, stay = on.filter(([kind]) => !HALT.includes(kind)); return stay.length === on.length || !within(s, c.ox + x / 50, c.oz + z / 50, 1.5) ? [p] : stay.length ? [[x, z, a, stay]] : []; });
       c.shops = c.shops?.filter(([x, z, , , name]) => !BRANDS.test(name) || !within(s, c.ox + x / 50, c.oz + z / 50, 45)); // the shop of the real one, in the house next door
     }
   }

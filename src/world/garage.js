@@ -27,8 +27,8 @@ export function forecourt(P, L, s, want, flat) {
   for (const e of [-1, 1]) flat(want('garage side', 80, 56, (g) => paintBand(g, 80, 56)), ...p(mid + e * (m / 2 + 0.012), DEEP / 2, HIGH / 2), side(e), DEEP / 2, HIGH / 2, 0.42);
   // from below, with two rows of lamps
   const down = [0, -1, 0], sheet = (a, b, c, d, v, layer, col) => P.quad(p(a, c, v), p(b, c, v), p(b, d, v), p(a, d, v), down, layer, col);
-  sheet(u0 + 0.05, u1 - 0.05, 0.02, DEEP - 0.05, -0.01, L.plain, 0xefece4);
-  for (let k = 0; k < 3; k++) { const u = u0 + ((k + 0.5) * m) / 3; sheet(u - 0.5, u + 0.5, 0.35, 0.6, -0.02, L.globe, 0xffffff); }
+  sheet(u0 + 0.05, u1 - 0.05, 0.02, DEEP - 0.05, -0.03, L.plain, 0xefece4);
+  for (let k = 0; k < 3; k++) { const u = u0 + ((k + 0.5) * m) / 3; sheet(u - 0.5, u + 0.5, 0.35, 0.6, -0.06, L.globe, 0xffffff); }
 }
 
 /** What one sees under it: the open bay with a car's worth of tools and tyres, canisters on their shelves, the window where one pays. */

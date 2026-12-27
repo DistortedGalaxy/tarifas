@@ -2,6 +2,7 @@
 // In the middle of the city hardly any has: there two pumps stand on the pavement, and the rest is on the ground floor of a house.
 //   [CITY_ID=thessaloniki] node --import tsx tools/fuel.mjs        writes src/cities/<id>/fuel-map.js. Again after a change of the streets or houses: src/game/fuel.test.js says when
 import { writeFileSync } from 'node:fs';
+import { GROUND } from '#ground';
 import { CITY } from '#here';
 import { liftAt } from '../src/game/decks.js';
 import { Nav } from '../src/game/nav.js';
@@ -12,6 +13,7 @@ import { readHeights } from './gentle.mjs';
 import { CENTRE, central, CHUNK, makeHeight, pointInRing, SOUTH, toX, toZ, X0, Z0 } from './geo.mjs';
 import { open, Town } from './halfup.mjs';
 import { wall } from '../src/world/lowly.js';
+import { tend } from '../src/world/portrait.js';
 import { inCity, inPublic, whole } from './whole.mjs';
 
 export const LONG = [26, 22, 19], DEEP = [16, 14.5, 13, 11.5, 10.5]; // metres: a plot along its street and away from it, the first that fits
@@ -30,7 +32,7 @@ const H = (x, z) => (south && !central(x, z) ? south : centre)(x, z);
 
 const RANKS = STANDS.flatMap((s) => s.places.map((p) => [p.x, p.z]));
 
-const raw = new Map();
+const raw = new Map(), measured = new Map(await Promise.all([...town.files.keys()].map(async (k) => [k, (await GROUND.portraits?.(k)) || {}]))); // houses measured on photographs, by piece and number: they have another outline than on the map, and a ground floor of their own (src/world/portrait.js)
 /** What no station can move in a piece of the map: houses, stops, kiosks, traffic lights, and what is a park, a square or no dry land. */
 function fixed(i, j) {
   const k = `${i}_${j}`;
@@ -40,16 +42,18 @@ function fixed(i, j) {
   if (f) {
     const c = open(f), B = c.s.bld || [], houses = [], walls = [], at = (a, n) => Array.from({ length: (a?.length || 0) / n }, (_, q) => [ox + a[q * n] / Q, oz + a[q * n + 1] / Q]);
     for (let q = 0; q < B.length; ) {
-      const [style, levels, tall, , , rings] = B.slice(q, q + 6);
+      const [style, levels, tall, seed, , rings] = B.slice(q, q + 6), own = measured.get(k)[seed];
       q += 6;
       for (let r = 0; r < rings; r++) {
         const m = B[q++], ring = at(B.slice(q, q + m * 3), 3);
-        if (!r) houses.push(ring);
-        if (style !== 4 && style !== 6 && levels > 1 && tall > 45) ring.forEach((a, n) => wall(B[q + n * 3 + 2])[0] === 1 && walls.push([...a, ...ring[(n + 1) % m]])); // where a shop could be: as in fronts() of chunk.worker.js
+        if (!r) houses.push(own ? own.ring.map(([x, z]) => [x + own.at[0], z + own.at[1]]) : ring);
+        if (!own && style !== 4 && style !== 6 && levels > 1 && tall > 45) ring.forEach((a, n) => wall(B[q + n * 3 + 2])[0] === 1 && walls.push([...a, ...ring[(n + 1) % m]])); // where a shop could be: as in fronts() of chunk.worker.js
         q += m * 3;
       }
     }
-    p = { houses, walls, posts: [...(c.halts || []), ...(c.kiosks || [])].map((h) => [ox + h[0] / Q, oz + h[1] / Q, 4]).concat(at(c.s.signals, 5).map((s) => [...s, 0.6])), wet: ['water', 'pitch', 'forest', 'rock', 'grass', 'ped'].flatMap((l) => { const P = at(c.s[`${l}P`], 2), I = c.s[`${l}I`] || []; return Array.from({ length: I.length / 3 }, (_, t) => [P[I[t * 3]], P[I[t * 3 + 1]], P[I[t * 3 + 2]]]); }) };
+    const seen = { ox, oz, portraits: measured.get(k), s: { kerb: c.s.kerb } }; // and the trees and kiosks that were photographed before those houses: they are put there after the station
+    tend(seen, CHUNK, () => {});
+    p = { houses, walls, posts: [...(c.halts || []), ...(c.kiosks || []), ...(seen.kiosks || [])].map((h) => [ox + h[0] / Q, oz + h[1] / Q, 4]).concat([...at(c.s.signals, 5), ...at(seen.s.trees, 4), ...at(seen.s.stuff, 4)].map((s) => [...s, 0.6])), wet: ['water', 'pitch', 'forest', 'rock', 'grass', 'ped'].flatMap((l) => { const P = at(c.s[`${l}P`], 2), I = c.s[`${l}I`] || []; return Array.from({ length: I.length / 3 }, (_, t) => [P[I[t * 3]], P[I[t * 3 + 1]], P[I[t * 3 + 2]]]); }) };
   }
   raw.set(k, p);
   return p;

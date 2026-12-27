@@ -52,9 +52,9 @@ test('nobody has far to go, and no two are neighbours', () => {
 });
 test('it takes away what stood there, and nothing else', () => {
   const s = all[0], i = Math.floor((s.x - X0) / CHUNK), j = Math.floor((s.z - Z0) / CHUNK), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, row = ([x, z]) => [Math.round((x - ox) * 50), Math.round((z - oz) * 50), 0, 0];
-  const c = { ox, oz, s: { trees: [...row(s.at(0, 0)), ...row(s.at(30, 0))], cars: [...row(s.at(0, -PUMPS - 1)), ...row(s.at(0, -PUMPS - 5))] }, shops: [[...row(s.at(20, 0)), 'BP Shop', 'fuel'], [...row(s.at(20, 0)), 'Κάβα', 'alcohol']] };
+  const c = { ox, oz, s: { trees: [...row(s.at(0, 0)), ...row(s.at(30, 0))], cars: [...row(s.at(0, -PUMPS - 1)), ...row(s.at(0, -PUMPS - 5))] }, shops: [[...row(s.at(20, 0)), 'BP Shop', 'fuel'], [...row(s.at(20, 0)), 'Κάβα', 'alcohol']], traffic: [[[6]], [[1], [5]], [[1]]].map((on) => [...row(s.at(3, -PUMPS + 0.5)).slice(0, 3), on]) };
   site.tend(c);
-  assert.deepEqual([c.s.trees.length, c.s.cars.length, c.shops.map((q) => q[4])], [4, 4, ['Κάβα']]);
+  assert.deepEqual([c.s.trees.length, c.s.cars.length, c.shops.map((q) => q[4]), c.traffic.map((q) => q[3])], [4, 4, ['Κάβα'], [[[1]], [[1]]]]);
 });
 test('its name and the displays of its pumps are read from outside', () => {
   for (const s of [...all.slice(0, 6), ...all.slice(-6)]) {
