@@ -229,6 +229,7 @@ export class Menu {
   ready() {
     this.fit = true;
     for (const e of this.e.querySelectorAll('.tow, .via')) e.remove();
+    this.trip = null; // they have arrived: what loads after this, for a new game, is not on the way from another city
     this.label();
     if (!this.sheets.e && document.activeElement === document.body) this.at('.start').focus({ preventScroll: true });
     this.leave();
