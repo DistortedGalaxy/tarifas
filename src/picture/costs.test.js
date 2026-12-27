@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { APART, Costs, FIRST, layerOf, PARTS, sendings, single, sort, VISIT } from './costs.js';
+import { APART, Costs, FIRST, layerOf, PARTS, sendings, single, SOONEST, sort, VISIT } from './costs.js';
 
 /** A phone: how long a picture takes with the part that is tried, and the time that goes by. */
 function phone(costs, takes, pictures, fit = () => true) {
@@ -52,10 +52,17 @@ test('at the next visit it tries what it has not tried yet, and in the end nothi
 });
 test('what no phone has told us about comes first, and then the rest', () => {
   const tries = (known) => new Costs({ known }).parts;
-  assert.ok(tries([]).every((p) => FIRST.includes(p)));
-  const next = tries(['mips', 'sent', 'calls', 'cab', 'air']);
+  assert.deepEqual(tries([]).slice(0, 1), SOONEST);
+  assert.ok(tries([]).slice(1).every((p) => FIRST.includes(p)));
+  const next = tries(['loop', 'mips', 'sent', 'calls', 'cab', 'air']);
   assert.deepEqual([next.slice(0, 2).sort(), next.length], [['glow', 'small'], VISIT]);
-  assert.ok(next.slice(2).every((p) => PARTS.includes(p) && ![...FIRST, 'cab', 'air'].includes(p)));
+  assert.ok(next.slice(2).every((p) => PARTS.includes(p) && ![...SOONEST, ...FIRST, 'cab', 'air'].includes(p)));
+});
+test('the first one also says what a picture waited for, and no other does', () => {
+  const said = [], costs = new Costs({ parts: ['loop', 'cab'], tell: (o) => said.push(o) });
+  for (let k = 0; k < 2000 && !costs.over; k++) assert.equal(costs.waits, !!costs.now && !said.length), costs.next(costs.part ? 36 : 50, 28, 180, 5e5, true, costs.part ? [3, 20, 4] : [3, 21, 22]);
+  assert.deepEqual([said[0].part, said[1].part, said[1].waits], ['loop', 'cab', undefined]);
+  assert.ok(said[0].waits.length === 3 && said[0].waits[0].every((v) => v === 3) && said[0].waits[2][0] > said[0].waits[2][1]);
 });
 test('the numbers sent for nothing all go again with every picture', () => {
   const { all, change, dispose } = sendings(), lists = all.children.flatMap((m) => Object.values(m.geometry.attributes).filter((a) => a.isInstancedBufferAttribute));
