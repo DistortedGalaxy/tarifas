@@ -52,7 +52,7 @@ export type Alarm = 'young' | 'pack' | 'contact';
 /** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
 type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; row?: string; strike?: Kind; twice?: true };
 /** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -153,7 +153,7 @@ export class Moderator {
     this.cut.set(id, from);
     await quieten(id, until); // the city hears of it at once, and if they speak at this moment it ends there
     await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
-    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how });
+    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how }, said.channel || 1);
   }
   /** Why, if they have just said that they are a child, and null if not. */
   private async child(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
@@ -163,11 +163,11 @@ export class Moderator {
   }
   /** Looks after a child: takes them off the air, and has an admin called when somebody wants to reach one outside of the game, before they have said it or after. */
   private async keep(said: Line, child: boolean) {
-    const id = said.id!, those = this.lines.filter((l) => said.at - l.at < TWICE && l.at <= said.at && near(l, said.channel));
+    const id = said.id!, those = this.lines.filter((l) => said.at - l.at < TWICE && l.at <= said.at); // on both channels: they may have gone over to the other one since
     if (child) {
       this.children.set(id, said.at);
       await quieten(id, MINOR);
-      this.o.told(id, { secs: Math.ceil((MINOR - (this.o.now?.() ?? Date.now())) / 1000), young: true, who: id.slice(0, 8) });
+      this.o.told(id, { secs: Math.ceil((MINOR - (this.o.now?.() ?? Date.now())) / 1000), young: true, who: id.slice(0, 8) }, said.channel || 1);
     }
     const contact = child ? those.some((l) => l.strike === 'contact') : said.strike === 'contact' && those.some((l) => l.id !== id && this.children.has(l.id!));
     if (child || contact) this.o.alarm?.(contact ? 'contact' : 'young', said.at);

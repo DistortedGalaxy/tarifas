@@ -48,7 +48,7 @@ const ears = new Set<Line>(); // who only listens to the radio: no place in the 
 let doors = new Map<string, number>(); // the addresses from which nobody new gets in, and until when
 let desk: Line | null = null; // the one of them on which an admin speaks, or was the last to
 /** Which channel somebody on the menu or in /admin hears: the first as long as there is no other. Who only watches the second sees nothing then, because they watch the first as well. */
-const tuned = (l: Line): Channel => (l.channel === 2 && (city.two || l.still) ? 2 : 1);
+const tuned = (l: Line): Channel => (l.channel === 2 && (city.two || l.still) ? 2 : 1), chosen = (l: Line, n: unknown): Channel => (n === 2 && (city.two || l.still) ? 2 : 1);
 /** They have just come, or gone over to the other one: how things are there, and who speaks. */
 const onto = (l: Line) => [city.set(undefined, tuned(l)), city.speaks(tuned(l)) ?? { t: 'air', licence: null } satisfies ToPlayer].forEach((m) => post(l, JSON.stringify(m)));
 const post = (l: Line | undefined, text: string) => void (l?.ws.readyState === 1 && l.ws.send(text));
@@ -92,7 +92,7 @@ const moderator = new Moderator({
   city: CITY.id,
   ears: services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITY.air),
   alarm: (what, at) => void warn(what, CITY.id, at),
-  told: (id, strike) => (city.struck(id, strike.secs, 'kind' in strike ? strike.kind : undefined), post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer))),
+  told: (id, strike, channel) => (city.struck(id, strike.secs, 'kind' in strike ? strike.kind : undefined, channel), post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer))),
   thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(id), thanks: true } satisfies ToPlayer)),
   report: (said, text) => city.told(said, text),
   held: (id, nothing, secs) => city.held(id, nothing, secs),
@@ -292,10 +292,10 @@ function connected(ws: WebSocket, id: string, ip: string) {
       l.still = t === 'watch';
       if (!city.settings.radio || ears.size >= EARS) return post(l, JSON.stringify(city.settings.radio ? { t: 'out', why: 'crowd' } : city.set())), ws.close(1000);
       ears.add(l);
-      l.channel = n === 2 ? 2 : 1;
+      l.channel = chosen(l, n);
       return onto(l);
     }
-    if (ears.has(l) && t === 'channel') return (l.channel = n === 2 ? 2 : 1), onto(l);
+    if (ears.has(l) && t === 'channel') return (l.channel = chosen(l, n)), onto(l);
     if (ears.has(l) && t === 'talk' && web(voice, DESK)) {
       const n = city.base();
       if (n === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
@@ -356,6 +356,7 @@ setInterval(() => {
 }, STEP);
 setInterval(() => open && (city.tick(), adverts.tick()), 1000);
 setInterval(() => { // a word now and then, so that they know the line is good, and whether there still is a radio
+  for (const l of ears) if (l.channel === 2 && tuned(l) === 1) (l.channel = 1), onto(l); // it has closed. When there is one again they are not taken there without having asked
   for (const l of ears) if (post(l, JSON.stringify(city.set(undefined, tuned(l)))), !city.settings.radio) ears.delete(l), l.ws.close(1000);
 }, 3000);
 setInterval(() => {

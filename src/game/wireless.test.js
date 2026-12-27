@@ -215,15 +215,19 @@ test('whoever presses while somebody speaks reads why, and the city hears of it:
   assert.deepEqual([w.took(), w.asking], [['want', 'Μιλάει άλλος. Περιμένετε να τελειώσει.'], false]);
   w.channel = 1, await w.press();
   assert.deepEqual(w.took(), ['want', 'Μιλάει άλλος. Περιμένετε, ή αλλάξτε κανάλι.']);
+  w.theirs = BASE, await w.press();
+  assert.deepEqual(w.took(), ['want', 'Μιλάει άλλος. Περιμένετε να τελειώσει.'], 'an admin is on both');
 });
 test('whoever is kept waiting for a moment is heard from their first word, without the silence before it, and nothing that they say after they have let go', async (c) => {
   c.mock.timers.enable({ apis: ['setTimeout'] });
   let now = 1000;
   c.mock.method(performance, 'now', () => now);
-  const w = cab(), say = (...levels) => levels.forEach((level) => ((now += 100), w.piece({ pcm: new Int16Array(1600), level })));
+  const w = cab(), say = (...levels) => levels.forEach((level) => ((now += 100), w.piece?.({ pcm: new Int16Array(1600), level })));
   let n = 0;
   w.words = function () { const all = Wireless.prototype.words.call(this); return (n = all.length), all; };
   const turn = () => (w.hear({ t: 'air', licence: 3 }), n);
+  await w.press(), say(0, 0, 0, 0, 0, 0, 0.05, 0.05, 0.05, 0.05, 0.05, 0.05, 0.3, 0.3);
+  assert.equal(turn(), 10, 'also whoever begins softly'), w.drop();
   await w.press(), say(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 0.3);
   assert.equal(turn(), 8, 'a short wait is sent whole, up to eight pieces');
   w.drop(), await w.press(), say(0, 0, 0, 0, 0.3, 0.3, 0, 0, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3);
@@ -231,7 +235,8 @@ test('whoever is kept waiting for a moment is heard from their first word, witho
   w.drop(), w.took(), await w.press(), say(0.3, 0.3);
   w.release(), say(0.3), (now += 100), say(0.3, 0.3);
   assert.equal(turn(), 3);
-  assert.deepEqual(w.took().filter((m) => typeof m === 'string'), ['talk', '(air)', '(air turn)']);
+  say(0.3, 0.3);
+  assert.deepEqual([w.took().filter((m) => typeof m === 'string'), w.mine], [['talk', '(air)', '(air turn)', 'over'], false], 'and what the microphone hears now goes nowhere');
 });
 test('somebody else is on: whoever waited gives way, and a turn that comes when nobody wants it any more is given back', async () => {
   const w = cab();
@@ -244,7 +249,9 @@ test('somebody else is on: whoever waited gives way, and a turn that comes when 
 test('the switch between the two channels is there only while there are two, and nothing of the other one is heard', async () => {
   const w = cab(), says = (channel) => (w.band(channel), [w.took(), w.channel]);
   w.go(), assert.deepEqual([w.took(), w.switches], [[], []]);
-  assert.deepEqual(says(1), [['Πολλή κουβέντα στον ασύρματο. Άνοιξε και κανάλι 2.'], 1]);
+  assert.deepEqual(says(1), [[], 1]);
+  w.g.hud.to.classList.contains = () => true, w.learn(), assert.deepEqual(w.took(), [], 'there is something else to read');
+  w.g.hud.to.classList.contains = () => false, w.on = false, w.learn(), w.on = true, w.learn(), w.learn(), assert.deepEqual(w.took(), ['Πολλή κουβέντα στον ασύρματο. Τώρα υπάρχει και κανάλι 2.'], 'once');
   assert.deepEqual(w.switches.map((s) => [s.name, s.now()]), [['Κανάλι 2', false]]);
   w.theirs = 7, w.go();
   assert.deepEqual([w.took(), w.channel, w.theirs], [['channel 2'], 1, 7], 'not before the city says so');
@@ -255,6 +262,20 @@ test('the switch between the two channels is there only while there are two, and
   assert.deepEqual([says(undefined), w.asking], [[['Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.'], undefined], false], 'whoever wanted to speak there does not speak here');
   assert.deepEqual([says(1), says(undefined)], [[[], 1], [[], undefined]], 'said once, and nothing to whoever stayed on the first');
   w.on = false, assert.deepEqual([says(1), w.switches], [[[], 1], []]);
+});
+test('the other channel and the key right after it, before the city has answered: what they say is for the new one', async () => {
+  const w = cab({ channel: 1 });
+  let now = 1000;
+  const real = performance.now;
+  performance.now = () => (now += 10);
+  try {
+    w.go(), await w.press(), w.piece({ pcm: new Int16Array(1600), level: 0.3 });
+    w.band(2), assert.deepEqual([w.asking, w.kept.length], [true, 1]);
+    w.hear({ t: 'air', licence: 3 }), assert.ok(w.mine), w.drop();
+    await w.press(), w.go(), w.band(1), assert.equal(w.asking, false, 'the key first, and then the other channel: they want nothing here');
+  } finally {
+    performance.now = real;
+  }
 });
 test('the switch shows where one is, and is not under the thumb of whoever speaks', () => {
   const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { childNodes: [b(), b()] } }, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];

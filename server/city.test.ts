@@ -1021,6 +1021,22 @@ test('whoever has let somebody go first is not asked to do so again before they 
   assert.equal(late('d'), false, 'd wants to as well, but it is their turn');
   c.wait(1), c.city.over('a'), c.wait(3), assert.ok(late('d'), 'and after that it begins anew');
 });
+test('whoever got their turn after a wait is heard for longer than they hold the key, and nobody else can press before that: they do not get the next one as well', () => {
+  const c = talkers('abcd');
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  c.city.talk('a'); // the page had kept 1.6 seconds of it, and all of that comes now
+  for (let i = 0; i < 16; i++) c.city.sound('a', SOME);
+  for (let i = 0; i < 20; i++) c.skip(100), c.city.sound('a', SOME);
+  c.city.want('c'), c.city.over('a'), c.step(2100), c.city.talk('a');
+  assert.deepEqual([c.city.voice, c.got.a.at(-1)], [null, { t: 'busy' }], 'two seconds after they let go is half a second after they were heard');
+  c.city.talk('c'), assert.ok(c.speaks('c'));
+});
+test('nobody is heard for longer than a turn lasts, however much their page sends', () => {
+  const c = talkers('ab'), n = c.heard.length;
+  c.city.talk('a');
+  for (let i = 0; i < 900; i++) c.city.sound('a', SOME);
+  assert.equal(c.heard.length - n, 180);
+});
 test('and if nobody comes they speak all the same, a moment later, and nobody waits for more than that', () => {
   const c = talkers('abcd'), much = () => { c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'); };
   much(), c.step(600), c.city.talk('a');
@@ -1118,6 +1134,8 @@ test('whoever is cut off, muted or silent is so on both channels', () => {
   assert.equal(c.last('a', 'busy')?.mum, 30, 'also for holding the key for nothing');
   c.got.b = [], c.got.c = [], c.city.struck('a', 300, 'attack');
   assert.deepEqual([c.got.b.length, c.got.c.length], [1, 0], 'and of a cut only those read who have heard it');
+  c.wait(601), c.got.b = [], c.got.c = [], c.city.channel('a', 1), c.city.struck('a', 300, 'attack', 2);
+  assert.deepEqual([c.got.b.filter((m) => m.t === 'set' && m.cut).length, c.got.c.filter((m) => m.t === 'set' && m.cut).length], [1, 0], 'also if whoever was cut has gone over to the other one since');
 });
 test('an admin speaks on both channels at once', () => {
   const c = talkers('abcd');
@@ -1149,6 +1167,9 @@ test('a line that is cut, a new version and a page from before: everybody is whe
   const { second, airtime, ...rest } = JSON.parse(JSON.stringify(c.city.save())), old = open(4, c.t);
   old.city.load({ ...rest, people: rest.people.map(({ channel, two, vain, ...p }: Record<string, unknown>) => p) }), old.city.change({ ...c.city.settings, second: 'auto' }), old.city.join('b'), old.city.radio('b', true, 2, true), old.city.talk('b');
   assert.deepEqual([!!old.city.two, old.city.voice, second > 0, airtime], [false, 2, true, []], 'from a version that knew nothing of all this');
+  const back = open(4, c.t); // to that version and forward again: it hands on every word about a person, also those that it does not know
+  back.city.load(rest), back.city.change({ ...c.city.settings, second: 'auto' }), back.city.join('b'), back.city.radio('b', true, 2, true);
+  assert.deepEqual([c.on('b'), !!back.city.two, back.city.people.get('b')?.channel], [2, false, 1], 'nobody is alone on a channel that is not there');
 });
 test('those who only listen from outside hear the channel they are on', () => {
   const heard: unknown[] = [], c = open(2, 0, true, { outside: (m, channel) => void heard.push([m instanceof Uint8Array ? 'sound' : m.t, channel]), ears: (channel) => channel * 10 });

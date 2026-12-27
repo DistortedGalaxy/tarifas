@@ -49,6 +49,7 @@ const FASTEST = 70; // metres a second
 const LATE = 1 * S; // no place is older than this when it gets here, whatever the page says
 const HELD = 3; // seconds: whoever has held the key for less than this has kept nobody from speaking
 const ENOUGH = 10; // people who have muted somebody. Three until 25 Dec 2026: many of them had pressed it by accident
+const BEHIND = 2.2 * S; // so much of it a page keeps at most
 const most = (id: string) => (id === BASE ? T.base : T.speech) / 100 + 30; // pieces of what somebody says at a time: a tenth of a second each, and those that were waiting for the line or for their turn (KEPT in src/game/wireless.js)
 const JUMPS = 9; // times in a row that we do not believe it
 const NAME = 120; // letters of where somebody wants to go
@@ -137,8 +138,8 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
 };
 
 type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'fine' | 'breaks' | 'speak' | 'tape' | 'thanks' | 'guard' | 'banned' | 'members' | 'second'> & Partial<Pick<Settings, 'speak' | 'tape' | 'thanks' | 'banned' | 'members' | 'second'>>;
-/** Somebody who speaks. channel: 0 is both, for an admin. pieces: their words so far, if they are to be written down, and the same in better sound. */
-type Air = { id: string; licence: Voice; channel: Channel | 0; since: number; last: number; late: number; pieces: Uint8Array[] | null; fine: Uint8Array[] };
+/** Somebody who speaks. channel: 0 is both, for an admin. sent: how many tenths of a second have come from them. pieces: their words so far, if they are to be written down, and the same in better sound. */
+type Air = { id: string; licence: Voice; channel: Channel | 0; since: number; last: number; late: number; sent: number; pieces: Uint8Array[] | null; fine: Uint8Array[] };
 
 export class City {
   people = new Map<string, Person>();
@@ -198,6 +199,7 @@ export class City {
     this.back = new Set(was.back), this.tills = new Map(was.tills), this.quiet = new Map(was.quiet), this.ai = new Map(was.ai), this.enough = new Map(was.enough.map(([id, who]) => [id, new Set(who)]));
     this.people = new Map(was.people.map((p) => [p.id, { ...this.person(p.id), ...p, muted: new Set(p.muted), lost: p.lost || now }]));
     this.second = was.second || 0, this.airtime.load(was.airtime);
+    if (!this.second) for (const p of this.people.values()) p.channel = 1; // a version that knew only one has kept that word of ours, and nothing else about it
     this.reports.load(was.reports);
     if (was.stands) this.stands.load(was.stands); // the one before may not know them yet
   }
@@ -612,7 +614,7 @@ export class City {
     if (other || wait > 0) return this.io.send(id, { t: 'busy' });
     if (!waited && this.yields(p, now)) return void this.asks.add(id);
     Object.assign(p, { vain: -TURN.vain, gave: false });
-    const air: Air = { id, licence: p.licence, channel: p.channel, since: now, last: 0, late: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
+    const air: Air = { id, licence: p.licence, channel: p.channel, since: now, last: 0, late: 0, sent: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
     this.airs.push(air);
     this.tune({ ...this.speaks(p.channel)!, ...(air.pieces && { fine: true }) }, air);
     this.beaten(p.channel);
@@ -652,7 +654,7 @@ export class City {
   base() {
     if (!this.settings.radio || this.by(BASE)) return null;
     for (const { id } of [...this.airs]) this.over(id);
-    const air: Air = { id: BASE, licence: BASE, channel: 0, since: this.io.now(), last: 0, late: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
+    const air: Air = { id: BASE, licence: BASE, channel: 0, since: this.io.now(), last: 0, late: 0, sent: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
     this.airs.push(air);
     this.tune({ t: 'air', licence: BASE }, air);
     this.beaten(0);
@@ -665,7 +667,8 @@ export class City {
     if (isFine(what)) return void (air.pieces && air.fine.length < most(id) && air.fine.push(what)); // for our ears only
     if (air.last) air.late = Math.max(air.late, now - air.last);
     air.last = now;
-    if (air.pieces && air.pieces.length < most(id)) air.pieces.push(what);
+    if (++air.sent > most(id)) return; // no page of ours sends more, and the others would be hearing it long after the turn is over
+    air.pieces?.push(what);
     this.io.sound?.(this.listeners(air.channel, id).filter((o) => o.id !== id).map((o) => o.id), what);
     this.io.outside?.(what, air.channel);
   }
@@ -674,11 +677,11 @@ export class City {
     this.asks.delete(id);
     const air = this.by(id), now = this.io.now();
     if (!air) return;
-    const p = this.people.get(id), { licence, channel, since: at, late, pieces, fine } = air;
-    if (p) (p.spoke = now), (p.late = Math.round(Math.min(T.uneven, Math.max(late, p.late * 0.95)))); // it is the same few again and again, whose computer or line stops for a moment. Once is forgiven after some twenty times
+    const p = this.people.get(id), { licence, channel, since: at, late, pieces, fine } = air, end = now + Math.min(Math.max(0, air.sent * 100 - (now - at)), BEHIND); // what they had said before they got their turn came all at once, and so the others are still hearing the end of it: until then nobody else can press
+    if (p) (p.spoke = end), (p.late = Math.round(Math.min(T.uneven, Math.max(late, p.late * 0.95)))); // it is the same few again and again, whose computer or line stops for a moment. Once is forgiven after some twenty times
     this.tune({ t: 'air', licence: null, ...(late && { late }) }, air);
     this.airs = this.airs.filter((a) => a !== air);
-    for (const c of CHANNELS) if (!channel || c === channel) this.freed[c] = now;
+    for (const c of CHANNELS) if (!channel || c === channel) this.freed[c] = end;
     if (channel) this.airtime.add(id, channel, at, now);
     if (pieces?.length && this.settings.moderate) this.io.spoke?.({ id, licence, channel, at, pieces: fine.length < pieces.length ? pieces : fine, ...(this.settings.tape && (p?.rules || 0) >= TAPED && { agreed: p!.rules }) }); // a page from before, or a line that was too thin for both
   }
@@ -702,14 +705,13 @@ export class City {
     this.io.send(whom.id, { t: 'quiet', secs: T.quiet / S, mutes: true });
   }
   /** The AI has just taken somebody off the air for so many seconds (lib/moderate.ts). When they press the key again they hear that it was the AI, and nobody who has reported them. kind: what for. The others at the wheel who have it on read that somebody was cut and why, but never who. Of a child nobody hears: that is no strike and has no kind. */
-  struck(id: string, secs: number, kind?: Kind) {
+  struck(id: string, secs: number, kind?: Kind, channel = this.people.get(id)?.channel ?? 1) {
     const now = this.io.now();
     this.ai.set(id, now + secs * S);
     this.asks.delete(id); // what they read now is why
     if (!kind || now - this.cut < T.cuts) return;
     this.cut = now;
-    const where = this.people.get(id)?.channel ?? 1; // the others have not heard them
-    for (const p of this.all('drive')) if (p.radio && p.id !== id && p.channel === where) this.io.send(p.id, { ...this.set(p.id), cut: kind });
+    for (const p of this.all('drive')) if (p.radio && p.id !== id && p.channel === channel) this.io.send(p.id, { ...this.set(p.id), cut: kind }); // the others have not heard it
   }
   /** Whoever has muted somebody counts for as long as they are here. Otherwise ten on ten different evenings would be ten: a city hands all of this on to the next one, for weeks. */
   private forget(now: number) {
