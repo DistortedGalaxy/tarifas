@@ -4,11 +4,12 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { GROUND } from '#ground';
 import { houses } from '../../../tools/more.mjs';
-import { CHUNK, X0, Z0 } from '../../../tools/geo.mjs';
+import { readHeights } from '../../../tools/gentle.mjs';
+import { CENTRE, CHUNK, makeHeight, SOUTH, X0, Z0 } from '../../../tools/geo.mjs';
 import { both } from '../../game/sheets.js';
 import { Nav } from '../../game/nav.js';
 import * as greens from '../../world/greens.js';
-import { build, feet, GONE, MARKS, put, SORTS, tend, walls } from './marks.js';
+import { boards, build, draw, FAR, feet, GONE, MARKS, put, SORTS, standing, tend, walls } from './marks.js';
 
 const at = (f) => new URL(`../../../public/${f}`, import.meta.url), read = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
 const sheet = (n) => ({ graph: read(`${n}/graph.json`), places: read(`${n}/places.json`), stops: read(`${n}/stops.json`) }), { graph, places } = both(sheet('map'), sheet('south')), nav = new Nav().read(graph, places);
@@ -48,7 +49,7 @@ test('no tree stands in one of them, and a cab stops at each', () => {
   for (const [i, j] of PIECES) {
     const c = piece(i, j), own = MARKS.filter((m) => pieceOf(m).join() === `${i},${j}`);
     tend(c, i, j, true), greens.tend(c, i, j, true);
-    for (const [who, x, z] of own) for (const k of ['trees', 'stuff', 'lamps']) for (let q = 0, S = c.s[k] || []; q < S.length; q += 4) assert.ok(Math.hypot(c.ox + S[q] / 50 - x, c.oz + S[q + 1] / 50 - z) >= SORTS[who][2], `${k} in ${who}`);
+    for (const m of own) for (const [x, z, r] of standing(m)) for (const k of ['trees', 'stuff', 'lamps']) for (let q = 0, S = c.s[k] || []; q < S.length; q += 4) assert.ok(Math.hypot(c.ox + S[q] / 50 - x, c.oz + S[q + 1] / 50 - z) >= r, `${k} in ${m[0]}`);
     assert.equal(walls(i, j).length, 4 * own.reduce((n, m) => n + SORTS[m[0]].slice(3).length, 0));
   }
 });
@@ -67,9 +68,29 @@ test('they are closed from outside, as tall as they are, and few enough faces fo
       assert.ok([...a, ...b, ...c, ...d, ...n].every(Number.isFinite) && Math.abs(Math.hypot(...n) - 1) < 1e-3 && w[0] * n[0] + w[1] * n[1] + w[2] * n[2] > -1e-6, `${who} is inside out`);
       faces++, (top = Math.max(top, a[1], c[1]));
     } }, glows = put(P, m, X0 + i * CHUNK, Z0 + j * CHUNK, () => 0, fine);
+    if (FAR[who]) draw(i, j, () => 0, fine, (a, b, c, d, n) => P.quad(a, b, c, d, n));
     assert.ok(glows.length % 7 === 0 && glows.every(Number.isFinite));
     assert.ok(faces > 5 && faces < (fine ? 1100 : 600), `${who}: ${faces} faces`);
     assert.ok(Math.abs(top - SORTS[who][1]) < 0.5, `${who} is ${top.toFixed(1)} m tall, not ${SORTS[who][1]}`);
   }
   assert.deepEqual(build(null, 0, 0, () => 0, true), { glows: [], spots: [] });
+});
+const BRIDGES = ['katehaki', 'kalamaki', 'kifisias'];
+test('cabs drive freely under a footbridge', () => {
+  const H = makeHeight(readHeights(at('map/height.bin')), CENTRE), S = makeHeight(readHeights(at('south/height.bin')), SOUTH);
+  for (const m of MARKS.filter(([who]) => FAR[who])) {
+    const [i, j] = pieceOf(m), [who, x, z] = m, high = Number.isFinite(H(x, z)) && fs.existsSync(at(`map/c/${i}_${j}.bin`)) ? H : S, edges = nearby(x, z);
+    let over = 0;
+    draw(i, j, high, true, (...four) => { for (const [a, b] of [[0, 1], [1, 2], [2, 3], [3, 0], [0, 2]]) for (let t = 0; t < 1; t += 0.05) {
+      const p = [0, 1, 2].map((k) => four[a][k] + (four[b][k] - four[a][k]) * t);
+      if (street(p[0], p[2], edges) > 0.3) continue;
+      over++, assert.ok(p[1] - high(p[0], p[2]) > 4.9, `${who}: ${(p[1] - high(p[0], p[2])).toFixed(2)} m over the road at ${p.map((v) => v.toFixed(1))}`);
+    } });
+    if (BRIDGES.includes(who)) assert.ok(over > 100, `${who} crosses no road`);
+  }
+  assert.ok(BRIDGES.every((b) => FAR[b] && MARKS.some(([who]) => who === b)));
+});
+test('the sign of the airline is written on both sides', () => {
+  const all = PIECES.flatMap(([i, j]) => boards(i, j, () => 0));
+  assert.deepEqual(all.map((b) => [b.key, b.gap > 0.12]), [['olympic0', true]]);
 });
