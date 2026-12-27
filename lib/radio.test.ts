@@ -62,6 +62,16 @@ test('it is changed with or without another recording, and its address goes with
   assert.deepEqual([a.on, a.gain], [true, 8]); // a page can send any number
   assert.match((await keep({ id: 'nobody', name: 'Άλλη' }))!, /πια/);
 });
+test('one can be for a single city, whose city server alone knows of it, and it stays so until somebody says otherwise', async () => {
+  const [{ id, name, city }] = await radioAdverts(), where = async () => (await Promise.all([spots(), spots('thessaloniki')])).map((l) => l.length);
+  assert.deepEqual([city, await where()], [null, [1, 1]]); // as those from before there was a choice
+  assert.match((await keep({ id, name, city: 'atlantis' }))!, /πόλη/);
+  assert.equal(await keep({ id, name, city: 'thessaloniki' }), null);
+  assert.equal(await keep({ id, name }), null); // another name, for example
+  assert.deepEqual([(await radioAdverts())[0].city, await where()], ['thessaloniki', [0, 1]]);
+  assert.equal(await keep({ id, name, city: null }), null);
+  assert.deepEqual([(await radioAdverts())[0].city, await where()], [null, [1, 1]]);
+});
 test('everybody who heard it to the end counts once each time, and the city server reads when it last went out', async () => {
   const d = await db(), [a, b, stranger] = ['a', 'b', 'c'].map((c) => `${c.repeat(8)}-0000-4000-8000-000000000000`), [{ id }] = await radioAdverts(), at = Date.now() - 100_000;
   await d.insert(players).values([{ id: a }, { id: b }]);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { LOOK } from '#look';
 import { watchRings } from './rings.js';
-import { oneSun, RINGS } from './sun.js';
+import { oneSun, PER_DOT, RINGS } from './sun.js';
 import { lowBeam } from './headlights.js';
 import { turned } from './slivers.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
@@ -26,6 +26,7 @@ import { grain, grainTexture, BARK, CAST, METAL, PEEL, STONE } from './grain.js'
 export const U = {
   night: { value: 0 },
   time: { value: 0 },
+  rich: { value: LEVEL === 'bare' ? 0 : 1 }, // 0 on the lowest level, where a dot does without what takes it many looks at a photograph: windows that sit back in their walls (up to fifty), and ground that never repeats
   noise: { value: null },
   wet: { value: 0 }, // how wet surfaces are, 0..1
   rain: { value: 0 }, // how hard it is raining now, 0..1
@@ -118,7 +119,7 @@ export function cascades(scene, camera, shadowMapSize) {
     lightDirection: new THREE.Vector3(-1, -1, 0).normalize(), lightMargin: 260, lightFar: 1200, shadowBias: -0.0002,
   });
   csm.fade = true;
-  THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin); // where CSM has put its own
+  THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin, SMALL); // where CSM has put its own
   THREE.ShaderChunk.lights_pars_begin = lowBeam(THREE.ShaderChunk.lights_pars_begin);
   THREE.ShaderChunk.defaultnormal_vertex = turned(THREE.ShaderChunk.defaultnormal_vertex);
   watchRings(csm);
@@ -153,10 +154,11 @@ export async function makeMaterials(csm) {
       shader.uniforms.uLampFar = lamplight.far;
       shader.uniforms.uLampEye = lamplight.eye;
       shader.uniforms.uLampOn = U.night;
+      if (SMALL) shader.vertexShader = PER_DOT.vertex(shader.vertexShader);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
         // the grain in soft shadows changes from picture to picture, and is gone once they are put together
-        .replace('#include <shadowmap_pars_fragment>', THREE.ShaderChunk.shadowmap_pars_fragment.replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
+        .replace('#include <shadowmap_pars_fragment>', (SMALL ? PER_DOT.pars : String)(THREE.ShaderChunk.shadowmap_pars_fragment).replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
         .replace('#include <opaque_fragment>', `
           if (uLampOn > .01) outgoingLight += diffuseColor.rgb * fLampK${NEW ? ' * (1. - aBore)' : ''} * lampLight(cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, normalize((vec4(normal, 0.) * viewMatrix).xyz));
           #include <opaque_fragment>`)
@@ -232,6 +234,7 @@ export async function makeMaterials(csm) {
   // ------------------------------------------------------------ building facades and roofs
   const building = lit('building', new THREE.MeshStandardMaterial({ envMapIntensity: 1, shadowSide: NEW ? THREE.DoubleSide : null, defines: NEW ? { STANDARD: '', AMBIENT_READ: '' } : { STANDARD: '' } }), (s) => {
     s.uniforms.uAwake = U.awake;
+    s.uniforms.uRich = U.rich;
     s.uniforms.tFacade = { value: facade.map };
     s.uniforms.tFacadeMat = { value: facade.mat };
     if (photo) Object.assign(s.uniforms, wallUniforms, { tSheet: { value: sheet } });
@@ -255,7 +258,7 @@ export async function makeMaterials(csm) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
-        uniform sampler2DArray tFacade, tFacadeMat; uniform sampler2D tNoise; uniform float uNight, uWet, uDay, uAwake; uniform vec3 uSun;
+        uniform sampler2DArray tFacade, tFacadeMat; uniform sampler2D tNoise; uniform float uNight, uWet, uDay, uAwake, uRich; uniform vec3 uSun;
         varying vec2 vB; varying vec3 vWP; varying vec3 vWN;
         flat varying vec4 vInfo; flat varying vec4 vBal, vTint, vWare;
         ${GLSL_HASH}
@@ -434,7 +437,7 @@ export async function makeMaterials(csm) {
           vec2 gx = dFdx(vB), gy = dFdy(vB);
           vec3 T = vec3(vWN.z, 0., -vWN.x), toP = vWP - cameraPosition, Vw = normalize(toP);
           vec3 v = vec3(dot(Vw, T), Vw.y, max(-dot(Vw, vWN), .02)); // z points into the wall
-          float near = layer == 0 ? 0. : 1. - smoothstep(48., 72., length(toP)), hgt = .6;
+          float inside = layer == 0 ? 0. : 1. - smoothstep(48., 72., length(toP)), near = inside * uRich, hgt = .6; // inside: there are rooms behind the panes
           fId = h21(cell * 1.7 + seed); vec2 flat0 = f;
           if (near > 0.) {
             // walk the view ray down into the relief, so frames and glass really sit back in the wall
@@ -625,7 +628,7 @@ export async function makeMaterials(csm) {
           if (!shop && !office && !hall) lamp = kind < .2 ? vec3(.92, 1., .94) : kind > .93 ? vec3(.36, .52, 1.) * .8 : lamp;
           lamp *= hall ? .7 : mix(shop ? .5 : office ? .18 : .4, 1., pow(h21(whose * 1.7 + 21.), 1.5));
           if (fPane > .01) {
-            vec4 in3 = near > 0. ? shop ? shopRoom(f, v, cell.x, ware, max(-dot(toP, vWN), .4) / 3.1, gx, gy) : room(f, normalize(v), fId * 97., office, lobby) : vec4(.42, .36, .29, .7);
+            vec4 in3 = inside > 0. ? shop ? shopRoom(f, v, cell.x, ware, max(-dot(toP, vWN), .4) / 3.1, gx, gy) : room(f, normalize(v), fId * 97., office, lobby) : vec4(.42, .36, .29, .7);
             #ifdef PHOTO
               // rooms are lit by what comes in at the window; shops keep their lamps on all day
               vec3 dayIn = ambK > .5 ? ambientE(vWN) * .3183 * (shop ? .5 : .6) : vec3((shop ? .15 : .26) * uDay);
@@ -677,6 +680,7 @@ export async function makeMaterials(csm) {
   const ground = lit('ground', new THREE.MeshStandardMaterial(), (s) => {
     s.uniforms.tSurf = { value: surface.map };
     s.uniforms.tSurfMat = { value: surface.mat };
+    s.uniforms.uRich = U.rich;
     s.uniforms.uScale = { value: (photo ? GROUND_SIZE : SURF_SCALE).map((v) => 1 / v) };
     s.uniforms.prevColor = U.prevColor;
     if (photo) Object.assign(s.uniforms, roads.uniforms);
@@ -691,7 +695,7 @@ export async function makeMaterials(csm) {
       .replace('#include <common>', `#include <common>
         precision highp sampler2DArray;
         uniform sampler2DArray tSurf, tSurfMat; uniform sampler2D tNoise; uniform float uScale[${photo ? 12 : 10}]; uniform float uNight; uniform float uTime; uniform float uDay;
-        uniform float uWet, uRain; uniform sampler2D prevColor;
+        uniform float uWet, uRain, uRich; uniform sampler2D prevColor;
         flat varying int vLayer; varying vec3 vWP; varying vec3 vWN; vec3 fNormal; float fRough; vec3 fGlow; float fWater;
         ${GLSL_HASH}
         #ifdef PHOTO
@@ -700,7 +704,9 @@ export async function makeMaterials(csm) {
           vec4 loose(int l, vec2 p, vec2 gx, vec2 gy, out vec4 mm) {
             float k = uScale[l], n = texture2D(tNoise, p * .061).b;
             vec3 a = vec3(p * k, float(l)), b = vec3(vec2(p.y, -p.x) * k * .91 + .37, float(l));
-            vec4 ma = textureGrad(tSurfMat, a, gx * k, gy * k), mb = textureGrad(tSurfMat, b, vec2(gx.y, -gx.x) * k, vec2(gy.y, -gy.x) * k);
+            vec4 ma = textureGrad(tSurfMat, a, gx * k, gy * k);
+            if (uRich < .5) { ma.xy = ma.xy * 2. - 1.; mm = ma; return textureGrad(tSurf, a, gx * k, gy * k); }
+            vec4 mb = textureGrad(tSurfMat, b, vec2(gx.y, -gx.x) * k, vec2(gy.y, -gy.x) * k);
             float f = smoothstep(.44, .56, n + (mb.a - ma.a) * .12);
             ma.xy = ma.xy * 2. - 1.; mb.xy = mb.xy * 2. - 1.; mb.xy = vec2(mb.y, -mb.x);
             mm = mix(ma, mb, f);
@@ -818,8 +824,12 @@ export async function makeMaterials(csm) {
       .replace('#include <map_fragment>', `
         vec2 st = (vLayer == 9 ? vec2(vWP.x + vWP.z, vWP.y) : vWP.xz) * uScale[vLayer];
         if (vLayer == 6) st += vec2(uTime * .01, uTime * .006);
-        vec4 t = texture(tSurf, vec3(st, float(vLayer)));
-        vec4 m = texture(tSurfMat, vec3(st, float(vLayer)));
+#ifdef PHOTO
+          vec4 t = vec4(0.), m = t; vec2 sx = dFdx(st), sy = dFdy(st);
+          if (vLayer == 5 || vLayer == 6) t = textureGrad(tSurf, vec3(st, float(vLayer)), sx, sy), m = textureGrad(tSurfMat, vec3(st, float(vLayer)), sx, sy); // all others find their own below
+        #else
+          vec4 t = texture(tSurf, vec3(st, float(vLayer))), m = texture(tSurfMat, vec3(st, float(vLayer)));
+        #endif
         vec3 a = texture2D(tNoise, vWP.xz * .0113).rgb, b = texture2D(tNoise, vWP.xz * .047 + .3).rgb;
         #ifdef PHOTO
           {
