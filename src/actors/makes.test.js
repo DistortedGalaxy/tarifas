@@ -33,16 +33,16 @@ test('a real car wears only its own colours, the common ones more often', () => 
   assert.ok(Math.abs(n.ffffff - 700) < 20, n.ffffff);
   assert.equal(of(5), of(5));
 });
-test('every real car can be met, the common ones more often, and a cab is one that is used as such', () => {
+test('every real car can be met, the common ones more often, and every cab is an Octavia or, a finer one, a Mercedes', () => {
   for (const kind of [0, 1]) {
     const n = {}, all = REAL.filter((m) => m.as === kind), sum = all.reduce((t, m) => t + m.often, 0);
     for (let no = 0; no < 20000; no++) { const { id } = REAL[realOf(REAL, kind, no)]; n[id] = (n[id] || 0) + 1; }
     for (const m of all) assert.ok(Math.abs(n[m.id] / 20000 / (m.often / sum) - 1) < 0.35, `${m.id} ${n[m.id]}`);
     assert.equal(Object.keys(n).length, all.length);
   }
-  for (let i = 1; i < 120; i++) {
+  for (let i = 1; i <= 120; i++) {
     assert.match(REAL[realOf(REAL, 0, plate(i, CAB), { taxi: true, fine: true })].id, /^e2/);
-    assert.match(REAL[realOf(REAL, 0, plate(i, CAB), { taxi: true })].id, /octavia|prius/);
+    assert.match(REAL[realOf(REAL, 0, plate(i, CAB), { taxi: true })].id, /^octavia/);
   }
   assert.equal(realOf(REAL, 2, 7), -1);
   assert.equal(realOf([], 0, 5), -1);
