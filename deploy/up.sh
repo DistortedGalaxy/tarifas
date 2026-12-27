@@ -152,7 +152,7 @@ tested() {
         sleep "${PAUSE:-120}"
         return 1 ;;
     esac
-    sleep "${PAUSE:-$((n > 1 ? 30 : 90))}"
+    case $n in 2) sleep "${PAUSE:-90}" ;; *) sleep "${PAUSE:-30}" ;; esac # one that was tested before it was merged is known at once (`known` in tests.yml), and all others take minutes
   done
   say "nobody knows how its tests went: online without"
 }
