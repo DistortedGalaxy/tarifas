@@ -231,8 +231,8 @@ export class Police {
     }
     if (front < LINE) p.came ||= Math.abs(own.v) < o.e.hw + BESIDE;
     else if (!p.came) return; // out of a side street behind the line, or there before the police were
-    // a shout first: whoever stops at that is tested like anybody else
-    else if ((v > 1.2 || front > CREEP) && !p.fled) (p.fled = dt), this.st.sounds.whistle(lane.stop.x, lane.stop.z), this.say(p, 'ran', 0.9);
+    // a shout first, and the passenger is quiet: whoever stops at that is tested like anybody else
+    else if ((v > 1.2 || front > CREEP) && !p.fled) (p.fled = dt), (fares.hush = Math.max(fares.hush, SHOUT + 0.5)), this.st.sounds.whistle(lane.stop.x, lane.stop.z), this.say(p, 'ran', 0.9);
     if (!p.fled && !within) return;
     if (v < 1.5 || p.waits) (this.near = o), (p.waits = (p.waits ?? 0) + dt);
     if (p.waits > 2 && !p.seen && fares.ride && fares.hush < -0.7 && !fares.turning && !fares.talk.busy && !fares.queue.length) (p.seen = true), this.passenger();
