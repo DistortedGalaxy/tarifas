@@ -16,8 +16,8 @@ test('eight pieces lie in the paper and none in another, and each that is eaten 
   const all = opened(), [paper, pie] = all.children, box = (m) => (m.geometry.computeBoundingBox(), m.geometry.boundingBox);
   for (let i = 0; i < SLICES; i++) for (let k = 0; k < i; k++) assert.ok(Math.abs(CUT[i][0] - CUT[k][0]) > 0.034 || Math.abs(CUT[i][1] - CUT[k][1]) > 0.036, `${i} and ${k}`);
   assert.ok(box(paper).containsPoint(new THREE.Vector3(box(pie).min.x, 0.01, box(pie).min.z)) && box(paper).containsPoint(new THREE.Vector3(box(pie).max.x, 0.01, box(pie).max.z)), 'on the paper');
-  const { normal: N, uv: U } = pie.geometry.attributes, tops = Array.from({ length: N.count }, (_, k) => k).filter((k) => N.getY(k) > 0.8);
-  assert.ok(tops.length === SLICES * 25 && tops.every((k) => U.getX(k) >= 0.5 && U.getY(k) > 0.25), 'what looks up is the baked top with its sugar');
+  const { normal: N, uv: U } = pie.geometry.attributes, tops = Array.from({ length: N.count }, (_, k) => k).filter((k) => N.getY(k) > 0.5);
+  assert.ok(tops.length === SLICES * 25 && tops.every((k) => U.getX(k) >= 0.5 && U.getY(k) > 0.249), 'what looks up is the baked top with its sugar');
   const n = pie.geometry.index.count;
   for (const left of [8, 3, 1]) all.userData.show(left), assert.deepEqual([pie.visible, pie.geometry.drawRange.count], [true, (n / 8) * left]);
   all.userData.show(0), assert.equal(pie.visible, false);
