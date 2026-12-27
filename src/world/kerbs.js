@@ -79,7 +79,7 @@ const LOOKS = (q, i) => (i % 2 ? (q < 0.6 ? 1 : q < 0.85 ? 0 : 4) : q < 0.56 ? 0
 
 const SHARP = 0.6; // radians within a few metres: a corner
 /** The kerbs in one go each: [the number of the first stone, of the last, whether it goes round an island between two roads]. */
-function lines(c) {
+export function lines(c) {
   if (c.kerbs) return c.kerbs;
   const all = stones(c), out = [], CELL = 12, grid = new Map(), key = (x, z) => Math.floor(x / CELL) * 1000 + Math.floor(z / CELL);
   all.forEach((s) => { for (let t = 0; t <= s.l + 6; t += 6) { const u = Math.min(t, s.l), k = key(s.ax + s.dx * u, s.az + s.dz * u), l = grid.get(k); l ? l.at(-1) !== s && l.push(s) : grid.set(k, [s]); } });

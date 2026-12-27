@@ -33,6 +33,7 @@ import { shopIn } from './inside.js';
 import { arcades } from './arcades.js';
 import { paving, turns } from './paving.js';
 import * as streets from './streets.js';
+import * as edges from './edges.js';
 import { bin, free, own } from './bins.js';
 import * as kerbs from './kerbs.js';
 import { lifted } from './free.js';
@@ -83,7 +84,7 @@ async function load(i, j, from = 'map') {
     greens.tend(c, i, j, FINE);
     portrait.tend(c, CHUNK, fell);
     arrows(c, c.ox, c.oz);
-    if (!LIST) streets.lines(c, c.ox, c.oz);
+    if (!LIST) streets.lines(c, c.ox, c.oz), edges.edges(c);
     last(c, c.ox, c.oz);
     front(c, i, j);
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
@@ -668,6 +669,7 @@ function fences(c, ox, oz, tri, idx, p, col) {
   for (const [ax, az, bx, bz] of [...yards.walls(...at), ...metro.walls(...at), ...fromSites('walls').flatMap((f) => f(...at))]) col.push(ax, az, bx, bz, Math.max(H(ax, az), H(bx, bz)) + 2);
   for (const b of eachBuilding(c)) if (b.own) for (const [a, z] of lowly.walls(b)) col.push(ox + a[0], oz + a[1], ox + z[0], oz + z[1], b.y + 1.5);
   for (const [ax, az, bx, bz, h] of plots.walls(c.plots)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
+  for (const [ax, az, bx, bz, h] of edges.walls(c)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
   const W = c.s.quay || NONE; // nobody drives into the sea
   for (let k = 0; k < W.length; k += 4) { const [ax, az, bx, bz] = [W[k], W[k + 1], W[k + 2], W[k + 3]].map((v) => v * Q); col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + 0.6); }
   const F = c.s.fences || NONE, none = { flag: 0, n: 1, b0: 0, b1: 0, door: 0 };
@@ -1731,6 +1733,7 @@ function detail(c, i, j) {
     furniture(P, 1, x, H(ox + x, oz + z), z, a, look, ox, oz, sides);
     spots.push(ox + x, oz + z, kerbs.GIRTH);
   }
+  edges.build(P, c, (x, z) => H(ox + x, oz + z) + KERB, FINE);
   // light spilling from kiosks and lit shops, and (stops.js) bus shelters: x, y, z, reach, colour
   const glows = [];
   for (const [x, z] of c.kiosks) glows.push(x * Q, H(ox + x * Q, oz + z * Q) + KERB, z * Q, 3.6, 4.6, 4.5, 3.9);
