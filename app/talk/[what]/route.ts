@@ -17,11 +17,11 @@ import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
 import { place, seat, sells, soon, testing } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
+import { keep, named, take } from '@/lib/takes';
 import { CITIES } from '@/src/cities/all.js';
 import { decode } from '@/src/game/adpcm.js';
 import * as FINE from '@/src/game/fine.js';
 import { scribe } from '@/src/game/scribe.js';
-import { Again } from '@/lib/talk/again';
 import { answer, late } from '@/lib/talk/answer';
 import { ROLES } from '@/lib/talk/roles';
 import { DRY, services, type Quick } from '@/lib/talk/services';
@@ -29,7 +29,6 @@ import { why } from '@/lib/why';
 
 export const maxDuration = 60;
 
-const SPOKEN = new Again();
 const used = new Map<string, number>(); // since the last time it was written down
 const spend = (what: string, n: number) => void used.set(what, (used.get(what) || 0) + n);
 const HOUSE = services(key, spend);
@@ -195,16 +194,16 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
       const { who, english, text } = parsed.data as z.infer<typeof Speak>;
       if (!can.speak) return json({ error: 'no voice' }, 501);
       return lines(req, async (out, gone) => {
-        const name = `${who} ${english ? 'en' : 'el'} ${text}`, had = SPOKEN.get(name), sound: string[] = [];
+        const id = named(who, english, text), had = await take(id), sound: string[] = [];
         if (had) return spend('letters:again', text.length), had.forEach((a) => out({ t: 'pcm', a })); // for nothing
-        const voice = S.voice(who, english, { what: 'fixed' });
-        gone.addEventListener('abort', voice.close);
+        if (gone.aborted) return;
+        const voice = S.voice(who, english, { what: 'fixed' }); // if the driver starts to talk it reads on: it is paid for by then, and the next one can have it
         voice.onaudio = (a) => (sound.push(a), out({ t: 'pcm', a }));
         await voice.write(text);
         await voice.end();
         await Promise.race([voice.over, late(15_000)]);
         voice.close();
-        if (voice.whole) SPOKEN.put(name, sound);
+        if (voice.whole && !mine) await keep(id, sound, text.length); // what somebody has read with keys of their own is theirs
         const dried = await empty(voice.error, 'voice');
         if (dried) out({ t: 'enough', who: dried });
       });
