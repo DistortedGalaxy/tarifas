@@ -715,7 +715,7 @@ export class View {
     twice('air', () => this.air.render(r, this.current, this.camera, this.sky));
     U.turn.value = 0;
     let street = this.air.out;
-    if (this.rebuild) street = this.rebuild.render(r, street, this.motion.out);
+    if (this.rebuild) street = this.rebuild.render(r, street, this.motion.out, this.camera);
     if (this.blur) street = this.blur.render(r, street, this.motion.out, dt, grain);
     U.prevVP.value.copy(still);
     this.eyes?.look(r, this.current, this.camera, dt, this.sky.hour);
