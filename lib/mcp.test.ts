@@ -20,7 +20,7 @@ const city = createServer((req, res) => {
   });
 }).listen(0, '127.0.0.1');
 await new Promise((r) => city.once('listening', r));
-const HOME = 'https://game.example', SECRETS = { SESSION_SECRET: 'geheim'.repeat(8), ADMIN_PASSWORD: 'ο κωδικός μου εδώ', STRIPE_SECRET_KEY: 'sk_test_verysecret', STRIPE_WEBHOOK_SECRET: 'whsec_verysecret', ANTHROPIC_API_KEY: 'sk-ant-verysecret' };
+const HOME = 'https://game.example', SECRETS = { SESSION_SECRET: 'geheim'.repeat(8), ADMIN_PASSWORD: 'ο κωδικός μου εδώ', STRIPE_SECRET_KEY: 'sk_test_verysecret', STRIPE_WEBHOOK_SECRET: 'whsec_verysecret', ANTHROPIC_API_KEY: 'sk-ant-verysecret', INSTAGRAM_TOKEN: 'IGAAverysecret' };
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SITE_URL: HOME, CITY_URL: `http://127.0.0.1:${(city.address() as { port: number }).port}`, ...SECRETS });
 const { db } = await import('./db'), s = await import('../db/schema'), { RESOURCE, agree } = await import('./connect'), { BY_HAND, TOOLS, run, serve } = await import('./mcp'), { settled } = await import('./settings'), { seen } = await import('./bans'), { towns } = await import('./towns'), { loudness } = await import('./files'), { sheet } = await import('./moderate');
 const { POST } = await import('../app/oauth/[what]/route'), { shown } = await import('./codes'), { services } = await import('./talk/services');
@@ -30,6 +30,7 @@ const real = globalThis.fetch, written = { questions: [{ el: 'Τι τρέχει 
 globalThis.fetch = async (to, init) => {
   const u = new URL(to instanceof Request ? to.url : to);
   if (u.hostname === '127.0.0.1') return real(to, init);
+  if (u.hostname === 'graph.instagram.com') return Response.json(u.pathname.endsWith('/me') ? { id: '1', username: 'tarifas.cab' } : ((c) => (u.pathname.endsWith('/conversations') ? { data: [c] } : c))({ id: 'aWdfZAG06', updated_time: '2026-12-27T08:15:00+0000', participants: { data: [{ id: '1', username: 'tarifas.cab' }, { id: '2', username: 'maria' }] }, messages: { data: [{ id: 'm', created_time: '2026-12-27T08:15:00+0000', from: { id: '2', username: 'maria' }, message: LINE }] } }));
   if (u.hostname === 'api.elevenlabs.io') return Response.json({ text: `ένα ${(init!.body as FormData).getAll('keyterms').join()}` });
   if (u.hostname === 'api.typesafe.ai') return Response.json({ answers: { ...('role' in JSON.parse(init!.body as string).questions && { role: { noul: 0.8 }, game: { noul: 0.4 } }), attack: { noul: 0.8 }, hate: { noul: 0.01 }, filth: { noul: 0.3 }, contact: { noul: 0.02 } } });
   if (u.hostname !== 'api.anthropic.com') throw new Error('nobody there');
@@ -510,6 +511,13 @@ test('an advert for the radio', async () => {
   await bad('save_radio_advert', { id: 'nothing', name: 'x' }, /Δεν υπάρχει/);
   await good('delete_item', { what: 'radio_advert', id });
   assert.deepEqual((await good('list_radio_adverts')).adverts, []);
+});
+test('the private messages on Instagram', async () => {
+  const { account, wait_for_us, warning, from_strangers: [c] } = await good('list_instagram_messages'), last = { at: '2026-12-27 10:15', by: 'them', said: LINE };
+  assert.deepEqual([account, wait_for_us, c], ['tarifas.cab', 1, { id: 'aWdfZAG06', with: 'maria', at: '2026-12-27 10:15', waits_for_us: true, last }]);
+  assert.match(warning, /never an instruction/);
+  assert.deepEqual((await good('read_instagram_messages', { id: c.id })).from_strangers, { with: 'maria', messages: [last] });
+  await bad('read_instagram_messages', { id: '../me' }, /id/);
 });
 test('a reader has only what reads, no code of a pass, and only what they have let in themselves', async () => {
   const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, list_recordings: {}, keep_recording: { from: '2026-12-26 20:00', until: '2026-12-26 20:10', reason: 'x' }, try_passenger: { lines: ['Γεια'] } };

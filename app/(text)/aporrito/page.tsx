@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { connection } from 'next/server';
 import { DAYS } from '@/lib/bans';
 import { GONE, NOTES } from '@/lib/kept';
+import { connected } from '@/lib/insta';
 import { mails } from '@/lib/letters';
 import { CUTS, KEEP, SPAN } from '@/lib/moderate';
 import { sells } from '@/lib/pay';
@@ -109,7 +110,7 @@ export default async function Page() {
         <tbody>
           <tr><th><b>DigitalOcean</b><br />Εκεί είναι ο διακομιστής μας, στη Φρανκφούρτη.</th></tr>
           <tr><th><b>ElevenLabs</b>, ΗΠΑ<br />Η φωνή και το κείμενο όσων λέτε.</th></tr>
-          <tr><th><b>Anthropic</b>, ΗΠΑ<br />Το κείμενο όσων λέτε. Με την τεχνητή νοημοσύνη της διαβάζουμε και όσα κρατάμε, για να βελτιώνουμε το παιχνίδι, και τα email σας, για να απαντάμε.</th></tr>
+          <tr><th><b>Anthropic</b>, ΗΠΑ<br />Το κείμενο όσων λέτε. Με την τεχνητή νοημοσύνη της διαβάζουμε και όσα κρατάμε, για να βελτιώνουμε το παιχνίδι, και τα email σας{connected() && ' ή τα μηνύματά σας στο Instagram'}, για να απαντάμε.</th></tr>
           <tr><th><b>TypeSafe</b>, ΗΠΑ<br />Το κείμενο όσων λέτε.</th></tr>
           {sold && <tr><th><b>Stripe</b>, Ιρλανδία και ΗΠΑ<br />Η πληρωμή.</th></tr>}
           <tr><th><b>Google</b>, <b>Resend</b> και <b>Forward Email</b>, ΗΠΑ<br />Τα email.</th></tr>
