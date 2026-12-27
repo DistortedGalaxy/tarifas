@@ -559,6 +559,26 @@ test('the lanes of the map stay in their street when they lean over to the next 
     for (const s of [0, L.len]) if (Math.abs(L.leant(s)) > 0.01) assert.ok(off + L.leant(s) > Math.min(lo, off) - 0.01 && off + L.leant(s) < Math.max(hi, off) + 0.01, `${L.key}: ${off} and ${L.leant(s)}`);
   }
 });
+test('where a street has a lane more for those who turn off, the others have a lane each beyond the junction, and nobody has to swerve for it', () => {
+  const flow = new Flow(nav, USUAL), crowded = [], aside = [];
+  let seen = 0;
+  for (const e of nav.edges) for (const dir of e.main && e.cls < 5 ? (e.one ? [1] : [1, -1]) : []) {
+    const { lo, hi } = flow.lanes(e, dir), node = nav.nodes[dir > 0 ? e.b : e.a];
+    for (const o of hi > lo ? node.out : []) {
+      if (o.e === e || !o.e.main || o.e.cls > 4 || !flow.lanes(o.e, o.dir).n) continue;
+      const heirs = [];
+      for (let k = lo; k <= hi; k++) heirs.push(flow.heir(e, dir, k, o.e, o.dir));
+      if (heirs.every((q) => q === null)) continue;
+      seen++;
+      const on = heirs.filter((q) => q >= 0);
+      if (new Set(on).size < on.length || on.length !== flow.lanes(o.e, o.dir).hi - flow.lanes(o.e, o.dir).lo + 1) crowded.push(`${nav.names[e.name]?.[0]} ${Math.round(node.x)},${Math.round(node.z)}: ${heirs}`);
+      heirs.forEach((q, k) => q >= 0 && aside.push(flow.turn(flow.lane(e, dir, lo + k), flow.lane(o.e, o.dir, q)).jog));
+    }
+  }
+  assert.ok(seen > 40, `${seen}`), assert.deepEqual(crowded, []);
+  aside.sort((a, b) => Math.abs(a) - Math.abs(b));
+  assert.ok(Math.abs(aside[Math.floor(aside.length * 0.9)]) < 1.6, `${aside.slice(-20)}`);
+});
 test('in a street with two directions no motorcycle gets past a queue on the side of the others', () => {
   let some = 0;
   const flow = new Flow(nav, 0);

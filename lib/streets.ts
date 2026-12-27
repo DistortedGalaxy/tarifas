@@ -4,7 +4,6 @@ import THESSALONIKI_MADE from '../src/cities/thessaloniki/turns-made.json';
 import THESSALONIKI from '../src/cities/thessaloniki/turns.json';
 import { voices } from '../src/game/cast.js';
 import { type Line, recordings, ways } from './spoken';
-import { DRAMA } from './talk/voices';
 import MADE from './turns-made.json'; // which recordings came with the game, and their seconds: public/spoken, tools/street-voices.ts
 import RING from './turns-ring.json'; // what comes on top round the places where shifts start
 import SOUTH from './turns-south.json'; // and in the southern suburbs
@@ -43,9 +42,8 @@ type Heard = [words: string, plain: string, recording: string, secs: number];
 /** What a voice has recorded of them: words, words without the name, recording, seconds. */
 export async function streets(who: string, city: string = FIRST): Promise<Heard[]> {
   const brought = (all: Line[], secs: Record<string, number>) => all.flatMap(ways).flatMap((w): Heard[] => (w.who === who && secs[w.id] ? [[w.text, plain(w.text), w.id + '.mp3', secs[w.id]]] : []));
-  if (DRAMA[who] && city !== FIRST) return []; // our own model has what the server has recorded, and the page knows what came with the game (audio.js)
   if (city !== FIRST) return ELSEWHERE[city] ? brought(ELSEWHERE[city].lines, ELSEWHERE[city].made) : [];
-  const is = DRAMA[who] ?? who, mine = STREETS.filter((l) => voices(l).includes(is)).map((l) => ({ ...l, by: [is] })), made = await recordings(mine), secs: Record<string, number> = MADE;
+  const mine = STREETS.filter((l) => voices(l).includes(who)).map((l) => ({ ...l, by: [who] })), made = await recordings(mine), secs: Record<string, number> = MADE;
   return [
     ...mine.flatMap((l, i) => (made[i][who] ? [[l.el || l.en, plain(l.el || l.en), ...made[i][who]] as Heard] : [])),
     ...brought(SOUTHERN, secs),
