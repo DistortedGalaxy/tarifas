@@ -989,15 +989,14 @@ export class Fares {
     if (ahead < 1) return hud.flag(null);
     hud.flag(((x * m[0] + y * m[1] + z * m[2]) / ahead) * lens[0], ((x * m[4] + y * m[5] + z * m[6]) / ahead) * lens[5]);
   }
-  /** A question about the way. kind: place, turn, right (am I going right?), far or again. */
+  /** A question about the way. kind: place, turn, right (am I going right?) or far. */
   ask(kind) {
     const R = this.ride;
     if (this.state !== 'ride') return;
     R.ask = null;
-    const which = kind !== 'far' && kind !== 'again', plain = which && kind !== 'place' && R.t - R.askedAt < TWICE; // they did not follow, or did not know the streets
+    const which = kind !== 'far', plain = which && kind !== 'place' && R.t - R.askedAt < TWICE; // they did not follow, or did not know the streets
     if (which) R.askedAt = R.t;
     this.g.record.note('way', { kind, cost: which ? this.price(R) : 0, ...(plain && { plain }) });
-    if (kind === 'again') return this.repeat();
     if (which) this.charge(R);
     const lines = Object.assign([], { 3: true, way: () => this.lines(R, kind, plain) });
     this.queue.unshift(lines);
