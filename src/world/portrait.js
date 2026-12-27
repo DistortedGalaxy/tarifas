@@ -1,5 +1,7 @@
 // Houses that have been measured on photographs, front by front: where the shops, the pillars, the balconies and the walls without windows are. A city keeps them in `portraits` of its ground.js.
 // Everything is in metres. A front is seen from the street: u to the right from its left end, o out of its wall, y up from the pavement.
+import { stones } from './kerbs.js';
+
 const DOWN = [0, -1, 0], UP = [0, 1, 0], RAW = 200, Q = 1 / 50;
 /** What the wall shader takes instead of throwing dice, in place of the number of a door: see pickLayer in materials.js. */
 export const forced = (layer) => RAW + layer;
@@ -41,15 +43,45 @@ export function pose(b, p, ox, oz) {
 const near = (l, x, z, r) => (l.x - x) ** 2 + (l.z - z) ** 2 < r * r;
 /** What else can stand there: trees by their number in props.js, and small things by theirs in tools/chunk-worker.mjs. */
 const TREES = { orange: 0, mulberry: 1, pine: 2, cypress: 3, palm: 4, plane: 5, bush: 6, thicket: 7, fan: 8 }, THINGS = { scooter: 0, planter: 2, cabinet: 3, bench: 5, bollard: 6, basket: 7, lamp: 8 };
+/** How far the middle of each of them stays from the kerb, in metres; of a kiosk half its width and a hand. */
+const KERBSIDE = { bush: 0.6, thicket: 0.6, fan: 0.6, scooter: 0.6, planter: 0.5, cabinet: 0.45, bench: 0.5, bollard: 0.25, basket: 0.3, lamp: 0.3 }, TREE = 0.45;
+const AWAY = 4; // metres that something is moved at most. What would have to go further stood on an island that the map does not have
+/** How far out in the road x, z is, below 0 if it is not in the road, and the way back to the nearest kerb: [metres, x, z of the kerb, the way to the road from there]. list: the stones of the kerbs, see kerbs.js. */
+function kerb(list, x, z) {
+  let best = null, least = 1e9;
+  for (const s of list) {
+    if (!s.dx && !s.dz) continue;
+    const u = Math.min(s.l, Math.max(0, (x - s.ax) * s.dx + (z - s.az) * s.dz)), kx = s.ax + s.dx * u, kz = s.az + s.dz * u, d = Math.hypot(x - kx, z - kz), v = (x - kx) * s.nx + (z - kz) * s.nz;
+    // where two stones meet, that one knows which side it is that looks at it more squarely
+    if (d < least - 1e-3 || (d < least + 1e-3 && Math.abs(v) > Math.abs(best.v))) (least = d), (best = { v, kx, kz, s });
+  }
+  return best && [best.v < 0 ? -least : least, best.kx, best.kz, best.s.nx, best.s.nz];
+}
+/** Where something can stand that the photographs show at x, z. They are measured from the wall, and a pavement of the map is often narrower than the real one: then it stands at the kerb, `room` metres from it. Nothing if that is too far away, or in the wall `front`. */
+export function ashore(list, x, z, room, { at, r, n, len }) {
+  const [x0, z0] = [x, z], [a, , c] = at(0);
+  for (let k = 0; k < 4; k++) {
+    const [out, kx, kz, nx, nz] = kerb(list, x, z) || [-1e9];
+    if (out <= 0.02 - room) {
+      const u = (x - a) * r[0] + (z - c) * r[1], o = (x - a) * n[0] + (z - c) * n[1], free = u < 0 || u > len || o >= Math.min(room, 0.4) + 0.1;
+      return (x === x0 && z === z0) || (free && Math.hypot(x - x0, z - z0) <= AWAY) ? [x, z] : null;
+    }
+    (x = kx - nx * room), (z = kz - nz * room);
+  }
+  return null;
+}
 /** What the photographs show on the pavement before the houses of a corner, in the lists of a piece of the map: `street` of a portrait, u and o as everywhere in it. Before anything has been made of them.
     ['clear', front, u, o, metres round it, 'tree', 'pole', 'fence' or 'stuff' if not all of the four], ['kiosk', front, u, o, how wide, turned by], [one of TREES, front, u, o, size], [one of THINGS, front, u, o, turned by].
     Nothing is turned that looks away from the houses; the angle is in degrees, to the right as seen from the street. size: of the piece, fell: see poles.js. */
 export function tend(c, size, fell) {
   const all = (c.portraits?.street || []).flatMap((p) => { const { frames } = sites(p, c.ox, c.oz); return p.street.map((s) => [frames[s[1]], s]); });
+  const list = all.length ? stones(c) : [], stand = [];
+  delete c.stones; // others may still change the kerbs
   // first all that goes, or one house would take away what the next one has put there
   for (const go of [true, false]) {
-    for (const [{ at, r }, [what, , u, o, ...more]] of all) {
-      const [x, , z] = at(u, o);
+    for (const [front, [what, , u, o, ...more]] of all) {
+      const { at, r } = front;
+      let [x, , z] = at(u, o);
       if ((what === 'clear') !== go) continue;
       if (what === 'clear') {
         const [far = 1.5, only] = more, gone = (kind) => !only || only === kind, by = (list, four, place) => { if (list?.length) { const stay = []; for (let k = 0; k < list.length; k += four) if (!near(place(k, list), x, z, far)) stay.push(...list.slice(k, k + four)); if (stay.length < list.length) return list.constructor.from(stay); } return list; };
@@ -61,6 +93,9 @@ export function tend(c, size, fell) {
         continue;
       }
       if (x < 0 || z < 0 || x >= size || z >= size) continue; // the next piece has it
+      const spot = ashore(list, x, z, what === 'kiosk' ? (more[0] ?? 2.8) / 2 + 0.1 : KERBSIDE[what] ?? TREE, front);
+      if (!spot || stand.some((q) => (q[0] - spot[0]) ** 2 + (q[1] - spot[1]) ** 2 < 0.16)) continue; // or two in one place
+      stand.push(spot), ([x, z] = spot);
       const place = [Math.round(x / Q), Math.round(z / Q)], heading = (turn = 0) => Math.round((Math.atan2(r[1], r[0]) - (turn * Math.PI) / 180) * 1000), add = (list, ...one) => Int16Array.from([...(list || []), ...place, ...one]);
       if (what === 'kiosk') c.kiosks = [...(c.kiosks || []), [...place, heading(more[1]), Math.round((more[0] ?? 2.8) * 100)]];
       else if (what in TREES) (c.s.trees = add(c.s.trees, TREES[what], Math.round((more[0] ?? 1) * 100))), (c.rooted ??= new Set()).add(place.join()); // seen in a photograph, so no other kind may take its place

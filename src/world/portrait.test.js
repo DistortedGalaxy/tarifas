@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { CORNERS, portraitsOf } from '../cities/athens/portraits/index.js';
 import { nth } from './numbers.js';
-import { build, forced, glows, pose, tend, UNLIT, walls, write } from './portrait.js';
+import { ashore, build, forced, glows, pose, tend, UNLIT, walls, write } from './portrait.js';
+import { MOVED } from '../cities/athens/portraits/moved.js';
+import { strip } from '../../tools/aside.mjs';
+import { look, noted } from '../../tools/measured.mjs';
+import { open, whole } from '../../tools/halfup.mjs';
+import { onStreet } from '../game/decks.js';
 
 const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
+/** A piece as the map has it. */
+const mapOf = (key) => open(['south', 'levels', 'map'].map((d) => new URL(`../../public/${d}/c/${key}.bin`, import.meta.url)).find((f) => existsSync(f)));
 const area = (r) => r.reduce((s, a, i) => { const b = r[(i + 1) % r.length]; return s + a[0] * b[1] - b[0] * a[1]; }, 0) / 2;
 
 test('a corner is asked for by the pieces of the map that its houses stand on, and no house has two portraits', () => {
@@ -70,7 +77,7 @@ const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? (s) => ({ widt
 globalThis.ImageBitmap ??= class {};
 globalThis.OffscreenCanvas ??= class { getContext() { return ctx; } transferToImageBitmap() { return new ImageBitmap(); } };
 globalThis.fetch = async (u) => new Response(readFileSync(new URL(`../../public${new URL(u, 'http://x').pathname}`, import.meta.url)));
-const { work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
+const { sheet, work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
 const start = (fine) => ask({ type: 'init', height: new Uint8Array(readFileSync(new URL('../../public/map/height.bin', import.meta.url))).buffer, look: true, squares: 3, fine });
 await start(true);
 /** The piece of a corner while something of the portraits on it is changed. */
@@ -113,10 +120,10 @@ test('and it can put there what the photographs show: a kiosk, trees, a bench', 
 test('a piece of the map with a planted tree can be built, and a mulberry stays a mulberry', async () => {
   const has = (piece) => Object.values(piece).some((p) => p.street?.some(([what]) => what === 'mulberry')), [key, piece] = files.flatMap(([, , of]) => Object.entries(of)).find(([, piece]) => has(piece)) || [];
   if (!key) return;
-  const [i, j] = key.split('_').map(Number), c = { ox: X0 + i * CHUNK, oz: Z0 + j * CHUNK, s: {}, portraits: { street: Object.values(piece).filter((p) => p.street).map((p) => ({ ...p, street: p.street.filter(([what]) => what === 'mulberry') })) } };
+  const [i, j] = key.split('_').map(Number), c = { ox: X0 + i * CHUNK, oz: Z0 + j * CHUNK, kiosks: [], s: { kerb: mapOf(key).s.kerb }, portraits: await portraitsOf(key) };
   tend(c, CHUNK, () => {});
   const { r, error } = await ask({ type: 'base', i, j }); assert.ok(!error, error);
-  for (let k = 0; k < c.s.trees.length; k += 4) assert.ok(Array.from({ length: r.trees[1].length / 16 }, (_, n) => n * 16).some((n) => Math.hypot(r.trees[1][n + 12] - c.s.trees[k] / 50, r.trees[1][n + 14] - c.s.trees[k + 1] / 50) < 0.1), key);
+  for (let k = 0; k < c.s.trees.length; k += 4) if (c.s.trees[k + 2] === 1) assert.ok(Array.from({ length: r.trees[1].length / 16 }, (_, n) => n * 16).some((n) => Math.hypot(r.trees[1][n + 12] - c.s.trees[k] / 50, r.trees[1][n + 14] - c.s.trees[k + 1] / 50) < 0.1), key);
 });
 
 test('a house may have no plain walls, or no windows', () => {
@@ -174,4 +181,55 @@ test('a picture is clipped at its edges, and leaves the canvas as it was', () =>
   const said = [], g = new Proxy({}, { get: (_, k) => (...a) => said.push([k, ...a]) });
   written(house({ boards: [['N', 1, 3, 1, 2, 0.1, 'a']], pictures: { a: [20, 10, (g, w, h) => g.fillRect(-5, -5, 3 * w, 3 * h)] } }))[0][0].draw(g);
   assert.deepEqual(said, [['save'], ['beginPath'], ['rect', 0, 0, 20, 10], ['clip'], ['beginPath'], ['fillRect', -5, -5, 60, 30], ['restore']]);
+});
+
+test('what stands before the houses comes up to the kerb of the map at most, and what has no room there is left out', () => {
+  // a kerb from west to east, with the road to the south of it, and a wall 3 metres to the north that looks at it
+  const kerb = [{ ax: 0, az: 10, dx: 1, dz: 0, l: 20, nx: 0, nz: 1 }], front = (z) => ({ at: (u) => [u, 0, z], r: [1, 0], n: [0, 1], len: 20 });
+  assert.deepEqual(ashore(kerb, 5, 8, 0.5, front(7)), [5, 8]);
+  assert.deepEqual(ashore(kerb, 5, 9.8, 0.5, front(7)), [5, 9.5]);
+  assert.deepEqual(ashore(kerb, 5, 12, 0.5, front(7)), [5, 9.5]);
+  assert.equal(ashore(kerb, 5, 14, 0.5, front(7)), null, 'too far away');
+  assert.equal(ashore(kerb, 5, 12, 0.5, front(9.4)), null, 'in the wall');
+  assert.deepEqual(ashore([], 5, 12, 0.5, front(7)), [5, 12]);
+});
+
+test('no tree, post or kiosk of a corner stands in a street', async () => {
+  const nav = whole(), wrong = [];
+  let n = 0;
+  for (const key of new Set(files.flatMap(([, pieces]) => pieces))) {
+    const [i, j] = key.split('_').map(Number), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, c = { ox, oz, kiosks: [], s: { kerb: mapOf(key).s.kerb }, portraits: await portraitsOf(key) };
+    tend(c, CHUNK, () => {});
+    const things = [...c.kiosks.map(([x, z]) => [x, z]), ...[c.s.trees, c.s.stuff].flatMap((l) => Array.from({ length: (l?.length || 0) / 4 }, (_, k) => [l[k * 4], l[k * 4 + 1]]))].map(([x, z]) => [ox + x / 50, oz + z / 50]);
+    for (const [x, z] of things) {
+      n++;
+      for (const { e } of nav.hash.query(x - 12, z - 12, x + 12, z + 12)) if (e && e.cls < 5 && !e.up && Math.max(...strip(e)) > onStreet(e, x, z)[0]) wrong.push(`${key}: ${Math.round(x)}, ${Math.round(z)}, ${nav.names[e.name]?.[0]}`);
+    }
+  }
+  assert.deepEqual(wrong, []);
+  assert.ok(n > 5500, `${n} things`);
+});
+
+test('a measured house goes along when the map moves its house (node tools/measured.mjs)', async () => {
+  const { at, moved } = await look(noted());
+  assert.deepEqual(at, noted(), 'a new corner is not in tools/measured-at.json');
+  assert.deepEqual(MOVED, moved);
+  const [key, of] = Object.entries(MOVED)[0], [seed, by] = Object.entries(of)[0], [, , all] = files.find(([, , l]) => l[key]?.[seed]), was = all[key][seed].at, is = (await portraitsOf(key))[seed].at;
+  assert.deepEqual(is, [was[0] + by[0], was[1] + by[1]]);
+});
+
+test('the street comes with the houses that it had before if the file of a corner does not come, or never ends', async () => {
+  const a = { PORTRAITS: { '1_1': { 7: { name: 'a', at: [0, 0] } } } }, corners = { a: [['1_1'], async () => a], silent: [['1_1'], () => new Promise(() => {})], broken: [['1_1'], async () => { throw new Error('404'); }] };
+  assert.deepEqual(Object.keys(await portraitsOf('1_1', corners, 30)), ['7']);
+});
+
+test('the signs of a piece find room on one sheet, however many there are', () => {
+  const jobs = (n) => Array.from({ length: n }, (_, k) => ({ w: 200 + ((k * 37) % 300), h: 100 - Math.floor((k * 60) / n) })), few = jobs(40), many = jobs(400);
+  assert.equal(sheet(few, 2048)[1], 1);
+  const [tall, small] = sheet(many, 2048);
+  assert.ok(tall <= 4096 && small < 1 && small > 0.7, `${tall}, ${small}`);
+  for (const a of many) {
+    assert.ok(a.u + a.w * small <= 2048 && a.v + a.h * small <= tall);
+    assert.ok(many.every((b) => a === b || a.u + a.w * small <= b.u || b.u + b.w * small <= a.u || a.v + a.h * small <= b.v || b.v + b.h * small <= a.v), 'no two on top of each other');
+  }
 });

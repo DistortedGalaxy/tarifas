@@ -33,10 +33,12 @@ export function dullBeam(text) {
 }
 
 /** What replaces map_fragment on the walls: all that `building` in materials.js does there, without the depth of windows, the rooms behind them, bare bricks and joints between slabs. shops: where their pictures begin. own: the colours of a kind of houses that only this city has.
-    First comes what is behind the panes, and is forgotten again; then the wall; and the light from round here last. */
+    First comes what is behind the panes, and is forgotten again; then the wall; and the light from round here last.
+    Two things that photographs say of a house (seen.js) are left to chance here, the colour of its shutters and what is sprayed on it, and whether a wall is a measured one (199.5: portrait.js) is asked anew each time:
+    otherwise a Mali-G52 has 214 numbers to put away and to fetch for each dot, and not 158. */
 export const wall = (shops, own = '') => /* glsl */ `
         fGlow = vec3(0.);
-        int style = styleOf(vInfo), flag = flagOf(vInfo); ivec4 known = seenOf(vInfo); bool measured = vBal.w > 199.5; // seen.js and portrait.js
+        int style = styleOf(vInfo), flag = flagOf(vInfo); ivec4 known = seenOf(vInfo); // seen.js
         float seed = vInfo.x;
         vec4 big = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .6) * .031 + seed * .17), wm;
         if (flag >= 3) {
@@ -63,7 +65,7 @@ export const wall = (shops, own = '') => /* glsl */ `
             // every building has its own colour of shutters and blinds
             if (plaster < .5 && fPane < .5) {
               if (layer == 10 || layer == 19 || layer == 20) t.rgb = (w < .35 ? vec3(.30, .42, .35) : w < .6 ? vec3(.44, .29, .19) : w < .8 ? vec3(.42, .48, .53) : vec3(.74, .70, .62)) * dot(t.rgb, vec3(.8));
-              else if (layer == 14) { w = h21(vec2(seed, 33.)); t.rgb = (known.x > 0 ? slats(known.x) : w < .5 ? vec3(.46, .45, .43) : w < .75 ? vec3(.32, .35, .32) : vec3(.42, .36, .29)) * (.35 + 1.3 * dot(t.rgb, vec3(.333))); } // roller shutters keep their paint
+              else if (layer == 14) { w = h21(vec2(seed, 33.)); t.rgb = (w < .5 ? vec3(.46, .45, .43) : w < .75 ? vec3(.32, .35, .32) : vec3(.42, .36, .29)) * (.35 + 1.3 * dot(t.rgb, vec3(.333))); } // roller shutters keep their paint
               else if (layer < 6) t.rgb *= w < .4 ? vec3(1.) : w < .6 ? vec3(.74, .6, .46) : w < .75 ? vec3(.66, .78, .70) : vec3(1.14, 1.15, 1.16);${own}
             }
             int ware = vB.y < 1. && flag == 1 ? wareAt(cell.x) : 0;
@@ -98,7 +100,7 @@ export const wall = (shops, own = '') => /* glsl */ `
             float h = h21(vec2(seed, 38.));
             tint = h < .3 ? vec3(.72, .34, .19) : h < .5 ? vec3(.93, .91, .86) : h < .75 ? vec3(.36, .52, .47) : vec3(.83, .60, .26);
           }
-          float age = layer == 23 || style == 1 && vBal.w > .5 && vBal.w < 1.5 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.) * (style == 4 || measured ? .3 : 1.);
+          float age = layer == 23 || style == 1 && vBal.w > .5 && vBal.w < 1.5 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.) * (style == 4 || vBal.w > 199.5 ? .3 : 1.);
           float worn = vWare.w > vWare.x && (flag == 0 || vB.y > 1.001) ? vWare.w / 255. : 0.; age = max(age, worn);
           vec2 q = vec2(dot(vWP, T), vWP.y), nn = m.xy * 2. - 1.;
           float streak = texture2D(tNoise, vec2(q.x, q.y * .06) * .11 + seed).g, damp = uWet * clamp(.35 + .9 * streak - .5 * f.y + .5 * smoothstep(.3, 0., vB.y), 0., 1.) * plaster;
@@ -109,7 +111,7 @@ export const wall = (shops, own = '') => /* glsl */ `
             float pick = h21(vec2(seed, 71.)), c = h21(vec2(seed, 24.));
             int face = style == 1 || style == 4 ? (pick < .6 ? 3 : 2) : style == 3 || style == 5 ? 6 : pick < .44 ? 0 : pick < .66 ? 1 : pick < .86 ? 2 : 3, part = int(vTint.w * .25);
             if (flag == 0 && style != 1 && style != 4 && h21(vec2(seed, 23.)) < .45) face = 6;
-            if (measured) face = 0;
+            if (vBal.w > 199.5) face = 0;
             bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .42);
             if (clad) face = style == 7 ? 7 : c < .08 ? 9 : c < .52 ? 8 : c < .6 ? 10 : 7;
             vec3 ph = shot(face, q, dFdx(q), dFdy(q), wm);
@@ -125,11 +127,11 @@ export const wall = (shops, own = '') => /* glsl */ `
           grime *= 1. - .5 * worn * plaster * smoothstep(.36, .62, big.r * .6 + streak * .4);
           if (layer == 8) { float hue = h21(cell + seed * 5.1); col = hue < .3 ? col : hue < .55 ? col.brg : hue < .8 ? col.gbr : col.bgr; }
           // tags, pieces and posters: the same ones, at the same places, as on every other level
-          if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || int(vTint.w * .25) == 1 || known.z > 3)) {
+          if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || int(vTint.w * .25) == 1)) {
             vec2 wx = dFdx(q), wy = dFdy(q);
             float wide = clamp((length(vec2(wx.x, wy.x)) + 1e-6) / (length(vec2(gx.x, gy.x)) + 1e-6), 1.5, 6.), hood = sprayed(int(vTint.w * .25));
             for (int i = 0; i < 5; i++) {
-              vec4 k = spray(i, vec2((f.x - .5) * wide, vB.y * 4.1), wide, known.z > 0 ? sprayed(known, i) : hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
+              vec4 k = spray(i, vec2((f.x - .5) * wide, vB.y * 4.1), wide, hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
               col = mix(col, k.rgb * .92, k.a);
             }
           }

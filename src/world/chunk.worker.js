@@ -1308,22 +1308,29 @@ function signsMesh(c, ox, oz, P, shops) {
   if (!jobs.length) return null;
   // the tallest first, side by side in rows
   jobs.sort((a, b) => b.h - a.h || b.w - a.w);
-  let u = 0, v = 0, row = jobs[0].h;
+  const [tall, small] = sheet(jobs, W), HH = Math.ceil(tall / 64) * 64, cv = new OffscreenCanvas(W, HH), g = cv.getContext('2d');
   for (const j of jobs) {
-    if (u + j.w > W) (u = 0), (v += row + 2), (row = j.h);
-    (j.u = u), (j.v = v);
-    u += j.w + 2;
-  }
-  const HH = Math.min(4096, Math.ceil((v + row) / 64) * 64), cv = new OffscreenCanvas(W, HH), g = cv.getContext('2d');
-  for (const j of jobs) {
-    g.setTransform(1, 0, 0, 1, j.u, j.v);
+    g.setTransform(small, 0, 0, small, j.u, j.v);
     j.draw(g);
-    for (const [k, pts] of j.use) pts.forEach(([a, b], q) => { (uv[(k + q) * 2] = (j.u + ((a + 1) / 2) * j.w) / W), (uv[(k + q) * 2 + 1] = 1 - (j.v + ((1 - b) / 2) * j.h) / HH); });
+    for (const [k, pts] of j.use) pts.forEach(([a, b], q) => { (uv[(k + q) * 2] = (j.u + ((a + 1) / 2) * j.w * small) / W), (uv[(k + q) * 2 + 1] = 1 - (j.v + ((1 - b) / 2) * j.h * small) / HH); });
   }
   return {
     image: lifted(cv), pos: Float32Array.from(pos), nrm: Int8Array.from(nrm), uv: Float32Array.from(uv),
     glow: Float32Array.from(glow), idx: Uint32Array.from(idx),
   };
+}
+/** Lays the pictures of a piece side by side in rows on a sheet w dots wide, and says how high that gets and how small they are on it: 1, or less where a sheet would be higher than every card can take. The middle of Athens has that many signs. */
+export function sheet(jobs, w, most = 4096) {
+  for (let small = 1; ; small *= 0.96) {
+    let u = 0, v = 0, row = 0;
+    for (const j of jobs) {
+      const wide = Math.ceil(j.w * small), high = Math.ceil(j.h * small);
+      if (u + wide > w) (u = 0), (v += row + 2), (row = 0);
+      (j.u = u), (j.v = v), (row = Math.max(row, high));
+      u += wide + 2;
+    }
+    if (v + row <= most) return [v + row, small];
+  }
 }
 /** Bed sheets with something written on them, tied to the rails of the first floors. */
 function sheets(b, c, want, flat) {
