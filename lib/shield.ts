@@ -38,6 +38,16 @@ export function minor(text: string, at: number, before: { text: string; at: numb
   return childish(text, at, before) || MINOR.some((r) => r.test(t)) || (ALONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text))));
 }
 const CALLED = said('(?<!\\p{L})(?:μικρε|ο μικροσ|η μικρη|μικρ(?:ουλ|ουτσ)\\S*|πιτσιρικ\\S*|πιτσιριγκ\\S*|παιδακι|αγορακι|κοριτσακι|μπεμπη\\S*|νιανιαρ\\S*|μπομπιρα\\S*|ανηλικ\\S*|εφηβ\\S*|(?:εχεισ|πασ|εισαι)(?: \\S+){0,3}? (?:μωρο|μαθητ|σχολει|δημοτικ|γυμνασι|λυκει)\\S*|τετοια ηλικια|η μαμα σου|στη μαμα|kid|minor|underage)(?!\\p{L})'); // how somebody is treated whose voice is young
+// Support for Golden Dawn or for Kasidiaris: off the air for good, the first time (the owner, 28 Dec 2026). Their names, and the slogan «αίμα, τιμή», which was written down as «ε μα τιμή» or «έμα, τιμή» every time that somebody had called it out.
+const NAMED = said('χρυσ\\S* ?αυγ|χρυσαυγ|κασ+[ιη]δ[ιη]?αρ|μιχαλολιακ|ρουπακια|φυσσα|εγερθ[ηιυε]|golden dawn'), SLOGAN = said('(?<!\\p{L})(?:αιμα|γαιμα|εμμ?α|(?:(?:ρ?ε|αι|α),? )?μα)[\\s,.;!·-]*(?:και |κι |η )?[\\s,]*(?:τιμη|τη μη|τι μη|τιμι)(?!\\p{L})');
+const AFTER = 30_000; // milliseconds: «μόνο αυτοί» is about them if somebody has just named them
+const LATELY = 2; // lines back, of whoever
+/** Whether somebody may have spoken for them. before: what was said shortly before it, the last one last. */
+export function extremist(text: string, at: number, before: { text: string; at: number }[]) {
+  const names = (s: string) => ((t) => NAMED.test(t) || SLOGAN.test(t))(bare(s).replace(/\s+/g, ' ').trim());
+  return names(text) || before.slice(-LATELY).some((b) => at - b.at < AFTER && names(b.text));
+}
+
 export const EVENING = 3 * 3600_000; // milliseconds for which it counts what somebody has said of their age, while they still talk
 const FEW = 3; // such lines of each kind that Claude gets
 /** By which lines somebody other than the speaker may be under 18, or null if there is nothing of the kind. Empty: by this one itself. lines: of the last minutes. ages: what somebody has said of their own age, also longer ago. */
