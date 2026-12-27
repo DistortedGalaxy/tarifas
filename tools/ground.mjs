@@ -60,7 +60,7 @@ const wide = blur(sum, 24), most = blur(many, 24), h = new Float32Array(N);
 for (let k = 0; k < N; k++) {
   if (Number.isNaN(was[k])) { h[k] = real[k]; continue; }
   if (wet[k] || inside([xOf(k), zOf(k)], SITE)) { h[k] = was[k]; continue; }
-  const s = many[k] / 29 ** 6, higher = (s > 0.02 ? sum[k] / many[k] : 0) * smooth(0.02, 0.3, s) + (most[k] > 0 ? wide[k] / most[k] : 0) * (1 - smooth(0.02, 0.3, s)); // from further away where all around is the sea or the table
+  const s = many[k] / 29 ** 6, higher = (s > 0.02 ? sum[k] / many[k] : 0) * smooth(0.02, 0.3, s) + (most[k] > 0 ? (wide[k] / most[k]) * smooth(0, 1e-3, most[k] / 29 ** 6 / 49 ** 6) : 0) * (1 - smooth(0.02, 0.3, s)); // from further away where all around is the sea or the table, and nothing any more on the far mountains
   const now = Math.max(QUAY, Math.min(real[k] + higher * smooth(0, 600, shore[k] < 500 ? shore[k] : 600), shore[k] < 200 ? RISE(shore[k]) : Infinity, quay[k] < 200 ? LEVEL(quay[k]) : Infinity));
   const keep = Math.min(smooth(40, 150, near[k]), smooth(30, 160, rocks[k]), smooth(0, 180, top[k]), smooth(75, 160, stadium[k]), smooth(60, 300, corner[k]));
   h[k] = Math.round((was[k] + (now - was[k]) * keep) * 10) / 10;
