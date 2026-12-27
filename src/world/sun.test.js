@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CSMShader } from 'three/examples/jsm/csm/CSMShader.js';
-import { oneSun, RINGS } from './sun.js';
+import { ShaderChunk } from 'three';
+import { oneSun, PER_DOT, RINGS } from './sun.js';
 
 const fading = (text) => { const from = text.indexOf('defined( CSM_FADE )'); return text.slice(from, text.indexOf('#elif defined (USE_SHADOWMAP)', from)); };
 
@@ -23,4 +24,14 @@ test('three.js can still unroll the loop over the rings', () => {
 
 test('another text of CSM is refused, so that an update of three.js does not pass unseen', () => {
   assert.throws(() => oneSun('void main() {}'));
+});
+
+test('a phone finds the place in the rings for each dot, and the corners hand nothing on for it', () => {
+  const part = fading(oneSun(CSMShader.lights_fragment_begin, true));
+  assert.ok(!part.includes('vDirectionalShadowCoord') && part.includes('directionalShadowMatrix[ i ]'));
+  assert.ok(part.indexOf('vec3 dotAt') < part.indexOf('unroll_loop_start'), 'once for all rings');
+  const pars = PER_DOT.pars(ShaderChunk.shadowmap_pars_fragment);
+  assert.ok(!pars.includes('varying vec4 vDirectionalShadowCoord') && pars.includes('uniform mat4 directionalShadowMatrix'));
+  assert.equal(PER_DOT.vertex('#include <shadowmap_pars_vertex>|#include <worldpos_vertex>|#include <shadowmap_vertex>'), '|#include <worldpos_vertex>|');
+  assert.throws(() => PER_DOT.pars('void main() {}'));
 });

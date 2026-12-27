@@ -185,6 +185,8 @@ hud.waits();
 // asked for now, while the card has nothing to do: later the page would stand still until it has finished what it has
 for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', ...(SMALL ? [] : ['EXT_disjoint_timer_query_webgl2'])]) renderer.extensions.has(n);
 renderer.capabilities.getMaxAnisotropy();
+// Up to eight looks at a picture for one dot of a road that runs away from the eye. A weak card has better things to do, and with so few dots nobody sees it
+if (LEVEL === 'least' || LEVEL === 'bare') renderer.capabilities.getMaxAnisotropy = () => 2;
 // Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. Half of them try that since 26 Dec 2026 (?late, ?late=0)
 const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE && half('late');
 const made = says && !APPLE && timed(renderer);
@@ -296,6 +298,7 @@ view.onThin = () => {
   const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
+  if (about === 'bare') U.rich.value = 0;
   record.thin(about, view.scale);
   if (about === 'light') void lighter(cabin.scene, FEWER).then(() => view.hole?.again(view)); // the levels below have the same cab
 };

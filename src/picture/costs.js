@@ -4,8 +4,8 @@
 
 /** Drawn once more, by themselves. none: a picture of the street with nothing in it, which has to be taken off all the others. rest: houses, shops, signs, hills and whatever is in none of them. */
 export const APART = ['none', 'ground', 'trees', 'cars', 'people', 'rest'];
-/** `shadows` and `mirror` are left out, the others are done twice: the cab, the haze and dark corners of the street, and all that comes after the cab. */
-export const PARTS = [...APART, 'cab', 'air', 'finish', 'shadows', 'mirror'];
+/** `shadows` and `mirror` are left out, the others are done twice: all of the street in a picture so small that only its corners take time, the cab, the haze and dark corners of the street, and all that comes after the cab. */
+export const PARTS = [...APART, 'small', 'cab', 'air', 'finish', 'shadows', 'mirror'];
 const TURN = 12, LATE = 3; // pictures: until every shadow and the mirror have had their turn (view.js), and how far the card may be behind
 const SIDES = [0, 1, 1, 0, 0, 1]; // as always, with it: so that a street which gets fuller, or a phone that gets warmer, counts as much for the one as for the other
 const PAUSE = 9e3; // ms between two parts, and before the first
