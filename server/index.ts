@@ -49,8 +49,8 @@ let doors = new Map<string, number>(); // the addresses from which nobody new ge
 let desk: Line | null = null; // the one of them on which an admin speaks, or was the last to
 /** Which channel somebody on the menu or in /admin hears: the first as long as there is no other. Who only watches the second sees nothing then, because they watch the first as well. */
 const tuned = (l: Line): Channel => (l.channel === 2 && (city.two || l.still) ? 2 : 1), chosen = (l: Line, n: unknown): Channel => (n === 2 && (city.two || l.still) ? 2 : 1);
-/** They have just come, or gone over to the other one: how things are there, and who speaks. */
-const onto = (l: Line) => [city.set(undefined, tuned(l)), city.speaks(tuned(l)) ?? { t: 'air', licence: null } satisfies ToPlayer].forEach((m) => post(l, JSON.stringify(m)));
+/** They have just come, or gone over to the other one: how things are there, and who speaks. That it is nobody only matters to whoever may have heard somebody on the one they left. */
+const onto = (l: Line, over = true) => [city.set(undefined, tuned(l)), city.speaks(tuned(l)) ?? (over && ({ t: 'air', licence: null } satisfies ToPlayer))].forEach((m) => m && post(l, JSON.stringify(m)));
 const post = (l: Line | undefined, text: string) => void (l?.ws.readyState === 1 && l.ws.send(text));
 
 /** What tickets are signed for: they are good in this city only. That of the first is as it was before there were others. */
@@ -293,7 +293,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       if (!city.settings.radio || ears.size >= EARS) return post(l, JSON.stringify(city.settings.radio ? { t: 'out', why: 'crowd' } : city.set())), ws.close(1000);
       ears.add(l);
       l.channel = chosen(l, n);
-      return onto(l);
+      return onto(l, false);
     }
     if (ears.has(l) && t === 'channel') return (l.channel = chosen(l, n)), onto(l);
     if (ears.has(l) && t === 'talk' && web(voice, DESK)) {
