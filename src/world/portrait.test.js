@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { CORNERS, portraitsOf } from '../cities/athens/portraits/index.js';
+import { nth } from './numbers.js';
 import { build, forced, glows, pose, tend, UNLIT, walls, write } from './portrait.js';
 
 const files = await Promise.all(Object.entries(CORNERS).map(async ([name, [pieces, load]]) => [name, pieces, (await load()).PORTRAITS])), all = files.flatMap(([, , of]) => Object.values(of)).flatMap((piece) => Object.entries(piece)), sit = (seed, p) => { const b = { seed: +seed, rings: [] }; pose(b, p, 2500, -500); b.y = 60; return b; };
@@ -145,9 +146,25 @@ test('there is a net for scaffolds, and a machine without its picture gets cloth
   assert.deepEqual([layers(fine), layers(less)], [[24, 24, 24, 24], [4, 4, 4, 4]]);
 });
 
+test('the numbers beside the doors take nothing from the houses round a measured one', async () => {
+  const was = globalThis.fetch, without = await piece('detail'), of = nth(...PLACE), n = 3000;
+  globalThis.fetch = async (u) => (String(u).includes('numbers/') ? new Response(Uint16Array.of(of, n, ...Array(n).fill(7))) : was(u));
+  const got = await piece('detail'); globalThis.fetch = was;
+  const corners = ({ props: { col } }) => col.length / 4, plates = corners(got) - corners(without);
+  assert.ok(plates > 0 && plates % 4 === 0, `${plates}`);
+  assert.ok(got.props.pos.every(Number.isFinite));
+});
+
+test('the walls of a measured house are drawn by its own plan', async () => {
+  const p = sits[0];
+  const [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from && p.storeys[p.frames[f].wall]);
+  const { ware } = (await piece('base', { plain: undefined, panes: undefined, worn: { [front]: 128 / 255 } })).bld; // without what lies on them, so that nothing else is worn
+  assert.ok(ware.some((v, k) => k % 4 === 3 && v === 128 && !ware[k - 3]));
+});
+
 test('how worn a front is reaches its walls and nothing else', async () => {
   const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from && p.storeys[p.frames[f].wall]), b = house({ plain: [['N', 0, 4, 0, 4, 0, 1], ['N', 4, 8, 0, 4, 0, 1, 0.2]], panes: [['N', 1, 2, 1, 2, 0.1, 7, 15]], worn: { N: 0.6 } }), got = [];
-  walls(b, (...q) => got.push(q[7])); assert.deepEqual([got, b.rings[0][0][4].ware], [[0.6, 0.2, undefined], [0, 0, 0, 153]]);
+  walls(b, (...q) => got.push(q[7])); assert.deepEqual([got, b.rings[0][0][5].ware], [[0.6, 0.2, undefined], [0, 0, 0, 153]]);
   const marked = ({ ware, info }) => { const seeds = new Set(); let n = 0; for (let k = 0; k < ware.length; k += 4) if (ware[k + 3] === 128 && !ware[k]) n++, seeds.add(info[k]); return [n > 0, [...seeds]]; };
   const [now, seeds] = marked((await piece('base', { worn: { [front]: 128 / 255 } })).bld), theirs = sits.map((q) => q.seed & 255); // every measured house of the piece is told so
   assert.deepEqual([marked((await piece('base')).bld)[0], now, seeds.includes(p.seed & 255), seeds.filter((s) => !theirs.includes(s))], [false, true, true, []]);

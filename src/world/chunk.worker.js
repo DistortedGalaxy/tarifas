@@ -367,7 +367,7 @@ function terraces(b) {
 
 /** Bays and balcony span of one wall; shared by the facade shader and balcony builder. `up`: a wall that stands back, with doors to the terrace all along. A: the corner where it begins, if there is one; a measured house has the plan of its wall there. */
 function wallPlan(b, w, len, up = false, A = null) {
-  if (A?.[4]?.own) return A[4];
+  if (A?.[5]) return A[5];
   const flag = len < 1.7 ? 0 : w;
   const n = Math.max(1, Math.round(len / (b.folk ? GROUND.folk.BAY : 3.1)));
   if (b.folk) return GROUND.folk.wall(b, flag, n);

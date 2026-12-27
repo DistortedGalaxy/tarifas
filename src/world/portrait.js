@@ -32,7 +32,7 @@ export function pose(b, p, ox, oz) {
     const { at, len } = between(A, ring[(i + 1) % n]), old = wornOf(p, Object.keys(p.frames).find((f) => p.frames[f].wall === i && !p.frames[f].from));
     for (let k = parts.length - 1; k >= 0; k--) {
       const [to, kind, more] = parts[k], from = k ? parts[k - 1][0] : 0, [x, , z] = at(to), bays = Math.max(1, Math.round((Math.min(to, len) - from) / 3.1)), flats = kind === 'flats';
-      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ware: worn(more?.worn ?? old), ...p.flats, ...more }]);
+      out.push([...(k === parts.length - 1 ? [A[0], A[1]] : [x, z]), 1, 0, 0, { own: true, flag: flats ? 1 : 0, n: flats ? bays : 1, b0: 0, b1: flats ? bays : 0, door: flats ? 0 : RAW, ware: worn(more?.worn ?? old), ...p.flats, ...more }]);
     }
   });
   Object.assign(b, { rings: [out], levels: p.levels, height: p.gf + p.fh * (p.levels - 1), style: p.style ?? 0, kept: true, homely: false, low: false, own: null, shops: [], seed: p.seed ?? b.seed, portrait: { ...p, frames } });
