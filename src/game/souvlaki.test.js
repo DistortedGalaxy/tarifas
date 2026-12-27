@@ -13,7 +13,7 @@ const of = (id) => REMARKS.find((r) => r.id === id);
 function ride(p = {}, more = {}, luck = []) {
   const said = [], notes = [], f = Object.create(Fares.prototype), real = Math.random;
   Object.assign(f, {
-    state: 'ride', money: 0, hush: -9, queue: [], asking: null, refusal: { step: null }, talk: { busy: false, note() {} }, workshop: { waits: () => false }, say(el, en, who) { said.push(who === 'me' ? '> ' + el : el), (this.hush = 1); },
+    state: 'ride', money: 0, hush: -9, queue: [], asking: null, refusal: { step: null }, talk: { busy: false, note() {}, lends: () => false }, workshop: { waits: () => false }, say(el, en, who) { said.push(who === 'me' ? '> ' + el : el), (this.hush = 1); },
     ride: { t: 0, p, mood: 0, tourist: p.tourist, ...more }, g: { car: { v: 8 }, clock: { now: 1e12 }, street: { grills: { ahead: {} } }, record: { note: (...n) => n[0] !== 'reply' && notes.push(n) }, hud: { choices: (l) => (f.shown = l), runs() {} }, sound: { left: 0 } },
   });
   Object.defineProperty(f, 'turning', { value: false });

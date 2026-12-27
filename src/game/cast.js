@@ -9,6 +9,11 @@ export const HIS = ['stavros', 'miltiadis'], HER = ['anna', 'chrysa'];
  * @param {{ tourist: boolean, old: boolean, by?: string[] }} line */
 export const voices = ({ tourist, old, by }) => by ?? (tourist ? ['sloane'] : old ? OLD : [...YOUNG, ...OLD]);
 
+/** Before the name of a voice: the same person, spoken by our own model (lib/talk/drama.ts). It has these. */
+export const DRAMA = 'drama-', BOTH = [...YOUNG, ...OLD];
+/** Whose recordings a passenger is heard with. model: which of the two speaks, where there are two (casts in talk.js). `voice` stays who they are. */
+export const tongue = (p) => (p.model === 'drama' ? DRAMA : '') + p.voice;
+
 /** A recording as it comes from the voice service, made like all the others: silence off both ends, and minus 17 decibels where somebody speaks (as in tools/voice-pack.py). null: nothing can be heard. */
 export function even(d, rate) {
   const level = (a, n) => Array.from({ length: Math.floor(a.length / n) }, (_, i) => Math.sqrt(a.subarray(i * n, i * n + n).reduce((s, v) => s + v * v, 0) / n));
