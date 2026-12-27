@@ -176,7 +176,7 @@ export class Record {
     this.note('hit', {
       kind, force: +force.toFixed(1), kmh: kmh(car.v),
       ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10 }),
-      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h)] }),
+      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h), ...(them.kind ? [them.kind] : [])] }),
     });
   }
   /** The next report: as many of the notes as fit. */
@@ -212,7 +212,7 @@ export class Record {
   get there() {
     return performance.now() - this.input <= 180e3;
   }
-  /** Every frame of a shift. Only time that somebody is really there counts. */
+  /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
     const now = performance.now();
     if (!this.there) return;

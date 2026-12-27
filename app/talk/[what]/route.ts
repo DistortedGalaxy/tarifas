@@ -31,7 +31,8 @@ export const maxDuration = 60;
 
 const SPOKEN = new Again();
 const used = new Map<string, number>(); // since the last time it was written down
-const HOUSE = services(key, (what, n) => void used.set(what, (used.get(what) || 0) + n));
+const spend = (what: string, n: number) => void used.set(what, (used.get(what) || 0) + n);
+const HOUSE = services(key, spend);
 const write = () => {
   const e = Object.fromEntries([...used].map(([k, n]) => ['used:' + k, n]));
   used.clear();
@@ -195,8 +196,8 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
       if (!can.speak) return json({ error: 'no voice' }, 501);
       return lines(req, async (out, gone) => {
         const name = `${who} ${english ? 'en' : 'el'} ${text}`, had = SPOKEN.get(name), sound: string[] = [];
-        if (had) return had.forEach((a) => out({ t: 'pcm', a }));
-        const voice = S.voice(who, english);
+        if (had) return spend('letters:again', text.length), had.forEach((a) => out({ t: 'pcm', a })); // for nothing
+        const voice = S.voice(who, english, { what: 'fixed' });
         gone.addEventListener('abort', voice.close);
         voice.onaudio = (a) => (sound.push(a), out({ t: 'pcm', a }));
         await voice.write(text);

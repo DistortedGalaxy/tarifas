@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { requireAdmin } from '@/lib/admin';
+import { requireReader } from '@/lib/admin';
 import { RINGS } from '@/lib/afar';
 import { elsewhere, lately } from '@/lib/box';
 import { type Id, built, state } from '@/lib/city';
@@ -20,6 +20,7 @@ import { spread } from '../../kept';
 import { CLOCK, DAY, at, n1, pick } from '../../say';
 import { long } from '../../words';
 import { Line } from '../../wireless/lines';
+import { Only } from '../../only';
 import { Fresh, Licences, Opening } from '../forms';
 import { type Cabbie, City } from '../map';
 import { Piatses } from '../ranks';
@@ -35,7 +36,7 @@ const km = (v: number) => `${n1(v)} χλμ.`, SPANS = [`ως ${RINGS[0]} χλμ.
 
 /** One city: who gets in and how many are there, the map with everybody who drives, how full it was, its day so far, where they drive, what they say and how its server is doing. The same page for each of them. */
 export default async function Page({ params, searchParams }: PageProps<'/admin/city/[id]'>) {
-  await requireAdmin();
+  await requireReader();
   const said = (await params).id, id = said as Id;
   if (!isCity(said) || !built().includes(id)) notFound();
   const back = pick((await searchParams).back, [1, 7, 30], 1) as Range, name = SIGNS[id].is;
@@ -52,12 +53,12 @@ export default async function Page({ params, searchParams }: PageProps<'/admin/c
     <>
       <div className="head">
         <h1 className="sign">{name}</h1><span className={pill}><i className={city ? (is === 'all' ? 'dot' : `dot ${is}`) : 'dot bad'} />{says}</span>
-        <div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div>
+        <Only><div className="right"><a className="plain" href={id === FIRST ? '/' : `/admin/in/${id}?drive`} target="_blank" title="Ανοίγει το παιχνίδι σε άλλη καρτέλα. Χρειάζεστε ελεύθερη άδεια ή κωδικό.">Οδηγήστε εκεί</a></div></Only>
       </div>
       <div className="board">
         <section className="cap">
           <div><span>Οδηγούν</span><b>{city ? n1(cabs.length) : '–'}</b><div className="split" aria-hidden="true"><i style={{ flex: usual }} /><i style={{ flex: extra }} /></div><small>{!city ? 'δεν ξέρουμε, όσο ο διακομιστής δεν απαντάει' : cabs.length ? `${n1(usual)} με δωρεάν άδεια · ${n1(extra)} με πάσο` : 'κανείς αυτή τη στιγμή'}</small></div>
-          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`} /></div>
+          <div><span>Δωρεάν άδειες</span><Licences city={id} now={licences} most={MOST} says={members ? 'δεν δίνει καμία, όσο είναι μόνο με πάσο' : !city ? '\u00a0' : (gives < licences ? `δίνει ${n1(gives)} τώρα, γιατί είναι πολλοί με πάσο · ` : '') + (usual >= gives ? 'όλες πιασμένες' : `${n1(gives - usual)} ελεύθερες`)} /></div>
           <div><span>Στην ουρά</span><b>{city ? n1(city.waiting) : '–'}</b><small>{today.wait !== null ? `σήμερα περίμεναν γύρω στα ${long(today.wait * 60)}` : members ? 'όποιος έχει πάσο μπαίνει αμέσως' : 'κανείς δεν περίμενε σήμερα'}</small></div>
           <div><span>Μπαίνουν τώρα</span><b>{city ? n1(city.offered) : '–'}</b></div>
           {id === FIRST

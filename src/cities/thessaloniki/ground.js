@@ -9,6 +9,7 @@ import { MARCHES, MARKETS } from './closed.js';
 import { RAILS } from './dividers.js';
 import * as egnatia from './egnatia.js';
 import { GREENS } from './greens-map.js';
+import { stop } from './halts.js';
 import * as kalamaria from './kalamaria.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
@@ -17,7 +18,7 @@ import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { STANDS } from './stands-map.js';
 
 export default {
-  stands: STANDS,
+  stands: STANDS, stop,
   gone: {}, known: {}, rim: {},
   levels: '',
   shut: [...MARKETS, ...MARCHES],
