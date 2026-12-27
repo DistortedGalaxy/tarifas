@@ -65,11 +65,20 @@ export const RIDER = { // the passenger, if there is one: in Greek and in Englis
 };
 export const metres = (m) => (m < 950 ? `${Math.max(100, Math.round(m / 100) * 100)} μ.` : `${(m / 1000).toFixed(1).replace('.', ',')} χλμ.`);
 
+const LONG = 7200, HALF = 0.5, SPARE = 0.25; // seconds of driving, and of a tank
+/** The first tank of somebody who has driven for so many seconds in all: half a one for whoever has done more than two hours (the owner, 27 Dec 2026), so that they meet a station soon, and a full one for everybody else.
+    Petrol was there for half an evening before this was. Who got a full tank then gives back the half that nobody paid for, and keeps enough to reach a station. */
+export function first(b, secs = 0) {
+  if (!b.begun && secs > LONG) b.fuel = Math.max(b.fuel - HALF, b.finer, Math.min(b.fuel, SPARE));
+  b.begun = true; // written down with the next drop that is burnt
+}
+
 const SAVE = 1 / 40; // of a tank: so much is burnt before it is written down again. Whatever is written goes to our server as well (save.js)
 
 export class Petrol {
-  /** g: the game. list: the rows of fuel-map.js. city: its id. */
-  constructor(g, list, city) {
+  /** g: the game. list: the rows of fuel-map.js. city: its id. secs: for how long they have driven so far, on other pages. */
+  constructor(g, list, city, secs) {
+    first(bought, secs);
     Object.assign(this, { g, city, all: list.map(plan) });
     this.wait = 0;
     this.shown = this.kept = bought.fuel; // on the dial, and as it was written down last
