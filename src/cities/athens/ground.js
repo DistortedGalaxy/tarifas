@@ -25,6 +25,8 @@ export default {
   quarters: true, says: {},
   /** Pieces that have been made once more, with their bridges and underpasses, and lie in levels/ (tools/levels.mjs). */
   levels: PIECES,
+  /** Where a bridge passes over a street with trolleybuses, and their wires hang lower (src/world/wires.js): x, z, and how far round it in metres. */
+  under: [[-4691, 2236, 15], [-5372, 2308, 41], [-2600, -2902, 34], [4854, -5345, 8]],
   /** Streets that are closed at times: no bins stand down on the road there (src/world/kerbs.js). */
   shut: [...MARKETS, ...MARCHES],
   /** Guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */

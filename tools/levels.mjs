@@ -90,6 +90,16 @@ const area = (r) => Math.abs(ClipperLib.Clipper.Area(r)) / SC / SC;
 const firm = (polys, d) => (polys.length ? offset(offset(polys, -d, CLOSED), d, CLOSED) : []);
 const within = (polys, x, z) => polys.reduce((n, r) => n + G.pointInRing(x, z, r.map((p) => [p.X, p.Y])), 0) % 2 === 1;
 
+/** Is x, z in one of these triangles, or on its edge? */
+function inTriangles(P, I, x, z) {
+  for (let k = 0; k < I.length; k += 3) {
+    let more = 0, less = 0;
+    for (let q = 0; q < 3; q++) { const a = I[k + q] * 2, b = I[k + ((q + 1) % 3)] * 2, turn = (P[b] - P[a]) * (z - P[a + 1]) - (P[b + 1] - P[a + 1]) * (x - P[a]); turn > 0 ? more++ : turn < 0 && less++; }
+    if (!more || !less) return true;
+  }
+  return false;
+}
+
 /** One sort of ground, as triangles along the facets of the hills: more of them for what is there already. */
 function lay(c, l, polys, stay) {
   const P = [...stay.P], I = [...stay.I], known = new Map();
@@ -156,12 +166,14 @@ function patch(name) {
     for (let q = 0; q <= n; q++) { const out = q < n && !inR(...p(q + 0.5)); if (out) from ??= q; else if (from !== null) put(p(from), p(q)), (from = null); }
   }
   const left = minus(road, holes), hole = holes.length ? op(ctUnion, holes) : [];
+  /** Is there old asphalt? Not all of it is in `out`: a triangle that only touches R stays as it is, and R often ends right along its edge. */
+  const { P: SP, I: SI } = was[ASPHALT].stay, old = (x, z) => within(was[ASPHALT].out, x, z) || inTriangles(SP, SI, x / TO, z / TO);
   for (const { outer, holes: inner } of left.length ? tree(ctUnion, left) : []) for (const r of [outer, ...inner]) r.forEach((p, k) => {
     const o = r[(k + 1) % r.length], l = Math.hypot(o.X - p.X, o.Y - p.Y), n = Math.max(1, Math.ceil(l / 100)), on = (t) => [p.X + ((o.X - p.X) * t) / n, p.Y + ((o.Y - p.Y) * t) / n], side = [(o.Y - p.Y) / l, -(o.X - p.X) / l];
     let from = null;
     for (let q = 0; q <= n; q++) {
       const [x, z] = on(Math.min(q + 0.5, n)), u = x + side[0] * 6, v = z + side[1] * 6, edge = u < 0 || v < 0 || u > S * SC || v > S * SC;
-      const step = q < n && !edge && !within(hole, u, v) && (inR(u, v) || !within(was[ASPHALT].out, u, v)); // not where the road goes on
+      const step = q < n && !edge && !within(hole, u, v) && (inR(u, v) ? !within(left, u, v) : !old(u, v)); // not where the road goes on, be it behind a crack of a centimetre
       if (step) from ??= q;
       else if (from !== null) facets(on(from), on(q)).forEach(([a, b]) => put(a, b)), (from = null);
     }
