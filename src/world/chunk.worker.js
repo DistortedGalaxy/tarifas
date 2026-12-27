@@ -105,7 +105,7 @@ async function load(i, j, from = 'map') {
   return c;
 }
 /** Makes houses with a real shop what they are without it, and back again. */
-const before = (list) => list.forEach((b) => Object.assign(b, { ...b.before, before: { seed: b.seed, homely: b.homely, kept: b.kept } }));
+const before = (list) => list.forEach((b) => keepers.turn(b.opened) || Object.assign(b, { ...b.before, before: { seed: b.seed, homely: b.homely, kept: b.kept } }));
 /** The front yards (plots.js). After all that changes the ground: they are only where everybody else has left bare ground. */
 function front(c, i, j) {
   keepers.settle(c);
@@ -312,6 +312,7 @@ function* readBuildings(c) {
     if (!sat && !b.quiet && keepers.touches(c, b.rings[0])) {
       const { seed, kept: known } = b;
       (b.shops = c.mapped.map(([x, z]) => [x * Q, z * Q])), (b.before = { seed, homely: calm(c.homesOnce), kept: kept(b) }), (b.shops = shops), (b.kept = known);
+      b.opened = keepers.open(c, b.rings[0]);
       if (b.style === 0) while (((b.seed & 255) * 37) % 100 >= 76) b.seed++; // the shader draws flats down to the ground for these numbers, and here there is a shop
     }
     b.homely = calm();
