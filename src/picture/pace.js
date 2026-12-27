@@ -37,6 +37,8 @@ const OWN = 0.55;
 const OURS = 0.5, SURE = 0.7;
 /** A level that somebody has chosen is too much from here on, in ms for a picture, so under 15 a second: for so many ms more than of anything better. */
 const STUCK = 67, ENOUGH = 30e3;
+/** ms for a picture above which a phone gives up pixels for a level that somebody has chosen. On 27 Dec 2026 a quarter of the phones had one, and six of these eight took 50 to 121 ms for a picture, some for ten minutes, with every pixel of it. */
+const HELD = 44;
 /** A phone that takes so many ms for a picture is not to wait for its turn, and from TWO on it goes down two levels at once. On 26 Dec 2026 every phone with the commonest cheap card (Mali-G52) began at 150 to 300 ms, was on the
     lowest level, where it takes half of that, after 35 to 60 seconds, and began at the top again the next time. Half of these players were gone within two minutes. */
 const LAME = 80, TWO = 130;
@@ -63,10 +65,11 @@ export class Pace {
     Object.assign(this, { tired: -4, heavy: 0, lame: -5 }); // slow ones in a row: for a phone, see cools(), for less in the picture, and for that at once. The first seconds are slow for other reasons
   }
 
-  /** Somebody has chosen this level, and gets all that belongs to it: neither fewer pixels nor less in the picture. on: false when it is ours to find again. meant: however slowly, as they know that already. */
+  /** Somebody has chosen this level, and gets all that belongs to it: not less in the picture, and on a computer not fewer pixels either. A phone gives up some where it is slow. on: false when it is ours to find again. meant: however slowly, as they know that already. */
   hold(on, meant = false) {
     Object.assign(this, { held: on, meant, stuck: 0, hard: 0, from: null, check: null, tried: 0 });
-    if (on && this.scale < 1) this.rescale(1);
+    if (on && this.q.slow) this.least = Math.min(this.least, 0.5);
+    else if (on && this.scale < 1) this.rescale(1);
   }
   /** Whether what somebody has chosen is to be given up. The slower it is the sooner, down to half of the time: at five pictures a second half a minute is long. */
   yields(mean, ms) {
@@ -214,7 +217,7 @@ export class Pace {
       the screen can show; below that, 54. */
   goal(scale) {
     const beat = this.screen * this.every * 1.12;
-    if (this.q.slow) return Math.max(this.q.slow, this.every > 1 ? beat : 0);
+    if (this.q.slow) return Math.max(this.held ? HELD : this.q.slow, this.every > 1 ? beat : 0);
     return this.choice ? beat : Math.max(beat, scale > 0.8 ? 14.5 : 18.6);
   }
   rescale(scale) {
@@ -223,7 +226,7 @@ export class Pace {
   }
   coarser(mean) {
     this.good = 0;
-    if (this.held && this.scale <= 1) return;
+    if (this.held && !this.q.slow && this.scale <= 1) return;
     if (++this.bad < 2) return;
     const back = this.tried || (this.scale > 1 && Math.max(1, this.scale / 1.16));
     if (back) {
@@ -248,7 +251,7 @@ export class Pace {
       }
     }
     // less than two thirds only where that is still far too slow
-    const goal = this.goal(this.scale), least = this.scale > 0.8 || this.own ? Math.min(this.scale, 0.8) : mean > goal * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
+    const goal = this.goal(this.scale), least = this.scale > 0.8 || this.own ? Math.min(this.scale, 0.8) : mean > (this.held ? this.q.slow : goal) * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
     const next = Math.max(least, this.scale * step);
     if (next < this.scale - 0.01) this.rescale(next);
   }
@@ -273,7 +276,7 @@ export class Pace {
       if (this.q.slow && this.tried) this.wait = Math.max(6, this.wait / 2); // that went well
       this.tried = 0;
       this.from = null;
-      if (!this.held) this.on.keep(this.scale); // the next visit starts from here
+      if (!this.held || this.q.slow) this.on.keep(this.scale); // the next visit starts from here
     }
     if (this.every > 1 && !this.q.slow && this.scale >= 1 && this.good >= this.calm) return (this.every = 1), (this.trial = 2);
     const was = this.scale, sharp = this.q.sharp;
