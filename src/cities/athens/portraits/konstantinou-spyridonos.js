@@ -48,8 +48,6 @@ const parapet = (f, a, z, name) => ({
   boards: up.map((k) => [f, a, z, F + H * k, F + H * k + 1, D + 0.02, name]),
 });
 const front = parapet('K', 3, 18.5, 'starsLong'), side = parapet('S', 0.8, 7.6, 'starsShort');
-/** The bins always stand here, and hide the foot of the wall on every photo. */
-const bin = (u, col, lid) => [['S', u, u + 1.7, 0.2, 1.15, 0.7, 1.6, col], ['S', u - 0.05, u + 1.75, 1.15, 1.3, 0.65, 1.65, lid]];
 const block = {
   name: 'konstantinou-spyridonos block', at: AT, seed: 22814, levels: 7, gf: F, fh: H, back: 0, first: 1, sun: true, paint: 0xc6b698, slab: [0.2, PALE],
   ring: [[13.2, 9.5, 1], [5.7, -0.5, 1], [23.1, -15.2, 0], [30.1, -5.1, 1]],
@@ -64,7 +62,7 @@ const block = {
     ...up.flatMap((k) => { const y = F + H * k; return [['K', 19.1, 21.7, y, y + H - 0.02, 0.04, WINDOW, 0, 1, k + 1], ['K', 0.4, 2.9, y, y + H - 0.02, 0.04, WINDOW, 0, 1, k + 1], ['S', 8.3, 11.1, y, y + H - 0.02, 0.04, WINDOW, 0, 1, k + 1], ['B', 3, 5.8, y, y + H - 0.02, 0.04, WINDOW, 0, 1, k + 1], ['B', 14, 16.8, y, y + H - 0.02, 0.04, WINDOW, 0, 1, k + 1]]; }),
   ],
   boxes: [
-    ...front.boxes, ...side.boxes, ...bin(3.2, 0x24508f, 0x1d437a), ...bin(5.2, 0x35403a, 0x2a332e), ...bin(7.2, 0x4a524c, 0x3a413c),
+    ...front.boxes, ...side.boxes,
     ['K', 10.8, 11.3, -0.8, 4, 0, 0.18, 0xcac6bd], ['K', 13.7, 14.2, -0.8, 4, 0, 0.18, 0xcac6bd], ['K', 11.3, 13.7, 3.6, 4, 0, 0.18, 0xcac6bd],
     ['S', 0.8, 1.9, 2.95, 3.7, 0, 0.35, 0xd6d4cc], ['S', 0.9, 1.8, 2.3, 2.85, 0, 0.32, 0xc4c1b8], ['S', 8.5, 9.6, 3.2, 3.85, 0, 0.35, 0xc4c1b8], ['S', 3.7, 4.2, 2, 2.4, 0, 0.03, 0x1d1b19], ['S', 8.6, 10.3, 0.9, 2.3, 0, 0.03, 0x57503f],
     ['K', 0, 22.82, 24.7, 24.95, 0, 0.5, PALE], ['S', 0, 12.47, 24.71, 24.94, 0, 0.4, PALE],
