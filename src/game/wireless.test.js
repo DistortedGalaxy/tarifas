@@ -486,6 +486,17 @@ test('who has it on reads one small line when somebody else is cut, for every ki
   w.cut('something new'), w.on = false, w.cut('attack'), w.on = true, list.add('on'), w.cut('attack');
   assert.equal(said.length, kinds.length);
 });
+test('whoever has spoken for Golden Dawn or Kasidiaris reads once that it is extremism and for good, and then a line, and the others read it whatever else is there', () => {
+  const said = [], used = [], signs = [], list = new Set(['on']);
+  const w = Object.assign(Object.create(Wireless.prototype), { on: true, g: { record: { use: (u) => used.push(u) }, hud: { to: { classList: list }, toast: (text) => said.push(text) } }, drop() {}, scold: (...sign) => signs.push(sign) });
+  const m = { t: 'quiet', secs: 70 * 365 * 86400, extreme: true, ai: true, who: '1a2b3c4d' };
+  w.hear(m), w.hear(m);
+  assert.equal(signs.length, 1), assert.equal(said.length, 1);
+  assert.match(signs[0].join(' '), /Χρυσή Αυγή.*Κασιδιάρη.*εξτρεμισμός.*ποτέ\..*hello@tarifas\.cab με τον κωδικό 1a2b3c4d\. .*εξτρεμισμό$/), assert.match(said[0], /για πάντα.*εξτρεμισμό/);
+  w.cut('extreme'), w.on = false, w.cut('extreme');
+  assert.equal(said.length, 2), assert.deepEqual(used, ['air cut']);
+  assert.match(said[1], /^Ασύρματος: .*εξτρεμισμό.*Χρυσή Αυγή.*Κασιδιάρη/);
+});
 test('whoever has said that they are a child reads kind words, and the wireless closes until they say once more that they are an adult', () => {
   const real = globalThis.localStorage, kept = {}, signs = [], tuned = [];
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem: (k, v) => (kept[k] = JSON.parse(v)) } });
