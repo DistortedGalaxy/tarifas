@@ -68,7 +68,7 @@ import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
-import { Waits } from './picture/waits.js';
+import { OURS, Soon } from './picture/soon.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
@@ -334,7 +334,7 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
     record.last = `costs ${part}`; // if it is too much for one, the next page says so
   },
-  ends: () => (view.tried(), waits?.stop()),
+  ends: () => view.tried(),
   tell({ part, ...all }) {
     told(part);
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
@@ -950,14 +950,15 @@ async function technical() {
 if (params.has('tech')) void technical();
 hud.graphics.details = technical;
 let mine = 0; // ms that our own code took for the last picture
-const EVEN = 33; // ms: a phone is held to an even 30 a second
-let shown = false, waits = null; // the browser has asked for a picture since the last one, so that one is on its way to the screen
-/** soon: nobody has asked for this one, but the page is free and it is time (picture/waits.js). */
-function frame(now, soon) {
-  shown = soon !== true;
+const soon = view.q.slow ? new Soon((now) => frame(now, true)) : null;
+/** asked: when the screen did. early: it has not, but it is time (picture/soon.js). */
+function frame(asked, early) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
-  if ((!view.due(now) && soon !== true) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
+  const self = wasReady && costs?.part !== 'beat' && soon, busy = !!self && stats.page > OURS, now = busy ? performance.now() : asked; // that long after it was asked, the screen's own time says little
+  if (!view.due(now, early === true ? null : asked, busy)) return void (self && self.ask(view.pace.drawn, busy));
+  if (!wasReady && (hushed() || now - then < 70)) return; // while it loads the menu comes first
+  soon?.drop();
   const real = Math.min((now - then) / 1000, 2), dt = Math.min(real, 0.06); // real: what has gone by for the player. A page that was not looked at gets two seconds of it
   if (!wasReady) watch(now - then);
   if (!costs?.on) stats.ms += (now - then - stats.ms) * 0.05;
@@ -966,7 +967,7 @@ function frame(now, soon) {
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
   const { info } = renderer;
-  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && !!licence.started && !door.open && !covered() && stats.ms > SLOW, waits?.before(performance.now())); // on its way down it has no time for that
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && !!licence.started && !door.open && !covered() && (about === 'bare' ? costs.beat || stats.ms > SLOW : costs.beat && stats.ms < 60) && (!costs.beat || stats.page > OURS)); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
@@ -974,7 +975,6 @@ function frame(now, soon) {
   tick(dt, now, real);
   mine = performance.now() - from;
   if (!costs?.on) stats.page += (mine - stats.page) * 0.05;
-  if (costs?.waits) (waits ??= new Waits(renderer.getContext(), (at) => shown && costs.part === 'loop' && at - then > EVEN && frame(at, true))).after(from + mine);
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
 function towards(p) {
