@@ -7,6 +7,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { kept: {}, getItem(k) { return this.kept[k] ?? null; }, setItem(k, v) { this.kept[k] = v; } };
 const { Fares } = await import('./fares.js'), { Talk } = await import('./talk.js'), { HALT } = await import('./out.js'), { Tape } = await import('./tape.js'), { Workshop } = await import('./workshop.js');
 const { DEAL, LEAVE, LINES, MORE, OFFERS, Refusal, STILL, declines, stays } = await import('./refuse.js'), { Answers } = await import('./answers.js');
+const { asks, asksEn } = await import('./asks.js'), { nextTalk } = await import('./chat.js');
 const el = (list) => list.map((l) => l[0] ?? l.el);
 
 /** Somebody has just got in and says where to go. luck: what Math.random gives, one after the other, then always the last. */
@@ -70,6 +71,14 @@ test('one who stays promises more, and pays it at the end, beside the tip', (t) 
   const { fare, tip, proper, extra } = r.f.paper, [how, paid] = r.ends[0];
   assert.deepEqual([how, extra, paid.tip], ['paid', 3, tip + proper + 3]);
   assert.ok(Math.abs(r.f.money - 10 - fare - tip - proper - 3) < 1e-9);
+});
+test('whoever is in a hurry, by what they offer or by how they asked for the place, does not say later on that they are in none', (t) => {
+  const plain = ride(t).begin(), r = ride(t, { luck: [0.1, 0.8, 0] }), asked = (tourist) => { const { f } = ride(t, { tourist }); return (f.ride.dest.ask = [asks('στο Παγκράτι')[2], asksEn('Pangrati')]), f; };
+  r.begin(), r.go(2), r.no(), r.go(1.6);
+  assert.match(r.said.at(-1), /Βιάζομαι/);
+  assert.deepEqual([plain, r.f, asked(false), asked(true)].map((f) => f.hurry), [false, true, true, false], 'a tourist has said it in English, without a word about time');
+  const heard = (hurry) => { const ids = new Set(); t.mock.method(Math, 'random', () => 0.5); for (let old = []; ; ) { const line = nextTalk({ hour: 15, rain: 0, speed: 20, stopped: 0, near: () => 1e9, hurry }, old); if (!line) return ids; ids.add(line.id), old.push(line.id); } };
+  assert.deepEqual([heard(false).has('fast'), heard(true).has('fast')], [true, false]);
 });
 test('a second no is the end of it, or they go up once more. After that it is the end', (t) => {
   const r = ride(t, { luck: [0.1, 0, 0.99] });
