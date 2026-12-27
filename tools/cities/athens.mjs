@@ -179,6 +179,7 @@ export default {
     [4542, -2768, 'Μεσογείων'], [-8438, 1201, 'Τζαβέλλα'], [-327, -5608, ''], // six more junctions of 40, checked in the same way: 1086 -> 477, and waits of over two minutes 188 -> 3
     [-312, -1743, 'Πατησίων'], [-288, -1767, ''], [-7380, 3012, 'Δημοσθένους Ομηρίδου Σκυλίτση'], [-708, -1533, 'Αχαρνών'], [1088, 1092, 'Αλκέτου'], // where drivers of the game stood for minutes on 27 Dec 2026: 1259 -> 508, over two minutes 243 -> 51, and 13 % more cars
     [867, 6685, 'Ανεξαρτησίας'], // the junction of Βουλιαγμένης that was still the worst of all: 431 -> 303, over two minutes 68 -> 40, 8 % more cars
+    [976, -60, 'Βασιλίσσης Σοφίας'], [971, -35, 'Ριζάρη'], [937, -44, 'Βασιλίσσης Σοφίας'], [-25, -2794, 'Φωκίωνος Νέγρη'], [-741, 2109, 'Ρουμπέση'], // where drivers stood on the evening of 27 Dec: 570 -> 299 in ten hours of the day, over two minutes 70 -> 11
   ],
   /** Where the real lanes of OpenStreetMap have been looked at one by one (x, z, how far around): tools/lanes.mjs. Without this: everywhere. */
   lanes: [[-124, 926, 60]],

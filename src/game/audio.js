@@ -15,6 +15,9 @@ const STATE = [
   { name: 'ZEPPELIN', fm: '106.7', url: ERT + 'zeppelin' },
   { name: 'ΕΡΑ ΣΠΟΡ', fm: '101.8', url: ERT + 'erasport' },
   { name: 'ME GUSTA', by: 'radiomegusta.com', url: 'https://radiomegusta.com/radio/stream/radiomegusta' }, // on the internet alone, so it has no frequency. They asked for it on 27 Dec 2026
+  // Two more without a frequency, which players asked for on 27 Dec 2026. «Ρεμπέτικο για λίγους» was asked for too: since March 2024 only its subscribers may listen, so it is not here
+  { name: 'LAKKA SOULI', by: 'lakkasouliradio.gr', url: 'https://eco.onestreaming.com/proxy/lakkasouli/stream' },
+  { name: 'MUST X', by: 'Radio Must', url: 'https://stream.radiomustathens.com/must-x' },
   // «Τουμπελέκι», recorded in Athens on 22 May 1931. Kostas Bezos, who called himself A. Kostis, wrote it, sang it and played the guitar. He died in 1943
   { name: 'ΚΑΣΕΤΑ', by: 'Α. Κωστής, 1931', url: '/cab/cassette.mp3', tape: true },
 ];
@@ -205,6 +208,11 @@ export class Sound {
     const v = Math.min(0.9, 0.18 + force * 0.07);
     this.burst(190, 0.7, 0.32, v, 'lowpass', 60);
     this.burst(2600, 0.8, 0.22, v * 0.35, 'bandpass', 900);
+  }
+  /** Another gear. went: it is in. Otherwise the teeth say no. */
+  gear(went) {
+    if (went) return this.burst(150, 0.8, 0.09, 0.2, 'lowpass', 60), this.burst(1500, 2, 0.03, 0.03);
+    for (let k = 0; k < 5; k++) setTimeout(() => this.burst(700 + Math.random() * 500, 3, 0.05, 0.13), k * 38);
   }
   door() {
     this.burst(260, 1, 0.13, 0.5, 'lowpass', 80);

@@ -14,7 +14,7 @@ const corners = (m) => Array.from({ length: m.geometry.attributes.position.count
 });
 const cab = () => {
   PARTS.on = true;
-  const tex = new THREE.Texture(), M = (color, joins = true) => textured(new THREE.MeshStandardMaterial({ color }), { tex, joins }), dash = M(0x222222), rim = M(0x333333), roof = M(0xffffff, false), S = new THREE.Scene(), wheel = new THREE.Group(), needle = new THREE.Group();
+  const M = (color, joins = true) => textured(new THREE.MeshStandardMaterial({ color }), { joins }), dash = M(0x222222), rim = M(0x333333), roof = M(0xffffff, false), S = new THREE.Scene(), wheel = new THREE.Group(), needle = new THREE.Group();
   const box = (mat, x, to) => { const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat); m.position.x = x; to.add(m); return m; };
   wheel.position.set(0, 3, 0), needle.position.set(0, 5, 0), S.add(wheel, needle);
   box(dash, 0, S), box(rim, 2, wheel), box(dash, 4, needle), box(roof, 9, S);
@@ -47,6 +47,19 @@ test('what is hidden is not drawn, and what changes its colour does so in both',
   const red = Array.from({ length: at.length }, (_, i) => one.geometry.attributes.aTone.getX(i) > 0.9).map((r, i) => r && one.geometry.attributes.aPart.getX(i));
   assert.equal(red.filter((k) => k !== false).length, 24);
   assert.equal(new Set(red.filter((k) => k !== false)).size, 1);
+});
+
+test('a part that is hidden by itself, as a hand that lets go of the wheel, is not drawn, and the rest stays one', () => {
+  const { S, wheel, needle } = cab(), [rim] = wheel.children, box = new THREE.Mesh(rim.geometry.clone(), rim.material);
+  wheel.add(box); // two in the same place, and only one of them goes
+  joined(S, eyes, mirror), draws(S);
+  const one = sees(S, eyes).find((m) => m.geometry.attributes.aPart), a = one.geometry.attributes.aPart, all = corners(one), gone = () => corners(one).filter((c) => c === '0,0,0').length;
+  const { version } = a;
+  rim.visible = false, draws(S), draws(S);
+  assert.deepEqual([gone(), a.version - version, a.updateRanges.length, a.updateRanges[0].count], [24, 1, 1, 24]);
+  assert.ok(sees(S, eyes).includes(one) && !sees(S, eyes).includes(needle.children[0]));
+  rim.visible = true, draws(S);
+  assert.deepEqual(corners(one), all);
 });
 
 test('when somebody takes a part away each is drawn by itself again, and it can be done anew', () => {

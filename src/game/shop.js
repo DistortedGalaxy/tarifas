@@ -32,7 +32,7 @@ export class Shop {
       /** Whoever steps on the gas and stays on it has seen enough, but not of a payment. What was held down when it opened does not count, and on a phone the pedals are under the page: what is left there is a thumb on the wheel. */
       free: (driving) => {
         if (!driving) return void ([rested, since] = [true, 0]);
-        if (!rested || this.g.touch || this.sheets.kind === 'till') return;
+        if (!rested || this.g.touch || /till|helm/.test(this.sheets.kind)) return; // and where one shows which pedal is the gas, that is pressed too
         since ||= performance.now();
         if (performance.now() - since > HELD) (this.by = 'gas'), card.close();
       },

@@ -43,6 +43,9 @@ const HELD = 44;
     lowest level, where it takes half of that, after 35 to 60 seconds, and began at the top again the next time. Half of these players were gone within two minutes. */
 const LAME = 80, TWO = 130;
 
+/** ms from one picture to the next for a phone that is held to an even 30 a second, a hair more than two turns of its screen: where both would do it is the screen that begins. */
+export const EVEN = 33.4;
+
 export class Pace {
   /** q: the level, see level.js. scale: how fine to begin with; 1 is what the level says. on: rescale() after the scale has changed,
       keep(scale) for the next visit, lower() when this level is too much for the machine, thin() when there should be less in the picture right now, and then less again,
@@ -85,13 +88,16 @@ export class Pace {
     this.most = Math.max(1, most);
     this.scale = Math.min(this.scale, this.most);
   }
-  /** For each picture that the screen could show: is this one drawn? */
-  due(now) {
-    const gap = now - this.seen;
-    this.seen = now;
-    if (gap > 0 && gap < 1000 && this.gaps.push(gap) > 500) this.gaps.shift();
+  /** For each picture that the screen could show: is this one drawn? asked: when the screen did so, or nothing if it has not (soon.js). busy: a phone whose own code takes long. There a picture that comes late is followed by one that comes sooner,
+      so that it has its 30 a second and not 30 less all that were late; but no more than one picture is ever made up for. */
+  due(now, asked = now, busy = false) {
+    if (asked !== null) {
+      const gap = asked - this.seen;
+      this.seen = asked;
+      if (gap > 0 && gap < 1000 && this.gaps.push(gap) > 500) this.gaps.shift();
+    }
     if (this.every > 1 && now - this.drawn < (this.every - 0.5) * this.screen) return false;
-    this.drawn = now;
+    this.drawn = busy && this.every > 1 ? Math.max(this.drawn + EVEN, now - EVEN) : now;
     return true;
   }
 
