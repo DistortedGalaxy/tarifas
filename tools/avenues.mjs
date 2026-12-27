@@ -175,6 +175,8 @@ export function ends(nav) {
         out.set(spot(...at), [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000)]);
         break;
       }
+      const s = d - left;
+      if (e.up && abs(liftAt(e, dir > 0 ? s : e.len - s)) >= 0.3) back(e, dir, d, left + 12, seen); // it ends up on a bridge, where no board stands: then they are told before they drive up
       return;
     }
     const [, , u, v] = nav.at(e, 1, dir), node = dir > 0 ? e.a : e.b;

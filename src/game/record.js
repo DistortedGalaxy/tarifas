@@ -4,9 +4,9 @@
 import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
-import { APP, came } from '../ui/where.js';
+import { APP, arrived, came, friend } from '../ui/where.js';
+import { uuid } from '../uuid.js';
 
-const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const send = async (what, data) => {
   const r = await fetch('play/' + what, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (!r.ok) throw new Error(what + ' ' + r.status);
@@ -76,7 +76,7 @@ export class Record {
     onAllow((yes) => yes || this.clear());
     const by = came();
     if (!before) quiet(send('open', by));
-    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.left && { left: by.app }), ...(prior && { prior }) });
+    this.note('open', { build: process.env.BUILD, ...browser(), ...(by.sent && { sent: true }), ...(by.via && { via: by.via }), ...(by.friend && { friend: true }), ...(by.left && { left: by.app }), ...(prior && { prior }) });
     if (killed) this.note('killed', killed);
     this.alive();
     addEventListener('error', (e) => this.fault('page', `${e.message} ${e.filename?.split('?')[0].split('/').pop() || ''}:${e.lineno}:${e.colno}`));
@@ -153,8 +153,8 @@ export class Record {
   /** Something went wrong. */
   fault(where, e) {
     const why = String(e?.message || e);
-    if (where !== 'page') console.warn(`[${where}]`, why);
     if (this.known.has(why)) return this.use('again: ' + why.slice(0, 60)); // sixty times a second is still one thing
+    if (where !== 'page') console.warn(`[${where}]`, why);
     this.known.add(why);
     if (this.known.size <= 40) this.note('fault', { where, why: why.slice(0, 200) });
   }
@@ -169,14 +169,14 @@ export class Record {
   }
   /** A bump, once however long it scrapes. */
   hit({ force, kind, way, was, them }, car, input) {
-    const now = this.total + this.secs;
+    const now = this.driven;
     if (force < 1.6 || now - this.hitAt < 3) return;
     this.hitAt = now;
     const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10;
     this.note('hit', {
       kind, force: +force.toFixed(1), kmh: kmh(car.v),
       ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10 }),
-      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h)] }),
+      ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h), ...(them.kind ? [them.kind] : [])] }),
     });
   }
   /** The next report: as many of the notes as fit. */
@@ -189,14 +189,15 @@ export class Record {
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
   }
-  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). */
-  async start(data, car, again) {
+  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). done: rides in all, as far as this browser knows. */
+  async start(data, car, again, done) {
     this.car = car;
-    this.note('start', { hour: data.hour, weather: data.weather });
+    this.note('start', { hour: data.hour, weather: data.weather, ...(done && { done }) });
     this.session = again ? before?.session : undefined;
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: came() })).session;
+        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } })).session;
+        arrived();
         break;
       } catch (e) {
         console.warn('[record]', e.message);
@@ -211,7 +212,11 @@ export class Record {
   get there() {
     return performance.now() - this.input <= 180e3;
   }
-  /** Every frame of a shift. Only time that somebody is really there counts. */
+  /** Seconds that they have driven on this page. */
+  get driven() {
+    return this.total + this.secs;
+  }
+  /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
     const now = performance.now();
     if (!this.there) return;
@@ -232,18 +237,19 @@ export class Record {
     const log = this.pack();
     if (!this.session) return void (log && this.pass('log', log, last)); // somebody who never got to play
     if (last && this.secs < 1 && !log) return;
-    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log };
+    const data = { session: this.session, seconds: this.secs, km: this.km, frameMs: allowed() ? this.stats.ms : 0, ...(allowed() && this.level && { thinned: this.thinned }), ...this.place, log, ...(!last && { hear: true }) };
     this.total += this.secs;
     this.secs = this.km = 0;
     this.thinned = {};
-    this.pass('beat', data, last);
+    this.pass('beat', data, last, (r) => r.friends && this.onFriends?.(r.friends));
   }
   get place() {
     return { x: this.car.x, z: this.car.z };
   }
-  pass(what, data, last) {
+  /** then: what to do with the answer, if there is still a page to hear it. */
+  pass(what, data, last, then) {
     if (last && navigator.sendBeacon?.('play/' + what, new Blob([JSON.stringify(data)], { type: 'application/json' }))) return;
-    quiet(send(what, data));
+    quiet(send(what, data).then(then));
   }
 
   // ---- a ride. R.key is its name on the server, R.talk what was said.

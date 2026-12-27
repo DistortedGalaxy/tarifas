@@ -259,7 +259,7 @@ const shops = {
   all: [['ΜΠΟΥΓΑΤΣΑ|ΜΠΟΥΓΑΤΣΑΤΖΙΔΙΚΟ', 'κρέμα · τυρί · κιμάς'], ['ΤΡΙΓΩΝΑ|ΣΙΡΟΠΙΑΣΤΑ|ΖΑΧΑΡΟΠΛΑΣΤΕΙΟ', 'και τετράγωνα, δεν τα ζητάει κανείς'], ['ΚΟΥΛΟΥΡΙΑ|ΚΟΥΛΟΥΡΟΠΩΛΕΙΟ', 'σκέτο κουλούρι'], ['ΣΑΝΤΟΥΪΤΣ|ΓΥΡΟΣ|ΣΟΥΒΛΑΚΙΑ', 'καλαμάκι δίνουμε με τον καφέ']],
 };
 
-/** For the shelters, as in src/world/posters.js: what they would say. The pictures are still to be drawn. */
+/** For the shelters: what they say. All but the tunnel are drawn, in posters.js. */
 const posters = [
   { id: 'th-olympus', big: 'ΟΛΥΜΠΟΣ', text: 'Σήμερα: φαίνεται', small: 'Δελτίο ορατότητας. Για τους θεούς δεν δεσμευόμαστε.' },
   { id: 'th-leg', big: 'ΤΟ ΤΕΤΑΡΤΟ ΠΟΔΙ', text: 'Οικόπεδα στη Χαλκιδική, εκεί που δεν ψάξατε', small: 'Το ακριβές σημείο μετά την προκαταβολή.' },

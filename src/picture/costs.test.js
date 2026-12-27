@@ -1,0 +1,63 @@
+// A phone that finds out by itself what its time goes into.
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import * as THREE from 'three';
+import { APART, Costs, layerOf, PARTS, sort, VISIT } from './costs.js';
+
+/** A phone: how long a picture takes with the part that is tried, and the time that goes by. */
+function phone(costs, takes, pictures, fit = () => true) {
+  const late = []; // the card is two pictures behind
+  for (let k = 0; k < pictures && !costs.over; k++) {
+    late.push(takes(costs.part, k));
+    costs.next(late.length > 2 ? late.shift() : late[0], 20, costs.part ? 300 : 260, 5e5, fit(k));
+  }
+}
+
+test('what a part costs is the difference it makes, also while the phone gets slower', () => {
+  const said = [], costs = new Costs({ parts: ['trees', 'shadows'], tell: (o) => said.push(o) });
+  phone(costs, (part, k) => 100 + k * 0.05 + (part === 'trees' ? 18 : part === 'shadows' ? -12 : 0), 2000);
+  assert.deepEqual(said.map((o) => o.part), ['trees', 'shadows']);
+  assert.ok(Math.abs(said[0].ms[1] - said[0].ms[0] - 18) < 1.5, `${said[0].ms}`);
+  assert.ok(Math.abs(said[1].ms[1] - said[1].ms[0] + 12) < 1.5, `${said[1].ms}`);
+  assert.deepEqual([said[0].page, said[0].tris], [[20, 20], [500, 500]]);
+  assert.ok(said[0].calls[0] < 270 && said[0].calls[1] > 290);
+  assert.ok(costs.over);
+});
+test('it tries a few things at a visit, one after the other, with time to drive in between', () => {
+  const begun = [], costs = new Costs({ tell() {}, begins: (p) => begun.push(p) });
+  let tried = 0, all = 0;
+  phone(costs, (part) => (all++, part && tried++, 100), 5000);
+  assert.equal(new Set(begun).size, VISIT);
+  assert.ok(begun.every((p) => PARTS.includes(p)));
+  assert.ok(tried / all < 0.3, `${tried} of ${all}`);
+});
+test('a picture that took a second does not count, nor does its dozen, and it leaves off when there are many or nobody drives', () => {
+  const said = [], costs = new Costs({ parts: ['cab', 'mirror'], tell: (o) => said.push(o) });
+  phone(costs, (part, k) => (k === 120 || k === 150 ? 5000 : part ? 130 : 100), 1500);
+  assert.deepEqual(said.map((o) => [o.part, ...o.ms]), [['cab', 100, 130], ['mirror', 100, 130]]);
+  const stuck = new Costs({ parts: ['cab'], tell: () => assert.fail() });
+  phone(stuck, (part, k) => (k % 9 ? 100 : 1500), 3000);
+  assert.ok(stuck.over);
+  const idle = new Costs({ parts: ['cab'], tell: () => assert.fail() });
+  phone(idle, () => 100, 1000, () => false);
+  assert.equal(idle.part, null);
+  phone(idle, () => 100, 150), phone(idle, () => 100, 3, () => false);
+  assert.ok(idle.over);
+});
+test('at the next visit it tries what it has not tried yet, and in the end nothing', () => {
+  let known = [];
+  for (let visit = 0; visit < Math.ceil(PARTS.length / VISIT); visit++) phone(new Costs({ known: [...known], tell: (o) => known.push(o.part) }), () => 100, 5000);
+  assert.deepEqual(known.sort(), [...PARTS].sort());
+  assert.ok(new Costs({ known }).over);
+});
+test('a camera that looks at one part sees that part and every light, and the others see what they saw', () => {
+  const scene = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(), leaves = new THREE.Material(), road = new THREE.Material(), mesh = (m) => new THREE.Mesh(new THREE.BufferGeometry(), m), own = (o, l) => (o.layers.set(l), o);
+  eyes.layers.enable(3);
+  const all = [mesh(leaves), mesh(road), mesh(new THREE.Material()), own(mesh(new THREE.Material()), 3), own(mesh(road), 4), new THREE.DirectionalLight()], sees = () => all.map((o) => +o.layers.test(eyes.layers)).join(''), look = (part) => (eyes.layers.set(layerOf(part)), sees());
+  scene.add(new THREE.Group().add(all[0]), ...all.slice(1));
+  assert.equal(sees(), '111101');
+  for (let k = 0; k < 2; k++) sort(scene, eyes, { trees: [leaves], ground: [road] }, [all[3]]);
+  assert.equal(sees(), '111101');
+  assert.deepEqual(['none', 'trees', 'ground', 'rest'].map(look), ['000101', '100101', '010101', '001101']);
+  assert.ok(APART.every((p) => layerOf(p) < 32));
+});

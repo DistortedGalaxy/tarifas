@@ -105,7 +105,7 @@ export class Device {
     return x > Math.min(...xs) - u && x < Math.max(...xs) + u && y > Math.min(...ys) - v && y < Math.max(...ys) + v;
   }
   draw() {
-    const { way, screen, g: { nav, car, clock } } = this, { turn, dest } = way, shows = way.on ? way.shows : this.bye > 0 ? 'bye' : 'off', [w, h] = SIZE, night = clock.hour < 6.8 || clock.hour > 17.7 ? 1 : 0;
+    const { way, screen, g: { nav, car, clock } } = this, { turn, dest } = way, shows = way.on ? way.shows : this.bye > 0 ? 'bye' : 'off', [w, h] = SIZE, night = clock.hour < 6.3 || clock.hour > 18.2 ? 1 : 0;
     // it stands at the light: the same picture once more would be for nothing
     const key = shows === 'off' ? shows : [shows, Math.round(car.x * 4), Math.round(car.z * 4), Math.round(car.h * 80), Math.round(this.near * 40), night, way.strays, dest?.x, turn?.x, nav.grown].join();
     if (key === this.drawn) return;

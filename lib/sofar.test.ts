@@ -1,4 +1,5 @@
 // The first page of /admin: today beside yesterday, what happened last, and what the pages of players and money count anew.
+import '../tools/clock.mjs';
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 
@@ -14,7 +15,7 @@ before(async () => {
   // A: first came three days ago, and again yesterday and today. B: new yesterday, back today, in Thessaloniki too. C: new today. D: new yesterday, a minute after this time of day, and not since
   await d.insert(s.players).values([[A, 3 * DAY], [B, DAY + 5 * MIN], [C, MIN], [D, DAY - MIN]].map(([p, t]) => ({ id: p as string, createdAt: ago(t as number) })));
   await d.insert(s.sessions).values(([[10, A, 3 * DAY, 600], [11, A, DAY + 5 * MIN, 120], [12, A, MIN, 30], [13, B, DAY + 5 * MIN, 9000], [14, B, 2 * MIN, 60, 'thessaloniki'], [15, B, MIN, 60], [16, C, MIN, 60], [17, D, DAY - MIN, 60]] as [number, string, number, number, string?][])
-    .map(([n, p, t, seconds, city = 'athens']) => ({ id: id(n), playerId: p, seconds, city, visit: id(500 + n), startedAt: ago(t) })));
+    .map(([n, p, t, seconds, city = 'athens']) => ({ id: id(n), playerId: p, seconds, city, visit: id(500 + n), startedAt: ago(t), seenAt: new Date(+ago(t) + seconds * 1000) })));
   await d.insert(s.rides).values(([[11, A, DAY + 5 * MIN, 'paid', null], [12, A, MIN, 'paid', 3], [13, B, DAY + 5 * MIN, 'paid', null], [16, C, MIN, 'left', 3]] as const).map(([n, p, t, outcome, score], i) => ({ id: id(100 + i), sessionId: id(n), playerId: p, outcome, score, title: score ? 'Η Καρυάτιδα στο πλυσταριό' : null, startedAt: ago(t) })));
   await d.insert(s.passes).values([{ id: 'a', playerId: A, cents: sold.PASS.short.cents, hours: 168, createdAt: ago(DAY + 4 * MIN) }, { id: 'b', playerId: B, cents: sold.PASS.deal.cents, hours: 720, createdAt: ago(30e3) }, { id: 'c', playerId: null, cents: sold.PASS.fine.cents, hours: 720, fine: true, createdAt: ago(20e3) },
     { id: 'd', playerId: A, cents: 100, hours: 24, createdAt: ago(10e3) }, { id: 'gone', playerId: C, cents: 430, hours: 720, createdAt: ago(10e3), refundedAt: new Date() }, { id: 'gift', playerId: C, kind: 'gift', cents: 0, createdAt: ago(10e3) }]);
@@ -27,8 +28,7 @@ before(async () => {
 });
 
 test('today beside yesterday until the same time of day', async () => {
-  const t = await sofar(), late = now - since < 6 * MIN; // in the first minutes of a day yesterday's shifts of five minutes ago are today's of five minutes before midnight
-  if (late) return;
+  const t = await sofar();
   assert.deepEqual([t.now.players, t.now.fresh, t.now.rides, t.now.sold, t.now.paid, t.now.spoke], [3, 1, 1, 3, 1 + euros('deal') + euros('fine'), 2]);
   assert.deepEqual([t.then.players, t.then.fresh, t.then.rides, t.then.sold, t.then.paid, t.then.spoke], [2, 1, 2, 1, euros('short'), 1]); // D came later in the day than it is now
   assert.ok(Math.abs(t.then.hours - (120 + 300) / 3600) < 0.01 && Math.abs(t.at - (now - since) / 3600e3) < 0.01); // of B's long shift only the five minutes until now
@@ -48,17 +48,17 @@ test('who is new and who had played before, day by day and first day by first da
   assert.deepEqual(await cohorts(3), [{ day: athens(now - 3 * DAY), came: 1, back: [0, 1, 1] }, { day: athens(now - DAY), came: 2, back: [0.5] }]);
   assert.deepEqual(await cohorts(3, 'thessaloniki'), []); // nobody's first day was there
   const hours = await week(3);
-  assert.deepEqual([hours.length, hours[0].length, hours.flat().reduce((a, b) => a + b)], [7, 24, 7]);
+  assert.deepEqual([hours.length, hours[0].length, hours.flat().reduce((a, b) => a + b)], [7, 24, 6]); // B's two of a minute ago are one
 });
 test('how far the shifts got, and what else their players did', async () => {
   const r = await reach(2);
-  assert.deepEqual([r.opened, r.started, r.boarded, r.paid, r.players, r.air, r.back, r.spoke, r.bought, r.aired, r.others], [40, 7, 4, 3, 4, 2, 2, 0, 2, 0.5, 0.5]);
+  assert.deepEqual([r.opened, r.started, r.boarded, r.paid, r.players, r.air, r.back, r.spoke, r.bought, r.aired, r.others], [40, 6, 4, 3, 4, 2, 2, 0, 2, 0.5, 0.5]);
   assert.deepEqual([(await reach(2, 'thessaloniki')).started, (await reach(2, 'thessaloniki')).players], [1, 1]);
 });
 test('what sells, and whether a queue sells', async () => {
-  const list = await sold.bought(2), spans = await sold.queues(1);
-  assert.deepEqual(list.map((b) => sold.kind(b)), ['short', 'deal', 'fine', null]);
-  assert.deepEqual(sold.sorts(list).map((k) => [k.kind, k.n, k.paid]), [['fine', 1, euros('fine')], ['deal', 1, euros('deal')], ['short', 1, euros('short')], [null, 1, 1]]);
+  const list = await sold.bought(2), spans = await sold.queues(1), late = list.map((b) => ({ ...b, at: Date.parse('2027-01-01') })); // for what each is it matters when it was
+  assert.deepEqual(late.map((b) => sold.kind(b)), ['short', 'deal', 'fine', null]);
+  assert.deepEqual(sold.sorts(late).map((k) => [k.kind, k.n, k.paid]), [['fine', 1, euros('fine')], ['deal', 1, euros('deal')], ['short', 1, euros('short')], [null, 1, 1]]);
   assert.deepEqual(sold.played(list), [0, 0, 2, 1]); // A after twelve minutes and after twelve and a half, B after two and a half hours, and one that is nobody's
   assert.deepEqual(spans.map(([a, b]) => Math.round((b - a) / MIN)), [5]); // the minute without one in the middle does not end it
   const r = sold.rate([{ ...list[0], at: spans[0][0] + MIN }, ...list.slice(1)], spans, now - 3600e3, now);
@@ -66,9 +66,9 @@ test('what sells, and whether a queue sells', async () => {
   assert.deepEqual(await sold.buyers(1), { players: 2, ever: 2, again: 1 });
 });
 test('a city of its own, the wireless day by day, and the credits since new ones came', async () => {
-  const late = now - since < 6 * MIN, athensDay = await day(), air = await talk(2);
-  if (!late) assert.deepEqual([athensDay.players, athensDay.fresh, athensDay.also, athensDay.rides, (await day('thessaloniki')).players], [3, 1, 1, 1, 1]);
+  const athensDay = await day(), air = await talk(2);
+  assert.deepEqual([athensDay.players, athensDay.fresh, athensDay.also, athensDay.rides, (await day('thessaloniki')).players], [3, 1, 1, 1, 1]);
   assert.deepEqual([athensDay.waited, athensDay.wait, athensDay.longest, athensDay.right], [2, 7.5, 12, 1]);
-  if (!late) assert.deepEqual(air.days.map((d) => [d.people, d.back]), [[1, 0], [2, 1]]);
+  assert.deepEqual(air.days.map((d) => [d.people, d.back]), [[1, 0], [2, 1]]);
   assert.deepEqual((await counted()).map((c) => c.n), [300, 500]); // three days ago there were more: those were the ones before
 });

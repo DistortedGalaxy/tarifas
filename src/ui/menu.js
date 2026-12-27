@@ -6,18 +6,21 @@ import { INSTAGRAM, PAGE } from '../game/follow.js';
 import { lasts } from '../game/lasts.js';
 import { fell, restarted } from '../level.js';
 import { sketch } from '../street/onward.js';
+import { anew } from './anew.js';
 import { CREST, bare, cap, el, esc, euro, keyList } from './bits.js';
 import { put } from './cabs.js';
 import { codePage } from './code.js';
+import { news } from './news.js';
 import { buy, early, plainOne, ticket, till } from './pay.js';
 import { Sheets } from './sheet.js';
 import { TOUCH } from './touch.js';
-import { DEAF, beforehand, chrome, elsewhere, leave, posted, sentWord } from './where.js';
+import { DEAF, beforehand, chrome, elsewhere, friend, leave, posted, sentWord, stay } from './where.js';
 
 /** Whose game it is, at the foot of it. */
 const MAIL = 'hello@tarifas.cab', TWITTER = 'christosporios';
 /** It drives along the start button while the game loads. When it is there, the sign on its roof lights up. */
 const CAB = '<svg aria-hidden="true" viewBox="0 0 92 36"><rect class="lamp" x="41" width="15" height="6" rx="1.4"/><path fill-rule="evenodd" d="M3 28c-1.6-7 .6-10.5 5.5-11.6L24 13.8C30 8 36 5.5 45 5.5h8c8.5 0 13.5 3 18.5 8.6l12 2.2c4.5 1 6 4 6 8.2 0 1.8-.5 3.5-1.5 3.5H80a9 9 0 0 0-17 0H31a9 9 0 0 0-17 0H3ZM31 14.3h13V9c-6 .2-9.5 1.8-13 5.3Zm17 0h18.5C63 10.6 59 9 53 9h-5v5.3Z"/><circle cx="22.5" cy="29.7" r="6.3"/><circle cx="71.5" cy="29.7" r="6.3"/></svg><small aria-hidden="true"></small>';
+const MOVED = 'Η πρόοδός σας πήγε σε άλλη συσκευή. Εδώ ξεκινάτε από την αρχή.';
 const WORN = 'Τα γραφικά ζορίστηκαν και ξαναφόρτωσαν πιο ελαφριά.';
 /** What the cab has in tow, once there is room behind it: our Instagram. With thumbs only its name: a link would take them away from a page that is still loading. */
 const TOW = `${TOUCH ? '<span' : `<a href="${PAGE}" target="_blank" rel="me noopener"`} class="tow" aria-label="Instagram: @${INSTAGRAM}"><svg viewBox="0 0 16 16"><rect x="1" y="1" width="14" height="14" rx="4"/><circle cx="8" cy="8" r="3.3"/><path d="M11.9 4.1h.01"/></svg>@${INSTAGRAM}</${TOUCH ? 'span' : 'a'}>`, ROOM = 0.5;
@@ -28,9 +31,8 @@ const HOW = `<div class="page"><h2>Πώς παίζεται</h2><ol>
   <li class="with-talk"><span class="for-keys">Κρατήστε το <kbd>Space</kbd></span><span class="for-pad">Κρατήστε το ${cap('lb')}</span><span class="for-touch">Πατήστε «Μιλήστε»</span> και πείτε του μια ιστορία. Όσο πιο τρελή, τόσο μεγαλύτερο το τιπ.</li>
   <li class="no-talk">Με πάσο του μιλάτε στο μικρόφωνο και σας απαντάει. Ο ασύρματος είναι για τους άλλους ταρίφες, δωρεάν.</li>
   <li>Τον πάτε εκεί που λέει, από τις ταμπέλες και από μνήμης. GPS δεν έχει.</li>
-  <li>Χαθήκατε; <span class="with-talk">Ρωτήστε τον, ή πατήστε</span><span class="no-talk">Πατήστε</span> <span class="for-keys"><kbd>T</kbd></span><span class="for-pad">${cap('up')}</span><span class="for-touch">«Βέλος ως εκεί»</span>, με μισή κούρσα. Το βέλος δείχνει πού είναι, όχι από ποιον δρόμο. Στην πρώτη είναι δωρεάν.</li></ol>
+  <li>Χαθήκατε; <span class="with-talk">Ρωτήστε τον, ή πατήστε</span><span class="no-talk">Πατήστε</span> <span class="for-keys"><kbd>T</kbd></span><span class="for-pad">${cap('up')}</span><span class="for-touch">«Βέλος προς τα εκεί»</span>, με μισή κούρσα. Το βέλος δείχνει πού είναι, όχι από ποιον δρόμο. Στην πρώτη είναι δωρεάν.</li></ol>
   <p class="for-keys">Παίζεται και με χειριστήριο: το συνδέετε και πατάτε ένα κουμπί του.</p></div>`;
-const NEWS = '<div class="page"><h2>Τα νέα</h2><div></div><p class="small" hidden><a href="/nea" target="_blank">Όλα τα νέα</a></p></div>';
 const OWN = `<div class="page"><h2>Δικά σας κλειδιά</h2><form class="own" method="post" action="/talk/keys">
   <div class="enter"><p>Οι πελάτες σάς απαντούν με τα δικά σας credits. Θέλει λογαριασμό στην Anthropic και στην ElevenLabs. Πληρώνετε εκεί όσα λέτε: γύρω στο 1,5 σεντ η απάντηση, συν τη φωνή.</p>
   <label for="k-anthropic">Κλειδί Anthropic</label> <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noreferrer">Πού το βρίσκω</a>
@@ -51,19 +53,20 @@ function wrongKey({ error, why }) {
   return `Το κλειδί ${name} δεν δουλεύει. Δείτε αν το αντιγράψατε ολόκληρο${error === 'eleven' ? ' και αν επιτρέπει Text to Speech και Speech to Text' : ''}.`;
 }
 /** The last shift: what was earned, and where it stopped. */
-function old({ money, stars, rank, spot }) {
+function old({ money, stars, secs, rank, spot }) {
   const mean = stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : 5, { ride } = spot || {};
   const where = spot?.street ? `${spot.street}.` : '', rider = ride ? ` Μέσα περιμένει ${ride.p.woman ? 'μια πελάτισσα' : 'ένας πελάτης'} για ${bare(ride.dest.el)}.` : '';
+  const goes = anew({ money, stars, secs }, 1 + onwards(CITY.id, document.documentElement.dataset.cities).length);
   return `<div class="old"><p><b>Η βάρδια σας</b><strong>${euro(money)}</strong><span>★ ${mean.toFixed(1).replace('.', ',')}</span><span class="rank">${esc(rank)}</span></p>
     ${where || rider ? `<p>${esc((where + rider).trim())}</p>` : ''}
-    <p class="wipe">Ξεκινάτε από την αρχή. Η παλιά βάρδια σβήνεται μόλις πατήσετε το κουμπί.</p></div>`;
+    ${goes ? `<p class="wipe">${esc(goes)}</p>` : ''}</div>`;
 }
 
 /** Where else one can drive: road signs over the street outside, one for each city. A link like any other: whoever wants it in a new tab gets it. The post stands in the street: street/onward.js. */
 function signs() {
   const open = onwards(CITY.id, document.documentElement.dataset.cities);
   if (!open.length) return '';
-  return `<nav class="signs" aria-label="Άλλη πόλη">${open.map(({ id, km }) => `<a href="${SIGNS[id].path}" data-city="${id}"><b>${SIGNS[id].sign}</b> <i lang="en">${SIGNS[id].latin}</i> <em>${km}</em><svg viewBox="-29 -44 58 88"><path d="M-14 14 14-14M-8-14H14V8"/></svg></a>`).join('')}</nav>`;
+  return `<nav class="signs" aria-label="Άλλη πόλη">${open.map(({ id, km }) => `<a href="${SIGNS[id].path}${friend() ? `?f=${esc(friend())}` : ''}" data-city="${id}"><b>${SIGNS[id].sign}</b> <i lang="en">${SIGNS[id].latin}</i> <em>${km}</em><svg viewBox="-29 -44 58 88"><path d="M-14 14 14-14M-8-14H14V8"/></svg></a>`).join('')}</nav>`;
 }
 
 const READ = 1000; // milliseconds in which nobody has read why there is no microphone
@@ -90,7 +93,7 @@ export class Menu {
         <p class="nokeys">Η κουβέντα είναι κλειστή προς το παρόν. Μπορείτε όμως να οδηγήσετε.</p>
         <section class="offer"><div class="tickets two">${BLANK}${BLANK}</div></section>
         <nav class="more"><a href="/odigos" data-page="how">Πώς παίζεται</a>${last ? '<a href="/nea" data-page="news">Τα νέα</a>' : ''}<button data-page="code">Έχω κωδικό</button><button data-page="options">Ρυθμίσεις</button></nav>
-        <p class="foot"><a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
+        <p class="foot"><a class="friends" href="/filoi" target="_blank">Φέρτε φίλους</a> <a class="insta" href="${PAGE}" target="_blank" rel="me noopener">Instagram</a> <a href="https://x.com/${TWITTER}" target="_blank" rel="me noopener">Twitter</a> <a href="/diafimistite" target="_blank">Διαφημιστείτε</a> <a href="/aporrito" target="_blank">Τι κρατάμε</a> <a href="/oroi" target="_blank">Όροι</a> <a href="mailto:${MAIL}">${MAIL}</a></p></div>
       </div>
       <div class="city"><figure class="others" hidden><figcaption></figcaption><div class="athens"></div></figure></div>`));
     if (CITY.poster) m.classList.add('painted'), m.setAttribute('style', Object.entries(CITY.poster).map(([k, v]) => `--${k}: ${v}`).join('; '));
@@ -243,19 +246,23 @@ export class Menu {
     return this.sheets.e && innerWidth > 720 && this.sheets.kind;
   }
   /** Whether they talk to the passengers, and with whose keys. passes: what it costs to be in at once, by how long that lasts. fine: the dearer pass, if they can have it. paid: { until, code, link, free, and of the dearer one fine (until when) and name }. told: what went wrong with a payment or a code.
-      plain: they have none of that and drive for nothing, and the menu offers them the rest. */
+      plain: they have none of that and drive for nothing, and the menu offers them the rest. brings: three friends would bring them a pass. friends: what there is to say about that, sent for a friend and pass for one that has been earned (lib/friends.ts). */
   talks(can) {
-    const { think, own, paid, told, air, plain } = (this.can = can), m = this.e;
+    const { think, own, paid, told, air, plain, brings, friends } = (this.can = can), m = this.e;
     m.classList.add('told');
     m.classList.toggle('mute', !think && !plain);
     m.classList.toggle('mine', !!own);
     this.hud.onAir?.(air, m);
     this.pass(paid, think);
     this.offer(can);
-    this.at('.pal').textContent = paid ? '' : told || sentWord();
+    if (friends?.sent?.is === 'new') stay();
+    this.at('.pal').textContent = paid ? '' : told || sentWord(friends?.sent);
+    if (friends?.pass && !told) this.at('.pal').innerHTML = 'Οδήγησαν και οι τρεις φίλοι σας. <a href="/filoi" target="_blank">Πάρτε το πάσο σας</a>';
+    if (friends?.sent?.is === 'new' && this.at('.fresh')) this.at('.fresh').hidden = true; // they have never driven, so nothing is news to them
+    this.at('.friends').hidden = !brings && !friends?.pass;
     this.at('[data-page=code]').hidden = !!paid || DEAF;
     if (DEAF) this.at('.chrome').href = chrome();
-    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.' }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
+    if (!this.need.classList.contains('no')) this.need.textContent = [fell && !paid && 'Το κινητό έκλεισε τη σελίδα πριν πληρώσετε. Αν ξαναδοκιμάσετε, ανοίγει κατευθείαν η σελίδα της Stripe.', { card: WORN, late: WORN, map: 'Ο χάρτης ανανεώθηκε.', update: 'Έχετε τη νέα έκδοση.', moved: MOVED }[restarted], think && beforehand(!!paid || own)].filter(Boolean).join(' ');
     this.label();
     this.letter(paid);
   }
@@ -309,7 +316,7 @@ export class Menu {
     hud.onUse?.(code ? 'code from a letter' : 'menu ' + kind);
     if (kind === 'how') return void this.sheets.show('how', from, HOW).querySelector('ol').after(keyList());
     if (kind === 'options') return this.options(from);
-    if (kind === 'news') return void this.news(this.sheets.show('news', from, NEWS));
+    if (kind === 'news') return void news(this.sheets, from, (ids) => hud.onRead?.(ids));
     if (kind === 'own') return this.own(this.sheets.show('own', from, OWN));
     const e = codePage(this.sheets, from, async (text) => (await hud.heard, hud.onCode(text)), code);
     e.querySelector('.page').append(el('p', 'small', 'Οι πελάτες απαντούν και με δικά σας κλειδιά Anthropic και ElevenLabs. <button type="button">Βάλτε τα εδώ</button>'));
@@ -320,13 +327,6 @@ export class Menu {
     const page = this.hud.options.show(this.sheets, from).querySelector('.page'), { gone } = this.sheets;
     if (this.can?.own) page.append(el('p', 'small', '<button>Τα κλειδιά σας</button>')), (page.lastChild.firstChild.onclick = (e) => this.page('own', e.currentTarget));
     if (this.was) this.sheets.gone = () => (gone(), (this.at('.old .rank').textContent = this.was.rank)); // it has a word for him and one for her
-  }
-  /** What is new in the game. The whole list has a page of its own, app/(text)/nea. */
-  async news(e) {
-    const list = await fetch('updates').then((r) => r.json()).catch(() => null), into = e.querySelector('.page > div');
-    into.innerHTML = list?.map((u) => `<article${u.pinned ? ' class="pinned"><b>Καρφιτσωμένο</b' : ''}><time>${u.day}</time><h3>${esc(u.title)}</h3>${u.html}</article>`).join('') || '<p>Δεν ήρθαν. Ξαναδοκιμάστε σε λίγο.</p>';
-    for (const a of into.querySelectorAll('a')) a.target = '_blank'; // nobody leaves a page that is still loading
-    into.nextSibling.hidden = !(list?.length >= 8); // here are the last eight
   }
   /** The form for the driver's own keys. */
   own(e) {

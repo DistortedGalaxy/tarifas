@@ -18,7 +18,7 @@ const NOTES: Note[] = [
   // from a page that is not ours
   [1e300, 'check', { secs: 'x' }], [-5, 'check', { secs: 1e300 }], [150, 'kalanta', null], [160, 'kalanta', 'yes'], [170, 'kalanta', { yes: true, coin: 'many' }], [180, 'used', [1, 2]], [190, 'air', null],
 ];
-const NEW: Note[] = [[1, 'closed', { kind: 'market' }], [2, 'closed', { kind: 'market', in: true }], [3, 'closed', { kind: 'march' }], [4, 'omen', { theme: 'aliens', level: 0 }], [5, 'omen', { theme: '<b>' }], [6, 'fireworks', null], [6.5, 'used', { freddo: 2, palm: 1 }], [7, 'kalanta', { yes: false, left: true }], [8, 'refuse', { by: 'key', no: 1 }], [9, 'refused', { t: 9 }], [10, 'deal', { extra: 5 }],
+const NEW: Note[] = [[1, 'closed', { kind: 'market' }], [2, 'closed', { kind: 'market', in: true }], [3, 'closed', { kind: 'march' }], [4, 'omen', { theme: 'aliens', level: 0 }], [5, 'omen', { theme: '<b>' }], [6, 'fireworks', null], [6.5, 'used', { freddo: 2, palm: 1 }], [7, 'kalanta', { yes: false, left: true }], [8, 'refuse', { by: 'key', no: 1 }], [9, 'refused', { t: 9 }], [9, 'refused', { stars: 1 }], [10, 'deal', { extra: 5 }], [10.2, 'put out', { stars: 1 }], [10.4, 'put out', { t: 9 }],
   [11, 'seller', { ware: 'tree', yes: true }], [12, 'seller', { ware: 'dog', yes: false, late: true }], [13, 'seller', { ware: 'dog', left: true }], [14, 'mechanic', { part: 'brakes', yes: true }], [15, 'repaired', { part: 'brakes' }], [16, 'mechanic', { part: 'tyres', yes: false }], [17, 'seller', { ware: '<b>', yes: true }], [18, 'washer', { yes: true }], [19, 'washer', { yes: false, late: true }], [20, 'washer', { yes: true, left: true }], [20.5, 'washer', { missed: 'drove', secs: 3 }], [21, 'dealer', { soon: true }], [22, 'dealer', { yes: true }], [23, 'dealer', { yes: false, late: true }]];
 const kept = async (visit: string) => (await (await db()).select().from(events).where(eq(events.visit, visit)).orderBy(events.t, events.what, events.how)).map(({ t, what, how, secs }) => ({ t, what, how, secs }));
 
@@ -39,7 +39,7 @@ test('the notes of before say the same as those that come in', async () => {
   assert.equal(old.length, found(NOTES).length);
   assert.deepEqual(old.filter((e) => e.what === 'check').map((e) => [e.how, e.secs]), [['blew', 3600], ['blew', 23], ['again', 5], ['left', 9], ['ran', null], ['blew', null]]);
   assert.deepEqual(old.filter((e) => e.what === 'kalanta').map((e) => e.how).slice(0, 5), ['coin', 'free', 'no', 'left', 'no']);
-  assert.deepEqual(found(NEW).map((e) => `${e.what} ${e.how}`), ['market near', 'market in', 'march near', 'omen aliens', 'omen other', 'fireworks saw', 'freddo sipped', 'palm given', 'kalanta gone', 'refuse left', 'refuse deal', 'seller tree', 'seller no', 'seller left', 'repair yes', 'repair brakes', 'repair no', 'seller other', 'washer paid', 'washer no', 'washer left', 'gps soon', 'gps yes', 'gps no']);
+  assert.deepEqual(found(NEW).map((e) => `${e.what} ${e.how}`), ['market near', 'market in', 'march near', 'omen aliens', 'omen other', 'fireworks saw', 'freddo sipped', 'palm given', 'kalanta gone', 'refuse left', 'refuse left', 'refuse star', 'refuse deal', 'putout star', 'putout out', 'seller tree', 'seller no', 'seller left', 'repair yes', 'repair brakes', 'repair no', 'seller other', 'washer paid', 'washer no', 'washer left', 'gps soon', 'gps yes', 'gps no']);
 });
 test('the panel names every odd sight of the street', () => assert.deepEqual(Object.keys(KINDS.omen[2]).sort(), Object.keys(SIGHTS).sort()));
 test('one report is a few rows at the most, and twice the same is once', async () => {
@@ -91,4 +91,21 @@ test('who speaks on the wireless, and whether somebody answers', async () => {
   const now = await talk(7);
   assert.deepEqual([now.hours.length, now.hours.at(-1)!.people, now.hours.at(-1)!.times, now.days.at(-1)!.minutes, now.people, now.again], [24, 2, 2, 5, 3, 1]);
   assert.ok(hours.every((h) => h.people <= h.times));
+});
+test('beside today stands yesterday until this time of day, and not the whole of it', async () => {
+  const d = await db(), day = (back: number, secs: number) => sql`((now() at time zone 'Europe/Athens')::date - ${back}::int + ${secs}::int * interval '1 second') at time zone 'Europe/Athens'` as never, who = (n: number) => id(20 + n), END = 86399;
+  await d.delete(events);
+  let t = 100;
+  const said = (n: number, at: unknown, what = 'air', how = 'spoke') => ({ visit: who(n), t: ++t, what, how, at: at as never });
+  await d.insert(events).values([
+    ...[1, 7].flatMap((back) => [said(1, day(back, 0)), said(2, day(back, 0)), said(1, day(back, END)), said(2, day(back, END)), said(3, day(back, END))]), // both spoke as the day began, and with a third in its last second
+    said(1, day(1, 0), 'market', 'near'), said(2, day(1, END), 'market', 'near'),
+  ]);
+  const { days, yesterday, week } = await talk(14);
+  assert.deepEqual([days.at(-2)!.people, days.at(-2)!.minutes, yesterday, week], [3, 10, { people: 2, back: 2, minutes: 5 }, null]); // a week ago somebody counted, but not since that day began: nothing was noted before it
+  await d.insert(events).values(said(1, day(8, 0)));
+  assert.deepEqual((await talk(7)).week, { people: 2, back: 1, minutes: 5 });
+  assert.deepEqual([(await talk(1)).yesterday, (await talk(1)).week], [null, null]);
+  const [market] = (await met(7)).filter((m) => m.what === 'market');
+  assert.deepEqual([market.players, market.yesterday], [2, 1]);
 });

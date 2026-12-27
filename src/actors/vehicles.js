@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { CITY } from '#here';
 import { PEEL } from '../world/grain.js';
 import { follow } from '../picture/motion.js';
-import { BMW, MAKES_GLSL, MERCEDES, PLAIN, REAL, ROWS, SKODA, badges, file, realOf } from './makes.js';
+import { BMW, MAKE_OF, MAKES_GLSL, MERCEDES, PLAIN, REAL, ROWS, SKODA, badges, file, rangeOf, realOf } from './makes.js';
 import { coat, first, improve, tops } from './models.js';
 import { PLATE_GLSL, POLICE as FORCED, PRIVATE, UNMOUNT, letters, mount, plate } from './plates.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
@@ -246,21 +246,24 @@ export class Vehicles {
     });
   }
 
+  /** One shader for the four shapes, because a phone takes up to half a second for each at every start: where the shapes differ it asks TALL or GOODS. */
   paint(k, I, sign) {
-    const f = (v) => v.toFixed(3);
-    return this.mats.lit('car' + k, new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.14, envMapIntensity: 0.85 }), (s) => {
-      s.uniforms.tSign = { value: sign };
+    const f = (v) => v.toFixed(3), of = { L0: I.L0, L1: I.L1, MID: I.mid, BELT: I.belt, SIGN: I.signY, TALL: !!I.tall, GOODS: !!I.goods };
+    const own = (goods, tall, low) => `(GOODS ? ${goods} : TALL ? ${tall} : ${low})`, high = (tall, low) => `(TALL ? ${tall} : ${low})`;
+    return this.mats.lit('car', new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, vertexColors: true, clearcoat: 1, clearcoatRoughness: 0.14, envMapIntensity: 0.85 }), (s) => {
+      s.uniforms.tSign = { value: sign }, s.uniforms.uMakes = { value: rangeOf(k) }; // where its makes stand in the list
+      for (const [name, value] of Object.entries(of)) s.uniforms[name] = { value };
       s.vertexShader = s.vertexShader
         .replace('#include <common>', `#include <common>
           attribute vec3 surf; attribute vec3 hub; attribute vec2 lines; attribute vec3 iPaint; attribute vec4 iState;
-          varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying ${NO.type} vLin;`)
+          varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying ${NO.type} vLin; uniform float SIGN;`)
         .replace('#include <beginnormal_vertex>', TURNS.normal)
         .replace('#include <begin_vertex>', `vec3 transformed = position;
           ${TURNS.wheels}
           if (abs(surf.z - 3.) < .5) {
             // hidden on private cars, and larger where a player drives
-            if (iState.w > 4000.) transformed = (transformed - vec3(-.1, ${f(I.signY - 0.07)}, 0.)) * vec3(1.2, 1., 2.7) + vec3(-.1, ${f(I.signY - 0.07)}, 0.);
-            else if (iState.w > 31.5) transformed = (transformed - vec3(-.1, ${f(I.signY - 0.065)}, 0.)) * vec3(1.3, 2., 1.7) + vec3(-.1, ${f(I.signY - 0.065)}, 0.);
+            if (iState.w > 4000.) transformed = (transformed - vec3(-.1, SIGN - .07, 0.)) * vec3(1.2, 1., 2.7) + vec3(-.1, SIGN - .07, 0.);
+            else if (iState.w > 31.5) transformed = (transformed - vec3(-.1, SIGN - .065, 0.)) * vec3(1.3, 2., 1.7) + vec3(-.1, SIGN - .065, 0.);
             transformed = mix(vec3(-.1, .9, 0.), transformed, step(.5, mod(iState.w, 2.)));
           }
           ${TURNS.body}
@@ -268,7 +271,7 @@ export class Vehicles {
           ${TURNS.told}`);
       s.fragmentShader = s.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform float uNight, uWet; uniform sampler2D tNoise, tSign;
+          uniform float uNight, uWet, L0, L1, MID, BELT, SIGN; uniform bool TALL, GOODS; uniform sampler2D tNoise, tSign;
           varying vec3 vSurf; varying vec4 vState; varying vec3 vPaint; varying vec3 vLoc; varying vec3 vNor; varying ${NO.type} vLin;
           float fR, fCoat, fMetal; vec3 fE;
           const vec2 SIGNS = vec2(11., ${f(SIGNS.rows)});
@@ -277,7 +280,7 @@ export class Vehicles {
           float ink(float d, float w){ float soft = max(fwidth(d), .0012) * 1.2; return (1. - smoothstep(w, w + soft, abs(d))) * (2. * w + .00144) / (2. * w + soft); }
           float fill(float d){ return 1. - smoothstep(-.5, .5, d / max(fwidth(d), 1e-4)); }
           ${WHEEL_GLSL}
-          ${PLATES ? PLATE_GLSL + MAKES_GLSL(k, SIGNS.rows, SIGNS.width) : ''}`)
+          ${PLATES ? PLATE_GLSL + MAKE_OF + MAKES_GLSL(SIGNS.rows, SIGNS.width) : ''}`)
         .replace('#include <color_fragment>', `
           vec3 p = vLoc, n = normalize(vNor); float az = abs(p.z);
           float says = floor(vState.w + .5), licence = floor(says / 32.);
@@ -290,32 +293,32 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
           base = mix(base, vec3(.17, .15, .125), vSurf.x * (1. - uWet * .8) * smoothstep(.72, .2, p.y) * .4 * dirt);
           if (kind == ${WHEEL}) wheelOf(vLin.xy, vPaint.xy, vPaint.z, abs(n.z) > .9, texture2D(tNoise, vLin.xy * .9 + vState.w * .37).g, base, fR, fMetal);
           float glass = 0., trim = 0.;
-          const float L0 = ${f(I.L0)}, L1 = ${f(I.L1)}, MID = ${f(I.mid)};
           if (kind == 4) {
             float up = p.y - vLin.y, down = vLin.x - p.y;
             // side windows follow the roofline; the middle pillar is gloss black
             float sd = max(.034 - up, .078 - down);
             float corner = .05; // rounded where belt and roofline meet
             sd = max(sd, corner - (up * .62 + down * .5) * 1.0 + .02);
-            float side = smoothstep(.42, .55, abs(n.z))${I.goods ? ' * step(.72, p.x)' : ''};
+            float side = smoothstep(.42, .55, abs(n.z)) * (GOODS ? step(.72, p.x) : 1.);
             float g1 = fill(sd) * side, t1 = fill(sd - .016) * side;
             // front and rear screens
-            float w = ${I.goods ? '.93 - .12 * up' : I.tall ? '.80 - .26 * smoothstep(0., .78, up)' : '.785 - .4 * up'};
-            float sc = max(max(${f(I.tall ? 0.06 : 0.045)} - up, az - w + .05), p.y - ${f(I.belt)} - ${I.goods ? '.82' : I.tall ? '.66' : '.405'});
-            float ends = smoothstep(.2, .34, ${I.goods ? 'n.x' : 'abs(n.x)'}) * (1. - smoothstep(.42, .55, abs(n.z)));
+            float w = ${own('.93 - .12 * up', '.80 - .26 * smoothstep(0., .78, up)', '.785 - .4 * up')};
+            float sc = max(max(${high('.06', '.045')} - up, az - w + .05), p.y - BELT - ${own('.82', '.66', '.405')});
+            float ends = smoothstep(.2, .34, GOODS ? n.x : abs(n.x)) * (1. - smoothstep(.42, .55, abs(n.z)));
             float g2 = fill(sc) * ends, t2 = fill(sc - .018) * ends;
             glass = max(g1 * (1. - step(abs(p.x - MID + (p.y - 1.) * .06), .042)), g2);
             trim = max(t1, t2) * (1. - glass);
-            ${I.goods ? `// blind behind the driver: the sliding door on the right, two doors at the back with their hinges
+            if (GOODS) { // blind behind the driver: the sliding door on the right, two doors at the back with their hinges
             float seam = ink(p.x - .62, .004) * step(.42, abs(n.z)) + ink(p.x + .72, .004) * step(.42, abs(n.z)) * step(0., p.z) + ink(p.z, .005) * step(.4, -n.x) + ink(rr(vec2(p.x + 1.5, p.y - 1.8), vec2(.66, .36), .06), .004) * step(.42, abs(n.z)) * .5;
             base *= 1. - .8 * min(1., seam) * (1. - glass);
             float rear4 = step(p.x, L1 + .3), tl = fill(rr(vec2(az - .88, p.y - 1.42), vec2(.07, .3), .03)) * rear4, ty4 = p.y - 1.42, turn4 = p.z < 0. ? step(1.5, mod(says, 4.)) : step(3.5, mod(says, 8.));
             base = mix(base, ty4 > .12 ? vec3(.42, .12, .01) : vec3(.34, .008, .01), tl);
-            fE += tl * (step(ty4, .12) * vec3(1., .025, .012) * (vState.x * .5 + vState.y * 2.8) + step(.12, ty4) * turn4 * ${AMBER});` : ''}
+            fE += tl * (step(ty4, .12) * vec3(1., .025, .012) * (vState.x * .5 + vState.y * 2.8) + step(.12, ty4) * turn4 * ${AMBER});
+            }
           }
           if (kind == 5) {
             float line = 0., side = step(.6, abs(n.z)), top = step(.55, n.y);
-            float doorF = p.x - ${I.goods ? '1.62' : '.98'} + (p.y - .5) * .1, doorM = p.x - ${I.goods ? '.62' : 'MID + (p.y - 1.) * .06'}, doorR = p.x + ${I.goods ? '.72 + step(p.z, 0.) * 9.' : '1.16 - max(0., p.y - .66) * -.45 - max(0., .66 - p.y) * .3'};
+            float doorF = p.x - (GOODS ? 1.62 : .98) + (p.y - .5) * .1, doorM = p.x - (GOODS ? .62 : MID - (p.y - 1.) * .06), doorR = p.x + (GOODS ? .72 + step(p.z, 0.) * 9. : 1.16 - max(0., p.y - .66) * -.45 - max(0., .66 - p.y) * .3);
             float inDoor = smoothstep(.29, .3, p.y) * side;
             line = max(line, ink(doorF, .0024) * inDoor);
             line = max(line, ink(doorM, .0024) * inDoor);
@@ -323,16 +326,16 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             line = max(line, ink(p.y - .3, .0022) * side * step(-1.3, p.x) * step(p.x, 1.0));
             // bonnet and boot lids
             float bz = az - .70 + max(0., p.x - 1.2) * .1;
-            line = max(line, ink(bz, .0024) * step(${I.goods ? '2.1' : '1.16'}, p.x) * step(p.x, L0 - .13) * step(.3, n.y));
+            line = max(line, ink(bz, .0024) * step(GOODS ? 2.1 : 1.16, p.x) * step(p.x, L0 - .13) * step(.3, n.y));
             line = max(line, ink(p.x - L0 + .13, .0026) * step(az, .62) * step(.25, n.y));
-            ${I.tall ? '' : 'line = max(line, ink(az - .66, .0024) * step(p.x, -1.86) * step(L1 + .05, p.x) * step(.3, n.y));'}
+            if (!TALL) line = max(line, ink(az - .66, .0024) * step(p.x, -1.86) * step(L1 + .05, p.x) * step(.3, n.y));
             base *= 1. - .93 * line; fCoat *= 1. - line;
             float front = step(L0 - .5, p.x), rear = step(p.x, L1 + .5);
             // plastic along the sill
-            float sill = 1. - smoothstep(0., .004, p.y - ${I.goods ? 'mix(.34, .56, max(step(L0 - .42, p.x), step(p.x, L1 + .1)))' : '.262'});
+            float sill = 1. - smoothstep(0., .004, p.y - (GOODS ? mix(.34, .56, max(step(L0 - .42, p.x), step(p.x, L1 + .1))) : .262));
             base = mix(base, vec3(.014), sill); fCoat *= 1. - sill; fR = mix(fR, .8, sill);
             // headlamps: clear lens over a dark bowl with a bright projector
-            float ly = ${f(I.goods ? 0.88 : I.tall ? 0.8 : 0.655)}, lx = az + max(0., L0 - .1 - p.x) * .85 - .74; // measured round the corner
+            float ly = ${own('.88', '.8', '.655')}, lx = az + max(0., L0 - .1 - p.x) * .85 - .74; // measured round the corner
             vec2 lp = vec2(lx, p.y - ly - lx * .16);
             float lamp = fill(rr(lp, vec2(.19, .058), .034)) * front;
             float eye = length(lp - vec2(-.035, -.004)), eye2 = length(lp - vec2(.085, .004));
@@ -343,7 +346,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             // daytime strip
             fE += lamp * vec3(1., .97, .92) * ink(lp.y + .046, .005) * (.5 + vState.x);
             // grille, lower intake, fog lamps
-            float gy = ${f(I.tall ? 0.7 : 0.575)};
+            float gy = ${high('.7', '.575')};
             float gr = fill(rr(vec2(az, p.y - gy), vec2(.36, .062), .03)) * front;
             ${!PLATES ? 'vec3 bars = mix(vec3(.006), vec3(.05), smoothstep(.35, .65, abs(fract((p.y - gy) / .024) - .5) * 2.));' : `ivec2 make = makeOf(vLin.z, ${FINER});
             vec2 slat = vec2(p.z / .036, (p.y - gy) / .024);
@@ -354,11 +357,11 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             base = mix(base, mix(vec3(.004), vec3(.03), step(.5, fract(p.y / .02))), inl);
             fCoat *= 1. - max(gr, inl); fR = mix(fR, .6, max(gr, inl));
             // tail lamps
-            float ty = ${f(I.tall ? 0.92 : 0.815)};
+            float ty = ${high('.92', '.815')};
             vec2 tp = vec2(az + max(0., p.x - L1 - .1) * .85 - .72, p.y - ty);
-            float tail = ${I.goods ? '0. *' : ''} fill(rr(tp, vec2(${I.tall ? '.13, .15' : '.2, .062'}), .03)) * rear;
+            float tail = GOODS ? 0. : fill(rr(tp, ${high('vec2(.13, .15)', 'vec2(.2, .062)')}, .03)) * rear;
             float rib = .7 + .3 * step(.4, fract(tp.y / .016));
-            vec3 red = mix(vec3(.34, .008, .01) * rib, vec3(.5, .48, .46), fill(rr(tp - vec2(-.09, -.012), vec2(.05, .022), .01)) * ${I.tall ? '0.' : '.8'});
+            vec3 red = mix(vec3(.34, .008, .01) * rib, vec3(.5, .48, .46), fill(rr(tp - vec2(-.09, -.012), vec2(.05, .022), .01)) * ${high('0.', '.8')});
             base = mix(base, red, tail); fR = mix(fR, .12, tail); fCoat = mix(fCoat, 1., tail);
             fE += tail * vec3(1., .025, .012) * (vState.x * .5 + vState.y * 2.8) * rib;
             // indicators, front and rear corners
@@ -366,21 +369,21 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             float amber = fill(rr(lp - vec2(.14, -.025), vec2(.07, .03), .01)) * front + fill(rr(tp - vec2(.115, 0.), vec2(.085, .055), .02)) * rear;
             base = mix(base, vec3(.4, .06, 0.), ind * min(amber, 1.));
             fE = mix(fE, ${AMBER}, ind * min(amber, 1.)); // large and orange enough to see from down the street that somebody stands there with both of them on
-            ${I.goods || I.tall ? '' : `if (licence > 126.5) {
+            if (!GOODS && !TALL && licence > 126.5) {
               // the police: white, a blue band with the word on it
               float band = fill(abs(p.y - .66) - .085) * side; base = mix(base, vec3(.01, .06, .32), band * step(L1 + .3, p.x) * step(p.x, L0 - .35));
               vec2 u = vec2(((p.z > 0. ? p.x : -p.x) + (p.z > 0. ? .1 : -.1)) / 1.7 + .5, (p.y - .66) / .3 + .5);
               vec2 dx = dFdx(u), dy = dFdy(u);
               float t = abs(u.x - .5) < .49 && abs(u.y - .5) < .45 ? 1. - textureGrad(tSign, (vec2(10., ${f(SIGNS.rows - 11)}) + u) / SIGNS, dx / SIGNS, dy / SIGNS).r : 0.;
               base = mix(base, vec3(.85), t * side);
-            }`}
-            ${I.goods || I.tall ? '' : `if (${FINER}) { // the finer cab: a line along its side, on yellow deep blue, because gold cannot be seen there
+            }
+            if (!GOODS && !TALL && ${FINER}) { // the finer cab: a line along its side, on yellow deep blue, because gold cannot be seen there
               float gilt = (ink(p.y - .7, .013) + ink(p.y - .668, .0035)) * side * step(L1 + .3, p.x) * step(p.x, L0 - .35);
               base = mix(base, ${glsl(CITY.cab.line)}, gilt); fR = mix(fR, .2, gilt);
-            }`}
+            }
             ${!PLATES ? '' : `// badge and name
             {
-              vec2 b = vec2(p.x > 0. ? -p.z : p.z, p.y - (p.x > 0. ? gy + (make.x == ${SKODA} || make.x == ${BMW} ? ${f(I.goods ? 0 : 0.105)} : 0.) : ${f(I.goods ? 1.05 : I.tall ? 0.95 : 0.79)})), bx = dFdx(b), by = dFdy(b);
+              vec2 b = vec2(p.x > 0. ? -p.z : p.z, p.y - (p.x > 0. ? gy + (make.x == ${SKODA} || make.x == ${BMW} ? (GOODS ? 0. : .105) : 0.) : ${own('1.05', '.95', '.79')})), bx = dFdx(b), by = dFdy(b);
               if (max(front, rear) * step(p.x > 0. ? .2 : .4, abs(n.x)) > .5 && abs(b.y) < .1 && az < .52) {
                 vec4 on = badgeOf(tSign, make.x, p.x > 0. ? make.x == ${MERCEDES} ? .06 : .042 : .05, b, bx, by);
                 if (p.x < 0.) {
@@ -394,7 +397,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
               }
             }`}
             // plates
-            float py = p.x > 0. ? .455 : ${f(I.tall ? 0.72 : 0.62)};
+            float py = p.x > 0. ? .455 : ${high('.72', '.62')};
             vec2 q = vec2(p.x > 0. ? -p.z : p.z, p.y - py);
             float plate = fill(rr(q, vec2(.26, .056), .008)) * max(front, rear) * step(.5, abs(n.x));
             ${!PLATES ? `float glyph = step(.35, fract((q.x + .2) / .054)) * step(abs(q.x - .02), .2) * step(abs(q.y), .03) * step(.3, fract(q.x * 91. + q.y * 37.));
@@ -414,7 +417,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
           base = mix(base, inside, glass); base = mix(base, vec3(.008), trim);
           fR = mix(fR, .04, glass); fR = mix(fR, .3, trim); fCoat = mix(fCoat, .6, max(glass, trim));
           if (kind == 3) {
-            vec2 u = vec2((n.x > 0. ? -p.z : p.z) / .36 + .5, (p.y - ${f(I.signY)}) / .125 + .5);
+            vec2 u = vec2((n.x > 0. ? -p.z : p.z) / .36 + .5, (p.y - SIGN) / .125 + .5);
             vec2 cell = vec2(mod(licence, 11.), ${f(SIGNS.rows - 1)} - floor(licence / 11.));
             float t = abs(n.x) > .5 && licence < 126.5 ? texture2D(tSign, (cell + clamp(u, .02, .98)) / SIGNS).r : 1.;
             if (licence > .5) t = smoothstep(.3, .7, t); // to be read from afar

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 globalThis.location ??= new URL('http://localhost/?q=light'); // the line asks for it at once
 globalThis.matchMedia ??= () => ({ matches: false, addEventListener() {} }); // and the rides ask whether there are fingers
 const { default: Wireless, Ear, Listener, asks, page } = await import('./wireless.js');
-const { KEYS, MORE } = await import('../ui/bits.js'), { BASE } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
+const { KEYS, MORE } = await import('../ui/bits.js'), { BASE, RULES, TAPED } = await import('./wire.js'), { Queue } = await import('./adpcm.js');
 
 test('the passenger and the radio come back only when the last word on the wireless has been heard', async () => {
   const said = [], w = { on: true, mine: false, theirs: 7, speaker: { next: 10.05 }, g: { sound: { ctx: { currentTime: 10 }, wireless: (on) => said.push(on) } } }, hush = () => w.hush();
@@ -114,6 +114,8 @@ test('who tells of the street first reads how many have heard it, and gets a who
     assert.deepEqual(say({ told: { what: 'jam', ears: 1 } }), ['Το είπατε σε έναν συνάδελφο.', ['told', { what: 'jam', stars: 0, asked: true, rating: 5 }]]);
     say({ marks: [{ id: 'check 1' }] }), assert.equal(map.marks.length, 1);
     say({ ears: 3 }), assert.equal(map.marks.length, 1);
+    const { STANDS: [{ key, x, z }] } = await import('./stands.js');
+    say({ marks: [], ranks: [{ key }, { key, n: 2, licence: 9 }, { key: 'of another map', n: 1, licence: 9 }] }), assert.deepEqual(map.marks, [{ key, n: 2, licence: 9, what: 'rank', x, z }], 'only where we are to go');
     say({ marks: null }), assert.equal(map.marks, null);
   } finally {
     globalThis.document = real;
@@ -145,6 +147,22 @@ test('an admin is «Κέντρο» wherever the number of a cab would be, and ca
   assert.deepEqual(look(7), ['Ταξί 7', false, 'Μιλάει το ταξί 7']);
   assert.deepEqual(look(BASE), ['Κέντρο', true, 'Μιλάει το κέντρο']);
 });
+test('whoever was muted stands in the menu, and one press there lets them be heard again', () => {
+  const said = [], heard = [], used = [], toasts = [], g = { hud: { toast: (t) => toasts.push(t) }, others: { mute: (...a) => heard.push(a) }, record: { use: (u) => used.push(u) } };
+  const w = Object.setPrototypeOf({ on: true, theirs: 21, muted: new Set(), show() {}, seat: { line: { say: (m) => said.push(m) } }, g }, Wireless.prototype);
+  assert.deepEqual(w.switches, []);
+  w.mute(), assert.deepEqual([said, w.switches], [[], []], 'it asks once more first');
+  w.mute(), assert.match(toasts[0], /ταξί 21 .*μενού/);
+  const [s] = w.switches;
+  assert.deepEqual([s.name, s.now(), w.switches.length], ['Σίγαση στο ταξί 21', true, 1]);
+  s.turn(), assert.deepEqual([s.now(), w.switches], [false, []]);
+  s.turn(), assert.equal(s.now(), true, 'and while the menu is open, back again');
+  assert.deepEqual(said, [true, false, true].map((on) => ({ t: 'mute', licence: 21, on })));
+  assert.deepEqual([heard, used], [[[21, true], [21, false], [21, true]], ['air mute', 'air unmute']]);
+  w.on = false, assert.deepEqual(w.switches, [], 'with the wireless closed there is nobody to hear');
+  w.on = true, (w.click = () => {}), w.hear({ t: 'air', licence: 9 }), assert.equal(w.switches.length, 1);
+  w.hear({ t: 'air', licence: 21 }), assert.deepEqual(w.switches, [], 'whoever is heard is not muted: the city has forgotten it, or it is another driver');
+});
 test('the button says how many would hear it, and nothing as long as nobody knows', () => {
   const look = (ears, more = {}) => {
     const parts = {}, part = (q) => (parts[q] ??= {}), w = { e: { dataset: {}, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { ears, number: 23, air() {} }, g: { fares: { done: 1 } }, ...more };
@@ -169,6 +187,21 @@ test('who may only listen for now sees it on the button, and reads one line when
   w.on = false, w.asked = true, assert.deepEqual(look(), [undefined, 'κλειστός']);
   w.on = true, w.seat.only = undefined, assert.deepEqual(look(), [undefined, 'ταξί 23 · 12 ακούν']);
 });
+test('whoever has held the key for nothing reads why they have to wait, and a microphone that gives nothing at all lets go by itself', async () => {
+  const toasts = [], sent = [];
+  let piece, w;
+  const talk = { state: 'idle', mic: { node: {}, flush: async () => {} }, air: (to) => (piece = to), another: async () => false }, hold = async (level, secs) => {
+    await w.press(), w.hear({ t: 'air', licence: 3 });
+    for (let i = 0; i < secs * 10; i++) piece?.({ pcm: new Int16Array(1600), level });
+    await new Promise((ok) => setTimeout(ok, 170));
+  };
+  w = Object.setPrototypeOf({ on: true, theirs: null, kept: [], show() {}, click() {}, spoken() {}, seat: { number: 3, started: true, line: { say: (m) => sent.push(m.t), sound() {}, send() {} } }, g: { sound: {}, hud: { toast: (t) => toasts.push(t) }, record: { use() {}, note() {} }, fares: { talk } } }, Wireless.prototype), (w.send = () => {});
+  await hold(0.2, 6), assert.ok(w.mine), await w.release();
+  await hold(0, 3), assert.ok(w.mine), await w.release();
+  await hold(0, 5), assert.equal(w.mine, false);
+  w.asking = true, w.hear({ t: 'busy', mum: 28 }), w.hear({ t: 'busy', mum: 1 }), w.hear({ t: 'busy' });
+  assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
+});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);
@@ -179,7 +212,7 @@ test('the button stays as wide as it was when somebody comes on: a finger on its
 });
 test('«Σίγαση» asks once more, and forgets it when somebody else speaks', () => {
   const said = [], parts = {}, part = (q) => (parts[q] ??= {}), text = () => parts['.mute'].textContent;
-  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
+  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, muted: new Set(), key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
   w.show(), assert.equal(text(), 'Σίγαση');
   w.mute(), assert.deepEqual([text(), said], ['Σίγαση στο 7;', []]);
   w.theirs = null, w.show(), (w.theirs = 7), w.show(), assert.equal(text(), 'Σίγαση');
@@ -198,6 +231,21 @@ test('whoever has closed it can open it again, with thumbs too', () => {
   assert.deepEqual(look({}, true, false, 0), [true, true, null]);
   assert.deepEqual([look({}, false, true, 0)[0], look({}, false, true, 1)[0]], [false, true]); // before the first fare nothing of it is there
 });
+test('a second no to the rules at the wheel takes the button away from thumbs, and the first one does not', () => {
+  const real = globalThis.localStorage;
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem() {} } });
+  try {
+    for (const [touch, started, gone] of [[{}, true, true], [null, true, false], [{}, false, false]]) {
+      let answer;
+      const said = [], part = () => ({}), e = { dataset: {}, querySelector: part }, seat = { started, air() {}, line: { say() {} }, explain: (_, then) => (answer = then) };
+      const w = Object.setPrototypeOf({ e, on: false, asked: true, agreed: false, refused: false, away: false, seat, key: { querySelector: part }, hush() {}, stop() {}, mark() {}, g: { touch, record: { use() {} }, hud: { toast: (t) => said.push(t) }, fares: { done: 1 } } }, Wireless.prototype);
+      w.turn(true), answer(false), assert.deepEqual([e.hidden, said], [!touch, []]);
+      w.turn(true), w.turn(true), answer(false), assert.deepEqual([w.away, e.hidden, said.length], [gone, gone || !touch, gone ? 2 : 1]);
+    }
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+  }
+});
 test('no key does two things: the wireless listens for its own, beside those of the game', () => {
   const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8'), codes = (text) => new Set([...text.matchAll(/code === '(\w+)'/g)].map((m) => m[1]));
   const game = codes(read('../main.js')), ours = codes(read('./wireless.js'));
@@ -206,12 +254,14 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
-test('the page before the first word says who hears it, and right above the mark that it is written down and checked by an AI', () => {
+test('the page before the first word says who hears it, and right above the mark that it is recorded, for what and for how long, and that an AI checks it', () => {
   for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
-    const { says } = page(g);
+    const { says, tick } = page(g);
     assert.match(says[0], /ζωντανά/);
     assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
-    assert.doesNotMatch(says.flat().join(' '), /ηχογραφ/);
+    assert.match(says.at(-1), /ηχογραφείται για λόγους ασφαλείας.*σε (\d+) ώρες/);
+    assert.equal(+says.at(-1).match(/σε (\d+) ώρες/)[1], +readFileSync(new URL('../../lib/tapes.ts', import.meta.url), 'utf8').match(/KEEP = (\d+)/)[1]);
+    assert.match(tick, /18\+.*κανόνες.*ηχογράφηση/);
   }
 });
 test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {
@@ -228,23 +278,37 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
   const el = () => ({ style: {}, dataset: {}, append() {}, addEventListener() {}, querySelector: () => el() }), doc = globalThis.document, win = globalThis.window;
   globalThis.document = { createElement: el, head: { appendChild: (e) => e } }, (globalThis.window = { addEventListener() {} });
   try {
-    let asked = null; // what the page leads to, while it is there
-    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast() {} }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say() {} }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
+    let asked = null, said = [], told = []; // what the page leads to, while it is there, and the lines that were shown
+    const make = () => ((asked = null), Object.assign(new Wireless({ g: { hud: { root: el(), toast: (t) => said.push(t) }, record: { use() {} }, sound: { wireless() {} }, fares: { done: 0 } }, line: { say: (m) => told.push(m) }, air() {}, explain: (_, then) => (asked = then) }, 5), { show() {}, stop() {} }));
     let w = make();
     w.begin(), assert.deepEqual([w.on, asked], [false, null], 'somebody new is asked nothing before they press');
     w.press(), assert.ok(asked && !w.on);
-    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false }]);
-    asked = null, w.turn(true), assert.ok(asked && !w.on, 'who said no has not agreed');
-    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: 1 }]);
-    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 1 }]);
+    asked(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: 0 }]);
+    for (const again of [w, make()]) {
+      w = again, asked = null, said.length = 0;
+      w.press(), assert.deepEqual([w.on, asked, said.length], [false, null, 1], 'who said no reads one line, also in the next shift: it was perhaps only a thumb');
+      w.turn(true), assert.ok(asked && !w.on && said.length === 1, 'and the whole page if they press again');
+      asked(false), asked = null, w.turn(true), assert.deepEqual([asked, said.length], [null, 2]);
+      w.anew = performance.now() - 1, w.turn(true), assert.deepEqual([asked, said.length], [null, 3], 'much later is not again');
+    }
+    w.turn(true);
+    asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: RULES }]);
+    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
+    w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: RULES }]);
+    assert.deepEqual(told.at(-1), { t: 'radio', on: false });
     w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
+    assert.ok(RULES >= TAPED);
+    was({ since: 5, on: true, rules: 1 }), (told.length = 0), (w = make()), w.begin(), assert.ok(asked && !w.on && !told.length, 'who agreed before it was recorded is asked again, and the city is told nothing until then');
+    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, rules: RULES }]);
+    was({ since: 5, on: false, rules: 1 }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'or once they press');
+    w.press(), assert.ok(asked && !w.on);
     was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');
     was({ since: 5, on: false }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'and who had it off is left alone');
     w.listen(), assert.ok(asked && !w.on, 'the queue');
-    was({ since: 4, on: true, rules: 1 }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
+    was({ since: 4, on: true, rules: RULES }), (w = make()), w.turn(true), assert.ok(asked && !w.on, 'an admin has switched it on anew');
     const ear = Object.assign(Object.create(Ear.prototype), { on: false, since: 5, agreed: false, g: { licence: { explain: (_, then) => (asked = then) } } });
     asked = null, ear.turn(true), assert.ok(asked && !ear.on, 'the menu');
-    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false }]);
+    asked(false), assert.deepEqual([ear.on, now()], [false, { since: 5, on: false, rules: 0 }]);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
     (globalThis.document = doc), (globalThis.window = win);
@@ -253,22 +317,50 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
 test('a strike says for how long, what it was for and what the next one brings', () => {
   const said = [], signs = [], w = { drop() {}, scold: (text) => signs.push(text), g: { record: { use() {} }, hud: { toast: (text) => said.push(text) } } };
   w.hear = Wireless.prototype.hear;
-  for (const [secs, next] of [[300, 3600], [3600, 86400], [86400, 86400]]) w.hear({ t: 'quiet', secs, next, kind: 'attack' });
+  for (const [secs, next, more] of [[300, 3600], [3600, 86400], [86400, 86400], [300, 3600, { soon: 86400, within: 120 }], [86400, 86400, { again: true }]]) w.hear({ t: 'quiet', secs, next, kind: 'attack', ...more });
   assert.deepEqual([signs, said], [[
     'Για 5 λεπτά ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: μία ώρα.',
     'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: 24 ώρες.',
     'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη.',
+    'Για 5 λεπτά ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: μία ώρα. Αν γίνει στα πρώτα 2 λεπτά αφού επιστρέψετε: 24 ώρες.',
+    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη, μόλις επιστρέψατε.',
   ], []]);
   const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
   for (const kind of kinds) signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind }), assert.match(signs[0], /Λόγος: [α-ωά-ώ ]+\. Την/, kind); // each one that the referee knows has its word here
   signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', twice: true });
   assert.match(signs[0], /Λόγος: δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά\. Την/);
+  signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', pack: true });
+  assert.match(signs[0], /Λόγος: πολλοί μαζί εναντίον ενός οδηγού\. Την/);
   w.hear({ t: 'quiet', secs: 7 * 86400 }), w.hear({ t: 'quiet', secs: 86400 }), w.hear({ t: 'quiet', secs: 600 });
   assert.deepEqual(said.map((s) => s.match(/για ([^.]+)\./)[1]), ['7 μέρες', '24 ώρες', '10 λεπτά']);
   w.hear({ t: 'quiet', secs: 600, mutes: true });
   assert.match(said.pop(), /^Δέκα συνάδελφοι .* για 10 λεπτά\. Ακούτε/); // or they look for what they have said wrong
+  w.hear({ t: 'quiet', secs: 600, ai: true });
+  assert.match(said.pop(), /^Το AI .* για 10 λεπτά\. Δεν σας ανέφερε κανείς\. Ακούτε/); // nor for who has reported them
   w.hear({ t: 'quiet', secs: 70 * 365 * 86400 });
-  assert.match(said.pop(), /ασύρματο\. Ακούτε/); // for good: nobody counts the days
+  assert.match(said.pop(), /κλειστός\. Ακούτε/); // for good: nobody counts the days
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
+});
+test('who has it on reads one small line when somebody else is cut, for every kind of strike, and only if nothing else is there to read', () => {
+  const said = [], used = [], list = new Set(), w = Object.assign(Object.create(Wireless.prototype), { on: true, g: { record: { use: (u) => used.push(u) }, hud: { to: { classList: { add: (c) => list.add(c), contains: (c) => list.has(c) } }, toast: (text) => said.push(text) } } });
+  const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
+  for (const kind of kinds) w.cut(kind), assert.match(said.at(-1), /^Ασύρματος: το AI έκοψε έναν που [α-ωά-ώ ]+\.$/, kind), assert.ok(said.at(-1).length < 70);
+  assert.deepEqual([said.length, new Set(said).size, [...list], used], [kinds.length, kinds.length, ['aside'], kinds.map(() => 'air cut')]);
+  w.cut('something new'), w.on = false, w.cut('attack'), w.on = true, list.add('on'), w.cut('attack');
+  assert.equal(said.length, kinds.length);
+});
+test('whoever has said that they are a child reads kind words, and the wireless closes until they say once more that they are an adult', () => {
+  const real = globalThis.localStorage, kept = {}, signs = [], tuned = [];
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem: (k, v) => (kept[k] = JSON.parse(v)) } });
+  try {
+    const w = Object.assign(Object.create(Wireless.prototype), { g: { record: { use() {} }, hud: { toast: () => assert.fail('one sign is enough') } }, since: 5, agreed: true, refused: false, on: true, drop() {}, scold: (...sign) => signs.push(sign), tune: (on) => tuned.push(on) });
+    w.hear({ t: 'quiet', secs: 70 * 365 * 86400, young: true, who: '1a2b3c4d' });
+    assert.deepEqual([tuned, w.want, w.agreed, w.refused, Object.values(kept)], [[false], false, false, true, [{ since: 5, on: false, rules: 0 }]]);
+    const [[text, head, kind]] = signs;
+    assert.match(text, /Δεν κάνατε κάτι κακό.* οριστικά\..*hello@tarifas\.cab με τον κωδικό 1a2b3c4d\.$/), assert.match(head, /18/), assert.ok(kind);
+    assert.doesNotMatch(text + head, /παιδί|ανήλικ|Λόγος|προειδοποίηση/);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+  }
 });
