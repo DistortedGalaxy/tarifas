@@ -49,6 +49,18 @@ test('he stays away from a cab that has no money for it, that only stands there,
   for (const id of WARES) bought.add(id);
   all.go(30), assert.equal(all.seller.who.length, 0);
 });
+test('a passenger who has something to sell goes first, and once that is said and answered he may come', () => {
+  const with_ = (repair, t = 60) => { const s = street({ ride: { repair, t, p: {}, dest: { x: 9e3, z: 0, px: 9e3, pz: 0 } }, state: 'ride' }); return s.go(6), s.seller.who.length; };
+  for (const [why, repair, t] of [['not said yet', { part: 'brakes' }], ['just said', { part: 'brakes', at: 50 }], ['the money is promised', { part: 'tyres', at: 20, yes: true }, 300], ['the GPS, not said yet', { part: 'gps', soon: true }]]) assert.equal(with_(repair, t), 0, why);
+  for (const [why, repair, t] of [['no', { part: 'brakes', at: 50, yes: false }], ['no answer', { part: 'brakes', at: 50 }, 120], ['the GPS is paid', { part: 'gps', at: 50, yes: true }], ['the GPS was only mentioned', { part: 'gps', at: 50, soon: true }]]) assert.equal(with_(repair, t), 1, why);
+});
+test('he needs room for one, and the children for all of them', () => {
+  const s = street(), at = (u, v) => [s.car.x + u * Math.cos(s.car.h) - v * Math.sin(s.car.h), s.car.z + u * Math.sin(s.car.h) + v * Math.cos(s.car.h)], [px, pz] = at(2.75, -1.95);
+  s.st.places.clear = (x, z, r) => Math.hypot(x - px, z - pz) > r + 0.1; // a post in the third of their places
+  const goes = () => Array.from({ length: 9 }, (_, n) => s.seller.way(n)).filter(Boolean).filter(({ to: [[x, z]] }) => Math.hypot(x - at(1.1, -1.45)[0], z - at(1.1, -1.45)[1]) < 0.01).length;
+  assert.ok(goes() > 0);
+  s.seller.abreast = 3, assert.equal(goes(), 0);
+});
 test('he waits while the children sing, and lets the police work', () => {
   const s = street();
   s.st.kalanta = { step: 'sing' };
