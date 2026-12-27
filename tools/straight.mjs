@@ -6,7 +6,9 @@
 // Run it after tools/widen.mjs and tools/halfup.mjs, and tools/avenues.mjs and tools/pieces.mjs after it.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROADS } from '#here';
+import { CITY, ROADS } from '#here';
+import { found } from './airport.mjs';
+import { forks } from './delta-signs.mjs';
 import { CHUNK, Hash, X0, Z0 } from './geo.mjs';
 import { Flow } from '../src/game/flow.js';
 import { half, HALF, up } from '../src/world/halfup.js';
@@ -16,7 +18,7 @@ import { inPublic } from './whole.mjs';
 
 const Q = 50, LONG = 2.35; // stored units per metre, and half of a car's length
 const EDGE = 1.35, SIDE = 1.2, ROW = 0.15; // metres from the middle of the outer lane to the kerb or to the cars there: on an avenue, where buses go, and elsewhere, and more where they park along a wide kerb, not all of them close to it
-const LANE = 2.85, APART = 3.1; // metres: no lane gets narrower than that for it, and those who come towards each other no closer
+const LANE = 3, FAST = 3.2, APART = 3.1; // metres: no lane gets narrower than that for it, on a fast road, and those who come towards each other no closer
 const STRAIGHT = 0.9, ROUNDS = 3, STEPS = 700, STILL = 0.0002; // how much a street has to go on from another one, as the cosine of the angle
 const HOME = 0.004; // how much it wants to be where it would be by itself, against 1 for going straight on
 const LITTLE = 0.04, PAST = 1.03, WALL = 1.05; // metres: less than that is not worth a number, and from the middle of a lane to a parked car at least, and to a wall or a tree where no buses go
@@ -29,7 +31,7 @@ export function straighten(nav, still = new Set()) {
   for (const e of nav.edges) {
     if (!e || !e.main || e.cls > 4) continue;
     const { n, at, lane, pr, pl } = nav.usual(e), mid = (n - 1) / 2, reach = e.one ? mid : n - 0.5, edge = Math.min(e.hw - pr - at - reach * lane, (e.cls <= 2 ? EDGE : SIDE) + (Math.max(pr, pl) >= 1.9 ? ROW : 0));
-    const fixed = still.has(e) || e.bus || RAILED.has(e.i), least = Math.min(lane, e.one ? LANE : APART);
+    const fixed = still.has(e) || e.bus || RAILED.has(e.i), least = Math.min(lane, e.one ? (e.cls ? LANE : FAST) : APART);
     all.set(e, { e, n, fixed, at, lane, home: [at, lane], reach, lo: pl - e.hw + edge, hi: e.hw - pr - edge, least, on: [] });
   }
   /** Lane k in that direction is `turn * at + step * lane` to the right of who drives there. */
@@ -102,8 +104,9 @@ export function standing(town) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const nav = whole(), town = new Town(), painted = new Map(nav.edges.filter((e) => e.cls <= 3).map((e) => [e, lines(e)])), near = standing(town), rails = tracks(nav), T = Date.now(), say = (...l) => console.log(`${((Date.now() - T) / 1000).toFixed(0)}s`, ...l);
-  // markets, alcohol tests, taxi ranks and trams need them where they are
+  // markets, alcohol tests, taxi ranks and trams need them where they are, and so do the boards over a fork, whose roads were laid lane by lane
   const still = kept(nav);
+  for (const { stem, L, R, boards = [], before } of CITY.id === 'thessaloniki' ? found(nav) : forks(nav)) for (const e of [stem, L, R, ...boards.map((m) => before(m).e)]) still.add(e);
   for (const e of nav.edges) if (e.cls <= 4) for (let s = 0; s <= e.len; s += 6) { const [x, z] = nav.at(e, s), R = e.hw + 3; if (rails.query(x - R, z - R, x + R, z + R).size) { still.add(e); break; } }
   lay(nav, new Map());
   const before = new Flow(nav, 0), was = new Map();

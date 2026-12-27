@@ -81,6 +81,7 @@ test('none of them stands round one of the wooden poles', () => {
   const inside = town.poles.filter(({ x, z }) => close(x, z) < 0.1);
   assert.equal(inside.length, 0, `${inside.length}, so run node tools/halfup.mjs`);
 });
+// off the avenues tools/straight.mjs may come as near as 1.05 m from the middle of a lane, for a lane that goes straight on
 test('the lanes moved over, but none got lost, and not so far that a cab scrapes along the houses', () => {
   const old = whole(), was = new Flow(old, 0), then = new Town(), painted = undo(old, then);
   for (const e of half) {
@@ -89,7 +90,7 @@ test('the lanes moved over, but none got lost, and not so far that a cab scrapes
   }
   for (let k = 0; k < half.length; k += 20) {
     const e = half[k], now = least(nav, flow, town, e), before = least(old, was, then, old.edges[e.i]);
-    assert.ok(now > before - 0.03, `${nav.names[e.name]?.[0]}, street ${e.i}: ${now.toFixed(2)} m, and it was ${before.toFixed(2)} m`);
+    assert.ok(now > Math.min(before, e.cls > 2 ? 1.05 : before) - 0.03, `${nav.names[e.name]?.[0]}, street ${e.i}: ${now.toFixed(2)} m, and it was ${before.toFixed(2)} m`);
   }
 });
 test('the wheels on the side of the houses are the ones that are up', () => {
