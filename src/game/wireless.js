@@ -121,10 +121,10 @@ body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132
   .door[data-look=choice] .also { padding-block: 12px; }
 }
 @media (max-width: 480px) and (max-height: 700px) { /* the button that says no has to be on the page too, without scrolling */
-  .door[data-look=choice] { padding-block: 10px; }
+  .door[data-look=choice] { padding-block: 6px; }
   .door[data-look=choice] .sign { margin-bottom: 0; font-size: 32px; }
   .door[data-look=choice] h2 { font-size: 23px; }
-  .door[data-look=choice] .says { margin-top: 10px; gap: 6px; font-size: 14.5px; line-height: 1.29; }
+  .door[data-look=choice] .says { margin-top: 7px; gap: 5px; font-size: 14.5px; line-height: 1.29; }
   .door .says ol { gap: 3px; }
   .door .agree { padding: 5px 0; font-size: 16px; }
   .door[data-look=choice] .go { margin-top: 8px; padding-block: 12px; }
@@ -237,7 +237,7 @@ export const page = ({ touch, pad }) => ({
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
-    'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα. <b>Όποιος υποστηρίζει τη Χρυσή Αυγή ή τον Κασιδιάρη δεν ξαναμιλάει.</b>',
+    'Αλλιώς δεν μιλάτε, από 5 λεπτά ως και για πάντα. <b>Υπέρ Χρυσής Αυγής ή Κασιδιάρη: για πάντα.</b>',
     '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα διαβάζει AI,</b> για έλεγχο και βελτιώσεις. <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
   ],
   tick: 'Είμαι 18+, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
