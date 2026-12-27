@@ -1,4 +1,4 @@
-// The rare passengers: made-up people whom everybody in Greece has read about, three in every city and five more in Athens. One ride in five may be one of them, each comes once to a player, and never on the first ride (rare.js).
+// The rare passengers: made-up people whom everybody in Greece has read about, three in every city and five more in Athens. One ride in ten may be one of them, each comes once to a player, and never on the first ride (rare.js).
 // What they look like is in src/cab/guests.js. Each has a voice of their own, which goes by the same name as they do (lib/talk/voices.ts), and everything they say is recorded, so that it is heard without a pass too.
 // It is satire of what people do in public. They are nobody in particular: no real name, no real voice, nothing about anybody's guilt, family or health, and no parties. lib/talk/roles.ts tells the live voice the same.
 // No tourist is among them, so all of it is in Greek.
