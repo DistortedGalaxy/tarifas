@@ -10,6 +10,7 @@ import { GONE } from './gone.js';
 import { GREENS } from './greens-map.js';
 import { KNOWN } from './known.js';
 import { PIECES } from './lifts.js';
+import * as marks from './marks.js';
 import { masts, pave } from './quay.js';
 import { RIM } from './rim-map.js';
 import { portraitsOf } from './portraits/index.js';
@@ -49,5 +50,5 @@ export default {
   /** Parts of the city that somebody has drawn by hand. Each has some of these, all of them for piece i, j of the map:
       tend(c, i, j, fine) changes the piece as it comes in; walls(i, j) says what stops a cab there; draw(i, j, H, fine, quad) goes into the mesh of the houses, and build(P, i, j, H, fine, edge) into the props;
       boards(i, j, H) are its signs, masts(ox, oz, H) its floodlights. They import nothing that asks '#ground'. */
-  sites: [garden, { ...seafront, masts, tend: (c, i, j, fine) => pave(c, c.ox, c.oz, fine) }, airfield, delta, boards],
+  sites: [garden, { ...seafront, masts, tend: (c, i, j, fine) => pave(c, c.ox, c.oz, fine) }, airfield, delta, boards, marks],
 };
