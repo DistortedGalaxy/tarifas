@@ -11,6 +11,9 @@ const HEARD = 12; // remarks about the smell that are kept, so that none of them
 /** What it is called where the money is taken. */
 export const NAMES = { tree: 'Δεντράκι', magnet: 'Μαγνητάκι', dog: 'Σκυλάκι', brakes: 'Φρένα', tyres: 'Λάστιχα', nuts: 'Κάστανα', gps: 'GPS', souvlaki: 'Σουβλάκι', fringe: 'Κρόσσια', leopard: 'Λεοπάρ', lights: 'Φωτάκια', doily: 'Σεμεδάκι', coffee: 'Φρέντο', cigar: 'Πούρα' };
 const GONE = new Set(['nuts', 'souvlaki', 'coffee', 'cigar']); // before long
+export const called = (id) => NAMES[id];
+/** What stays in a cab. */
+export const STAYS = Object.keys(PRICES).filter((id) => !GONE.has(id));
 
 export class Bought {
   constructor() {
@@ -62,6 +65,13 @@ export class Bought {
     if (id === 'souvlaki') (this.bites = BITES), (this.smell = RIDES);
     delete this.nos[id];
     this.save();
+  }
+  /** These are from us (give() in lib/saves.ts). Says which of them are new here. Written down in any case: by that our server knows that they have arrived. */
+  given(ids) {
+    const fresh = ids.filter((id) => STAYS.includes(id) && !this.has.has(id));
+    for (const id of fresh) this.add(id);
+    this.save();
+    return fresh;
   }
   /** Somebody takes a chestnut. bad: it is the bad one. The paper goes with the last of them. */
   take(bad) {

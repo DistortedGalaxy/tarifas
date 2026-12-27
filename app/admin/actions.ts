@@ -16,13 +16,14 @@ import { DOORS, type Doors } from '@/lib/doors';
 import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQuestion, eraseRide, giveCodes as makeCodes, headlines as readNews, invent as write, license as setLicences, openCity, playNow, poster, radioAd as saveRadioAd, saveQuestion, shares, silence as setQuiet, speaks as setSpeakers, turnQuestion, type Told } from '@/lib/panel';
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
-import { restore } from '@/lib/saves';
+import { UNGIVEN, give, restore } from '@/lib/saves';
 import { MODES, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
 import { correct } from '@/lib/thanks';
 import { dropUpdate as eraseUpdate, pinUpdate as holdUpdate, saveUpdate as keepUpdate } from '@/lib/updates';
+import { STAYS } from '@/src/game/bought.js';
 import { LIMIT as HEAVY } from '@/src/game/onair.js';
 import { LIMIT } from '@/src/world/posters.js';
 
@@ -162,6 +163,13 @@ export async function ban(id: string, term: Term | null): Promise<Told> {
 export async function bringBack(id: string): Promise<Told> {
   await requireAdmin();
   return player(id) && (await restore(id)) ? null : { error: GONE };
+}
+/** Things for the cab, for nothing. */
+export async function giveThings(id: string, things: string[]): Promise<Told> {
+  await requireAdmin();
+  if (!player(id) || !Array.isArray(things) || !things.length || !things.every((t) => STAYS.includes(t))) return { error: GONE };
+  const is = await give(id, things);
+  return typeof is === 'string' ? { error: UNGIVEN[is] } : null;
 }
 export async function expel(id: string): Promise<Told> {
   await requireAdmin();

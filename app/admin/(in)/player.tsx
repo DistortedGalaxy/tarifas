@@ -8,7 +8,8 @@ import type { Pass, Player } from '@/lib/player';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { EVER, MINOR, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
-import { ban, bringBack, expel, silence } from '../actions';
+import { STAYS, called } from '@/src/game/bought.js';
+import { ban, bringBack, expel, giveThings, silence } from '../actions';
 import { Columns, Gauge } from './charts';
 import { useEdits } from './only';
 import { CLOCK, at, cents, dayName, n1 } from './say';
@@ -184,6 +185,7 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         {p.friends.brought && <><dt>Έφερε</dt><dd><Link href={`/admin/players/friends?open=${p.friends.brought.code}`} onClick={small}>{many(p.friends.brought.came, 'φίλο', 'φίλους')}</Link>, {p.friends.brought.counted === 1 ? 'μετράει ο ένας' : `μετράνε ${n1(p.friends.brought.counted)}`}</dd></>}
         {p.friends.by && <><dt>Τον έφερε</dt><dd><Who id={p.friends.by.player}>{p.friends.by.player.slice(0, 8)}</Who></dd></>}
         {p.moves.map((m) => <Fragment key={m.at}><dt>{m.from ? 'Ήρθε από' : m.gone ? 'Σβήστηκε' : 'Πήγε σε'}</dt><dd>{m.gone ? 'για όσα έφερε ο ' : 'άλλη συσκευή, '}<Who id={(m.from || m.to)!}>{(m.from || m.to)!.slice(0, 8)}</Who>, {when(m.at)}</dd></Fragment>)}
+        {p.cab && <><dt>Στο ταξί</dt><dd>{p.cab.map(called).join(', ') || 'τίποτα ακόμα'} <Give key={p.id} id={p.id} has={p.cab} done={again} /></dd></>}
         {p.before && <><dt>Πριν το νέο παιχνίδι</dt><dd>{cents(p.before.money)}, {many(p.before.done, 'κούρσα', 'κούρσες')}, ως {when(p.before.at)} <Before id={p.id} done={again} /></dd></>}
         <dt>Κωδικός παίκτη</dt><dd>{p.id.slice(0, 8)}</dd>
         {p.known.addresses.length > 0 && <><dt>Διεύθυνση IP</dt><dd>{p.known.addresses.map((a) => a.ip).join(', ')}</dd></>}
@@ -208,6 +210,24 @@ function Before({ id, done }: { id: string; done: () => void }) {
     done();
   };
   return is ? <span role="status">{is}</span> : <button type="button" className="plain" onClick={go}>Δώστε τα πίσω</button>;
+}
+/** Gives them some of the things for the cab that they do not have, for nothing. */
+function Give({ id, has, done }: { id: string; has: string[]; done: () => void }) {
+  const edits = useEdits(), [on, pick] = useState<string[]>([]), [is, set] = useState(''), left = STAYS.filter((t) => !has.includes(t)), some = on.filter((t) => left.includes(t));
+  if (!edits || !left.length) return is ? <span role="status">{is}</span> : null;
+  const go = async () => {
+    pick([]), set('Μια στιγμή…');
+    const r = await giveThings(id, some).catch(() => ({ error: 'Δεν έγινε. Δοκιμάστε ξανά.' }));
+    set(r?.error || `${some.map(called).join(', ')}: μπαίνουν στο ταξί σε δύο λεπτά το πολύ, ή μόλις ανοίξει ξανά η σελίδα.`);
+    done();
+  };
+  return (
+    <details className="give">
+      <summary>Δώστε του κάτι</summary>
+      <fieldset aria-label="Τι να μπει στο ταξί">{left.map((t) => <label key={t}><input type="checkbox" checked={some.includes(t)} onChange={(e) => (pick(e.target.checked ? [...some, t] : some.filter((x) => x !== t)), set(''))} /> {called(t)}</label>)}</fieldset>
+      <button type="button" className="plain" disabled={!some.length} onClick={go}>Δώστε</button> {is && <span role="status">{is}</span>}
+    </details>
+  );
 }
 /** One of their passes: what it is, what it left, since when and until when, and how much of its time is still to come. */
 function Owned({ c, now }: { c: Pass; now: number }) {
