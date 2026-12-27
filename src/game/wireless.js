@@ -18,6 +18,7 @@ const DEAF = 4; // seconds: a microphone that has given nothing at all for so lo
 const KEPT = 22, SOME = 8; // pieces of a tenth of a second that are kept while the city lets others go first (TURN in server/turns.ts), and how many of them go out in any case
 const WORD = 0.02; // how loud a word is at least. Whatever is a third as loud as the loudest of it is one
 const TAIL = 150; // milliseconds: the last syllable often comes after the finger
+const TAP = 450; // milliseconds: whoever lets go sooner has only tapped the button, and has said nothing
 const HELD = 500; // milliseconds: a city that answers later than this has let others go first
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
@@ -325,10 +326,6 @@ export class Listener {
   show() {}
   /** There is no radio any more. */
   gone() {}
-  /** Over to the other channel, while there are two. The city says who speaks there. */
-  over() {
-    if (this.channel) this.line.say({ t: 'channel', n: (this.line.n = 3 - this.channel) });
-  }
   turn(on, why) {
     if (on === this.on) return;
     this.on = on;
@@ -670,16 +667,16 @@ export default class Wireless {
   /** That there are two now: once, and only while there is nothing else to read or to do. Never before the first passenger has paid. */
   learn() {
     const { hud } = this.g, sings = this.room && performance.now() - this.room < LATELY;
-    if (!this.channel || (this.knows && !sings) || !this.on || !this.seat.started || hud.to?.classList.contains('on') || hud.pr.classList.contains('on') || !lull(this.g)) return;
+    if (!this.channel || (this.knows && !sings) || !this.on || !this.seat.started || hud.to?.classList.contains('on') || hud.pr.classList.contains('on') || !lull(this.g, sings && this.all)) return;
     this.knows = true, (this.room = 0);
     if (sings && this.channel === 2) return; // they have found it themselves
-    if (sings) this.g.record.use('air roomy');
-    hud.toast(sings ? 'Τραγούδι και κουβέντα χωράνε καλύτερα στο κανάλι 2.' : 'Ο ασύρματος γέμισε. Άνοιξε και κανάλι 2, για κουβέντα.', 6);
+    if (sings) this.g.record.use(this.all ? 'air company' : 'air roomy');
+    hud.toast(!sings ? 'Ο ασύρματος έχει τώρα και κανάλι 2, για κουβέντα.' : this.all ? 'Η παρέα σας χωράει καλύτερα στο κανάλι 2. Το είπαμε και στους άλλους.' : 'Τραγούδι και κουβέντα χωράνε καλύτερα στο κανάλι 2.', 6);
     hud.to.classList.add('aside');
   }
-  /** They keep singing or chattering on the first channel, says the city, once in a shift. They read it in the next quiet moment, or if there is none for a while not at all. Nothing else comes of it. */
-  roomy() {
-    this.room = performance.now();
+  /** They keep singing or chattering on the first channel, says the city, once in a shift. They read it in the next quiet moment, or if there is none for a while not at all. Nothing else comes of it. 'all': they and a few others chat with each other. Those read it as well, so it does not wait until the passenger has got out. */
+  roomy(who) {
+    this.room = performance.now(), (this.all = who === 'all');
   }
 
   // ---- hold to talk
@@ -723,7 +720,21 @@ export default class Wireless {
     this.seat.line.say({ t: 'talk' });
     this.g.record.use('air');
   }
+  /** They hold the button and talk: they have not only tapped it. */
+  get talks() {
+    return !!this.mine && performance.now() - this.pressed > TAP;
+  }
+  /** They have let go after so many milliseconds. On a phone the button for the passenger begins with a tap, and this one does not: more than one driver in four taps it the first time (27 Dec 2026), and one in ten never gets any further. So it says so, until they have spoken once. */
+  held(ms) {
+    const { hud, pad, record, touch } = this.g;
+    if (ms > 1000) this.able = true;
+    if (ms > TAP || this.able) return;
+    record.use('air tap');
+    hud.toast(`Κρατήστε το ${pad?.on ? pad.names.y : touch ? 'κουμπί' : 'C'} όσο μιλάτε`);
+    this.nudge?.again();
+  }
   async release() {
+    if (!this.gone && (this.mine || this.asking)) this.held(performance.now() - this.pressed);
     this.gone ||= performance.now();
     if (!this.mine || this.ending) return;
     this.ending = true;
