@@ -541,7 +541,7 @@ export class Flow {
   marked(L, c) {
     const gone = [];
     let P = L;
-    for (let i = c.route.lastIndexOf(L); ; ) {
+    for (let { route = [] } = c, i = route.lastIndexOf(L); ; ) {
       const known = lanesOf(P.e, P.dir);
       if (known) {
         const ways = known.ways[P.k] & 7 || 7, all = this.exits(P.e, P.dir);
@@ -550,7 +550,7 @@ export class Flow {
       }
       if (i < 2 || P.e.len >= SHORT) return null;
       gone.unshift(P);
-      P = c.route[(i -= 2)];
+      P = route[(i -= 2)];
       if (!P?.lane) return null;
     }
   }
