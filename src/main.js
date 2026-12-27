@@ -113,7 +113,8 @@ record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves
 record.loads = () => ({ files: arriving.names });
 const looks = setInterval(() => record.step() || clearInterval(looks), 2e3);
 const hud = new Hud(root);
-const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => (record.note('pad', what), helm()) })); // it works in the menu already
+let helm; // what a steering wheel is told: not before there is a game
+const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => (record.note('pad', what), helm?.()) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
 hud.onUse = (what) => (what === 'sale deal' ? record.note('less', { opened: true }) : record.use(what));
 hud.onPress = (fit) => {
@@ -698,7 +699,7 @@ function change(by, to) {
   if (went) record.use('gear');
 }
 /** Whoever has a steering wheel whose pedals we do not know drives nowhere with it until they have shown us which they are. */
-const helm = () => playing && pad.wheel && !pad.knows('gas') && hud.toast('Τα πεντάλ της τιμονιέρας ρυθμίζονται στο «Μενού»', 9);
+helm = () => playing && pad.wheel && !pad.knows('gas') && hud.toast('Τα πεντάλ της τιμονιέρας ρυθμίζονται στο «Μενού»', 9);
 pad.put = (to) => ((car.lever = to), change(0, to));
 byHand();
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
