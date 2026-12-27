@@ -261,7 +261,7 @@ export class Traffic extends Flow {
     for (const p of all) {
       p.mesh.count = p.n;
       p.mesh.visible = p.n > 0;
-      if (p.n) p.send(p.n);
+      p.send(p.n);
     }
     this.hazards.show();
     this.shade.count = shades;

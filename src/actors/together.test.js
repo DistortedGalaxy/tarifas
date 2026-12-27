@@ -38,6 +38,19 @@ test('it takes no more memory than has been needed, and grows with the crowd', (
     assert.deepEqual(read(mesh, 'instanceMatrix', n - 1).slice(12), [n, turn, 0, 1]);
   }
 });
+test('what the card holds for cars that are long gone goes, and the shape that others wear stays', () => {
+  const { g, mesh, send } = pool(true), worn = new Set(), gone = [];
+  g.setIndex([0, 1, 2]);
+  for (let k = 0; k < 3; k++) send(1), worn.add(mesh.geometry);
+  for (const w of worn) w.addEventListener('dispose', () => gone.push([...Object.keys(w.attributes).sort(), w.index]));
+  for (let k = 0; k < 600; k++) send(0);
+  assert.equal(gone.length, 0);
+  send(0);
+  assert.deepEqual(gone, Array(3).fill(['iPaint', 'iState', 'instanceMatrix', null]));
+  assert.ok(g.index && g.attributes.position);
+  send(2);
+  assert.ok(!worn.has(mesh.geometry) && mesh.geometry.index === g.index && mesh.geometry.attributes.position === g.attributes.position);
+});
 test('a finer shape that comes later is worn from the next picture on', () => {
   const { g, mesh, send } = pool(true), finer = new THREE.BufferAttribute(new Float32Array(90), 3);
   send(1);
