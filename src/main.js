@@ -70,6 +70,7 @@ import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
 import { OURS, Soon } from './picture/soon.js';
+import { Ahead, ENOUGH, MOST } from './picture/ahead.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
@@ -112,6 +113,7 @@ record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves
 record.loads = () => ({ files: arriving.names });
 const looks = setInterval(() => record.step() || clearInterval(looks), 2e3);
 const hud = new Hud(root);
+let helm = () => {}; // until there is a shift nobody steers. Whoever presses a button of their controller while the page loads is heard before what this says further down
 const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => (record.note('pad', what), helm()) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
 hud.onUse = (what) => (what === 'sale deal' ? record.note('less', { opened: true }) : record.use(what));
@@ -335,7 +337,7 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
     record.last = `costs ${part}`; // if it is too much for one, the next page says so
   },
-  ends: () => view.tried(),
+  ends: () => (view.tried(), undone?.stop()),
   tell({ part, ...all }) {
     told(part);
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
@@ -697,7 +699,7 @@ function change(by, to) {
   if (went) record.use('gear');
 }
 /** Whoever has a steering wheel whose pedals we do not know drives nowhere with it until they have shown us which they are. */
-const helm = () => playing && pad.wheel && !pad.knows('gas') && hud.toast('Τα πεντάλ της τιμονιέρας ρυθμίζονται στο «Μενού»', 9);
+helm = () => playing && pad.wheel && !pad.knows('gas') && hud.toast('Τα πεντάλ της τιμονιέρας ρυθμίζονται στο «Μενού»', 9);
 pad.put = (to) => ((car.lever = to), change(0, to));
 byHand();
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
@@ -907,7 +909,7 @@ function begin(again) {
   if (again && was.spot) goOn();
   fares.whereabouts();
   // not every browser takes a button of a controller for a wish to hear something
-  setTimeout(helm, 4000);
+  setTimeout(() => helm(), 4000);
   if (pad.on) setTimeout(() => sound.ctx?.state !== 'running' && hud.toast(touch ? 'Για να ακούσετε ήχο, αγγίξτε μία φορά την οθόνη' : 'Για να ακούσετε ήχο, κάντε ένα κλικ ή πατήστε ένα πλήκτρο', 8), 1200);
 }
 function goOn() {
@@ -978,11 +980,27 @@ if (params.has('tech')) void technical();
 hud.graphics.details = technical;
 let mine = 0; // ms that our own code took for the last picture
 const soon = view.q.slow ? new Soon((now) => frame(now, true)) : null;
+let undone = null; // how many pictures the card has not finished, while that is being tried
+/** Whatever goes wrong with the passengers or at the kerb, the driver still has to see the road: on 28 Dec 2026 a slip in what a passenger says stopped every picture after it. */
+const spared = (what, work, dt) => {
+  try {
+    work(dt);
+  } catch (e) {
+    record.fault(what, `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
+  }
+};
+const rides = (dt) => {
+  fares.update(dt);
+  if (map.here) return;
+  tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), follow.update(dt, game, updates.on), top.update(dt, game, updates.on || follow.on);
+};
+const kerb = (dt) => street.update(dt, playing);
 /** asked: when the screen did. early: it has not, but it is time (picture/soon.js). */
 function frame(asked, early) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
   const self = wasReady && costs?.part !== 'beat' && soon, busy = !!self && stats.page > OURS, now = busy ? performance.now() : asked; // that long after it was asked, the screen's own time says little
+  if (costs?.late && (undone ??= new Ahead(renderer.getContext())).count(performance.now()) >= MOST && costs.part === 'ahead' && now - then < ENOUGH) return soon.retry();
   if (!view.due(now, early === true ? null : asked, busy)) return void (self && self.ask(view.pace.drawn, busy));
   if (!wasReady && (hushed() || now - then < 70)) return; // while it loads the menu comes first
   soon?.drop();
@@ -994,13 +1012,14 @@ function frame(asked, early) {
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
   const { info } = renderer;
-  costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && !!licence.started && !door.open && !covered() && (about === 'bare' ? costs.beat || stats.ms > SLOW : costs.beat && stats.ms < 60) && (!costs.beat || stats.page > OURS)); // on its way down it has no time for that
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && !!licence.started && !door.open && !covered() && (costs.timing ? stats.page > OURS && (about === 'bare' || stats.ms < 60) : about === 'bare' && stats.ms > SLOW), undone?.late); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
   const from = performance.now();
   tick(dt, now, real);
   mine = performance.now() - from;
+  if (costs?.late) undone?.sent(from);
   if (!costs?.on) stats.page += (mine - stats.page) * 0.05;
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
@@ -1119,7 +1138,7 @@ function tick(dt, now, real = dt) {
   glints.update(traffic.time);
   trams.update(dt, car, traffic.time, sound, traffic.shared ? traffic.lag / 1000 : 0);
   metro.trains.update(car.x, car.z, traffic.time);
-  if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), follow.update(dt, game, updates.on), top.update(dt, game, updates.on || follow.on));
+  if (playing && !hud.card?.holds) spared('fares', rides, dt);
   if (playing) last.update(dt), known.update(dt), record.tick(real, Math.abs(car.v) * dt);
   petrol.update(dt, Math.abs(car.v) * dt, playing);
   if (shop.paying) record.input = performance.now();
@@ -1150,11 +1169,7 @@ function tick(dt, now, real = dt) {
   moutza.update(dt, playing);
   sound.update(car, input.gas, weather.felt, weather.wet);
 
-  try {
-    street.update(dt, playing);
-  } catch (e) { // whatever goes wrong at the kerb, the driver still has to see the road
-    record.fault('street', `${e.message} ${/[\w-]+\.js\S*?:\d+:\d+/.exec(e.stack)?.[0] ?? ''}`);
-  }
+  spared('street', kerb, dt);
   sunlight();
   if (!warm || ((door.open || covered()) && wasReady)) return; // nobody sees it
   renderer.info.reset();
