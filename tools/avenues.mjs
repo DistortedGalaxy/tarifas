@@ -19,7 +19,8 @@ import { inCity, inPublic, says } from './whole.mjs';
 
 const { abs, atan2, cos, hypot, max, min, round, sin } = Math;
 const { BOARDS = [], GANTRIES = [], AWAY = [] } = await says('boards-map.js'), gone = new Set(AWAY); // the real ones, and which of the map's they stand in for: tools/boards.mjs
-const ROWS = [3.5, 27]; // metres from the front of the first car that waits back to the middle of an arrow: one just before the lights, one where people choose their lane
+const ROWS = [8, 27]; // metres from the front of the first car that waits back to the middle of an arrow: one just before the lights, its tip three metres short of the line, one where people choose their lane
+const LEAST = [8, 10.5]; // metres: no arrow nearer to the junction behind it, and on a street no longer than this to its lights only the tip would find room before the line
 const JUNCTION = SHORT;
 
 /** Which ways [x, z] lead out of the junction at a node for whoever comes from the street `from`. */
@@ -49,8 +50,8 @@ export function arrows(nav) {
     const real = lanesOf(e, dir)?.ways.map((w) => w & (LEFT | AHEAD | RIGHT)), kinds = real?.every(Boolean) ? real : guess(n, ways);
     const first = rows.length;
     for (const back of ROWS) {
-      const d = s + 3 - back;
-      if (d < 8 || (e.up && [d - 3, d + 3].some((q) => abs(liftAt(e, dir > 0 ? q : e.len - q)) > 0.05))) continue; // not on bridges
+      const d = back === ROWS[0] && s >= LEAST[1] ? max(s + 3 - back, LEAST[0]) : s + 3 - back;
+      if (d < LEAST[0] || (e.up && [d - 3, d + 3].some((q) => abs(liftAt(e, dir > 0 ? q : e.len - q)) > 0.05))) continue; // not on bridges
       const [x, z, u, v] = nav.at(e, d, dir);
       for (let k = 0; k < n; ) {
         const gap = k + 1 < n ? round((lanes[k + 1] - lanes[k]) * 100) : 0;
