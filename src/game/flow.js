@@ -1808,9 +1808,9 @@ export class Flow {
     if (!c.softly && here.lane && T && here.len - c.s < c.len / 2 + go && here.len - c.s > c.len / 2 - go && (c.owes = this.eases(c, T))) c.softly = T;
     if (c.i !== on || c.ahead < 90) this.plan(c);
     this.leave(c, false);
-    // indicators: for the turn to come, or while changing lane
+    // indicators: for the turn to come, or while changing lane Whoever is about to stop for a minute puts the hazard lights on before they brake: they used to do it once they stood, right before the nose of a cab
     const now = c.route[c.i], nx = now.lane ? c.route[c.i + 1] : now, near = now.lane ? now.len - c.s < 32 : true;
-    c.blink = c.halt === PULL && long(c.kind) ? 1 : c.softly && Math.abs(c.owes) > 1 ? Math.sign(c.owes) : Math.abs(c.side) > 0.6 && c.slip === null ? Math.sign(to - c.side) : nx && near && Math.abs(nx.ang) > 0.6 ? Math.sign(nx.ang) : 0;
+    c.blink = c.halt === PULL ? (long(c.kind) ? 1 : BOTH) : c.softly && Math.abs(c.owes) > 1 ? Math.sign(c.owes) : Math.abs(c.side) > 0.6 && c.slip === null ? Math.sign(to - c.side) : nx && near && Math.abs(nx.ang) > 0.6 ? Math.sign(nx.ang) : 0;
     const was = c.h;
     if (go) this.pose(c); // or whoever stands would be a little elsewhere every time, and everybody would have to be told
     if (moto && dt > 0) {

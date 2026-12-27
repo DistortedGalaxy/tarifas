@@ -602,7 +602,8 @@ test('a few who chat with each other hear of the second channel all at once, onc
   await none('they have said too little', 0, [A, B, D], 8, 20, () => 'a joke');
   await none('all of it within a minute', 0, [A, B, D], 12, 5, () => 'a joke');
   await none('it was a while ago', 0, [A, B, D], 9, 60, () => 'a joke');
-  await none('they talk like cabbies', 0, [A, B, D], 12, 14, (i) => (i % 2 ? 'rain and a joke' : 'a joke'));
+  await none('they talk like cabbies', 0, [A, B, D], 12, 14, (i) => (i < 9 ? 'rain and a joke' : 'a joke'));
+  await none('they joke, but half of it is of the road: Claude decides', 1, [A, B, D], 15, 14, (i) => (i % 2 ? 'rain' : 'a joke'));
   await none('they are on the second already', 0, [A, B, D], 12, 14, () => 'a joke', { channel: 2 });
   await none('hardly any of them could read it', 0, [A, B, D], 12, 14, () => 'a joke', { free: (ids) => ids.slice(0, 1) });
   await none('they quarrel', 0, [A, B, D], 12, 14, (i) => (i === 3 ? 'bad joke' : 'a joke'));
@@ -617,4 +618,6 @@ test('who is part of a company: most of what they say, and at least three of the
   assert.deepEqual(chatting([1, 2, 3, 4, 5, 6, 7, 8], who), [], 'c has said too little of it');
   assert.deepEqual(chatting([1, 2, 3, 6, 9], who), [], 'only one of them has');
   assert.deepEqual(chatting([1, 1, 1, 99, 0, -3], who), []);
+  assert.deepEqual(chatting([1, 2, 3, 4, 5, 6], who, true), ['a', 'b', 'c'], 'two each are enough to ask the large one');
+  assert.deepEqual(chatting([1, 2, 3, 4, 5], who, true), []);
 });
