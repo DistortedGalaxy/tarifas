@@ -15,7 +15,7 @@ import { Motion } from './picture/motion.js';
 import { Rebuild } from './picture/rebuild.js';
 import { Blur } from './picture/blur.js';
 import { cover } from './picture/cover.js';
-import { Glow } from './picture/glow.js';
+import { Glow, SPILLS } from './picture/glow.js';
 import { Beams } from './picture/beams.js';
 import { Round } from './world/round.js';
 import { dense } from './world/lean.js';
@@ -28,7 +28,7 @@ class Hole {
     this.mesh = new THREE.Mesh(this.shape(view), new THREE.ShaderMaterial({
       uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
       vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
-      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
+      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 0.); }`, // 0: no street, see SPILLS
     }));
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = -1000;
@@ -70,6 +70,25 @@ class Hole {
 }
 const HOLE = 3; // a layer of its own, which mirrors and shadows do not see
 
+const LAID = /* glsl */ `
+  uniform sampler2D t, c, ao, tDepth; uniform vec2 px; varying vec2 u; ${EYES} ${SANE}
+  float near(float d){ return .36 / (12. - d * 11.97); }
+  /** has: how much of it is cabin, and how far the eyes are open to that part of the street. */
+  vec3 laid(out vec2 has){
+    vec4 cab = texture2D(c, u), street = texture2D(t, u); has = vec2(cab.a, street.a); float d = texture2D(tDepth, u).r; vec3 shade = vec3(1.);
+    if (d < .99999) {
+      float z = near(d), s = 0., w = 1e-4;
+      vec2 cell = floor(u / px - .5) + .5;
+      for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
+        vec2 q = (cell + vec2(x, y) + 1.) * px;
+        float k = 1. / (1e-3 + abs(near(texture2D(tDepth, q).r) - z) / z);
+        s += texture2D(ao, q).r * k; w += k;
+      }
+      // light bouncing in corners keeps some warmth
+      shade = pow(vec3(s / w), vec3(1.25, 1.32, 1.38)) * eyes().y;
+    }
+    return min(sane(mix(sane(street.rgb), cab.rgb * shade, cab.a)), vec3(60.));
+  }`;
 /** Lays the cabin over the street, with soft contact shadows where surfaces meet. */
 class Compose {
   constructor(view) {
@@ -104,23 +123,8 @@ class Compose {
       uniforms: { t: { value: null }, c: { value: null }, ao: { value: null }, tDepth: { value: null }, px: { value: new THREE.Vector2() }, tEyes: U.eyes }, depthTest: false, depthWrite: false,
       vertexShader: FS,
       fragmentShader: /* glsl */ `
-        uniform sampler2D t, c, ao, tDepth; uniform vec2 px; varying vec2 u; ${EYES} ${SANE}
-        float lin(float d){ return .36 / (12. - d * 11.97); }
-        void main(){
-          vec4 cab = texture2D(c, u);
-          if (texture2D(tDepth, u).r >= .99999) { gl_FragColor = vec4(min(sane(mix(sane(texture2D(t, u).rgb), cab.rgb, cab.a)), vec3(60.)), 1.); return; }
-          float z = lin(texture2D(tDepth, u).r), s = 0., w = 1e-4;
-          vec2 cell = floor(u / px - .5) + .5;
-          for (int y = -2; y < 2; y++) for (int x = -2; x < 2; x++) {
-            vec2 q = (cell + vec2(x, y) + 1.) * px;
-            float k = 1. / (1e-3 + abs(lin(texture2D(tDepth, q).r) - z) / z);
-            s += texture2D(ao, q).r * k; w += k;
-          }
-          float o = s / w;
-          // light bouncing in corners keeps some warmth
-          vec3 shade = pow(vec3(o), vec3(1.25, 1.32, 1.38)) * eyes().y;
-          gl_FragColor = vec4(min(sane(mix(sane(texture2D(t, u).rgb), cab.rgb * shade, cab.a)), vec3(60.)), 1.);
-        }`,
+        ${LAID}
+        void main(){ vec2 has; gl_FragColor = vec4(laid(has), 1.); }`,
     }));
   }
   setSize(w, h) {
@@ -151,11 +155,19 @@ class Compose {
     q.c.value = v.cab.texture;
     q.ao.value = this.ao.texture;
     q.px.value.set(1 / this.ao.width, 1 / this.ao.height);
+    if (!write) return; // whoever asks puts the two together, with the same uniforms
     renderer.setRenderTarget(write);
     this.quad.render(renderer);
   }
 }
 
+/** Eyes open to a shady corner and narrow to a sunny one within the same view: how much brighter this part looks. light: exposure, how strongly, level of the blurred picture. */
+const SQUINT = /* glsl */ `
+  float squint(sampler2D t, vec3 light){
+    vec2 o = .5 * exp2(light.z) / vec2(textureSize(t, 0)); vec4 s = vec4(0.);
+    for (int i = 0; i < 4; i++) { vec3 a = textureLod(t, u + o * vec2(i & 1, i >> 1) * 2. - o, light.z).rgb; if (!wild(a)) s += vec4(a, 1.); }
+    return s.a < .5 ? 1. : pow(clamp(.24 / (dot(s.rgb / s.a, vec3(.212, .716, .072)) * light.x + 1e-4), .3, 9.), light.y);
+  }`;
 /** Darkens corners and contacts in the street image, then lays Attic haze over the distance. */
 class Air {
   constructor(csm, steps) {
@@ -195,12 +207,7 @@ class Air {
       depthTest: false, depthWrite: false, vertexShader: FS,
       fragmentShader: /* glsl */ `
         uniform sampler2D t, ao, tDepth, tBeams; uniform vec2 clip, k; uniform vec3 sunV, sunCol, air, upV, light; uniform float thick, dusk; varying vec2 u; ${SANE}
-        /** Eyes open to a shady corner and narrow to a sunny one within the same view: how much brighter this part looks. light: exposure, how strongly, level of the blurred picture. */
-        float squint(){
-          vec2 o = .5 * exp2(light.z) / vec2(textureSize(t, 0)); vec4 s = vec4(0.);
-          for (int i = 0; i < 4; i++) { vec3 a = textureLod(t, u + o * vec2(i & 1, i >> 1) * 2. - o, light.z).rgb; if (!wild(a)) s += vec4(a, 1.); }
-          return s.a < .5 ? 1. : pow(clamp(.24 / (dot(s.rgb / s.a, vec3(.212, .716, .072)) * light.x + 1e-4), .3, 9.), light.y);
-        }
+        ${SQUINT}
         float lin(float d){ return clip.x * clip.y / (clip.y - d * (clip.y - clip.x)); }
         ${steps ? /* glsl */ `float beams(float z){
           vec2 S = vec2(textureSize(tBeams, 0)), q = u * S - .5, f = fract(q); ivec2 o = ivec2(floor(q)), m = ivec2(S) - 1; float s = 0., w = 1e-5;
@@ -232,7 +239,8 @@ class Air {
           // when the sun goes down behind Aigaleo, Hymettus turns violet
           vec3 glow = air * mix(vec3(1.), vec3(.82, .68, 1.12), dusk * smoothstep(.35, -.5, dot(v, sunV))) + sunCol * (pow(toSun, 5.) * .16 + pow(toSun, 40.) * .22);
           AIR
-          gl_FragColor = vec4(SQUINT * c, 1.);
+          float open = SQUINT;
+          gl_FragColor = vec4(open * c, ${LIGHT ? 'open' : '1.'}); // where the glow is taken from the picture before this one, it has to know
         }`.replace('AIR', NEW ? /* glsl */ `
           // the air thins out upwards, and takes blue away before red; what it takes comes back as its own colour
           float rise = clamp(up * dist / 95., -1.5, 40.), low = abs(rise) < 1e-3 ? 1. : (1. - exp(-rise)) / rise;
@@ -242,7 +250,7 @@ class Air {
           c += sunCol * VEIL;` : /* glsl */ `
           float hazy = d >= 1. ? 0. : 1. - exp(-dist * thick * mix(1., .35, clamp(up * 4., 0., 1.)));
           c = mix(c, glow, hazy);
-          c += sunCol * pow(toSun, 9.) * .035 * (1. - hazy);`).replace('VEIL', steps ? 'beams(z) * (pow(toSun, 7.) * .03 + pow(toSun, 2.) * .0035)' : 'pow(toSun, 9.) * .012 * (1. - hazy)').replace('SQUINT', NEW ? 'squint()' : '1.'),
+          c += sunCol * pow(toSun, 9.) * .035 * (1. - hazy);`).replace('VEIL', steps ? 'beams(z) * (pow(toSun, 7.) * .03 + pow(toSun, 2.) * .0035)' : 'pow(toSun, 9.) * .012 * (1. - hazy)').replace('SQUINT', NEW ? 'squint(t, light)' : '1.'),
     }));
   }
   setSize(w, h) {
@@ -409,6 +417,22 @@ class Eyes {
 
 const VP = new THREE.Matrix4();
 
+const SPILL = 0.055; // how much of the light spreads in the lens
+/** Film response, screen colours, then the grade, all in one go. */
+const GRADED = /* glsl */ `
+  vec4 graded(vec3 c){
+    c = sRGBTransferOETF(vec4(AgXToneMapping(c * eyes().x), 1.)).rgb;
+    float l = dot(c, vec3(.2126, .7152, .0722));
+    c = max(mix(vec3(l), c, 1.15), 0.);
+    c = ${NEW ? 'pow(mix(c, c * c * (3. - 2. * c), .82), vec3(1.07))' : 'mix(c, c * c * (3. - 2. * c), .62)'};
+    // shade leans blue, light leans gold
+    float m = dot(c, vec3(.2126, .7152, .0722));
+    c *= mix(vec3(.985, 1., 1.02), vec3(1.03, 1.003, .95), smoothstep(.12, .75, m));
+    vec2 d = u - .5;
+    c *= 1. - dot(d, d) * .3;
+    return vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.);
+  }`;
+
 /** How finely the street was drawn when it last ran smoothly here; a first visit starts a little below full and climbs. */
 const SCALE = 'tarifas-scale';
 function keptScale() {
@@ -449,23 +473,22 @@ export class View {
     this.flat = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: LIGHT ? THREE.LinearFilter : THREE.NearestFilter });
     this.big = this.flat.clone();
     this.grade = new Quad(new THREE.ShaderMaterial({
-      uniforms: { t: { value: null }, tGlow: { value: this.glow.out.texture }, glow: { value: new THREE.Vector2(this.glow.share, 0.055) }, toneMappingExposure: { value: 1 }, tEyes: U.eyes }, depthTest: false, depthWrite: false, vertexShader: FS,
+      uniforms: { t: { value: null }, tGlow: { value: this.glow.out.texture }, glow: { value: new THREE.Vector2(this.glow.share, SPILL) }, toneMappingExposure: { value: 1 }, tEyes: U.eyes }, depthTest: false, depthWrite: false, vertexShader: FS,
       fragmentShader: /* glsl */ `
         #include <tonemapping_pars_fragment>
-        uniform sampler2D t, tGlow; uniform vec2 glow; varying vec2 u; ${EYES}
+        uniform sampler2D t, tGlow; uniform vec2 glow; varying vec2 u; ${EYES} ${GRADED}
+        void main(){ gl_FragColor = graded(mix(texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb, textureLod(tGlow, u, 0.).rgb * glow.x, glow.y)); }`,
+    }));
+    // the same without a picture for each step of the glow, and none for street and cabin before they are graded
+    this.short = LIGHT && new Quad(new THREE.ShaderMaterial({
+      uniforms: { ...this.compose.quad.material.uniforms, tRaw: { value: null }, toneMappingExposure: this.grade.material.uniforms.toneMappingExposure }, depthTest: false, depthWrite: false, vertexShader: FS,
+      fragmentShader: /* glsl */ `
+        #include <tonemapping_pars_fragment>
+        uniform sampler2D tRaw; ${LAID} ${GRADED} ${SPILLS}
         void main(){
-          // glow, film response, screen colours, then the grade, all in one go
-          vec3 c = mix(texelFetch(t, ivec2(gl_FragCoord.xy), 0).rgb, textureLod(tGlow, u, 0.).rgb * glow.x, glow.y);
-          c = sRGBTransferOETF(vec4(AgXToneMapping(c * eyes().x), 1.)).rgb;
-          float l = dot(c, vec3(.2126, .7152, .0722));
-          c = max(mix(vec3(l), c, 1.15), 0.);
-          c = ${NEW ? 'pow(mix(c, c * c * (3. - 2. * c), .82), vec3(1.07))' : 'mix(c, c * c * (3. - 2. * c), .62)'};
-          // shade leans blue, light leans gold
-          float m = dot(c, vec3(.2126, .7152, .0722));
-          c *= mix(vec3(.985, 1., 1.02), vec3(1.03, 1.003, .95), smoothstep(.12, .75, m));
-          vec2 d = u - .5;
-          c *= 1. - dot(d, d) * .3;
-          gl_FragColor = vec4(c + (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - .5) / 255., 1.);
+          vec2 has; vec3 all = laid(has);
+          // what is lost to the glow the cabin keeps: its own light is not in there. And less of it than there, as bright dots count for more: the same picture by eye and by number
+          gl_FragColor = graded(all * (1. - ${SPILL} * (1. - has.x)) + spilt(tRaw, u) * (has.y > 0. ? has.y : 1.) * ${(SPILL * 0.75).toFixed(4)});
         }`,
     }));
     this.enlarge = new Quad(new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, vertexShader: FS, fragmentShader: ENLARGE }));
@@ -545,11 +568,12 @@ export class View {
     this.rebuild?.setSize(W, H, w2);
     this.blur?.setSize(W, H);
     this.compose.setSize(W, H);
-    this.whole.setSize(W, H);
-    this.glow.setSize(W, H);
     this.flat.setSize(W, H);
     this.exact = W === this.renderer.domElement.width && H === this.renderer.domElement.height;
-    this.once = !!this.both && !this.exact && (LEVEL === 'bare' || this.scale < 0.79); // a slow card is spared a picture in between
+    this.once = !!this.both && !this.exact && (LEVEL === 'bare' || this.scale < 0.79); // a slow card is spared the pictures in between
+    const now = this.once ? [1, 1] : [W, H]; // the short way needs neither
+    this.whole.setSize(...now);
+    this.glow.setSize(...now);
     this.big.setSize(...(this.exact || this.once ? [1, 1] : [this.renderer.domElement.width, this.renderer.domElement.height]));
   }
 
@@ -697,13 +721,13 @@ export class View {
     if (timer) timer.to('dots');
     this.send();
     if (part === 'cab') this.compose.cabin(r, street), this.send();
-    this.compose.render(r, street, this.whole);
+    this.compose.render(r, street, this.once ? null : this.whole);
     const show = (quad, from, to) => ((quad.material.uniforms.t.value = from.texture), r.setRenderTarget(to), quad.render(r));
     this.grade.material.uniforms.toneMappingExposure.value = r.toneMappingExposure;
     this.sharpen.material.uniforms.film.value.y = this.frame % 1024;
     twice('finish', () => {
-      twice('glow', () => this.glow.render(r, this.whole));
-      show(this.grade, this.whole, this.flat);
+      if (this.once) (this.short.material.uniforms.tRaw.value = this.current.texture), twice('glow', () => (r.setRenderTarget(this.flat), this.short.render(r)));
+      else twice('glow', () => this.glow.render(r, this.whole)), show(this.grade, this.whole, this.flat);
       if (!this.exact && !this.once) show(this.enlarge, this.flat, this.big);
       show(this.once ? this.both : this.sharpen, this.exact || this.once ? this.flat : this.big, null);
     });
