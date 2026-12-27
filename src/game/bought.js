@@ -10,6 +10,7 @@ export const BITES = 8, RIDES = 3; // in a souvlaki, and for how many rides the 
 const HEARD = 12; // remarks about the smell that are kept, so that none of them comes twice in a row
 /** What it is called where the money is taken. */
 export const NAMES = { tree: 'Δεντράκι', magnet: 'Μαγνητάκι', dog: 'Σκυλάκι', brakes: 'Φρένα', tyres: 'Λάστιχα', nuts: 'Κάστανα', gps: 'GPS', souvlaki: 'Σουβλάκι', fringe: 'Κρόσσια', leopard: 'Λεοπάρ', lights: 'Φωτάκια', doily: 'Σεμεδάκι', coffee: 'Φρέντο', cigar: 'Πούρα' };
+const GONE = new Set(['nuts', 'souvlaki', 'coffee', 'cigar']); // before long
 
 export class Bought {
   constructor() {
@@ -34,6 +35,10 @@ export class Bought {
   /** What somebody who sells these would offer now, or undefined: only what the driver can pay and does not have. First what was refused least, of those the cheapest. */
   next(ids, money) {
     return ids.filter((id) => !this.has.has(id) && PRICES[id] <= money).sort((a, b) => (this.nos[a] || 0) - (this.nos[b] || 0) || PRICES[a] - PRICES[b])[0];
+  }
+  /** What stays in the cab, the dearest first: nothing that is eaten, drunk or smoked. */
+  get lasting() {
+    return [...this.has].filter((id) => !GONE.has(id)).sort((a, b) => PRICES[b] - PRICES[a]);
   }
   /** Whether a GPS shows the way: they have one, and it is on. */
   get guided() {
