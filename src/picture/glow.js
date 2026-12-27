@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { half, pass } from './quad.js';
 
 export class Glow {
-  constructor(levels = 6) {
+  /** coarse: begins with a quarter of the width and not with half of it. For a card that every picture of its own costs time, however small it is: three levels are five of them, five are nine. */
+  constructor(levels = 6, coarse = false) {
+    this.coarse = coarse;
     this.steps = Array.from({ length: levels }, () => half(4, 4));
     const src = { t: { value: null } };
     const down = (first) => pass({ ...src }, /* glsl */ `uniform sampler2D t; varying vec2 u;
       ${first ? 'vec4 calm(vec3 c){ c = min(c, vec3(40.)); return vec4(c, 1.) / (1. + max(c.r, max(c.g, c.b)) * .25); }' : 'vec4 calm(vec3 c){ return vec4(c, 1.); }'}
       void main(){
-        vec2 p = 1. / vec2(textureSize(t, 0));
+        vec2 p = ${first && coarse ? '2.' : '1.'} / vec2(textureSize(t, 0));
         #define T(x, y) textureLod(t, u + p * vec2(x, y), 0.).rgb
         vec3 a = T(-2., 2.), b = T(0., 2.), c = T(2., 2.), d = T(-2., 0.), e = T(0., 0.), f = T(2., 0.), g = T(-2., -2.), h = T(0., -2.), i = T(2., -2.);
         // each group counts for less the brighter it is, or a single wet spark would flicker as a cloud
@@ -29,6 +31,7 @@ export class Glow {
     this.share = 1 / Array.from({ length: levels }, (_, i) => WIDER ** i).reduce((a, b) => a + b);
   }
   setSize(W, H) {
+    if (this.coarse) (W /= 2), (H /= 2);
     for (const t of this.steps) t.setSize((W = Math.max(2, Math.round(W / 2))), (H = Math.max(2, Math.round(H / 2))));
   }
   render(r, src) {

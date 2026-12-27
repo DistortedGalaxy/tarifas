@@ -77,19 +77,20 @@ export class Sight {
 
 export class Lod {
   /** steps: [model, how far it reaches, how many at most, for which of them], the best one first. The last is asked with a number for each, and is not needed when a model is for all.
-      A step can have a number and a material of its own, [..., { of, mat }]: then add() is told for every instance which of the numbers it is, and only those steps are for it. Their models are not copied: somebody may still give them a finer shape.
+      A step can have a number and a material of its own, [..., { of, mat }]: then add() is told for every instance which of the numbers it is, and only those steps are for it. Their models are not copied: somebody may still give them a finer shape. wears: which of the extras its material knows, if not all.
       None at all: there is only what each chunk has. One that reaches Infinity (`pooled`) takes in all whose light mesh is of its material and that no other step stands in for.
       extras: per-instance attributes and their sizes; `color` means the mesh's own instance colour. shade: what draws their shadows, if not the usual.
       coarse: a chunk is in a picture as a whole or not at all, for shapes so simple that asking for each of them costs more. */
   constructor(scene, steps, mat, extras = {}, shade, coarse = false) {
     const best = Math.min(...steps.map((s) => s[1])), ends = steps.map((s) => s[1]).filter((r) => r < Infinity);
     Object.assign(this, { coarse, reach: Math.max(...ends), extras: Object.entries(extras), groups: new Set(), dirty: true, stale: true, x: 1e9, z: 1e9 });
-    this.steps = steps.map(([geo, radius, cap, fits, { of = 0, mat: own = mat, rings = radius > best ? MIDDLE : CLOSE | MIDDLE, receive = true } = {}]) => {
-      const g = own === mat ? geo.clone() : geo, mesh = new THREE.InstancedMesh(g, own, cap);
+    this.steps = steps.map(([geo, radius, cap, fits, { of = 0, mat: own = mat, rings = radius > best ? MIDDLE : CLOSE | MIDDLE, receive = true, wears = Object.keys(extras) } = {}]) => {
+      const g = own === mat ? geo.clone() : geo, mesh = new THREE.InstancedMesh(g, own, cap), lists = { instanceMatrix: mesh.instanceMatrix };
       const more = this.extras.map(([name, size]) => {
         const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * size), size).setUsage(THREE.DynamicDrawUsage);
-        if (name === 'color') mesh.instanceColor = a;
-        else g.setAttribute(name, a);
+        if (!wears.includes(name)) return { name, size, a };
+        if (name === 'color') lists.instanceColor = mesh.instanceColor = a;
+        else g.setAttribute(name, (lists[name] = a));
         return { name, size, a };
       });
       mesh.count = 0;
@@ -99,7 +100,7 @@ export class Lod {
       mesh.customDepthMaterial = shade;
       mesh.visible = false;
       scene.add(mesh);
-      return { mesh, geo: g, more, cap, fits, of, R2: radius * radius, last: rings ? REST : REAR, n: 0, at: [0, 0, 0, 0], send: together(mesh, { instanceMatrix: mesh.instanceMatrix, ...Object.fromEntries(more.map(({ name, a }) => [name === 'color' ? 'instanceColor' : name, a])) }, steps.some((s) => s[1] === Infinity)) }; // last: who throws no shadow needs only those in the two pictures
+      return { mesh, geo: g, more, cap, fits, of, R2: radius * radius, last: rings ? REST : REAR, n: 0, at: [0, 0, 0, 0], send: together(mesh, lists, steps.some((s) => s[1] === Infinity)) }; // last: who throws no shadow needs only those in the two pictures
     });
     this.wide = Math.max(0, ...this.steps.map((s) => wide(s.mesh.geometry)));
     this.sorts = [];
@@ -117,7 +118,7 @@ export class Lod {
     const g = { mesh, ox, oz, which, src, hid: false, stale: true, left: n, same: 0, pool: this.pools.find((s) => s.mesh.material === mesh.material), to: new Uint8Array(n), in: new Uint8Array(n), all: -1, r: Math.max(this.wide, wide(mesh.geometry)) * most + STRIDE, ball: mesh.boundingSphere,
       more: this.extras.map(([name, size]) => ({ name, size, src: data[name].slice(), a: name === 'color' ? mesh.instanceColor : mesh.geometry.attributes[name] })) };
     g.own = g.more.filter((m) => m.a); // what of it the light ones show as well
-    if (mesh.instanceColor && !data.color) g.own.push({ size: 3, src: mesh.instanceColor.array.slice(), a: mesh.instanceColor }); // and a colour that the better ones have no use for
+    if (mesh.instanceColor && !g.more.some((m) => m.name === 'color')) g.own.push({ size: 3, src: mesh.instanceColor.array.slice(), a: mesh.instanceColor }); // and a colour that the better ones have no use for
     mesh.userData.src = src;
     lies(mesh);
     for (const { a } of g.own) a.setUsage(THREE.DynamicDrawUsage);

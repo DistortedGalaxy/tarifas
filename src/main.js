@@ -63,6 +63,7 @@ import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { Costs, SLOW, told } from './picture/costs.js';
+import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
@@ -245,6 +246,7 @@ record.full = onCard;
 
 const scene = new THREE.Scene();
 scene.matrixAutoUpdate = false; // or all that stands in it counts as moved, in every picture
+onlySeen(scene);
 const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, 40000);
 const csm = cascades(scene, camera, Q.shadow), making = got(makeMaterials(csm)); // the cab is built while the photographs of the street come down
 const view = new View(renderer, scene, camera, Q, csm);
@@ -287,7 +289,7 @@ if (REAL_CARS) await vehicles.load();
 await inSteps(vehicles.build());
 city.parked = (...a) => vehicles.parked(...a);
 city.lods.push(...vehicles.parkedLods(scene, Q.near));
-const bikes = vehicles.standing(scene, Q.near);
+const bikes = vehicles.standing(scene, Q.near, city.scooter, city.m.gloss);
 if (bikes) city.lods.push(bikes), (city.parkedBikes = (...a) => vehicles.parkedBikes(...a));
 await breathe();
 shaders();
