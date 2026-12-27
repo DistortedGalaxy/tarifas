@@ -89,7 +89,6 @@ function bricks(g, w, h) { ground(g, w, h, '#b07a5e'), (g.fillStyle = '#c29a80')
 function market(g, w, h) { bricks(g, w, h), says(g, 'Supermarket', w * 0.5, h * 0.2, w * 0.6, 'slab', h * 0.1, '#b3261f'); }
 function doors(g, w, h) { ground(g, w, h, '#a87d2c'); for (let k = 0; k < 4; k++) (g.fillStyle = '#2d2718'), g.fillRect(w * (0.03 + 0.245 * k), h * 0.06, w * 0.2, h * 0.16), g.fillRect(w * (0.03 + 0.245 * k), h * 0.27, w * 0.2, h * 0.66), (g.fillStyle = '#d8b557'), g.fillRect(w * (0.03 + 0.245 * k), h * 0.58, w * 0.2, h * 0.03); }
 
-const BINS = [0x5a2a22, 0x2f78ad, 0x2f78ad, 0x26543a, 0x26543a, 0x5a2a22];
 const theatre = {
   name: 'alexandras-mayromichali theatre', at: AT, seed: 14754, levels: 5, gf: 7.4, fh: 2.6, back: 0, first: 9, paint: WALL, slab: [0.2, 0x5c5e60],
   ring: [[0.32, 16.07, 1], [25.99, 22.16, 0], [20.8, 44.9, 2], [-5.8, 39.3, 2], [-2.7, 31, 0]],
@@ -103,7 +102,6 @@ const theatre = {
     ['T', 12.35, 13.15, -0.6, 3.9, 0, 0.2, 0x8f9aa3], ['T', 25.6, 26.25, -0.6, 3.5, 0, 4.2, 0xd9d5ca], ['T', 19.2, 25.6, -0.6, 0.45, 0.1, 2.6, 0x8d8a83], ['T', 19.2, 25.6, -0.6, 0.2, 2.6, 3.1, 0x99968e],
     ['T', 14.6, 24.2, 17.8, 19.5, -0.6, -0.4, 0xb9b39f],
     ...[...Array(11)].map((_, k) => ['T', 1.4 + 1.5 * k, 1.65 + 1.5 * k, 16.1, 16.8, 0, 0.04, 0x3c3e41]),
-    ...BINS.flatMap((c, k) => [['T', 17 + 1.45 * k, 18.1 + 1.45 * k, -0.12, 0.85, 11.1, 11.9, c], ['T', 16.96 + 1.45 * k, 18.14 + 1.45 * k, 0.85, 1, 11.05, 11.95, 0x2b2d2f]]),
   ],
   rails: [['T', 2, 14.6, 17.8, 1.7, -0.4, 'net', 0xd9dcda], ['T', 19.3, 25.5, 0.45, 0.95, 2.5, 'bars', 0x3d3a36], ['T', 2, 14.5, -0.1, 0.95, 12.1, 'bars', 0x3d3a36]],
   boards: [

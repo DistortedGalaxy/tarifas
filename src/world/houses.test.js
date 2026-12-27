@@ -171,9 +171,9 @@ test('the lamps, cars, bins and traffic lights that one sees from afar are those
     const parked = detail.cars.flatMap(({ m, v }) => Array.from(v, (id, k) => [m[k * 16 + 12], m[k * 16 + 14], id]));
     assert.equal(parked.length, cars);
     for (let k = 0; k < cars; k++) assert.ok(parked.some(([x, z, id]) => id === ids[k] && Math.hypot(x - boxes[k * 16 + 12], z - boxes[k * 16 + 14]) < 0.15));
-    for (let k = boxes.length / 16 - bins; k < boxes.length / 16; k++) { // on the road, and solid
+    for (let k = boxes.length / 16 - bins; k < boxes.length / 16; k++) { // solid, and those of photographs may stand on the pavement
       const x = X0 + i * CHUNK + boxes[k * 16 + 12], z = Z0 + j * CHUNK + boxes[k * 16 + 14];
-      assert.ok(Array.from({ length: detail.spots.length / 3 }, (_, q) => detail.spots.slice(q * 3, q * 3 + 3)).some(([X, Z, g]) => g > 0.9 && Math.hypot(X - x, Z - z) < 0.1));
+      assert.ok(Array.from({ length: detail.spots.length / 3 }, (_, q) => detail.spots.slice(q * 3, q * 3 + 3)).some(([X, Z, g]) => g > 0.6 && Math.hypot(X - x, Z - z) < 0.1));
     }
     stood += bins;
   }

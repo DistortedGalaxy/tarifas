@@ -46,6 +46,7 @@ import { wireAt } from './wires.js';
 import { gone, leaning, RISE, up } from './halfup.js';
 import { forecourt, front as garage, garagesIn, garaged } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
+import { skips } from './skips.js';
 import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
 import { aside } from '../street/late.js';
@@ -72,7 +73,7 @@ const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[
 async function load(i, j, from = 'map') {
   const k = i + '_' + j, name = `${from === 'map' && levels.has(k) ? 'levels' : from}/c/${k}.bin`;
   if (files.has(name)) return files.get(name);
-  const [c, more, portraits, , sells, real] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), GROUND.portraits?.(k), LIST || ready(fetched, i, j), sold(fetched, from, i, j), GROUND.shops?.(k)]);
+  const [c, more, portraits, , sells, real, skipped] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), GROUND.portraits?.(k), LIST || ready(fetched, i, j), sold(fetched, from, i, j), GROUND.shops?.(k), LIST || from !== 'map' ? null : skips(fetched, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
   (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells), (c.portraits = portraits), (c.seen = GROUND.seen[k] && new Map(GROUND.seen[k].map(([seed, ...what]) => [seed, what])));
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
@@ -90,7 +91,7 @@ async function load(i, j, from = 'map') {
     last(c, c.ox, c.oz);
     front(c, i, j);
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
-    if (!LIST) kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
+    if (!LIST) kerbs.settle(c, GROUND.shut, skipped); // last: it takes the place of cars and bins that others may still have taken away
   files.set(name, c);
   if (files.size > 120) files.delete(files.keys().next().value);
   return c;
@@ -1706,7 +1707,7 @@ function afar(c, ox, oz) {
   }
   const T = c.s.stuff || NONE;
   for (let k = 0; k < T.length; k += 4) if (T[k + 3] === 0) box('scooters', T[k] * Q, H(ox + T[k] * Q, oz + T[k + 1] * Q) + KERB + 0.15, T[k + 1] * Q, T[k + 2] / 1000, 1.6, 0.75, 0.35);
-  for (const [x, z, a] of c.bins) box('bins', x, H(ox + x, oz + z) + 0.1, z, a, 1.26, 1.1, 0.9);
+  for (const [x, z, a, , , , up] of c.bins) box('bins', x, H(ox + x, oz + z) + 0.1 + (up ? KERB : 0), z, a, 1.26, 1.1, 0.9);
   const { posts, arms } = lampsOf(c, ox, oz), A = c.s.lamps;
   for (const k of posts) {
     const x = A[k] * Q, z = A[k + 1] * Q, y = H(ox + x, oz + z) + (A[k + 3] > 9 ? (A[k + 3] - 10) * Q : KERB), a = A[k + 2] / 1000, s = A[k + 3] ? 1.25 : 1, cs = Math.cos(a), sn = Math.sin(a);
@@ -1775,9 +1776,9 @@ function detail(c, i, j) {
   const spots = [], girth = [0.45, 0.65, 0.65, 0.6, 1.0, 0.7, 0.12, 0.22, 0.2];
   for (let k = 0; k < S0.length; k += 4) spots.push(ox + S0[k] * Q, oz + S0[k + 1] * Q, girth[S0[k + 3]]);
   for (const k of c.kiosks) spots.push(ox + k[0] * Q, oz + k[1] * Q, 2.1);
-  for (const [x, z, a, look, ...sides] of c.bins) {
-    furniture(P, 1, x, H(ox + x, oz + z), z, a, look, ox, oz, sides);
-    spots.push(ox + x, oz + z, kerbs.GIRTH);
+  for (const [x, z, a, look, left, right, up] of c.bins) {
+    furniture(P, 1, x, H(ox + x, oz + z) + (up ? KERB : 0), z, a, look, ox, oz, [left, right]);
+    spots.push(ox + x, oz + z, up ? 0.65 : kerbs.GIRTH);
   }
   edges.build(P, c, (x, z) => H(ox + x, oz + z) + KERB, FINE);
   // light spilling from kiosks and lit shops, and (stops.js) bus shelters: x, y, z, reach, colour
