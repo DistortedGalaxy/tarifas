@@ -190,6 +190,9 @@ test('the first page and what the new pages show: today beside yesterday, what h
   assert.deepEqual([last.days, last.by_day.rows.length, last.who_comes.by_day.rows.length, last.by_day.rows.at(-1)[0].length, last.who_comes.of_those_who_drove.page_loaded], [1, 25, 25, 16, null]);
   const first = (await good('get_stats', { days: 7, top_players_by: 'rides' })).top_players;
   assert.deepEqual([first.by, first.columns.length, first.rows.map((r: unknown[]) => r.slice(0, 8)), (await good('get_stats', { days: 7 })).top_players.by], ['rides', 9, [['00000000', 1, 3, 3, 0.5, 3, [], 'bought']], 'hours']);
+  const all = await good('list_players', { hours: 48, one_by_one: true }), [who1] = all.rows;
+  assert.deepEqual([all.of, all.next_page, who1.length, who1[0], who1.at(-1).length], [1, undefined, all.columns.length, '00000000', who1[3]]);
+  assert.equal((await good('list_players')).columns.at(-1), 'free_codes');
 
   const { today } = await good('get_city');
   assert.deepEqual(today, { players: 1, new_players: 1, also_drove_in_another_city: 0, hours: 0.5, paid_rides: 3, median_minutes_of_a_shift: 30, waited_in_the_queue: 0, median_minutes_waited: null, longest_minutes_waited: null, promised_waiting_time_was_right: 0 });
