@@ -71,6 +71,25 @@ test('two who come at the same moment do not pay twice', async () => {
   await Promise.all([voiced({ by: slow, now }, []), voiced({ by: slow, now }, [])]);
   assert.equal(asked.splice(0).length, 4);
 });
+test('where passengers speak in two ways what is recorded here is recorded in both, and once there is one again nothing of the other is made or named', async () => {
+  const { tryOn } = await import('./drama'), { readFileSync } = await import('node:fs'), mp3 = readFileSync('public/voices/anna/el1.mp3'), real = async (w: Asked) => (asked.push(w), mp3), clock = Date.now;
+  const says = async () => ((await playing()).news.find((p) => p.id === 'n2') as unknown as { say: Record<string, [string, number]> }).say, now = start + 30 * HOUR;
+  try {
+    await tryOn({ on: true, at: 'https://k@card.example' });
+    await voiced({ by: real, now }, []);
+    const made = asked.splice(0);
+    assert.ok(made.length && made.every((w) => w.who.startsWith('drama-')) && made.some((w) => w.text === 'Στα χρόνια μου…' && w.who === 'drama-chrysa'), JSON.stringify(made));
+    Date.now = () => clock() + 10e3; // a page hears of the switch a few seconds later
+    const say = await says();
+    assert.deepEqual(Object.keys(say).sort(), ['chrysa', 'drama-chrysa', 'drama-miltiadis', 'miltiadis']);
+    assert.ok(say['drama-chrysa'][0] !== say.chrysa[0] && Math.abs(say['drama-chrysa'][1] - ((await import('./radio')).length(mp3) ?? 0)) < 0.01 && (await sound(say['drama-chrysa'][0]))?.equals(mp3));
+    await tryOn({ on: false });
+    Date.now = () => clock() + 20e3;
+    assert.deepEqual([Object.keys(await says()).sort(), await paid(now)], [['chrysa', 'miltiadis'], []]);
+  } finally {
+    Date.now = clock;
+  }
+});
 test('what nobody says any more stays for two days, however old it is, and then goes', async () => {
   const all = async (hours: number) => (assert.deepEqual(await paid(start + hours * HOUR), []), (await rows<{ n: number }>(sql`select count(*)::int as n from spoken`))[0].n), before = await all(40);
   assert.ok(before > 15);

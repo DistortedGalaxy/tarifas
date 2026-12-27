@@ -10,7 +10,7 @@ import { PGlite } from '@electric-sql/pglite';
 import { SIGNS, doorOf } from '../src/cities/signs.js';
 
 const CHROME = process.env.CHROME || 'google-chrome', PORT = 5189, TALKS = 9333;
-const LONG = 420e3; // ms until the cab drives. Without a graphics card it takes one or two minutes, and up to four on GitHub's machines
+const LONG = 600e3; // ms until the cab drives. Without a graphics card it takes one or two minutes, and up to four on GitHub's machines. Once it took seven, on 27 December, and nothing was wrong
 const FAR = 0.1; // metres. A picture takes a second here and moves the cab for 60 ms, so it does not get far
 const LOOKS = [
   { name: 'phone', width: 195, height: 422, mobile: true, q: 'least' },
@@ -73,6 +73,7 @@ async function drives(path, { width, height, mobile, q }) {
   // `still` is the picture of a street that lies over the game until it is ready (main.js)
   const street = await until(() => is(`location.pathname === '${path}' && document.readyState === 'complete' && !document.querySelector('#still:not(.off)')`));
   if (street) {
+    console.log(path, `a street after ${Math.round((Date.now() - end + LONG) / 1000)} s`); // the rest is the way to the place that the city gives, and the first metres
     await ask('Input.dispatchKeyEvent', { type: 'rawKeyDown', code: 'KeyW', key: 'w', windowsVirtualKeyCode: 87 });
     await until(async () => (await is(`document.querySelector('.menu:not(.off) .start:not(.going)')?.click()`), gone > FAR));
   }

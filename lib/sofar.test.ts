@@ -72,3 +72,11 @@ test('a city of its own, the wireless day by day, and the credits since new ones
   assert.deepEqual(air.days.map((d) => [d.people, d.back]), [[1, 0], [2, 1]]);
   assert.deepEqual((await counted()).map((c) => c.n), [300, 500]); // three days ago there were more: those were the ones before
 });
+test('how many were driving yesterday in this very minute, in all cities together', async () => {
+  const d = await (await import('./db')).db(), at = (m: number) => new Date(Math.floor(Date.now() / MIN) * MIN - DAY + m * MIN), there = (m: number, free: number, waiting: number) => ({ town: 'thessaloniki', at: at(m), free, paid: 2, waiting, far: [] });
+  assert.equal((await sofar()).minute, null); // what was noted today is not yesterday
+  await d.insert(s.crowd).values([[-9, 99], [-1, 50], [0, 40], [2, 99]].map(([m, free]) => ({ at: at(m), free, paid: 5, waiting: 3 })));
+  assert.deepEqual((await sofar()).minute, { driving: 45, waiting: 3 }); // not the minute before, nor the ones after
+  await d.insert(s.towns).values([there(-9, 99, 9), there(-2, 20, 4), there(2, 99, 9)]);
+  assert.deepEqual((await sofar()).minute, { driving: 67, waiting: 7 }); // a city that was being replaced just then: its last word
+});

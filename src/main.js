@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -80,7 +80,7 @@ import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
 import { observe } from './stood.js';
-import { called as shaderOf, watch as timed } from './made.js';
+import { called as shaderOf, refusal, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
@@ -217,8 +217,8 @@ let refused = 0, through, mended = new Promise((go) => (through = go));
 const tried = new Map();
 renderer.debug.onShaderError = (gl, program, ...shaders) => {
   if (gl.isContextLost() || ++refused > 8) return; // whoever refuses one may refuse all
-  const own = renderer.info.programs.find((p) => p.program === program), name = own?.cacheKey.split(',').pop(); // as given to `lit`
-  record.fault('picture', 'shader: ' + [/^[\w-]+$/.test(name) && name, gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].map((s) => s?.replace(/\0/g, '').trim()).filter(Boolean).join(' / '));
+  const own = renderer.info.programs.find((p) => p.program === program);
+  record.fault('picture', refusal(gl, own, program, shaders));
   const tries = (tried.get(own?.cacheKey) ?? 0) + 1, at = performance.now();
   if (!own || tries > 2) return;
   tried.set(own.cacheKey, tries);
@@ -334,7 +334,8 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
   },
 }));
-picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
+// not where something has been taken out of it since. And whoever has just chosen it begins with every pixel
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on && holds(), meant()), on && holds() && view.pace.scale < 1 && view.pace.rescale(1), true);
 let asked = false;
 view.onSlow = () => {
   if (asked) return;
@@ -640,11 +641,12 @@ hud.onMenu = menu;
 hud.options.switches = () => {
   const { extra } = licence;
   return [
-    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    { id: 'voices', name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
     ...(extra?.switches || []),
   ];
 };
+hud.options.voices = () => fares.talk.side && { now: () => fares.talk.side, choose: (to) => fares.talk.wants(to) };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
 const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));

@@ -12,6 +12,7 @@ import { about } from '@/lib/news';
 import { Keys, drop, own, put, wrong } from '@/lib/own';
 import { link, shown } from '@/lib/codes';
 import { cityOf } from '@/lib/city';
+import { runs, sideOf, trying } from '@/lib/drama';
 import { held } from '@/lib/hours';
 import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
 import { place, seat, sells, soon, testing } from '@/lib/pay';
@@ -23,8 +24,10 @@ import { decode } from '@/src/game/adpcm.js';
 import * as FINE from '@/src/game/fine.js';
 import { scribe } from '@/src/game/scribe.js';
 import { answer, late } from '@/lib/talk/answer';
+import { drama, type Speaker } from '@/lib/talk/drama';
 import { ROLES } from '@/lib/talk/roles';
-import { DRY, services, type Quick } from '@/lib/talk/services';
+import { DRY, services, type Quick, type Services } from '@/lib/talk/services';
+import { DRAMA } from '@/lib/talk/voices';
 import { why } from '@/lib/why';
 
 export const maxDuration = 60;
@@ -32,6 +35,16 @@ export const maxDuration = 60;
 const used = new Map<string, number>(); // since the last time it was written down
 const spend = (what: string, n: number) => void used.set(what, (used.get(what) || 0) + n);
 const HOUSE = services(key, spend);
+/** Who says it: ElevenLabs, or our own model, for those who hear that one. ours: not for whoever has brought keys of their own. Once there is none any more, `off` tells the page so. */
+async function speaker(S: Services, who: string, english: boolean, what: 'answer' | 'fixed', ours: boolean, out: (m: object) => void): Promise<Speaker> {
+  const is = DRAMA[who], other = () => S.voice(is ?? who, english, { what });
+  if (!is) return other();
+  const now = await trying();
+  const voice: Speaker = ours && runs(now) ? drama(now.at, is, { what, other, spent: spend }) : Object.assign(other(), { fell: 'off' as const });
+  voice.onfell = (why) => out({ t: 'fell', why });
+  if (voice.fell) voice.onfell(voice.fell);
+  return voice;
+}
 const write = () => {
   const e = Object.fromEntries([...used].map(([k, n]) => ['used:' + k, n]));
   used.clear();
@@ -90,7 +103,8 @@ export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>
     const why = await closed(paid), can = HOUSE.can();
     // nobody pays for passengers who do not answer, unless it is not real money
     const sale = till((can.think && why !== 'dry') || testing(), why === 'you');
-    return json({ ...(why ? OFF : can), ...air, paid: pass, ...sale }); // whoever cannot talk drives all the same
+    const other = await trying(), voices = can.speak && runs(other) ? await sideOf(player, other) : null; // there are two ways in which passengers speak: which of them is theirs. They may have chosen the other one, but that only the page knows
+    return json({ ...(why ? OFF : can), ...(voices && { voices }), ...air, paid: pass, ...sale }); // whoever cannot talk drives all the same
   } catch (e) {
     console.warn('[talk] database:', why(e));
     return json(OFF, 503); // no answer: a page in the middle of a shift keeps what it has
@@ -194,23 +208,24 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
       const { who, english, text } = parsed.data as z.infer<typeof Speak>;
       if (!can.speak) return json({ error: 'no voice' }, 501);
       return lines(req, async (out, gone) => {
-        const id = named(who, english, text), had = await take(id), sound: string[] = [];
+        const ours = !!DRAMA[who], id = named(who, english, text), had = ours ? null : await take(id), sound: string[] = []; // of our own model nothing is kept: it costs the same whether it reads or not
         if (had) return spend('letters:again', text.length), had.forEach((a) => out({ t: 'pcm', a })); // for nothing
         if (gone.aborted) return;
-        const voice = S.voice(who, english, { what: 'fixed' }); // if the driver starts to talk it reads on: it is paid for by then, and the next one can have it
+        const voice = await speaker(S, who, english, 'fixed', !mine, out); // if the driver starts to talk it reads on: it is paid for by then, and the next one can have it
+        if (ours) gone.addEventListener('abort', voice.close);
         voice.onaudio = (a) => (sound.push(a), out({ t: 'pcm', a }));
         await voice.write(text);
         await voice.end();
         await Promise.race([voice.over, late(15_000)]);
         voice.close();
-        if (voice.whole && !mine) await keep(id, sound, text.length); // what somebody has read with keys of their own is theirs
+        if (voice.whole && !mine && !ours) await keep(id, sound, text.length); // what somebody has read with keys of their own is theirs
         const dried = await empty(voice.error, 'voice');
         if (dried) out({ t: 'enough', who: dried });
       });
     }
     const t = parsed.data as Turn;
     return lines(req, async (out, gone) => {
-      const voice = can.speak ? S.voice(t.who, t.english) : null, kept = heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
+      const voice = can.speak ? await speaker(S, t.who, t.english, 'answer', !mine, out) : null, kept = heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
       let quick: Quick = {}, reply = '', failed = '';
       await answer(S, { ...t, at: CITIES[t.city].talk.prompt, role: ROLES[t.who], ride: t.scene, news }, (m) => {
         if (m.t === 'quick') quick = m as Quick;

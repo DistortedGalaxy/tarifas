@@ -85,7 +85,7 @@ test('a yes and a no are understood as people say them, and anything else is not
 function ride(part = 'brakes', more = {}) {
   const said = [], notes = [], toasts = [], f = Object.create(Fares.prototype), none = () => {};
   Object.assign(f, {
-    money: 50, done: 9, good: 0, stars: [], state: 'ride', hush: -9, queue: [], asking: null, refusal: { step: null }, talk: { busy: false, note: none }, say(el, en, who) { said.push(who === 'me' ? '> ' + el : el), (this.hush = 1); },
+    money: 50, done: 9, good: 0, stars: [], state: 'ride', hush: -9, queue: [], asking: null, refusal: { step: null }, talk: { busy: false, note: none, lends: () => false }, say(el, en, who) { said.push(who === 'me' ? '> ' + el : el), (this.hush = 1); },
     ride: { t: 0, p: {}, repair: { part }, mood: 0 }, g: { car: { accel: 0 }, weather: { wet: 0 }, clock: { now: 1e12 }, record: { note: (...n) => n[0] !== 'reply' && notes.push(n) }, hud: { choices: (l) => (f.shown = l), runs: none, stats: none, toast: (t) => toasts.push(t) }, sound: { left: 0 } }, ...more,
   });
   Object.defineProperty(f, 'turning', { value: false });

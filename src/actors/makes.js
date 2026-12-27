@@ -18,10 +18,10 @@ export const MODELS = [
 
 /** The real cars (models.js). What a surface of theirs is, for the shader; 3 is the sign of a taxi in vehicles.js as well. */
 export const KIND = { plain: 0, sign: 3, glass: 7, tail: 8, head: 9, day: 10, bowl: 11, plate: 12, badge: 13, name: 14, amber: 15, screen: 16 };
-/** as: the shape of vehicles.js in whose place it drives, the one nearest to it in length. body: the one that it looks like from afar. often: how many more of them there are in Athens than of a rare one. cab: used as a taxi. */
+/** as: the shape of vehicles.js in whose place it drives, the one nearest to it in length. body: the one that it looks like from afar. often: how many more of them there are in Athens than of a rare one. */
 export const REAL = [
   // saloons and liftbacks
-  ...Object.entries({ octavia: 3, octavia2: 3, octavia4: 2, prius3: 1, e210: 0.5, e211: 0.7, e212: 1, e213: 1, e214: 0.3 }).map(([id, often]) => ({ id, often, as: 0, body: 0, cab: true })),
+  ...Object.entries({ octavia: 3, octavia2: 3, octavia4: 2, prius3: 1, e210: 0.5, e211: 0.7, e212: 1, e213: 1, e214: 0.3 }).map(([id, often]) => ({ id, often, as: 0, body: 0 })),
   ...Object.entries({ corolla8: 1, corolla9: 2, corolla10: 2, corolla11: 1, corolla12: 1.5, accent1: 0.7, accent2: 1 }).map(([id, often]) => ({ id, often, as: 0, body: 0 })),
   // longer than a small car
   ...Object.entries({
@@ -37,11 +37,12 @@ export const REAL = [
 /** The file of one version of a car, 0 for the finest and 3 for the plainest. */
 export const file = (id, version) => `cars/${id}.${version}.${BAKED[id].split(' ')[version]}.bin`;
 export const PLAIN = 3;
-const FINE = /^e2/;
+/** What a taxi is: every plain one a Skoda Octavia, every finer one a Mercedes E. Others may drive these too. */
+const CABS = { plain: /^octavia/, fine: /^e2/ };
 /** Which of these drives in place of this shape, by its place among them, the common ones more often. -1: none.
     It follows from the number alone and never from the day, the device or what has been downloaded: players who meet must see the same cab, and the same cars parked. */
 export function realOf(all, kind, no, { taxi, fine } = {}) {
-  const fits = (m) => (taxi ? m.cab && FINE.test(m.id) === !!fine : m.as === kind);
+  const fits = (m) => (taxi ? (fine ? CABS.fine : CABS.plain).test(m.id) : m.as === kind);
   let sum = 0;
   for (const m of all) if (fits(m)) sum += m.often;
   // neighbouring numbers must not come to neighbouring cars
