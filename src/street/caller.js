@@ -35,6 +35,7 @@ export class Caller {
     if (cabin.smoker?.on || cabin.rightBusy) return 'hand';
     if (police?.holds) return 'police';
     if ([kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer, pumps?.attendant, pumps?.rescue].some((c) => c && c !== this && c.step)) return 'somebody there';
+    if (pumps?.attendant !== this && pumps?.attendant?.due) return 'at the pumps'; // whoever stops there wants petrol, not a bougatsa
     return nav.shut.on.length && nav.shut.has(nav.nearest(car.x, car.z, 20)?.e) ? 'march' : ''; // nor against its drum
   }
   /** What has to do with whether anybody may come now. */

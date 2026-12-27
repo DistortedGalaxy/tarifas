@@ -1,4 +1,4 @@
-// Written by tools/fuel.mjs. Petrol stations: x and z of the middle of the pumps, which way the street goes there in thousandths (the kerb is 6 m to the left of that), and how long and deep the plot is, in metres.
+// Written by tools/fuel.mjs. Petrol stations: x and z of the middle of the pumps, which way the street goes there in thousandths (the kerb is 6 m to the left of that), and how long and deep the plot is, in metres. A 1 behind that: on the pavement before a house, the kerb is 0.95 m away and the wall as far from it as the plot is deep.
 export const FUEL = [
   [-1014, -2526.4, -2307, 26, 14.5],
   [1721.1, 3475.2, -350, 26, 16],
@@ -22,4 +22,17 @@ export const FUEL = [
   [-374.5, -6283.8, 1283, 26, 16],
   [7662.4, 10317.2, 428, 22, 13],
   [2459.9, 2010.8, 1209, 26, 13],
+  [2604.4, 3908.4, -1822, 19, 10.5],
+  [1411.5, 2517.7, 1520, 26, 10.5],
+  [1021.8, 220.3, 2184, 10, 6.3, 1],
+  [1130.9, 1989.4, 1690, 10, 7.4, 1],
+  [169.6, -932.4, 582, 10, 5, 1],
+  [1192.3, 3647.5, 2798, 10, 6.2, 1],
+  [-1281.9, -1476.7, 2211, 10, 4.5, 1],
+  [-1602.5, -1678.9, -2531, 10, 4, 1],
+  [839.1, -497.6, 545, 10, 5.9, 1],
+  [987.4, -2420, -2462, 10, 6.6, 1],
+  [1595.4, 1824, -1904, 10, 6.7, 1],
+  [-1028.7, -1014.4, -1180, 10, 6.4, 1],
+  [1395.2, 4126.5, 2394, 10, 6.2, 1],
 ];

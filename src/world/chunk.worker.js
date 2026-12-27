@@ -38,6 +38,7 @@ import { waiting, waits } from './unfinished.js';
 import { poles, polesIn, ready } from './poles.js';
 import { wireAt } from './wires.js';
 import { gone, leaning, RISE, up } from './halfup.js';
+import { forecourt, front as garage, garagesIn } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
 import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
@@ -1087,6 +1088,14 @@ function fronts(c, ox, oz) {
     for (let k = from; k < to; k++) (W.by[k] = true), (W.b.shows ??= new Set()).add(W.i * 50 + k); // no awnings there
     shows.add(name), out.push({ W, from, to, u0, u1, at, y: Math.max(W.b.y + 3.15, street + 2.7), r: W.r, n: W.n, name, film, shut, cinema: true, lit: !shut, dice: (k) => rnd(Math.round(x), Math.round(z), 60 + k) });
   }
+  for (const [x, z] of garagesIn(ox, oz, CHUNK)) { // and the petrol stations
+    const got = garage(walls, x, z);
+    if (!got) continue;
+    const { W, from, to } = got, u0 = from * W.bay + 0.08, u1 = to * W.bay - 0.08, at = (u, o) => [W.B[0] + W.r[0] * u + W.n[0] * o, W.B[1] + W.r[1] * u + W.n[1] * o];
+    const street = Math.max(...[u0, u1].map((u) => { const [x, z] = at(u, 1); return H(ox + x, oz + z) + KERB; }));
+    for (let k = from; k < to; k++) (W.by[k] = true), (W.b.shows ??= new Set()).add(W.i * 50 + k);
+    out.push({ W, from, to, u0, u1, at, y: Math.max(W.b.y + 3.05, street + 2.7), r: W.r, n: W.n, name: 'ΓΚΑΖ', garage: true, lit: true, dice: (k) => rnd(Math.round(ox + x), Math.round(oz + z), 60 + k) });
+  }
   for (const W of walls) if (W.back?.room) {
     const { back: { room, k0, k1 }, b, B, r, n, bay } = W, u0 = k0 * bay, u1 = k1 * bay;
     for (let k = k0; k < k1; k++) (W.by[k] = true), (b.shows ??= new Set()).add(W.i * 50 + k);
@@ -1199,6 +1208,10 @@ function signsMesh(c, ox, oz, P, shops) {
   for (const s of shops) {
     if (s.cinema) {
       marquee(P, L, s, want, flat);
+      continue;
+    }
+    if (s.garage) {
+      forecourt(P, L, s, want, flat);
       continue;
     }
     if (s.inside) {
@@ -1673,6 +1686,11 @@ function detail(c, i, j) {
     if (s.cinema && s.lit) {
       const [px, pz] = s.at((s.u0 + s.u1) / 2, 1.6);
       glows.push(px, H(ox + px, oz + pz) + KERB, pz, 5.2, 4.6, 3.5, 2.1);
+      continue;
+    }
+    if (s.garage) {
+      const [px, pz] = s.at((s.u0 + s.u1) / 2, 1.5);
+      glows.push(px, H(ox + px, oz + pz) + KERB, pz, 4.6, 4.2, 4.3, 4);
       continue;
     }
     if (s.inside) {
