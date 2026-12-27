@@ -623,6 +623,7 @@ export class Talk {
     this.g.record.note('asks', o.id);
     R.waiting = o;
     R.still = R.run = 0;
+    this.f.answers.gone = null; // what they say next is about this, and no answer to what was offered before
     // one that was written a minute ago has no recording yet: a live voice reads it
     const line = [o.el, o.en, o.id];
     if (this.g.sound.recorded(line[R.tourist ? 1 : 0], R.p.voice) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
@@ -791,7 +792,7 @@ export class Talk {
     try {
       // the oldest lines go twenty at a time: as long as the beginning stays the same, the server has it in its cache
       const from = Math.max(0, Math.ceil((R.talk.length - 40) / 20) * 20);
-      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }) };
+      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }) };
       const res = await post('turn', q, AbortSignal.any([my.signal, net.signal]));
       if (res.status === 429) return this.enough({ message: 'enough', ...(await res.json()) });
       if (!res.ok) throw new Error('talk ' + res.status);
@@ -808,6 +809,7 @@ export class Talk {
             // «από πού πάμε;» is a question for the passenger, not a story, unless there was one in it as well
             if (m.marks?.absurd > 3.5) this.mark(m.marks);
             else R.turns--;
+            if (m.way === 'take') return this.stop(), void this.f.answers.takes('dealer');
             if (m.way === 'other') {
               this.f.charge(R); // something the map cannot put into words by itself: the passenger does
               continue;

@@ -201,6 +201,22 @@ test('whether the driver refuses to go there is asked about only while they stil
   assert.notEqual((await S.quick({ ...excuse, fresh: undefined })).way, 'no');
   assert.deepEqual(asked.map((a) => a.includes('no')), [true, true, false]);
 });
+test('whether the driver takes the GPS is asked about only while there is one for sale, and then the passenger says nothing of their own', async (t) => {
+  const asked: string[][] = [], choice = { choice: 'none', confidence: 0 }, score = { score: 0 };
+  let sure = 0.9;
+  t.mock.method(globalThis, 'fetch', async (_: string, o: RequestInit) => {
+    const { questions } = JSON.parse(o.body as string);
+    asked.push(Object.keys(questions));
+    return Response.json({ answers: { theme: choice, follow: choice, mood: choice, way: choice, lost: { noul: 0 }, answer: { noul: 1 }, absurd: score, real: score, taxi: score, ...(questions.take && { take: { noul: sure } }) } });
+  });
+  const S = services(() => 'key'), wants = q({ talk: said('Κολλήστε το εκεί στο τζάμι, να τελειώνουμε'), sells: true }), quick = await S.quick(wants);
+  assert.equal(quick.way, 'take');
+  assert.ok(enough(wants, quick));
+  sure = 0.5;
+  assert.equal((await S.quick(wants)).way, null);
+  assert.equal((await S.quick({ ...wants, sells: undefined })).way, null);
+  assert.deepEqual(asked.map((a) => a.includes('take')), [true, true, false]);
+});
 test('«κατέβα» in a longer sentence: asked about only when there is such a word, and the passenger has nothing to say to it', async (t) => {
   const asked: string[][] = [], choice = { choice: 'none', confidence: 0 }, score = { score: 0 };
   let sure = 0.9;

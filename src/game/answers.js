@@ -89,6 +89,17 @@ export class Answers {
     if (q !== this.now) (this.gone = null), this.open.push(q);
     return this.give(says ? 0 : 1, 'voice');
   }
+  /** What this one has asked, if a yes to it still counts. */
+  waits(to) {
+    return [this.now, this.sorry].find((q) => q?.to === to);
+  }
+  /** The driver has said yes to this one in words that only the server understands (`way` in lib/talk/ask.ts). False if nobody has asked it. */
+  takes(to) {
+    const q = this.waits(to);
+    if (!q) return false;
+    if (q !== this.now) this.open.push(q);
+    return this.give(0, 'voice');
+  }
   update(dt) {
     const { now: q, gone, f } = this;
     if (gone && (gone.late -= dt) <= 0) this.gone = null;
