@@ -173,6 +173,7 @@ test('the first page and what the new pages show: today beside yesterday, what h
   const t = await good('get_today'), sum = (list: number[]) => list.reduce((n, v) => n + v, 0);
   assert.deepEqual([t.today_so_far, t.yesterday_until_the_same_time.players, sum(t.first_shift_of_the_day_by_hour.today), t.first_shift_of_the_day_by_hour.yesterday.length], [{ players: 1, new_players: 1, hours: 0, paid_rides: 3, payments: 1, euros: 3, spoke_on_the_wireless: 1 }, 0, 1, 24]); // the shifts began seconds ago: of each only what fits until now
   assert.deepEqual([t.cities[0].city, t.cities[0].driving_for_nothing, t.cities[0].waiting, t.cities[0].players_today, t.players_today], ['athens', 1, 2, 1, 1]);
+  assert.deepEqual(t.now_and_yesterday_at_this_minute, { driving: [1, null], waiting: [2, null] }); // nobody noted anything yesterday
   assert.ok(t.look_at.some((h: Got) => h.what === 'voice_credits' && /^ElevenLabs has no credits left/.test(h.says[0])) && t.look_at.some((h: Got) => h.what === 'machine' && h.copy === -1), JSON.stringify(t.look_at)); // the test before left them empty, and nothing was ever copied
   const { list } = t.what_happened, paid = list.find((i: Got) => i.what === 'payment'), told = list.find((i: Got) => i.what === 'story');
   assert.deepEqual([paid.euros, paid.pass, paid.driver, paid.minutes_played_before, told.ride, told.title, told.driver, list.every((i: Got, n: number) => !n || i.at <= list[n - 1].at)], [3, 'older', '00000000', 30, ride(3), 'Τα φώτα', '00000000', true]);

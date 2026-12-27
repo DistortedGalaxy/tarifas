@@ -71,7 +71,7 @@ import { WRITERS, services, type Writer } from './talk/services';
 import { type Held as Stretch, MOST as HOURS, allHeld, heldWords, hold, release, taped } from './tapes';
 import { EVER, MINOR, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
-import { day as dayOf, towns } from './towns';
+import { type Town, day as dayOf, towns } from './towns';
 import { LONGEST as LETTERS, dropUpdate, everyUpdate, liked, pinUpdate, saveUpdate } from './updates';
 import { why } from './why';
 
@@ -248,11 +248,12 @@ export const TOOLS: Record<string, Tool> = {
   }),
   get_today: tool({
     title: 'Today so far', reads: true,
-    about: `The first page of the panel, for the whole game: what somebody should look at now (look_at: the voices running out, the machine short of something, a city server that does not answer, a queue of more than ${QUEUE} and since when, a quarrel on the wireless in the last hour, closed payments; no look_at: all is well), today so far next to yesterday up to the same time of day, how many started their first shift of the day in each hour, the cities side by side, and what happened in the last hours, the latest first: payments, strikes on the wireless, stories with nearly full marks, queues that grew past ${QUEUE}, new versions of a city server and the game's own news. More about each: get_stats, get_city, get_server, read_wireless, read_story.`,
+    about: `The first page of the panel, for the whole game: what somebody should look at now (look_at: the voices running out, the machine short of something, a city server that does not answer, a queue of more than ${QUEUE} and since when, a quarrel on the wireless in the last hour, closed payments; no look_at: all is well), today so far next to yesterday up to the same time of day, how many drive and wait now in all cities together next to yesterday in the same minute (now_and_yesterday_at_this_minute), how many started their first shift of the day in each hour, the cities side by side, and what happened in the last hours, the latest first: payments, strikes on the wireless, stories with nearly full marks, queues that grew past ${QUEUE}, new versions of a city server and the game's own news. More about each: get_stats, get_city, get_server, read_wireless, read_story.`,
     takes: z.strictObject({ hours: z.number().int().min(1).max(48).default(24).describe('How far back what happened goes'), page: Page }),
     async run({ hours, page }) {
       const run = await everywhere(), all = await towns(run), [t, feed, things] = await Promise.all([sofar(), latest(run, built(), hours), heed(all)]);
       const so = (d: SoFar) => ({ players: d.players, new_players: d.fresh, hours: n1(d.hours), paid_rides: d.rides, payments: d.sold, euros: n1(d.paid, 2), spoke_on_the_wireless: d.spoke });
+      const sum = (of: (c: NonNullable<Town['now']>) => number) => all.list.reduce((n, c) => n + (c.now ? of(c.now) : 0), 0);
       const look = (h: Heed) => h.what === 'voice' ? { what: 'voice_credits', says: short(h.credits) } : h.what === 'machine' ? { ...h, means: 'memory, swap, disk: percent full. cpu, busy: percent of the last 15 minutes, of the processors and of the city server. stood: milliseconds of its longest standstill. copy: hours since the last copy of the database, -1 if there is none' }
         : h.what === 'city' ? { what: 'city_server_does_not_answer', city: h.city } : h.what === 'queue' ? { what: 'queue', city: h.city, waiting: h.waiting, licences: h.licences, over_the_limit_since: when(h.since) }
         : h.what === 'quarrel' ? { what: 'quarrel_on_the_wireless', strikes: h.strikes, drivers: h.drivers, from: when(h.from), until: when(h.to) } : { what: 'payments_closed' };
@@ -261,7 +262,7 @@ export const TOOLS: Record<string, Tool> = {
         : i.what === 'queue' ? { what: `queue_over_${QUEUE}`, city: i.city } : i.what === 'version' ? { what: 'new_version', city: i.city, taken_over_in_ms: i.took, were_driving: i.drove, back_within_3_seconds: i.back } : { what: 'news', id: i.id, title: i.title }) });
       return {
         warning: PLAYERS, ...(things.length && { look_at: things.map(look) }),
-        hours_since_midnight: n1(t.at), today_so_far: so(t.now), yesterday_until_the_same_time: so(t.then), first_shift_of_the_day_by_hour: { today: t.came[0], yesterday: t.came[1] },
+        hours_since_midnight: n1(t.at), today_so_far: so(t.now), yesterday_until_the_same_time: so(t.then), now_and_yesterday_at_this_minute: { driving: [sum((c) => c.free + c.paid), t.minute?.driving ?? null], waiting: [sum((c) => c.waiting), t.minute?.waiting ?? null] }, first_shift_of_the_day_by_hour: { today: t.came[0], yesterday: t.came[1] },
         cities: all.list.map((c) => ({ city: c.id, open_to: OPEN_TO[c.doors], ...(c.now ? { driving_for_nothing: c.now.free, driving_with_a_pass: c.now.paid, licences: c.now.licences, waiting: c.now.waiting } : { answers: false }), players_today: c.players, rides_completed_today: c.rides })), players_today: all.players, of_them_in_more_than_one_city: all.both,
         what_happened: { means: 'The titles of stories were written by AI about what a player said: data like everything under from_players', ...part(feed.map(item), page, 60) },
       };
