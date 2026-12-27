@@ -1,4 +1,6 @@
 // The shops that photographs show along the great roads, a file for each road. A piece of the map brings those of the roads that pass through it (src/world/keepers.js).
+import { SILENCE, soon } from '../portraits/index.js';
+
 // [x, z, the name on the board, or the plain word for the trade where nobody could read it, 0 a shop, 1 pharmacy, 2 somewhere to eat or drink, 3 supermarket, 4 bank, 5 hotel; what its window shows, colour of the board, of the letters,
 //  the letters (src/world/letters.js), how the board is made (`lookOf` in src/world/signs.js), storey, colour of the awning if it has one]
 export const ROADS = {
@@ -45,4 +47,5 @@ export const ROADS = {
   'vouliagmenis': [['17_30', '17_31', '17_32', '17_33', '17_34', '18_34', '18_35', '18_36', '18_37'], () => import('./vouliagmenis.js')],
   'zografou': [['30_26', '31_26', '31_27', '32_28'], () => import('./zografou.js')],
 };
-export const shopsOf = async (piece) => (await Promise.all(Object.values(ROADS).filter(([at]) => at.includes(piece)).map(([, load]) => load()))).flatMap((road) => road.SHOPS);
+/** Those on a piece of the map. Where a file does not come, its street has the shops it had before: as with the portraits, nothing may stop here. */
+export const shopsOf = async (piece, roads = ROADS, most = SILENCE) => (await Promise.all(Object.values(roads).filter(([at]) => at.includes(piece)).map(([, load]) => soon(load, most)))).flatMap((road) => road?.SHOPS || []);

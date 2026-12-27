@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { inPublic } from '../../tools/whole.mjs';
-import { ROADS } from '../cities/athens/shops/index.js';
+import { ROADS, shopsOf } from '../cities/athens/shops/index.js';
 import { tend } from './keepers.js';
 import { FACES } from './letters.js';
 
@@ -21,6 +21,10 @@ test('every road names the pieces that its shops are in, and nobody can be telep
     assert.deepEqual([...at].sort(), [...new Set(shops.map(piece))].sort());
     for (const [, , name, , room, back, ink, face] of shops) assert.ok(name.length > 1 && !/\d{6}/.test(name) && room >= 0 && back !== ink && FACES[face], name);
   }
+});
+test('a road whose file does not come keeps its street, with the shops of the others', async () => {
+  const at = ['1_1'], SHOPS = [[1, 2, 'Βενέτης']], come = { a: [at, async () => ({ SHOPS })], fails: [at, () => Promise.reject(new Error('404'))], silent: [at, () => new Promise(() => {})], elsewhere: [['2_2'], () => assert.fail()] };
+  assert.deepEqual([await shopsOf('1_1', come, 30), await shopsOf('3_3', come, 30)], [SHOPS, []]);
 });
 test('the map does not have the same shop a second time', () => {
   const c = { ox: 0, oz: 0, shops: [[500, 500, 0, 180, 'ΒΕΝΕΤΗΣ', 2], [5000, 5000, 0, 180, 'Βενέτης', 2], [600, 500, 0, 180, 'Zara', 0]] };
