@@ -647,7 +647,7 @@ export class Omens {
   lamps(R) {
     const { car, city } = this.g, out = [];
     for (const c of city.around(car.x, car.z, R)) for (const m of c.d?.group.children || []) if (m.material === city.lampHead) {
-      const A = m.instanceMatrix.array, o = c.group.position, n = A.length / 16;
+      const A = m.userData.src ?? m.instanceMatrix.array, o = c.group.position, n = A.length / 16;
       for (let i = 0; i < n; i++) {
         const k = i * 16, x = A[k] * 1.8 + A[k + 4] * 7.15 + A[k + 12] + o.x, z = A[k + 2] * 1.8 + A[k + 6] * 7.15 + A[k + 14] + o.z;
         if (Math.hypot(x - car.x, z - car.z) < R) out.push({ x, z, d: c.d, i, A, k, o });

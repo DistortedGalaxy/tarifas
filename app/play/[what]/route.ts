@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { cookies } from 'next/headers';
 import { after } from 'next/server';
+import { z } from 'zod';
 import { tidy } from '@/lib/bans';
 import { maybeDb } from '@/lib/db';
 import { began, bind, check, due, friendly, invite, news, opened, state } from '@/lib/friends';
@@ -11,6 +12,7 @@ import { Log, keep } from '@/lib/log';
 import { drop } from '@/lib/own';
 import { held } from '@/lib/hours';
 import { copy, prune } from '@/lib/kept';
+import { ask, look, take } from '@/lib/moves';
 import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
 import { Save, save } from '@/lib/saves';
 import { Code, Sent, came, share, slip } from '@/lib/share';
@@ -72,14 +74,25 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       await (friend ? bind(s.player, friend, 'link', req.headers) : Promise.resolve()).then(() => began(s.player)).catch((e) => console.warn('[play] friend:', why(e)));
       return ok({ session: s.session });
     }
+    const known = (id: string) => jar.set(PLAYER, seal(id, 'player'), { ...cookie, maxAge: 365 * 86400 });
     if (what === 'save') { // what they have, src/game/save.js
       const s = Save.parse(q);
-      if (player) return ok(await save(player, s));
-      if (!s.v.length && !Object.values({ ...s.items, ...s.streets }).some(Boolean)) return ok(); // somebody new: no cookie before they play
-      if (await crowded(req.headers, 'join')) return Response.json({ error: 'enough' }, { status: 429 });
-      const id = randomUUID(), is = await save(id, s); // their cookie is gone, and the rest is not
-      if (is.v) jar.set(PLAYER, seal(id, 'player'), { ...cookie, maxAge: 365 * 86400 });
+      if (!player && !s.v.length && !Object.values({ ...s.items, ...s.streets }).some(Boolean)) return ok(); // somebody new: no cookie before they play
+      if (!player && (await crowded(req.headers, 'join'))) return Response.json({ error: 'enough' }, { status: 429 });
+      const id = player || randomUUID(), { who, ...is } = await save(id, s); // their cookie is gone, and the rest is not
+      if (who || (!player && is.v)) known(who || id);
       return ok(is);
+    }
+    if (what === 'move') { // the same goes to another device, src/ui/move.js. A code is typed in twice: to see what it brings, and to take it
+      const to = z.object({ code: z.string().max(40), take: z.literal(true).optional() }).safeParse(q).data;
+      if (!to) return player ? ok(await ask(player)) : ok({ is: 'none' });
+      if (await crowded(req.headers, 'code', 0)) return Response.json({ error: 'enough' }, { status: 429 }); // somebody is guessing
+      if (!player && (await crowded(req.headers, 'join'))) return Response.json({ error: 'enough' }, { status: 429 });
+      const id = player || randomUUID(), is = await (to.take ? take : look)(to.code, id);
+      if (is.is === 'unknown') await crowded(req.headers, 'code');
+      if ('to' in is) known(is.to);
+      else if (!player && is.is === 'ok') known(id);
+      return ok({ ...is, to: undefined });
     }
     if (!player) return Response.json({ error: 'who?' }, { status: 403 });
     if (what === 'copy') return (await crowded(req.headers, 'copy')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await copy(player));

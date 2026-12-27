@@ -46,8 +46,8 @@ export async function shut(now = Date.now()): Promise<Map<string, number>> {
   for (const a of l) until.set(a.ip, Math.max(until.get(a.ip) || 0, Math.min(list[a.id], a.last + DAYS * 86400e3)));
   return until;
 }
-/** Whether they have ever brought a ride to its end. Then they are not new, and an address that is shut does not concern them. */
-export const played = async (player: string) => (await rows(sql`select 1 as yes from rides where player_id = ${player} and outcome = 'paid' limit 1`)).length > 0;
+/** Whether they have ever brought a ride to its end, also if all that has gone to another device since (lib/moves.ts). Then they are not new, and an address that is shut does not concern them. */
+export const played = async (player: string) => (await rows(sql`select 1 as yes from rides where player_id = ${player} and outcome = 'paid' union all select 1 from moves where from_id = ${player} and used_at is not null limit 1`)).length > 0;
 
 export type Near = { id: string; last: number; banned: boolean };
 /** Where somebody came from, the last first, and who else came from there: often the same person, but also a family, a café, or strangers on a mobile network. of: how many those are in all. */

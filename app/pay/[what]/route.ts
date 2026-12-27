@@ -5,8 +5,9 @@ import { z } from 'zod';
 import { cityOf, reserve } from '@/lib/city';
 import { maybeDb } from '@/lib/db';
 import { bind, friendly } from '@/lib/friends';
-import { PLAYER, cookie, crowded, dry, ours, seal, signed } from '@/lib/guard';
+import { PLAYER, cookie, count, crowded, dry, ours, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
+import { look, moving } from '@/lib/moves';
 import { checkout, claim, gets, hear, sells, testing } from '@/lib/pay';
 import { settled } from '@/lib/settings';
 import { why } from '@/lib/why';
@@ -50,8 +51,10 @@ export async function POST(req: Request, { params }: RouteContext<'/pay/[what]'>
       if (!q.success) return json({ is: 'unknown' });
       if (await crowded(req.headers, 'code', 0)) return json({ error: 'enough' }, 429); // somebody is guessing
       const friend = friendly(q.data.id), bound = friend && (await bind(player, friend, 'typed', req.headers)); // five signs are of somebody who has sent them, and one field takes both
-      const is = bound ? (bound === 'ok' ? 'friend' : bound) : await claim(q.data.id, player);
+      const move = moving(q.data.id) && (await look(q.data.id, player)).is; // and six what somebody has on another device: that takes a page of its own, because of what it replaces
+      const is = bound ? (bound === 'ok' ? 'friend' : bound) : move ? (move === 'unknown' ? move : 'move') : await claim(q.data.id, player);
       if (is === 'unknown') await crowded(req.headers, 'code');
+      if (is === 'often') await count({ 'pass:often': 1 });
       return json({ is });
     }
     return json({ error: 'no such thing' }, 404);

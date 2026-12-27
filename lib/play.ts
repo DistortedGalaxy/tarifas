@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { answers, events, logs, passes, players, prompts, rides, sessions } from '../db/schema';
+import { answers, events, logs, moves, passes, players, prompts, rides, sessions } from '../db/schema';
 import { worth } from '../src/game/tales.js';
 import { forget as forgetAddresses } from './bans';
 import { forget as forgetFriends } from './friends';
@@ -124,4 +124,6 @@ export async function forget(player: string) {
   await forgetFriends(player); // before their shifts are gone
   await d.delete(players).where(eq(players.id, player));
   await forgetAddresses(player);
+  await d.delete(moves).where(eq(moves.to, player));
+  await d.update(moves).set({ from: randomUUID() }).where(eq(moves.from, player)); // whoever has it now has still got it from somewhere
 }

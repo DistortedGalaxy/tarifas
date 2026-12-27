@@ -1,6 +1,7 @@
 // Opens the built game as a player would, in each city, on a phone and on a computer, waits until there is a street round the cab, and drives off:  npm run build && node tools/opens.mjs [phone | computer] [athens | thessaloniki]
 // On 26 December 2026 every test was green and no street came up in any city: only the bundler had put two files into another order. So this looks at what it has made, in Chrome.
 // The night after that nothing moved on computers: every picture ended in an error, in a line that is not there for phones. This had only been a phone, and had left as soon as there was a street.
+// And a shader that the card refuses is no error of the page: what it draws is just not there (all motorbikes, before they came out, on 27 December).
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -50,7 +51,7 @@ async function drives(path, { width, height, mobile, q }) {
     const { id, method, params: p, result } = JSON.parse(data);
     if (id) return asked.get(id)?.(result), void asked.delete(id);
     if (method === 'Runtime.exceptionThrown') faults.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
-    if (method === 'Runtime.consoleAPICalled' && (p.type === 'error' || /^\[(loading|stuck|start)\]/.test(p.args[0]?.value))) faults.push(p.args.map((a) => a.value ?? a.description).join(' '));
+    if (method === 'Runtime.consoleAPICalled' && (p.type === 'error' || /^\[(loading|stuck|start)\]/.test(p.args[0]?.value) || /^shader: /.test(p.args[1]?.value))) faults.push(p.args.map((a) => a.value ?? a.description).join(' '));
     // ten times a second the page tells the city where the cab is, from inside of the picture: if that ends in an error, nothing is told (src/game/licence.js)
     if (method === 'Network.webSocketFrameSent' && /^\[-?\d/.test(p.response.payloadData)) {
       const [x, z] = JSON.parse(p.response.payloadData);

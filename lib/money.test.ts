@@ -55,9 +55,11 @@ test('a day is what was paid, without VAT, Stripe and what was used', async () =
   near(first.stripe, 0.5 + 0.335);
   near(first.voice, (10 + 5.2) / RATE); // more than the plan's part of a day
   assert.equal(first.server, machine(first.day));
-  near(machine('2026-12-24') * 365, (SERVER.was * 12) / RATE);
-  near(machine(COPIES.since) * 365, ((SERVER.was + COPIES.month) * 12) / RATE);
-  near(machine(SERVER.since) * 365, ((SERVER.month + COPIES.month) * 12) / RATE);
+  const small = SERVER.at(-1)!.month;
+  near(machine('2026-12-24') * 365, (small * 12) / RATE);
+  near(machine(COPIES.since) * 365, ((small + COPIES.month) * 12) / RATE);
+  for (const { month, since } of SERVER.slice(0, -1)) near(machine(since) * 365, ((month + COPIES.month) * 12) / RATE);
+  assert.equal(machine('2027-02-01'), machine(SERVER[0].since));
   near(first.profit, first.paid - first.vat - first.stripe - first.voice - first.server);
   near(second.voice, voiced(second.day, 0));
   near(second.profit, -4 / RATE - second.voice - second.server);
