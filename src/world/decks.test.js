@@ -63,6 +63,11 @@ test('the heights and the pieces of the centre belong to the map of today: node 
   assert.ok(LIFTS.length > 200 && nav.decks);
   assert.deepEqual(readdirSync(file('levels/c')).sort(), pieces.map((p) => p + '.bin').sort());
 });
+test('Syggrou stays on the ground where Kallirrois goes under it, both ways, as on photographs', () => {
+  const beside = (name, x, z, R) => nav.edges.filter((e) => e.cls < 6 && nav.names[e.name]?.[0] === name && onStreet(e, x, z)[0] < R).map((e) => liftAt(e, onStreet(e, x, z)[1])), under = beside('Καλλιρόης', -1078, 1575, 20).filter((up) => up < -4);
+  assert.ok(beside('Ανδρέα Συγγρού', -1078, 1575, 60).every((up) => !up));
+  assert.equal(under.length, 2, `${under}`);
+});
 test('every road that is up in the air or down in a cutting is drawn at that height', () => {
   const wrong = [];
   let n = 0;
