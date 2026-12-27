@@ -28,6 +28,7 @@ import { PARTING, PAYING, worth } from './tales.js';
 import { raised } from './decks.js';
 import { half as drawn } from '../level.js';
 import { away, border } from './south.js';
+import { HOURS, walkout, word } from './walkout.js';
 import { FINE, PASSED, WRONG, Way, bare, bareEn, called as street, metres } from './way.js';
 import { Workshop } from './workshop.js';
 import { Admire } from './admire.js';
@@ -671,7 +672,7 @@ export class Fares {
     else if (this.state === 'paying') this.paying(dt, speed);
     else if (this.state === 'leaving') {
       this.wait -= dt;
-      if (this.wait <= 0) (this.state = 'free'), (this.paper = PAPER);
+      if (this.wait <= 0) (this.state = 'free'), (this.paper = PAPER), this.strikes();
       if (this.wait <= 0 && this.second && this.sees) sound.say(this.sees.tourist ? 'Taxi!' : 'Ταξί!', voiceFor(this.sees, this.fresh), 0.5); // from further down the road
     }
     if (this.paper > 0 && ((this.paper -= hud.awaits ? 0 : dt) <= 0 || speed > 3 || !this.looks)) (this.paper = 0), (this.slip = null), hud.receipt(null);
@@ -710,6 +711,12 @@ export class Fares {
     this.empty += dt;
     this.unseen += dt;
     if (this.empty < this.level.call || this.second) return; // the sign says it all the time
+    const crowd = street?.walkout?.nearest; // while the metro is on strike there is no better place
+    if (crowd && crowd.metres < DRIVE) {
+      const rel = this.bearing(crowd.x, crowd.z);
+      this.empty = -this.level.call / 2;
+      return void this.say(`Κέντρο: απεργεί το μετρό, κόσμος έξω από τον σταθμό «${crowd.name}». ${rel[0]}.`, `Dispatch: metro strike, people outside ${crowd.latin} station. ${rel[1]}.`, 'base');
+    }
     const next = this.done >= EASY && rank?.nearest; // now a rank, now somebody in the street
     if (next && next.metres < DRIVE && (this.called = !this.called)) {
       const { x, z } = next.stand, [k] = this.closest(x, z), rel = this.bearing(x, z);
@@ -723,6 +730,17 @@ export class Fares {
     if (!st) return;
     const [k] = this.closest(h.x, h.z), rel = this.bearing(h.x, h.z);
     this.say(`Κέντρο: πελάτης ${bare(st[0])}, κοντά ${k[0]}. ${rel[0]}.`, `Dispatch: passenger on ${bareEn(st[1] || st[0])}, near ${k[1]}. ${rel[1]}.`, 'base');
+  }
+  /** Once for each strike of the metro, from the day before, the dispatcher says when it is: between two passengers, and not to somebody who still learns how to get one. */
+  strikes() {
+    const { clock } = this.g, { from, to } = walkout(clock.now);
+    if (this.done < 3 || this.heard === from || !this.g.street?.walkout?.stations.length) return;
+    try { if (+localStorage.getItem('tarifas-walkout') === from) return void (this.heard = from); } catch {}
+    const line = clock.now >= from ? [`Κέντρο: 48ωρη απεργία στο μετρό, ως τις ${HOURS[1]}:00. Όλοι ψάχνουν ταξί.`, `Dispatch: the metro is on strike until ${HOURS[1]}:00. Everybody wants a cab.`] : word(clock.now);
+    if (!line || to < clock.now) return;
+    this.heard = from;
+    try { localStorage.setItem('tarifas-walkout', from); } catch {}
+    this.say(...line, 'base');
   }
   /** A shift begins: the map says where the cab stands. Not to somebody new, who has nowhere to go yet: for them it is only marked on it. */
   whereabouts() {
@@ -783,7 +801,7 @@ export class Fares {
     if (!this.ride.first && !was && !p.guest) this.refusal.begin(); // the first of all is a lesson, and nobody sends away the one whom they will never meet again
     if (this.tape.short && (this.tape.on || this.tape.flat)) hud.onSoon?.(true); // it has the whole ride to come
     this.g.record.board(this.ride);
-    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000), at: p.stand.key }) });
+    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.walkout && { walkout: p.walkout }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000), at: p.stand.key }) });
   }
 
   riding(dt, speed) {

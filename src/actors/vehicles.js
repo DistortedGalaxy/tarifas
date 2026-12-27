@@ -547,7 +547,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     loaded.forEach((m, i) => {
       const list = (LEAN ? [1, 2] : [0, 1, 2]).map((v, n) => make(m.wear(v), this.coat, n ? MIDDLE : CLOSE | MIDDLE, max));
       for (const { mesh, geo } of list) m.on(mesh, geo);
-      pools[FIRST + i] = { list: [...list, pools[m.body].list.at(-1)], to: LEAN ? [19, 40] : [14 * KEEN, 38 * KEEN, 90 * KEEN] };
+      pools[FIRST + i] = { model: m, list: [...list, pools[m.body].list.at(-1)], to: LEAN ? [19, 40] : [14 * KEEN, 38 * KEEN, 90 * KEEN] };
     });
     pools[VAN] = set(this.goods, this.material[3], Math.ceil(max / 2), [38, 80]);
     const few = Math.ceil(max / 3);
@@ -566,7 +566,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       const list = (LEAN ? [1, 2] : [0, 1, 2]).map((v, n) => make(m.wear(v), this.bikeCoat, n ? MIDDLE : CLOSE | MIDDLE, 40));
       for (const { mesh, geo } of list) m.on(mesh, geo);
       // further away all of them are one shape with somebody on it, each in its own colour: 33 models would be drawn 33 times for a few pixels
-      pools[BIKES + i] = { bike: i, list, to: LEAN ? [9, 32] : [9 * KEEN, 26 * KEEN, 60 * KEEN], far: pools[MOTO] };
+      pools[BIKES + i] = { bike: i, model: m, list, to: LEAN ? [9, 32] : [9 * KEEN, 26 * KEEN, 60 * KEEN], far: pools[MOTO] };
     });
     if (bikes) pools[MOTO].crew = bikes.crew(moto, CLOSE | MIDDLE, MIDDLE);
     return pools;

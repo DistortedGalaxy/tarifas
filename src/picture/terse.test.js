@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
 import { arrange, terse } from './terse.js';
 
 const PLAIN = 0x1406, MATRIX = 0x8b5c, PICTURE = 0x8b5e, SHADOW = 0x8b62;
@@ -24,11 +25,29 @@ test('a list goes to a shader once for each scene that is drawn, unless it is an
 test('no shader is asked before three.js asks it, and then once', () => {
   let asked = 0;
   const all = { seq: [{ id: 'map', type: PICTURE }, { id: 'n', type: PLAIN }] }, p = { getUniforms() { asked++; return this === p && all; } }, programs = [];
-  terse({ info: { programs, render: { frame: 0 } } });
+  terse({ info: { programs, render: { frame: 0 } }, renderBufferDirect() {} });
   assert.equal(programs.push(p), 1);
   assert.equal(asked, 0);
   assert.equal(p.getUniforms(), all);
   assert.deepEqual(all.seq.map((u) => u.id), ['n', 'map']);
   assert.equal(p.getUniforms(), all);
   assert.deepEqual([asked, programs[0]], [2, p]);
+});
+
+test('for a shadow each kind of thing has a material of its own, always the same one, which three.js never has to look at anew, and with the side it asks for', () => {
+  const drawn = [], renderer = { info: { programs: [], render: { frame: 0 } }, renderBufferDirect(...a) { drawn.push([this === renderer, a[3], a[3].side]); return 7; } }, g = new THREE.BoxGeometry(), wears = new THREE.MeshStandardMaterial();
+  const one = new THREE.Mesh(g, wears), many = new THREE.InstancedMesh(g, wears, 2), painted = new THREE.InstancedMesh(g, wears, 2), mixed = new THREE.BatchedMesh(2, 24, 36, wears), special = new THREE.InstancedMesh(g, wears, 2), depth = new THREE.MeshDepthMaterial();
+  painted.setColorAt(0, new THREE.Color()), (special.customDepthMaterial = new THREE.MeshDepthMaterial());
+  terse(renderer);
+  const shadow = (o, side, holes = 0, m = o.customDepthMaterial ?? depth) => ((m.side = side), (m.alphaTest = holes), renderer.renderBufferDirect(null, null, g, m, o, null));
+  assert.equal(shadow(one, THREE.BackSide), 7);
+  shadow(many, THREE.DoubleSide), shadow(painted, THREE.BackSide), shadow(mixed, THREE.BackSide), shadow(special, THREE.FrontSide), shadow(many, THREE.BackSide), shadow(one, THREE.DoubleSide, 0.45), shadow(one, THREE.FrontSide);
+  renderer.renderBufferDirect(null, new THREE.Scene(), g, wears, many, null);
+  assert.ok(drawn.every(([self]) => self));
+  const [a, b, c, d, e, f, holes, again, h] = drawn.map((x) => x[1]);
+  assert.deepEqual([e === special.customDepthMaterial, f === b, again === a, h === wears], [true, true, true, true]);
+  assert.equal(new Set([a, b, c, d, e, holes]).size, 6);
+  assert.ok([a, b, c, d, holes].every((m) => m.isMeshDepthMaterial));
+  assert.deepEqual([holes.alphaTest, a.alphaTest, a.version, b.version], [0.45, 0, 0, 0]);
+  assert.deepEqual(drawn.map((x) => x[2]), [THREE.BackSide, THREE.DoubleSide, THREE.BackSide, THREE.BackSide, THREE.FrontSide, THREE.BackSide, THREE.DoubleSide, THREE.FrontSide, THREE.FrontSide]);
 });

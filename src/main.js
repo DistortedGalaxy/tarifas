@@ -45,6 +45,7 @@ import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
+import * as gears from './cab/gears.js';
 import { Pad } from './ui/pad.js';
 import { buy } from './ui/pay.js';
 import { Clock } from './game/clock.js';
@@ -68,7 +69,7 @@ import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
-import { Waits } from './picture/waits.js';
+import { OURS, Soon } from './picture/soon.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
@@ -111,7 +112,7 @@ record.look = () => ({ stage, ...silent(), ...stood.tell() }); // whoever leaves
 record.loads = () => ({ files: arriving.names });
 const looks = setInterval(() => record.step() || clearInterval(looks), 2e3);
 const hud = new Hud(root);
-const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => record.note('pad', what) })); // it works in the menu already
+const pad = (hud.pad = new Pad({ used: () => (record.input = performance.now()), first: (what) => (record.note('pad', what), helm()) })); // it works in the menu already
 const was = recall(); // the shift to go back to, if there is one
 hud.onUse = (what) => (what === 'sale deal' ? record.note('less', { opened: true }) : record.use(what));
 hud.onPress = (fit) => {
@@ -334,7 +335,7 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
     record.last = `costs ${part}`; // if it is too much for one, the next page says so
   },
-  ends: () => (view.tried(), waits?.stop()),
+  ends: () => view.tried(),
   tell({ part, ...all }) {
     told(part);
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
@@ -662,7 +663,7 @@ hud.options.switches = () => {
   ];
 };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), slid: () => record.use('slid'), tap: (e) => presses(e, FINGER) });
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), gear: (by) => change(by), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), slid: () => record.use('slid'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
@@ -675,6 +676,30 @@ let aid = null; // brakes for somebody new, see cab/aid.js
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
 pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ? (fares.answers.now ? 'Digit2' : hud.tuner ? 'Digit0' : null) : null);
+// while somebody changes gears, the two buttons that answer do other things too, but not then
+pad.asked = (id) => !!fares.answers.now || (id === 'b' && (map.open || !!hud.tuner));
+/** Whether the driver changes gears by hand: what the menu says. The cab on trial has a gearbox of its own. */
+const byHand = (on = gears.hand.on) => {
+  if (params.get('drive') === 'octavia') on = false;
+  car.manual = pad.hand = on;
+  car.gear = on && Math.abs(car.v) < 1 ? 1 : Math.max(1, car.gear);
+  car.lever = null; // where the stick of a steering wheel is
+  pad.turned();
+  document.body.classList.toggle('geared', on);
+};
+hud.onGears = (on) => (byHand(on), record.note('gears', { hand: on }));
+hud.onWheel = (is) => record.note('wheel', is);
+/** One gear up or down. to: or into this one, as with a stick. */
+function change(by, to) {
+  if (!car.manual || !playing || hud.card) return;
+  const was = car.gear, went = to === undefined ? gears.shift(car, by) : gears.put(car, to);
+  if (went !== null && (car.gear !== was || !went)) sound.gear(went);
+  if (went) record.use('gear');
+}
+/** Whoever has a steering wheel whose pedals we do not know drives nowhere with it until they have shown us which they are. */
+const helm = () => playing && pad.wheel && !pad.knows('gas') && hud.toast('Τα πεντάλ της τιμονιέρας ρυθμίζονται στο «Μενού»', 9);
+pad.put = (to) => ((car.lever = to), change(0, to));
+byHand();
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
 const gaze = { yaw: 0, to: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 }, turning = new Turning(); // to: where the mouse, a key or somebody beside the cab has it, yaw: that and the turn
 let playing = false, wasReady = false;
@@ -718,6 +743,7 @@ addEventListener('keydown', (e) => {
   if (/^(Digit|Numpad)5$/.test(e.code)) moutza?.ask(); // one for each finger
   if (e.code === 'KeyG') pressGps();
   if (e.code === 'KeyZ' || e.code === 'KeyX') flash.press(e.code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
+  if (e.code === 'Period' || e.code === 'Comma') change(e.code === 'Period' ? 1 : -1);
   if (e.code === 'KeyP') void send();
   if (e.code === 'KeyO') hud.visit();
   if (e.code === 'KeyI' && swap) hud.toast(swap() ? 'Η νέα οδήγηση' : 'Η σημερινή οδήγηση');
@@ -785,7 +811,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 addEventListener('resize', () => view.resize());
 
-const pedals = (stuck) => touch && (touch.back(car.v, stuck), touch.go(first.still && !input.gas));
+const pedals = (stuck) => touch && (touch.back(car.v, stuck, car.manual ? car.gear : undefined), touch.go(first.still && !input.gas));
 function readInput(dt) {
   const on = (...k) => k.some((c) => keys.has(c));
   let gas = on('KeyW', 'ArrowUp') ? 1 : 0, brake = on('KeyS', 'ArrowDown') ? 1 : 0;
@@ -881,6 +907,7 @@ function begin(again) {
   if (again && was.spot) goOn();
   fares.whereabouts();
   // not every browser takes a button of a controller for a wish to hear something
+  setTimeout(helm, 4000);
   if (pad.on) setTimeout(() => sound.ctx?.state !== 'running' && hud.toast(touch ? 'Για να ακούσετε ήχο, αγγίξτε μία φορά την οθόνη' : 'Για να ακούσετε ήχο, κάντε ένα κλικ ή πατήστε ένα πλήκτρο', 8), 1200);
 }
 function goOn() {
@@ -950,14 +977,15 @@ async function technical() {
 if (params.has('tech')) void technical();
 hud.graphics.details = technical;
 let mine = 0; // ms that our own code took for the last picture
-const EVEN = 33; // ms: a phone is held to an even 30 a second
-let shown = false, waits = null; // the browser has asked for a picture since the last one, so that one is on its way to the screen
-/** soon: nobody has asked for this one, but the page is free and it is time (picture/waits.js). */
-function frame(now, soon) {
-  shown = soon !== true;
+const soon = view.q.slow ? new Soon((now) => frame(now, true)) : null;
+/** asked: when the screen did. early: it has not, but it is time (picture/soon.js). */
+function frame(asked, early) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
-  if ((!view.due(now) && soon !== true) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
+  const self = wasReady && costs?.part !== 'beat' && soon, busy = !!self && stats.page > OURS, now = busy ? performance.now() : asked; // that long after it was asked, the screen's own time says little
+  if (!view.due(now, early === true ? null : asked, busy)) return void (self && self.ask(view.pace.drawn, busy));
+  if (!wasReady && (hushed() || now - then < 70)) return; // while it loads the menu comes first
+  soon?.drop();
   const real = Math.min((now - then) / 1000, 2), dt = Math.min(real, 0.06); // real: what has gone by for the player. A page that was not looked at gets two seconds of it
   if (!wasReady) watch(now - then);
   if (!costs?.on) stats.ms += (now - then - stats.ms) * 0.05;
@@ -966,7 +994,7 @@ function frame(now, soon) {
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
   const { info } = renderer;
-  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && !!licence.started && !door.open && !covered() && stats.ms > SLOW, waits?.before(performance.now())); // on its way down it has no time for that
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && !!licence.started && !door.open && !covered() && (about === 'bare' ? costs.beat || stats.ms > SLOW : costs.beat && stats.ms < 60) && (!costs.beat || stats.page > OURS)); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
@@ -974,7 +1002,6 @@ function frame(now, soon) {
   tick(dt, now, real);
   mine = performance.now() - from;
   if (!costs?.on) stats.page += (mine - stats.page) * 0.05;
-  if (costs?.waits) (waits ??= new Waits(renderer.getContext(), (at) => shown && costs.part === 'loop' && at - then > EVEN && frame(at, true))).after(from + mine);
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
 function towards(p) {
@@ -1023,7 +1050,7 @@ function look(dt, now, car, gaze) {
       if (on) hud.street(nav.names[on.e.name]);
     }
     const h = Math.floor(clock.hour), m = Math.floor((clock.hour % 1) * 60);
-    cabin.drawDials(Math.abs(car.v) * 3.6, car.rpm, petrol, { gear: car.v < -0.3 ? 'R' : 'D' + car.gear, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, lights, brake: input.hand });
+    cabin.drawDials(Math.abs(car.v) * 3.6, car.rpm, petrol, { gear: gears.reads(car, input.gas), clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, lights, brake: input.hand });
   }
   headlights.update(car, lights ? Math.max(U.night.value, 0.1) : 0);
 }

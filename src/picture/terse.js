@@ -21,9 +21,28 @@ export function arrange(seq, frame) {
   }
 }
 
+/** All that throws a shadow wears one material of three.js, whether it is one thing or a crowd, whole or with holes. But the shader is another one, and whenever two kinds follow each other three.js works out from
+    all of its settings which: twelve times a picture, as long as all the shadows took to draw. So each kind gets a material of its own. */
+export function sorts() {
+  const own = new WeakMap();
+  return (m, o) => {
+    const kind = (o.isBatchedMesh ? (o._colorsTexture ? 4 : 3) : o.isInstancedMesh ? (o.instanceColor ? 2 : 1) : 0) * 2 + (m.alphaTest > 0);
+    let all = own.get(m);
+    if (!all) own.set(m, (all = []));
+    const mine = (all[kind] ??= m.clone());
+    for (const k of EACH) mine[k] = m[k]; // what three.js has just taken over from the thing itself
+    return mine;
+  };
+}
+const EACH = ['side', 'wireframe', 'map', 'alphaMap', 'alphaTest'];
+
 /** From now on, for every shader that is made. Nothing is asked of one before three.js does so itself: the page would wait until it is finished. */
-export function terse({ info: { programs, render } }) {
-  const { push } = programs;
+export function terse(renderer) {
+  const { info: { programs, render }, renderBufferDirect } = renderer, sort = sorts(), { push } = programs;
+  // no scene: it is drawn for a shadow
+  renderer.renderBufferDirect = function (camera, scene, geometry, material, object, group) {
+    return renderBufferDirect.call(this, camera, scene, geometry, scene === null && !object.customDepthMaterial ? sort(material, object) : material, object, group);
+  };
   programs.push = function (...all) {
     for (const p of all) {
       const get = p.getUniforms;

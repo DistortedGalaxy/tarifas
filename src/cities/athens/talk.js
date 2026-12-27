@@ -139,6 +139,8 @@ const radio = [
   'ΕΡΑ ΣΠΟΡ',
   { name: 'ΣΚΑΪ', fm: '100.3', url: 'https://skai.live24.gr/skai1003' },
   'ME GUSTA',
+  'LAKKA SOULI',
+  'MUST X',
   'ΚΑΣΕΤΑ',
 ];
 
