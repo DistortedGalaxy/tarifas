@@ -8,7 +8,8 @@ import type { Pass, Player } from '@/lib/player';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
 import { EVER, MINOR, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
-import { ban, bringBack, expel, silence } from '../actions';
+import { STAYS, called } from '@/src/game/bought.js';
+import { ban, bringBack, expel, giveThings, silence } from '../actions';
 import { Columns, Gauge } from './charts';
 import { useEdits } from './only';
 import { CLOCK, at, cents, dayName, n1 } from './say';
@@ -49,11 +50,12 @@ export function Find({ city }: { city?: string }) {
   );
 }
 
-/** What can be done to a player, in a row or on a card. licence: the taxi that they drive now, if they do. quiet, banned: until when they may not speak or come in, or 0. only: one thing alone, for a list of those to whom it has been done. done: is called afterwards; the page is asked for anew in any case. */
-type Done = { id: string; licence?: number | null; quiet?: number; banned?: number; only?: 'quiet' | 'banned'; done?: () => void };
+const failed = (e: unknown) => (gone(e) ? 'Δεν έγινε: βγήκε νέα έκδοση. Ανανεώστε τη σελίδα.' : 'Δεν έγινε. Δοκιμάστε ξανά.');
+/** What can be done to a player, in a row or on a card. licence: the taxi that they drive now, if they do. quiet, banned: until when they may not speak or come in, or 0. cab: what is in it for good, for a card that can also give them the rest; null: we do not know. only: one thing alone, for a list of those to whom it has been done. done: is called afterwards; the page is asked for anew in any case. */
+type Done = { id: string; licence?: number | null; quiet?: number; banned?: number; cab?: string[] | null; only?: 'quiet' | 'banned'; done?: () => void };
 export const Acts = (p: Done) => <Buttons key={p.id} {...p} />;
-function Buttons({ id, licence, only, done, ...said }: Done) {
-  const edits = useEdits(), router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState('');
+function Buttons({ id, licence, cab, only, done, ...said }: Done) {
+  const edits = useEdits(), router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState(''), [gives, pick] = useState<string[] | null>(null), [gave, thank] = useState(false);
   const server = `${said.quiet || 0} ${said.banned || 0} ${licence}`, [was, see] = useState(server);
   if (was !== server) see(server), set({}); // it knows by now, and better
   const quiet = over.quiet ?? said.quiet ?? 0, banned = over.banned ?? said.banned ?? 0, drives = !!licence && !over.out && !banned;
@@ -61,9 +63,15 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
   async function act(task: Task, term: Term | null) {
     const before = over;
     ask(null), tell(''), set({ ...over, ...(task === 'out' ? { out: true } : { [task]: term ? until(term) : 0 }) });
-    const r = await (task === 'quiet' ? silence(id, term) : task === 'banned' ? ban(id, term) : expel(id)).catch((e) => ({ error: gone(e) ? 'Δεν έγινε: βγήκε νέα έκδοση. Ανανεώστε τη σελίδα.' : 'Δεν έγινε. Δοκιμάστε ξανά.' }));
+    const r = await (task === 'quiet' ? silence(id, term) : task === 'banned' ? ban(id, term) : expel(id)).catch((e) => ({ error: failed(e) }));
     if (r?.error) return set(before), tell(r.error);
     router.refresh();
+    done?.();
+  }
+  async function give(things: string[]) {
+    pick(null), tell(''), thank(true);
+    const r = await giveThings(id, things).catch((e) => ({ error: failed(e) }));
+    if (r?.error) return thank(false), tell(r.error);
     done?.();
   }
   return (
@@ -77,11 +85,17 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
             : (Object.keys(TERMS) as Term[]).map((t, i) => <button key={t} type="button" className="plain danger" autoFocus={!i} onClick={() => act(asks, t)}>{TERMS[t]}</button>)}
           <button type="button" className="plain" autoFocus={asks === 'out'} onClick={() => ask(null)}>Άκυρο</button>
         </fieldset>
+      ) : gives ? (
+        <fieldset className="act gives" aria-label="Τι να μπει στο ταξί">
+          {STAYS.map((t) => { const has = !!cab?.includes(t); return <label key={t}><input type="checkbox" checked={has || gives.includes(t)} disabled={has} onChange={() => pick(gives.includes(t) ? gives.filter((g) => g !== t) : [...gives, t])} /> {called(t)}</label>; })}
+          <div className="act"><button type="button" className="plain" disabled={!gives.length} onClick={() => give(gives)}>Δώστε</button><button type="button" className="plain" onClick={() => pick(null)}>Άκυρο</button></div>
+        </fieldset>
       ) : (
         <div className="act">
           {only !== 'banned' && (quiet ? <button type="button" className="plain" onClick={() => act('quiet', null)}>Να ξαναμιλάει</button> : <button type="button" className="plain" onClick={() => ask('quiet')}>Κόψτε τον ασύρματο</button>)}
           {only !== 'quiet' && (banned ? <button type="button" className="plain" onClick={() => act('banned', null)}>Να ξαναμπαίνει</button> : <button type="button" className="plain danger" onClick={() => ask('banned')}>Αποκλείστε</button>)}
           {!only && drives && <button type="button" className="plain" onClick={() => ask('out')}>Πάρτε την άδεια</button>}
+          {!only && cab !== undefined && <button type="button" className="plain" onClick={() => (thank(false), pick([]))}>{gave ? 'Δόθηκαν ✓' : 'Δώστε…'}</button>}
         </div>
       ))}
       <p className="note bad" role="status">{wrong}</p>
@@ -193,7 +207,7 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         {p.rides > 0 && <Link href={`/admin/stories?player=${p.id}`} onClick={small}>Κουβέντες με πελάτες</Link>}
         {p.here && <Link href={`/admin/city/${p.here.city}#taxi-${p.taxi}`} onClick={small}>Στον χάρτη</Link>}
       </p>
-      <Acts id={p.id} licence={p.here && p.taxi} quiet={p.quiet} banned={p.banned} done={again} />
+      <Acts id={p.id} licence={p.here && p.taxi} quiet={p.quiet} banned={p.banned} cab={p.cab} done={again} />
     </>
   );
 }

@@ -141,6 +141,9 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .acts legend { padding: 0 0 6px; font-size: 14px; font-weight: 600; }
 .acts .mute { font-weight: 600; color: var(--bad); }
 .acts .note:empty { display: none; }
+.acts .gives { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 0 10px; font-size: 14px; }
+.acts .gives label { display: flex; align-items: center; gap: 7px; min-height: 34px; cursor: pointer; } .acts .gives label:has(:disabled) { color: var(--soft); cursor: default; }
+.acts .gives input { width: 16px; height: 16px; margin: 0; } .acts .gives .act { grid-column: 1 / -1; margin-top: 6px; } .acts .gives .plain:disabled { opacity: .45; cursor: default; }
 .player { position: fixed; z-index: 4; top: 16px; right: clamp(12px, 3vw, 32px); width: 384px; max-height: calc(100dvh - 104px); overflow: hidden auto; overscroll-behavior: contain; display: grid; gap: 14px; padding: 14px 18px 0; background: #fff; border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 8px 32px rgb(27 26 23 / .22); }
 .player:focus-visible { outline: 0; }
 .player > [role=status] { padding-bottom: 18px; }

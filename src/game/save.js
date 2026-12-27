@@ -37,9 +37,9 @@ const send = async (data, keepalive) => {
 };
 
 export class Save {
-  /** still(): whether the page may still start over, because nobody drives yet. onTake(why): something else is in the browser now than the page has read: 'save' because it was old, 'moved' because it has gone to another device, 'came' because it has come from one. onMoved(): what they had has just gone to another device. */
-  constructor({ still, onTake, onMoved }, post = send) {
-    Object.assign(this, { still, onTake, onMoved, post, me: uuid(), off: false, asked: false, busy: null, streetsAt: 0, at: 0, life: parse(read(MARK)).life });
+  /** still(): whether the page may still start over, because nobody drives yet. onTake(why): something else is in the browser now than the page has read: 'save' because it was old, 'moved' because it has gone to another device, 'came' because it has come from one. onMoved(): what they had has just gone to another device. onGive(ids): these things for the cab are from us. */
+  constructor({ still, onTake, onMoved, onGive = (_ids) => {} }, post = send) {
+    Object.assign(this, { still, onTake, onMoved, onGive, post, me: uuid(), off: false, asked: false, busy: null, streetsAt: 0, at: 0, life: parse(read(MARK)).life });
   }
   /** Asks for it, once as soon as the page is there, and from then on brings what is new. */
   begin() {
@@ -106,6 +106,7 @@ export class Save {
     if (is.take) return this.take(is);
     if (!is.v) return;
     this.mark([is.v], { ...(whole ? {} : sent), ...Object.fromEntries(Object.entries({ ...items, ...streets }).map(([k, t]) => [k, sum(t)])) });
+    if (is.give && !leaves) this.onGive(is.give); // it is new here now, and goes back with the rest
   }
   /** Ours is newer. The page has read what is here already, so it starts over. In the middle of a shift it does not, and the next page takes it. */
   take({ v, take, moved }) {
