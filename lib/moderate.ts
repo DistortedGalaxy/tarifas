@@ -6,6 +6,7 @@
 import { FIRST } from '../src/cities/signs.js';
 import { inArray, sql } from 'drizzle-orm';
 import { BASE } from '../src/game/wire.js';
+import { both } from './bans';
 import { rows } from './db';
 import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
@@ -209,9 +210,9 @@ function last(all: { player: string; at: number; city: string }[]) {
   return { city: those[0].city, strikes: those.length, drivers: new Set(those.map((t) => t.player)).size, from: those[0].at, to: all[end].at };
 }
 
-/** Off the air until then, or longer if they were already, or with 0 back on it. */
+/** Off the air until then, or longer if they were already, or with 0 back on it. Also on the device to which they have just gone: it takes some seconds until what they said is judged. */
 export async function quieten(who: string, until: number) {
-  await hold('quiet', who, until && Math.max(until, (await settled()).quiet[who] || 0));
+  for (const one of await both(who)) await hold('quiet', one, until && Math.max(until, (await settled()).quiet[one] || 0));
 }
 /** An admin lets them speak again: they start anew. */
 export async function pardon(who: string) {
