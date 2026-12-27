@@ -571,6 +571,7 @@ body:not(.gps) .with-gps { display: none !important; }
 .pedal.brake { right: 114px; width: 96px; height: 92px; }
 .extras { right: 14px; top: 12px; display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; } /* the menu in the corner, and below it what else does not fit in one row. What comes up there keeps clear of it */
 .extras [data-do="menu"] { grid-area: 1 / 5; }
+.extras [data-do="window"] { display: none; } /* one presses the glass itself. Upright it is out of sight */
 .extras [data-do="freddo"] { grid-area: 2 / 5; }
 .extras [data-do="palm"] { grid-area: 3 / 5; }
 .extras button { width: 44px; height: 44px; border: 0; border-radius: 6px; background: rgba(10,14,22,.62); display: grid; place-items: center; }
@@ -666,6 +667,7 @@ body:not(.gps) .with-gps { display: none !important; }
 @media (orientation: portrait) {
   .extras { grid-template-columns: repeat(4, 44px); } /* what one needs, and below it what one likes */
   .extras [data-do="menu"] { grid-area: 1 / 4; }
+  .extras [data-do="window"] { display: grid; grid-area: 2 / 1; }
   .extras [data-do="smoke"] { grid-area: 2 / 2; }
   .extras [data-do="freddo"] { grid-area: 2 / 3; }
   .extras [data-do="palm"] { grid-area: 2 / 4; }

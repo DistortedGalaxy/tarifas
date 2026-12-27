@@ -1,6 +1,7 @@
 // Every tool at least once, through the client of the official SDK, against a database in memory and a city that only answers. And that the panel has nothing that no tool has.
 import '../tools/clock.mjs';
 import assert from 'node:assert/strict';
+import { z } from 'zod';
 import { globSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { after, before, test } from 'node:test';
@@ -24,7 +25,7 @@ await new Promise((r) => city.once('listening', r));
 const HOME = 'https://game.example', SECRETS = { SESSION_SECRET: 'geheim'.repeat(8), ADMIN_PASSWORD: 'ο κωδικός μου εδώ', STRIPE_SECRET_KEY: 'sk_test_verysecret', STRIPE_WEBHOOK_SECRET: 'whsec_verysecret', ANTHROPIC_API_KEY: 'sk-ant-verysecret', INSTAGRAM_TOKEN: 'IGAAverysecret' };
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SITE_URL: HOME, CITY_URL: `http://127.0.0.1:${(city.address() as { port: number }).port}`, ...SECRETS });
 const { db } = await import('./db'), s = await import('../db/schema'), { RESOURCE, agree } = await import('./connect'), { BY_HAND, TOOLS, run, serve } = await import('./mcp'), { settled } = await import('./settings'), { seen } = await import('./bans'), { towns } = await import('./towns'), { loudness } = await import('./files'), { sheet } = await import('./moderate');
-const { POST } = await import('../app/oauth/[what]/route'), { shown } = await import('./codes'), { services } = await import('./talk/services');
+const { POST } = await import('../app/oauth/[what]/route'), { services } = await import('./talk/services');
 
 // nobody outside is asked anything. The one who writes questions answers with what we want to hear
 const real = globalThis.fetch, written = { questions: [{ el: 'Τι τρέχει με τα φανάρια;', en: 'What is it with the lights?', start_el: 'Ξέρω εγώ…', start_en: 'I know…', moment: 'jam', old: false }] };
@@ -271,7 +272,8 @@ test('codes', async () => {
   const made = await good('give_codes', { for: 'Εφημερίδα', kind: 'press', hours: 48, finer: true, count: 2 });
   assert.deepEqual([made.codes.length, made.links[0]], [2, `${HOME}/?code=${made.codes[0]}`]);
   const all = await good('list_codes'), [mine] = all.codes.filter((c: Got) => c.kind === 'press'), paid = all.codes.find((c: Got) => c.kind === 'paid');
-  assert.deepEqual([all.of, mine.for, mine.finer, paid.euros, paid.code, 'id' in paid, all.link], [3, 'Εφημερίδα', true, 3, shown('abcd2345'), false, `${HOME}/?code=<code>`]);
+  assert.deepEqual([all.of, mine.for, mine.finer, paid.euros, paid.code, 'id' in paid, all.link], [3, 'Εφημερίδα', true, 3, 'ab••-••••', false, `${HOME}/?code=<code>`]);
+  for (const c of made.codes) assert.ok(!JSON.stringify(all).includes(c) && !JSON.stringify(all).includes(c.replace('-', '')), 'no whole code is listed');
   const sums = all.cost_and_profit, kept = +(3 / 1.24 - 0.25 - 0.15).toFixed(2); // of three euros, after VAT and Stripe
   assert.deepEqual([paid.answers, paid.cost_euros, paid.profit_euros, mine.profit_euros, sums.all_together.codes, sums.all_together.by_kind.press.codes, sums.all_together.by_kind.paid.profit_euros], [0, 0, kept, 0, 3, 2, kept]);
   assert.ok(!('by_kind' in (await good('list_codes', { kind: 'press' })).cost_and_profit.all_together), 'of one kind there is only one sum');
@@ -427,6 +429,12 @@ test('what drivers said on the radio, and what came of it', async () => {
   const { file } = sheet([new Float32Array(16000).fill(0.5), new Float32Array(9000), new Float32Array(8000).fill(0.5)], 16000), base64 = Buffer.from(file).toString('base64');
   assert.deepEqual((await good('try_hearing', { recording: { base64 }, copy: 'microphone', expected: ['ταξί'] })).heard, [{ secs: 1, said: 'ένα ταξί' }, { secs: 0.5, said: 'ένα ταξί' }]);
   await bad('try_hearing', { recording: { base64: 'AAAA' } }, /WAV/);
+  // A tool that only reads runs unasked, so none of them may be sent to any address: what a player typed could ask for that, and carry away what was read.
+  const free = Object.entries(TOOLS).filter(([, t]) => /"format":"uri"/.test(JSON.stringify(z.toJSONSchema(t.takes)))).map(([name]) => name);
+  assert.deepEqual([free.sort(), free.filter((name) => TOOLS[name].reads)], [['save_poster', 'save_radio_advert'], []]);
+  for (const url of ['https://a.example/x.wav', 'https://raw.githubusercontent.com/christosporios/tarifas/../../else/where/x.wav', `https://raw.githubusercontent.com/else/tarifas/${'a'.repeat(40)}/x.wav`, `https://raw.githubusercontent.com/christosporios/tarifas/${'a'.repeat(40)}/x.wav?code=abcd2345`])
+    assert.ok((await ask('try_hearing', { recording: { url } })).bad, url);
+  assert.ok(TOOLS.try_hearing.takes.safeParse({ recording: { url: `https://raw.githubusercontent.com/christosporios/tarifas/${'a'.repeat(40)}/tmp-hearing/normal.wav` } }).success);
 });
 test('what was recorded on the radio is counted, and a stretch of it is kept for longer and let go of again, but no tool plays it', async () => {
   const d = await db(), at = new Date(Date.now() - 3 * 3600e3), clock = (minutes: number) => new Date(+at + minutes * 60e3).toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 16), { tape } = await import('./tapes'), { Coder } = await import('../src/game/adpcm.js'), coder = new Coder();
@@ -535,7 +543,7 @@ test('a reader has only what reads, no code of a pass, and only what they have l
   const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, list_recordings: {}, keep_recording: { from: '2026-12-26 20:00', until: '2026-12-26 20:10', reason: 'x' }, try_passenger: { lines: ['Γεια'] } };
   await d.insert(s.accounts).values([{ id: 'guest', email: 'guest@home.example', role: 'reader' }]);
   const code = (await good('list_codes')).codes[0].code, { accounts } = await good('list_accounts');
-  assert.deepEqual([accounts.map((a: Got) => [a.email, a.role, a.may]), /^\w{4}-\w{4}$/.test(code)], [[['guest@home.example', 'reader', 'only read']], true]);
+  assert.deepEqual([accounts.map((a: Got) => [a.email, a.role, a.may]), /^\w{2}••-••••$/.test(code)], [[['guest@home.example', 'reader', 'only read']], true]); // an admin sees which one it is, and not the whole of it
   claude = await connect(await letIn('A guest\'s', 'guest'));
   try {
     const { tools } = await claude.listTools(), names = tools.map((t) => t.name);
