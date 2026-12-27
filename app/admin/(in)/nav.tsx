@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import type { Doors } from '@/lib/doors';
 import type { Town } from '@/lib/towns';
-import { hourAt, minutesOf, skyAt } from '@/src/game/clock.js';
+import { hourAt, minutesOf, skyAt, sunAt } from '@/src/game/clock.js';
 import { leave } from '../actions';
 import { useEdits } from './only';
 import { euro, n1 } from './say';
@@ -49,8 +49,7 @@ function To({ to, on, className, onClick, children }: { to: string; on?: boolean
   return <Link href={to} className={className} aria-current={on ? 'page' : undefined} prefetch={near && !on ? true : null} onClick={onClick} onPointerEnter={() => (t.current = setTimeout(() => come(true), PAUSE))} onPointerDown={() => come(true)} onFocus={() => come(true)} onPointerLeave={away} onBlur={away}>{children}</Link>;
 }
 
-/** The sun is up for half of the day there. */
-const night = (hour: number) => hour < 6 || hour >= 18;
+const night = (hour: number) => sunAt(hour).up < 0;
 /** The time in the game, running by itself. It is the same in every city, and src/game/clock.js says how long a day there takes. off: how many milliseconds the server's clock is ahead of this computer's. */
 function Hour({ off }: { off: number }) {
   const [minute, tick] = useState<number | null>(null); // of the day there. Nothing until it runs in the browser: what the server knew is old by then

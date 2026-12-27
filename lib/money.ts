@@ -1,15 +1,10 @@
-// What came in and what it cost, day by day, for /admin. Days are Athens days, amounts are euros. Nothing here is from the books of a bank: it follows from what was sold and used, and from the prices below.
+// What came in and what it cost, day by day, for /admin. Days are Athens days, amounts are euros. Nothing here is from the books of a bank: it follows from what was sold and used, and from the prices below and in lib/talk/prices.ts.
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { today } from './guard';
 import { LAST24, period } from './period';
+import { PRICE } from './talk/prices';
 
-/** Dollars per million tokens. claude is Opus 5.6, sonnet is Sonnet 5.6 (only tried so far), haiku is Haiku 5.5; write and keep are what goes into the cache, for five minutes or for an hour, and read is what comes out of it. */
-const PRICE = {
-  'claude-in': 4, 'claude-write': 5, 'claude-keep': 8, 'claude-read': 0.2, 'claude-out': 20,
-  'sonnet-in': 2, 'sonnet-write': 2.5, 'sonnet-keep': 4, 'sonnet-read': 0.1, 'sonnet-out': 10,
-  'haiku-in': 0.1, 'haiku-write': 0.125, 'haiku-keep': 0.2, 'haiku-read': 0.01, 'haiku-out': 0.5,
-};
 const VOICE = 40; // dollars per million letters, for eleven_v4_turbo
 /** Dollars for an hour of listening: every answer is written down twice, by scribe_v3_live and by scribe_v3, both with words to look out for. How long somebody spoke is only in the notes, so it follows from what they said: 14 letters for a second with the key down, measured on 24 December 2026. */
 const EAR = 0.22 + 0.2 + 2 * 0.05, PACE = 14;

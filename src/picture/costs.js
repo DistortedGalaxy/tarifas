@@ -1,0 +1,83 @@
+// What a slow phone spends its time on. None of them says how long its card takes, and a guess from the number of triangles was wrong: on the evening of 26 Dec 2026 they had a fifth fewer to draw and were no faster.
+// So a phone tries it: for a dozen pictures it leaves one thing out that nobody misses for a second, or draws one thing once more where nobody sees it, then a dozen as always, and so on.
+// The difference is what that thing costs there. It goes into the log (`costs`), and tells us what to take out of the picture.
+
+/** Drawn once more, by themselves. none: a picture of the street with nothing in it, which has to be taken off all the others. rest: houses, shops, signs, hills and whatever is in none of them. */
+export const APART = ['none', 'ground', 'trees', 'cars', 'people', 'rest'];
+/** `shadows` and `mirror` are left out, the others are done twice: the cab, the haze and dark corners of the street, and all that comes after the cab. */
+export const PARTS = [...APART, 'cab', 'air', 'finish', 'shadows', 'mirror'];
+const TURN = 12, LATE = 3; // pictures: until every shadow and the mirror have had their turn (view.js), and how far the card may be behind
+const SIDES = [0, 1, 1, 0, 0, 1]; // as always, with it: so that a street which gets fuller, or a phone that gets warmer, counts as much for the one as for the other
+const PAUSE = 9e3; // ms between two parts, and before the first
+const LONG = 1000, AGAIN = 6; // ms: no phone that one can play on takes so long for a picture. And how many such pictures in a trial are too many
+export const VISIT = 4; // parts at every visit: for a while of each it is slower than it need be
+
+export const SLOW = 42; // ms: a phone that takes less for a picture has nothing to tell us
+const STORE = 'tarifas-costs-2'; // the first ones were told on whatever level the phone was on its way down
+/** The parts that this phone has told us about, with this one. */
+export function told(part) {
+  try {
+    const all = [...(JSON.parse(localStorage.getItem(STORE)) ?? []), ...(part ? [part] : [])];
+    if (part) localStorage.setItem(STORE, JSON.stringify(all));
+    return all;
+  } catch {
+    return [];
+  }
+}
+
+const shuffled = (all, chance) => all.map((v) => [chance(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
+
+export class Costs {
+  /** tell({ part, ms, page, calls, tris }): each as always and with it, tris in thousands. begins(part): just before the first picture, ends: after the last, whatever came of it. known: parts that this phone has told us about before. */
+  constructor({ tell, begins, ends, known = [], chance = Math.random, parts = shuffled(PARTS.filter((p) => !known.includes(p)), chance).slice(0, VISIT) }) {
+    Object.assign(this, { tell, begins, ends, parts, wait: PAUSE, now: null });
+  }
+  /** Something is being tried, so nothing of the time that it takes says how fast this phone is. */
+  get on() {
+    return !!this.now;
+  }
+  get over() {
+    return !this.now && !this.parts.length;
+  }
+  /** What the next picture is without, or has twice. */
+  get part() {
+    return this.now && SIDES[this.now.side] ? this.now.part : null;
+  }
+  stop() {
+    this.now = null;
+    this.wait = PAUSE;
+    this.ends?.();
+  }
+  /** ms: from the picture before the last to the last one, page: how many of them were ours, calls and tris: what it had to draw. fit: they drive, and the phone is slow. */
+  next(ms, page, calls, tris, fit = true) {
+    const { now } = this;
+    if (!now) {
+      if (!fit || !this.parts.length || (this.wait -= ms) > 0) return;
+      this.now = { part: this.parts.shift(), side: 0, n: 0, again: 0, sum: [0, 0, 0, 0], sums: [[0, 0, 0, 0], [0, 0, 0, 0]] };
+      return this.begins?.(this.now.part);
+    }
+    const long = ms > LONG; // it was covered, or stood still for something else: this dozen does not count
+    if (!fit || (long && ++now.again > AGAIN)) return this.stop(); // and this part is not known then
+    if (++now.n > LATE) [ms, page, calls, tris].forEach((v, k) => (now.sum[k] += v));
+    if (!long && now.n < LATE + TURN) return;
+    if (!long) now.sum.forEach((v, k) => (now.sums[SIDES[now.side]][k] += v)), now.side++;
+    now.n = 0;
+    now.sum = [0, 0, 0, 0];
+    if (now.side < SIDES.length) return;
+    const all = (TURN * SIDES.length) / 2, [m, p, c, t] = [0, 1, 2, 3].map((k) => now.sums.map((s) => s[k] / all)), short = (l) => l.map((v) => Math.round(v * 10) / 10);
+    this.stop();
+    this.tell({ part: now.part, ms: short(m), page: short(p), calls: c.map(Math.round), tris: t.map((v) => Math.round(v / 1000)) });
+  }
+}
+
+const FIRST = 10; // of the layers of three.js, one for each part of the street
+/** The layer to look at for a part. */
+export const layerOf = (part) => FIRST + APART.indexOf(part);
+/** Puts whatever the camera sees in the street into the layer of its part, on top of those it is in. of: materials by part. always: what hides a part of the picture stays with each of them. */
+export function sort(scene, camera, of, always = []) {
+  const layer = new Map(Object.entries(of).flatMap(([part, all]) => all.map((m) => [m, layerOf(part)])));
+  scene.traverse((o) => {
+    if (o.isLight || always.includes(o)) APART.forEach((part) => o.layers.enable(layerOf(part))); // with other lights every shader would be another one
+    else if (o.material && o.layers.test(camera.layers)) o.layers.enable(layer.get([o.material].flat()[0]) ?? layerOf('rest'));
+  });
+}

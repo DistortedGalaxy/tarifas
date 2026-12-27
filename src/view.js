@@ -6,6 +6,7 @@ import { U } from './world/materials.js';
 import { chosen, higher, LEVELS, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { Timer } from './picture/timer.js';
+import { APART, layerOf, sort } from './picture/costs.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
 import { roads } from './world/roads.js';
@@ -17,11 +18,25 @@ import { cover } from './picture/cover.js';
 import { Glow } from './picture/glow.js';
 import { Beams } from './picture/beams.js';
 import { Round } from './world/round.js';
+import { dense } from './world/lean.js';
 
 /** The still parts of the cabin, drawn first into the street picture and at no distance: what they hide is then never worked out,
     which is about half the picture. In their place stands a smear of the last picture, for whatever looks past their edges. */
 class Hole {
   constructor(view) {
+    this.eye = view.cabinCamera.getWorldPosition(new THREE.Vector3()).toArray();
+    this.mesh = new THREE.Mesh(this.shape(view), new THREE.ShaderMaterial({
+      uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
+      vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
+      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -1000;
+    this.mesh.layers.set(HOLE);
+    view.scene.add(this.mesh);
+    view.camera.layers.enable(HOLE);
+  }
+  shape(view) {
     const box = new THREE.Vector3(), tri = new THREE.Triangle(), spots = [];
     for (const m of view.cabin.children) {
       if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.visible || m.userData.loose || m.material.isShaderMaterial || m.material.transparent || m.material.alphaTest) continue;
@@ -42,16 +57,11 @@ class Hole {
       for (const k of i) index[e++] = k + n / 3;
       n += p.length;
     }
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, view.cabinCamera.getWorldPosition(box).toArray(), 0.995), 1)), new THREE.ShaderMaterial({
-      uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
-      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -1000;
-    this.mesh.layers.set(HOLE);
-    view.scene.add(this.mesh);
-    view.camera.layers.enable(HOLE);
+    return dense(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, this.eye, 0.995), 1)));
+  }
+  /** The parts of the cabin have other triangles now. */
+  again(view) {
+    this.mesh.geometry.dispose(), (this.mesh.geometry = this.shape(view));
   }
   update(view) {
     this.mesh.visible = view.cabin.visible;
@@ -520,6 +530,7 @@ export class View {
       return t;
     };
     for (const t of [...this.pair, this.cab]) t?.depthTexture.dispose(), t?.dispose();
+    this.tried();
     this.pair = [0, 1].map(() => target(true, w2, h2, this.rebuild ? 0 : this.q.msaa));
     this.current = this.pair[0];
     this.cab = target(false, W, H, samples);
@@ -560,10 +571,30 @@ export class View {
   /** ms: since the last one, page: how many of them our own code takes, drives: they are at the wheel. */
   adapt(ms, page, drives) {
     if (this.timer) (this.timer.on = true), this.timer.read();
-    if (document.hidden) this.pace.forget();
+    if (document.hidden || this.costs?.on) this.pace.forget(); // what is tried there takes time of its own
     else this.pace.adapt(ms, page, drives, this.timer?.ms.dots);
   }
 
+  /** The next picture is without something, or has it twice (picture/costs.js). of: materials by part of the street. */
+  tries(part, of) {
+    if (APART.includes(part)) sort(this.scene, this.camera, of, [this.hole.mesh]);
+  }
+  tried() {
+    this.apart?.depthTexture.dispose(), this.apart?.dispose();
+    this.apart = null;
+  }
+  /** One part of the street once more, where nobody sees it. In a picture of its own: whatever is drawn over before anybody has looked at it, a card may leave out. */
+  again(part) {
+    const r = this.renderer, { layers } = this.camera, { mask } = layers, auto = r.shadowMap.autoUpdate, { width, height } = this.current;
+    this.apart ??= new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: this.current.samples, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType) });
+    r.shadowMap.autoUpdate = false; // those are for the real one
+    layers.set(layerOf(part));
+    r.setRenderTarget(this.apart);
+    r.render(this.scene, this.camera);
+    layers.mask = mask;
+    r.shadowMap.autoUpdate = auto;
+    this.send();
+  }
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */
   render(dt, hooks, whole = true) {
     const r = this.renderer;
@@ -585,7 +616,9 @@ export class View {
       this.cabinSun.shadow.autoUpdate = false;
       this.cabinSun.shadow.needsUpdate = first || (long ? turn === 10 : turn % (spare ? 6 : 3) === (spare ? 5 : 2));
     }
-    const mirror = this.cabin && (spare ? turn === 3 : turn % (often ? 2 : 3) === 0), side = this.round && (first || (often ? turn === 1 || turn === 3 : turn === 2 || (turn === 4 && !spare)));
+    const part = whole && !this.film ? this.costs?.part : null, twice = (what, draw) => (part === what && (draw(), this.send()), draw());
+    if (part === 'shadows') for (const l of [...this.csm.lights, this.cabinSun]) if (l) l.shadow.needsUpdate = false;
+    const mirror = this.cabin && part !== 'mirror' && (spare ? turn === 3 : turn % (often ? 2 : 3) === 0), side = this.round && (first || (often ? turn === 1 || turn === 3 : turn === 2 || (turn === 4 && !spare)));
     if (mirror || side) {
       // other eyes than the driver's: no new shadows, and nothing to look up in the last picture
       const auto = r.shadowMap.autoUpdate, keep = U.prevColor.value, reach = U.reach.value;
@@ -615,6 +648,7 @@ export class View {
     this.current = prev === this.pair[0] ? this.pair[1] : this.pair[0];
     U.prevColor.value = prev.texture;
     U.prevDepth.value = prev.depthTexture;
+    if (APART.includes(part)) this.again(part);
     r.setRenderTarget(this.current);
     const still = VP.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse), grain = this.rebuild ? 5.588238 * (this.frame % 64) : 0;
     this.rebuild?.shake(this.camera, this.current.width, this.current.height);
@@ -632,7 +666,7 @@ export class View {
     this.motion?.render(r, this.current, this.camera, still);
     this.rebuild?.still(this.camera);
     this.send();
-    this.air.render(r, this.current, this.camera, this.sky);
+    twice('air', () => this.air.render(r, this.current, this.camera, this.sky));
     U.turn.value = 0;
     let street = this.air.out;
     if (this.rebuild) street = this.rebuild.render(r, street, this.motion.out);
@@ -641,14 +675,17 @@ export class View {
     this.eyes?.look(r, this.current, this.camera, dt, this.sky.hour);
     if (timer) timer.to('dots');
     this.send();
+    if (part === 'cab') this.compose.cabin(r, street), this.send();
     this.compose.render(r, street, this.whole);
-    this.glow.render(r, this.whole);
     const show = (quad, from, to) => ((quad.material.uniforms.t.value = from.texture), r.setRenderTarget(to), quad.render(r));
     this.grade.material.uniforms.toneMappingExposure.value = r.toneMappingExposure;
-    show(this.grade, this.whole, this.flat);
-    if (!this.exact) show(this.enlarge, this.flat, this.big);
     this.sharpen.material.uniforms.film.value.y = this.frame % 1024;
-    show(this.sharpen, this.exact ? this.flat : this.big, null);
+    twice('finish', () => {
+      this.glow.render(r, this.whole);
+      show(this.grade, this.whole, this.flat);
+      if (!this.exact) show(this.enlarge, this.flat, this.big);
+      show(this.sharpen, this.exact ? this.flat : this.big, null);
+    });
     if (timer) timer.to('all');
   }
 }

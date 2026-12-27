@@ -28,6 +28,7 @@ test('dollars from what was used', () => {
   near(voice, 20);
   near(spent({ 'said:letters': 14 * 3600 * 10 }).voice, 5.2); // ten hours of listening, twice
   near(spent({ 'used:air-ms': 10 * 3600e3 }).voice, 2.5); // and of the wireless, once
+  assert.deepEqual(spent({ 'used:for:line': 1e9, 'used:asked:line': 1e9, 'used:letters:fixed': 1e9 }), { claude: 0, voice: 0 }); // what it was for is no money on top
 });
 test('the plan at ElevenLabs is the least that a day of voice costs, and is not added to what was used', () => {
   near(voiced(PLAN.since, 0) * 365, (PLAN.month * 12) / RATE);

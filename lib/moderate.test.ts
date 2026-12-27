@@ -1,10 +1,13 @@
 // The referee of the wireless, with a database in memory. What Jev and Claude say is made up here, and so is what was said: how well they judge is tried with try_moderation (lib/mcp.ts).
+import '../tools/clock.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, beforeEach, test } from 'node:test';
 import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
+import type { Strike } from './moderate';
+import { EVER, MINOR } from './terms';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, insults, often, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel'), { given } = await import('./strikes'), { MOST, warn } = await import('./alarm');
@@ -20,14 +23,15 @@ beforeEach(async () => {
   await settle({ quiet: {}, radio: 5, moderate: true, thanks: 'on', guard: 'on' });
 });
 const coder = new Coder(), voice = (secs: number) => Array.from({ length: secs * 10 }, () => coder.code(Int16Array.from({ length: 1600 }, (_, i) => 9000 * Math.sin(i / 6))) as Uint8Array);
+const finer = new Coder(true), noise = (secs: number, loud: number) => Array.from({ length: secs * 10 }, () => finer.code(Int16Array.from({ length: 1600 }, () => 32767 * loud * (2 * Math.random() - 1))) as Uint8Array); // of a room
 
 /** Says things one after the other. The words come with them: 'bad' is a strike, 'odd' makes only Jev wonder, 'worst' makes it as good as sure, 'teasing' is none for the large one, 'rude' is an insult, unless they laugh about it, 'rain' is what a cabbie would say. */
-function radio({ jev = true, now = Date.now, report }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean } = {}) {
-  const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [], read: string[] = [], kind: [string, number][] = [], alarms: string[] = [], packs: string[][] = [], shouted: string[] = [];
+function radio({ jev = true, now = Date.now, report, held }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void } = {}) {
+  const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [], read: string[] = [], kind: [string, string, boolean][] = [], alarms: string[] = [], packs: string[][] = [], shouted: string[] = [];
   let gang = { target: 0, lines: [] as number[] }; // what the large one says about several against one
   let next: string | Error = '', again: string | Error | null = null; // again: the second time, if not the same
   const m = new Moderator({
-    now, told: (id, s) => void ('young' in s ? kind.push([id, s.secs / 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report,
+    now, told: (id, s) => void ('young' in s ? kind.push([id, s.who, s.secs > 70 * 365 * 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report, held,
     ears: {
       async words(file, _, how) { const w = how ? (again ?? was.get(file)!) : next; if (!how) was.set(file, next); if (w instanceof Error) throw w; return w; },
       async doubt(text, ask) { if (!jev) throw new Error('Jev 500'); const n = text.includes('worst') ? 0.95 : /bad|odd|mild/.test(text) ? 0.3 : text.includes('rude') ? 0.2 : 0.02; return { doubt: { attack: n, hate: 0, filth: 0, contact: 0 }, role: ask ? (text.includes('rain') ? 0.9 : 0.2) : null }; },
@@ -50,7 +54,7 @@ function radio({ jev = true, now = Date.now, report }: { jev?: boolean; now?: ()
       },
     },
   });
-  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: voice(secs) }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: typeof secs === 'number' ? voice(secs) : secs }));
   return { say, told, claude, large, thanks, read, kind, alarms, packs, shouted, gang: (target: number, ...lines: number[]) => void (gang = { target, lines }) };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -59,6 +63,12 @@ test('what somebody said is a file that anybody can read, and what is broken in 
   const { file, secs } = wav([...voice(1.5), new Uint8Array(2)]), v = new DataView(file.buffer), text = (at: number) => String.fromCharCode(...file.slice(at, at + 4));
   assert.deepEqual([text(0), text(8), text(36), v.getUint32(24, true), v.getUint32(40, true), file.length, secs], ['RIFF', 'WAVE', 'data', 8000, 24000, 24044, 1.5]);
   assert.ok(Math.max(...Array.from({ length: 4000 }, (_, i) => v.getInt16(44 + 2 * (8000 + i), true))) > 8000);
+});
+test('the city learns who has held the key for nothing, but not when nobody could listen, and not of an admin', async () => {
+  const got: [boolean, number][] = [], m = radio({ held: (_, ...what) => void got.push(what) }), at = Date.now(), hiss = noise(8, 0.01);
+  await m.say(A, 7, at, 'Καλησπέρα σε όλους'), await m.say(A, 7, at + 1, '', 8), await m.say(A, 7, at + 2, new Error('ElevenLabs 500'), 8), await m.say(BASE, BASE, at + 3, '', 8);
+  await m.say(A, 7, at + 4, '', hiss), await m.say(A, 7, at + 5, 'Ταξί!', hiss), await m.say(A, 7, at + 6, 'Με ακούει κανείς;', hiss);
+  assert.deepEqual(got, [[false, 2], [false, 8], [true, 8], [true, 8], [false, 8]]); // a tone is something, and one word in eight seconds of hiss is a mistake
 });
 test('it is written down by ElevenLabs, with our key and without what is no word', async () => {
   const real = globalThis.fetch, used: [string, number][] = [];
@@ -141,10 +151,10 @@ test('what else was said before they were cut off is no first insult, and a sign
     },
   });
   await said(from - 9000, m), await said(from - 6000, m), await said(from - 3000, m);
-  assert.deepEqual(signs, [{ secs: 300, next: 3600, kind: 'attack', twice: true }]);
+  assert.deepEqual(signs, [{ secs: 300, next: 3600, soon: 86400, within: 120, kind: 'attack', twice: true }]);
   t.now = from + 6 * MIN, await said(t.now - 2000, m);
   assert.equal(signs.length, 1);
-  t.now += MIN, await said(t.now - 2000, m);
+  t.now += 2 * MIN, await said(t.now - 2000, m);
   assert.deepEqual(signs[1], { secs: 3600, next: 86400, kind: 'attack', twice: true });
 });
 test('the lines of whoever may have insulted somebody have numbers, and the last one has to be one of two', () => {
@@ -175,11 +185,32 @@ test('a strike takes somebody off the air at once, for longer each time, and the
   assert.deepEqual([r.told, await left(A)], [[[A, 5, 60, 'attack']], 5]);
   await say(A, 7, 0.05, 'bad 2', 0.2), await say(B, 9, 0.5, 'bad');
   assert.deepEqual([r.told.slice(1), await left(A)], [[[B, 5, 60, 'attack']], 5], 'the second was said before they were cut off for the first');
-  await say(A, 7, 6, 'bad 3');
+  await say(A, 7, 8, 'bad 3');
   assert.deepEqual([r.told.slice(2), await left(A), await left(B)], [[[A, 60, 1440, 'attack']], 60, 0]);
-  await say(A, 12, 67, 'bad 4');
-  await say(A, 12, 67 + 1441, 'bad 5');
+  await say(A, 12, 71, 'bad 4');
+  await say(A, 12, 71 + 1441, 'bad 5');
   assert.deepEqual([r.told.slice(3), await left(A)], [[[A, 1440, 1440, 'attack'], [A, 1440, 1440, 'attack']], 1440], 'whichever cab they drive');
+});
+test('whoever does it again in the first two minutes after they are back is off the air for a day, also when the city has just started anew', async () => {
+  const from = Date.now() - 20 * MIN, signs: Strike[] = [];
+  let t = from;
+  const make = () => new Moderator({
+    now: () => t, told: (_, s) => void signs.push(s as Strike),
+    ears: {
+      async words() { return 'bad'; }, async doubt() { return { doubt: { attack: 0.95, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { throw new Error('nobody asks it'); }, async appeal() { return { verdict: 'attack', why: '' }; },
+      async insults() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; },
+    },
+  });
+  const say = (id: string, secs: number) => ((t = from + secs * 1000 + 4000), make().heard({ id, licence: id === A ? 7 : 9, at: from + secs * 1000, pieces: voice(1) })); // it takes four seconds to judge it
+  await say(A, 0), await say(B, 0), signs.shift();
+  assert.deepEqual(signs.splice(0), [{ secs: 300, next: 3600, soon: 86400, within: 120, kind: 'attack' }], 'the sign warns of it');
+  await say(A, 304 + 119), await say(B, 304 + 120);
+  assert.deepEqual(signs.splice(0), [{ secs: 86400, next: 86400, again: true, kind: 'attack' }, { secs: 3600, next: 86400, kind: 'attack' }]);
+  const { strikes, off: silent } = await wireless();
+  assert.deepEqual([strikes.map((s) => `${s.licence}: ${s.nth}, ${s.off}`).sort(), silent.map((o) => [o.player, o.strikes, o.ai])], [['7: 1, 5 λεπτά', '7: 2, 1 μέρα', '9: 1, 5 λεπτά', '9: 2, 1 ώρα'], [[A, 2, true], [B, 2, true]]]);
+  await say(B, 304 + 124 + 3600 + 30);
+  assert.deepEqual(signs.splice(0), [{ secs: 86400, next: 86400, kind: 'attack' }], 'the third one is a day anyway');
+  assert.deepEqual([await forgive(strikes.find((s) => s.licence === 7 && s.nth === 2)!.id), (await settled()).quiet[A]], [true, undefined], 'an admin takes it back, and they may speak');
 });
 test('an admin sees which strike it was, and who may not speak because of it', async () => {
   const t = Date.now(), r = radio();
@@ -358,19 +389,23 @@ test('in each city they are judged and understood by its own streets', () => {
   }
 });
 const [C, D] = 'de'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`);
-test('whoever says that they are a child is off the air for a week, without a strike, and an admin hears of it', async () => {
+test('whoever says that they are a child is off the air for good, without a strike, until an admin lets them speak again', async () => {
   await rows(sql`insert into players (id) values (${C}), (${D}) on conflict do nothing returning id`);
   const r = radio(), t = Date.now() - 20e3;
   await r.say(A, 7, t, 'είμαι 13 joke'), await r.say(A, 7, t + 1e3, 'είμαι 13', 2, 'είμαι το 30 joke'), await r.say(B, 9, t + 2e3, 'είμαι 5 λεπτά μακριά');
   assert.deepEqual([r.kind, r.alarms, await off(A)], [[], [], 0], 'a joke, misheard, and no age at all');
   await r.say(A, 7, t + 3e3, 'είμαι 13');
-  assert.deepEqual([r.kind, r.told, r.alarms, await off(A)], [[[A, 7]], [], ['young'], 7 * 1440]);
+  assert.deepEqual([r.kind, r.told, r.alarms, await off(A)], [[[A, '00000000', true]], [], ['young'], Math.round((MINOR - Date.now()) / MIN)]);
   const w = await wireless(), [last] = w.strikes;
   assert.deepEqual([last.strike, last.why, last.counts, last.nth, w.drivers, w.off.map((o) => [o.player, o.young, o.ai, o.strikes])], ['young', 'Είπε ότι είναι 13 χρονών.', false, 0, [], [[A, true, false, 0]]]);
   assert.deepEqual((await transcript({ only: 'guarded' })).talks.map((l) => l.text), ['είμαι 13']);
   assert.equal(await quarrel(), null);
   const [today] = (await given(1)).days.slice(-1);
   assert.deepEqual([today.n, today.void, today.of.young, today.drivers], [0, 0, 1, 0], 'counted, and as no strike');
+  await quieten(A, EVER);
+  assert.equal((await wireless()).off[0].young, true, 'also when an admin does it as well');
+  await pardon(A);
+  assert.deepEqual([await off(A), (await wireless()).off], [0, []], 'it was a mistake');
 });
 test('an admin hears of it when a child is asked for an account, before they said how old they are or after', async () => {
   const from = Date.now();

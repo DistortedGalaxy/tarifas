@@ -333,6 +333,7 @@ export const talks = pgTable('talks', {
   strike: text({ enum: ['attack', 'hate', 'filth', 'contact', 'young'] }), // null: nothing wrong with it. young: none either, and it never counts, but they said that they are a child, and are off the air for it
   why: text().notNull().default(''), // for the admin, in Greek. Without a strike: what lib/shield.ts would have done, while it only watches
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
+  back: timestamp({ withTimezone: true }), // of a strike that took them off the air: until when. Whoever gets another one right after that is off it for longer. null: it did not, or it was before 27 Dec 2026
   carried: text().array().notNull().default([]), // of a strike: the passes that have gone to another browser since then, by their ids. It counts there as well: see follow() in lib/strikes.ts
   trouble: text(), // why it was not written down, or not checked
   role: real(), // how much it sounds like a real cabbie, from 0 to 1: see lib/thanks.ts. null: nobody asked
@@ -408,6 +409,19 @@ export const connectors = pgTable('connectors', {
   createdAt: now('created_at'),
   usedAt: timestamp('used_at', { withTimezone: true }), // when the admin last let it in
 });
+
+/** What a driver has: money, rides, stars, what is in the cab, the streets they know. The one copy that counts: the browser keeps another to play with (src/game/save.js). See lib/saves.ts. */
+export const saves = pgTable('saves', {
+  playerId: uuid('player_id').primaryKey().references(() => players.id, { onDelete: 'cascade' }),
+  v: uuid().notNull(), // the page that has written last. A browser that does not know it has an old copy, or somebody else's
+  items: jsonb().$type<Record<string, string>>().notNull().default({}), // as the browser keeps them, by the same names (src/game/saved.js)
+  streets: jsonb().$type<Record<string, string>>().notNull().default({}), // of each city, and apart from the rest because they are long and seldom new
+  moved: boolean().notNull().default(false), // it has gone to another browser, and here is nothing yet
+  before: jsonb().$type<Record<string, string>>(), // the items as they were before a new game, for two weeks: whoever did not mean it can be helped
+  beforeAt: timestamp('before_at', { withTimezone: true }),
+  createdAt: now('created_at'),
+  savedAt: now('saved_at'),
+}, (t) => [index('saves_v').on(t.v)]);
 
 /** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
 export const accounts = pgTable('accounts', {

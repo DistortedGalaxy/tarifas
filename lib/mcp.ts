@@ -29,7 +29,7 @@ import { sharing } from './bans';
 import { db, rows } from './db';
 import { DOORS, doors } from './doors';
 import { EDGES, LOSSES, RANKS, SHELVES, economy, type Sums } from './economy';
-import { DID, KINDS, type Kind, met, talk } from './events';
+import { DID, KINDS, type Kind, type Until, met, talk } from './events';
 import { named as rankOf, ranks } from './ranks';
 import { HEAVY, Refused, file, fit, loudness } from './files';
 import { bare } from './find';
@@ -41,7 +41,7 @@ import { LATEST, type Message, PAGE, conversations, messages } from './insta';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
-import { CUTS, DOUBT, KEEP, ONLY, RUDE, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
+import { CUTS, DOUBT, KEEP, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, roomFor, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
@@ -55,7 +55,7 @@ import { address, moveTo } from './seller';
 import { LAST, MODES, MOST, DAILY as REWARDS, STANDS, settled } from './settings';
 import { NAME } from './site';
 import { SLOW, smooth } from './smooth';
-import { ADULT, GUARDS, HARD, PACK, WITHIN, childish, crowded, hunters } from './shield';
+import { CHILD, GUARDS, HARD, PACK, WITHIN, childish, crowded, hunters } from './shield';
 import { PAUSE } from './shifts';
 import { QUEUE, heed, latest, sofar, type Heed, type Item, type SoFar } from './sofar';
 import { bought, buyers, kind, played, queues, rate, sorts } from './sold';
@@ -65,7 +65,7 @@ import { RHYTHMS } from './talk/ask';
 import { second } from './talk/referee';
 import { WRITERS, services, type Writer } from './talk/services';
 import { type Held as Stretch, MOST as HOURS, allHeld, heldWords, hold, release, taped } from './tapes';
-import { EVER, type Term, until } from './terms';
+import { EVER, MINOR, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
 import { day as dayOf, towns } from './towns';
 import { LONGEST as LETTERS, dropUpdate, everyUpdate, liked, pinUpdate, saveUpdate } from './updates';
@@ -119,11 +119,11 @@ async function anybody(name: string) {
   return id;
 }
 const For = z.enum(['day', 'week', 'ever']).default('day').describe('For how long, from now'), LONG_IS: Record<Term, string> = { day: 'για μία μέρα', week: 'για μία εβδομάδα', ever: 'για πάντα' };
-const ends = (t: number) => (t >= EVER ? 'for good' : when(t));
+const ends = (t: number) => (t === MINOR ? `for good, because they said that they are ${CHILD} or younger` : t >= EVER ? 'for good' : when(t));
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
 const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
-const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours`;
+const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours, and for as long at once if they get it in the first ${SOON / 1000} seconds after they are back`;
 const wrong = (t: Talk) => (t.strike === 'young' ? { said_they_are_a_child: true, reason: t.why } : t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : brief({ would_have_been: t.why }));
 const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble, recorded: t.taped }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
 const wrote = (m: Message) => ({ at: when(m.at), by: m.ours ? 'us' : 'them', ...brief({ said: m.text, with_it: m.parts.length ? m.parts.map(brief) : null }) });
@@ -135,7 +135,7 @@ export const TOOLS: Record<string, Tool> = {
   // ---- reading
   get_stats: tool({
     title: 'Statistics', reads: true,
-    about: `The numbers of the panel: players, new players, hours, rides, stories and answers in the last 24 hours (days: 1) or in the last 7, 14, 30 or 90 days next to the same time before; how far players get; when and how long they play; devices; how much of the time was played on each level of picture quality; how fast the game loaded and ran in each of the last 24 hours; the 15 questions with the best stories; what came in and what was left of it each day, in euros; what was sold, payment by payment, beside the hours in which somebody waited in a queue, and how long buyers had played before; who comes and who comes back (who_comes: new players beside old ones day by day, the first comers of each day on the days after it, shifts by weekday and hour, what those who drove did besides); the 20 players with the most hours at the wheel, rides or days since the first day (top_players: on how many different days each drove, their rides, their hours, what they paid and which free codes they had); what today has cost in dollars; whether drivers talk to each other on the wireless, and how many strikes they got for what they said there; how many players brought friends for a pass; how many met the small things that happen on the road, such as children with carols and alcohol tests, and what they made of them; how many were driving and waiting over the last 1, 7 or 30 days; and how far from the centre they drove and how far the rides went in the same time. A shift goes on when somebody is back at the wheel within ${PAUSE} minutes, in this tool and in get_city: a new version, another level of the picture or a phone that closes the page only load it again. To see who is driving right now use get_city.`,
+    about: `The numbers of the panel: players, new players, hours, rides, stories and answers in the last 24 hours (days: 1) or in the last 7, 14, 30 or 90 days next to the same time before, up to the same time of day; how far players get; when and how long they play; devices; how much of the time was played on each level of picture quality; how fast the game loaded and ran in each of the last 24 hours; the 15 questions with the best stories; what came in and what was left of it each day, in euros; what was sold, payment by payment, beside the hours in which somebody waited in a queue, and how long buyers had played before; who comes and who comes back (who_comes: new players beside old ones day by day, the first comers of each day on the days after it, shifts by weekday and hour, what those who drove did besides); the 20 players with the most hours at the wheel, rides or days since the first day (top_players: on how many different days each drove, their rides, their hours, what they paid and which free codes they had); what today has cost in dollars; whether drivers talk to each other on the wireless, and how many strikes they got for what they said there; how many players brought friends for a pass; how many met the small things that happen on the road, such as children with carols and alcohol tests, and what they made of them; how many were driving and waiting over the last 1, 7 or 30 days; and how far from the centre they drove and how far the rides went in the same time. A shift goes on when somebody is back at the wheel within ${PAUSE} minutes, in this tool and in get_city: a new version, another level of the picture or a phone that closes the page only load it again. To see who is driving right now use get_city.`,
     takes: z.strictObject({ days: z.union([z.literal(1), z.literal(7), z.literal(14), z.literal(30), z.literal(90)]).default(30).describe('1: the last 24 hours up to this minute. What is by day is by the hour then, the first and the last one only in part, and what Claude and ElevenLabs took, which is only counted by the day, is spread over the hours as the answers were. page_loaded and opened are null until they have been counted by the hour for 24 hours'), crowd_days: z.union([z.literal(1), z.literal(7), z.literal(30)]).default(1).describe('How far back the lists of how many were in the city, and how far from its centre, go'), city: Where.describe('For who is driving now, and those lists. All the rest is about all cities together'), players_city: City.optional().describe('For who_comes: only the shifts driven in this city. Left out: all cities together'), top_players_by: z.enum(ORDERS).default('hours').describe('What puts the players of top_players in order') }),
     async run({ days, crowd_days, city, players_city, top_players_by }) {
       const [s, now, crowd, hours, small, cash, air, bad, away, ips, apart, c, firsts, byHour, far2, list, spans, who, first, brought, gave] = await Promise.all([stats(days), live(city), history(crowd_days as Range, city), hourly(), met(days), money(days), talk(days), given(days), afar(crowd_days as Range, city), sharing(), byCity(days), came(days, players_city), cohorts(7, players_city), week(days, players_city), reach(days, players_city), bought(days), queues(days), buyers(days), ranked(top_players_by), friendsBy(days), worth(days)]), top = s.asked.slice(0, 15), known = cash.list.filter((d) => cash.since && d.day >= cash.since);
@@ -145,6 +145,7 @@ export const TOOLS: Record<string, Tool> = {
       const far = (a: Omit<Away, 'from' | 'to'>) => [n1(a.hours), n1(a.far), ...[...RINGS, 0].map((_, i) => (a.rings.length ? Math.round(a.rings[i] * 100) : null)), a.rides, n1(a.km, 2), a.long === null ? null : Math.round(a.long * 100)];
       const people = (t: Crowd) => ({ players: t.players, new_players: t.fresh, percent_came_back_another_day: t.back === null ? null : Math.round(t.back * 100), hours: n1(t.hours), median_minutes_each: n1(t.median), one_in_ten_over_minutes: n1(t.long) });
       const start = days === LAST24 ? Date.now() - 24 * 3600e3 : moment(`${cash.list[0].day} 00:00`)!, r = rate(list, spans, start, Date.now()), an = (q: typeof r.queue) => ({ payments: q.n, hours: n1(q.hours), payments_an_hour: n1(q.each, 3) }), waited = (at: number) => spans.some(([a, b]) => at >= a && at < b);
+      const upTo = (t: Until) => ({ spoke: t.people, of_them_had_spoken_on_a_day_before: t.back, minutes_of_dialogue: t.minutes });
       const all = (t: typeof s.now) => ({ players: t.players, new_players: t.fresh, shifts: t.shifts, hours: n1(t.hours), median_minutes_of_a_shift: n1(t.median), paid_rides: t.paid, answers: t.answers, average_story_of_3: n1(t.score, 2), came_back_another_day: n1(t.back, 2) });
       return {
         days, playing_now: now.n, these_days: all(s.now), the_same_time_before: all(s.before), how_far_they_get: s.steps,
@@ -196,8 +197,8 @@ export const TOOLS: Record<string, Tool> = {
         },
         ip_addresses: { means: 'From which players came to the city in the last 30 days: of one player alone, of two to four, of five or more. The more are shared, the more strangers a ban hits: for 30 days it also keeps everybody new out who comes from an address of the banned player, unless they have a pass, or five others with a finished ride came from there. turned_away: how many tries that has refused in these days.', known: ips.addresses, of_one_player: ips.one, of_two_to_four: ips.few, of_five_or_more: ips.many, turned_away: ips.turned },
         wireless: {
-          means: 'spoke: different drivers. times: how often they pressed the key. minutes_of_dialogue: of the stretches of five minutes in which two or more spoke. again: spoke on more than one of these days',
-          counted_since: when(air.since), spoke: air.people, heard: air.heard, again: air.again,
+          means: 'spoke: different drivers. times: how often they pressed the key. minutes_of_dialogue: of the stretches of five minutes in which two or more spoke. again: spoke on more than one of these days. Today is not over: beside its row in by_day belongs yesterday_until_the_same_time, and not the whole of yesterday',
+          counted_since: when(air.since), spoke: air.people, heard: air.heard, again: air.again, ...(air.yesterday && { yesterday_until_the_same_time: upTo(air.yesterday) }), ...(air.week && { a_week_ago_until_the_same_time: upTo(air.week) }),
           by_day: { columns: ['day', 'spoke', 'of them had spoken on a day before', 'times', 'minutes_of_dialogue'], rows: air.days.filter((d) => air.since && d.day >= when(air.since)!.slice(0, 10)).map((d) => [d.day, d.people, d.back, d.times, d.minutes]) },
           last_24_hours: { columns: ['from', 'spoke', 'times'], rows: air.hours.filter((h) => h.times).map((h) => [when(h.at), h.people, h.times]) },
           strikes: {
@@ -206,8 +207,8 @@ export const TOOLS: Record<string, Tool> = {
             last_24_hours: { columns: ['from', 'strikes', 'drivers'], rows: bad.hours.filter((h) => h.n).map((h) => [when(h.at), h.n, h.drivers]) },
           },
         },
-        on_the_road: { means: DID, list: small.map(({ what, players, times, wait, since, how, days: by }) => ({
-          what: KINDS[what][1], players, times, first_in_these_days: when(since), ...(wait !== null && { median_seconds_waited: Math.round(wait) }),
+        on_the_road: { means: DID, list: small.map(({ what, players, times, yesterday, wait, since, how, days: by }) => ({
+          what: KINDS[what][1], players, times, ...(days !== LAST24 && { players_yesterday_until_the_same_time: yesterday }), first_in_these_days: when(since), ...(wait !== null && { median_seconds_waited: Math.round(wait) }),
           what_they_did: { columns: ['what', 'players', 'times'], rows: how.map((h) => [h.how, h.players, h.times]) }, by_day: { columns: ['day', 'players', 'times'], rows: by.map((d) => [d.day, d.players, d.times]) },
         })), nobody_yet: (Object.keys(KINDS) as Kind[]).filter((k) => !small.some((m) => m.what === k)).map((k) => KINDS[k][1]) },
         in_the_city: { minutes_per_row: RANGES[crowd_days as Range], columns: ['from', 'most driving', 'most waiting', 'most of both in one minute', 'driving with a pass in that minute'], rows: crowd.list.map((m) => [when(m.from), m.online, m.waiting, m.full.online + m.full.waiting, m.full.paid]), queue_counted_since: when(crowd.since) },
@@ -221,7 +222,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   get_economy: tool({
     title: 'The money of the game', reads: true,
-    about: 'The economy inside the game, none of it real money: what drivers bring in with their rides, what passengers keep of it, what drivers buy and what they have in their pockets, also those who are driving right now, together. In the last 24 hours (days: 1) or in the last 7, 14, 30 or 90 days next to the same time before, for one city or all. What players pay us for passes is in get_stats, under money and sold.',
+    about: 'The economy inside the game, none of it real money: what drivers bring in with their rides, what passengers keep of it, what drivers buy and what they have in their pockets, also those who are driving right now, together. In the last 24 hours (days: 1) or in the last 7, 14, 30 or 90 days next to the same time before, up to the same time of day, for one city or all. What players pay us for passes is in get_stats, under money and sold.',
     takes: z.strictObject({ days: z.union([z.literal(1), z.literal(7), z.literal(14), z.literal(30), z.literal(90)]).default(7).describe('1: the last 24 hours up to this minute, by the hour'), city: City.optional().describe('Only what was driven and bought in this city. Left out: in all of them') }),
     async run({ days, city }) {
       const e = await economy(days, city), so = (s: Sums) => ({ paid_rides: s.rides, drivers: s.drivers, brought_in: n1(s.brought), of_that: { fares: n1(s.fare), tips: n1(s.tip), stories: n1(s.story) }, passengers_kept: n1(s.lost), spent: n1(s.spent), into_the_pocket_per_hour_at_the_wheel: n1(s.each, 2) });
@@ -283,9 +284,9 @@ export const TOOLS: Record<string, Tool> = {
         },
         today: { players: day.players, new_players: day.fresh, ...(built().length > 1 && { also_drove_in_another_city: day.also }), hours: n1(day.hours), paid_rides: day.rides, median_minutes_of_a_shift: n1(day.shift), waited_in_the_queue: day.waited, median_minutes_waited: n1(day.wait), longest_minutes_waited: n1(day.longest), promised_waiting_time_was_right: day.right },
         taxi_ranks: {
-          means: 'now: the ranks where a cab or a passenger waits, only those with a driver near them. taxis: the first in line first. by_day: rides that began, by where the passenger got in; how many seconds half of those with one from a rank had waited there at the most; and how often a driver got into a queue, how often a passenger stood there already, and how often they left without one. busiest: over the same days',
+          means: 'now: the ranks where a cab or a passenger waits, only those with a driver near them. taxis: the first in line first. by_day: rides that began, by where the passenger got in; how many seconds half of those with one from a rank had waited there at the most, and the same without those for whom a passenger stood there already (median_where_nobody_stood); and how often a driver got into a queue, how often a passenger stood there already, and how often they left without one. busiest: over the same days',
           counted_since: when(stand.since), ...(city?.ranks && { now: city.ranks.map((q) => ({ rank: rankOf(id, q.key), taxis: q.cabs, passengers: q.folk })) }),
-          by_day: { columns: ['day', 'rides_from_a_rank', 'rides_from_the_street', 'median_seconds_waited', 'got_into_a_queue', 'found_a_passenger_there', 'left_without_one'], rows: stand.days.map((d) => [d.day, d.got, Math.max(d.all - d.got, 0), n1(d.wait), d.came, d.found, d.left]) },
+          by_day: { columns: ['day', 'rides_from_a_rank', 'rides_from_the_street', 'median_seconds_waited', 'median_where_nobody_stood', 'got_into_a_queue', 'found_a_passenger_there', 'left_without_one'], rows: stand.days.map((d) => [d.day, d.got, Math.max(d.all - d.got, 0), n1(d.wait), n1(d.bare), d.came, d.found, d.left]) },
           busiest: { columns: ['rank', 'rides', 'median_seconds_waited', 'got_into_a_queue', 'left_without_a_passenger'], rows: stand.places.slice(0, 20).map((q) => [q.name, q.got, n1(q.wait), q.came, q.left]) },
         },
         promised_waiting_time_was_right: `${eta.right} of ${eta.n} in 30 days`,
@@ -564,19 +565,19 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_referrals: tool({
     title: 'Who brought whom', reads: true,
-    about: `Every player's own code for friends by which at least one has come, 50 at a time, since the first day: who has it (driver, for get_player), how often its link was opened, how many friends came and drove, how many of them count (over ten minutes and a finished ride) or do not because of their network, how many came back on another day, their hours and rides together, how many paid for a pass and how much, and the pass that it earned (${NEED} who count bring one for three days). With a code: only that one, and each of its friends on a line. The sums of all codes day by day are in get_stats, friends.`,
+    about: `Every player's own code for friends by which at least one has come, 50 at a time, since the first day: who has it (driver, for get_player), how often its link was opened, how many friends came and drove, how many of them count (over ten minutes and a finished ride) or do not because of their network, how many came back on a later day, their hours and rides together since they came, how many paid for a pass and how much, and the pass that it earned (${NEED} who count bring one for three days). With a code: only that one, and each of its friends on a line. The sums of all codes day by day are in get_stats, friends.`,
     takes: z.strictObject({ order: z.enum(BROUGHT).default('counted').describe('What puts them in order, the most first. last: whose last friend came last'), code: z.string().max(20).optional().describe('Five signs, as in /f/<code>'), page: Page }),
     async run({ order, code, page }) {
       const one = code === undefined ? null : friendly(code), { list, of } = code !== undefined && !one ? { list: [], of: 0 } : await referrals({ by: order, page: one ? 0 : page, code: one });
       if (code !== undefined && !list.length) throw new Refused('Από αυτόν τον κωδικό δεν έχει έρθει κανείς.');
       return {
-        means: 'opened: times, by anybody. came: friends who began a shift. not_home: they play on the network of the sender. not_network: two friends had counted from their network already. pass: what the owner got. cost_euros: of the answers on it, an estimate. A friend: came_at is when they came by the link or typed the code, days on how many different ones they drove, counts: yes, not yet, home, network',
+        means: 'opened: times, by anybody. came: friends who began a shift. not_home: they play on the network of the sender. not_network: two friends had counted from their network already. pass: what the owner got. cost_euros: of the answers on it, an estimate. A friend: came_at is when they came by the link or typed the code, minutes how long they drove since then, minutes_before how long until then (for the ten minutes that counts as well), later_days on how many later ones they drove, where a night that goes on after midnight is none, counts: yes, not yet, home, network',
         of, ...(!one && of > (page + 1) * 50 && { next_page: page + 1 }),
-        columns: ['code', 'driver', 'opened', 'came', 'counted', 'not_home', 'not_network', 'back_another_day', 'hours', 'paid_rides', 'friends_who_paid', 'they_paid_euros', 'pass', 'cost_euros', 'last_came_at'],
+        columns: ['code', 'driver', 'opened', 'came', 'counted', 'not_home', 'not_network', 'back_later_day', 'hours', 'paid_rides', 'friends_who_paid', 'they_paid_euros', 'pass', 'cost_euros', 'last_came_at'],
         rows: list.map((r) => [r.code, r.player.slice(0, 8), r.opened, r.came, r.counted, r.home, r.network, r.back, n1(r.seconds / 3600), r.rides, r.bought, euro(r.cents), r.pass && { new: 'earned, not started', good: 'in use', over: 'over', gone: 'taken back' }[r.pass], n1(r.cost, 2), when(r.last)]),
         ...(one && { friends: {
-          columns: ['driver', 'came_at', 'by', 'city', 'on', 'minutes', 'paid_rides', 'days', 'last_seen', 'paid_euros', 'counts'],
-          rows: (await broughtBy(one)).map((f) => [f.player && f.player.slice(0, 8), when(f.at), f.how, f.city, f.touch === null ? null : f.touch ? 'a phone or tablet' : 'a computer', Math.floor(f.seconds / 60), f.rides, f.days, when(f.last), euro(f.cents), f.counted ? 'yes' : f.why || 'not yet']),
+          columns: ['driver', 'came_at', 'by', 'city', 'on', 'minutes', 'minutes_before', 'paid_rides', 'later_days', 'last_seen', 'paid_euros', 'counts'],
+          rows: (await broughtBy(one)).map((f) => [f.player && f.player.slice(0, 8), when(f.at), f.how, f.city, f.touch === null ? null : f.touch ? 'a phone or tablet' : 'a computer', Math.floor(f.seconds / 60), Math.floor(f.before / 60), f.rides, f.days, when(f.last), euro(f.cents), f.counted ? 'yes' : f.why || 'not yet']),
         } }),
       };
     },
@@ -605,7 +606,7 @@ export const TOOLS: Record<string, Tool> = {
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
       wireless_recording: z.boolean().optional().describe(`Whether the sound of what drivers say to each other is kept for ${KEEP} hours, like the words. It only works while wireless_moderation is on, and only for drivers who have read that it is recorded and agreed. Only admins hear it, in the panel; no tool plays it. Off records nothing more, and what there is goes with its ${KEEP} hours. list_recordings shows how much there is`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street, a jam or passengers at a taxi rank gets a star. It only works while wireless_moderation is on`),
-      wireless_guard: z.enum(GUARDS).optional().describe(`Whether the check also looks after children and after one driver whom several go for. on: whoever says that they are under ${ADULT} may not speak for a week, with kind words and without a strike, and when ${PACK} or more go for one driver within ${WITHIN / 60e3} minutes each of them gets a strike, also for lines that would pass one by one; whoever they go for gets none for shouting back. The first admin gets a short letter. watch: it only writes down what it would have done (search_wireless, only: guarded), and nobody notices. It only works while wireless_moderation is on`),
+      wireless_guard: z.enum(GUARDS).optional().describe(`Whether the check also looks after children and after one driver whom several go for. on: whoever says that they are ${CHILD} or younger may not speak any more, with kind words, without a strike and with a code to write to us if it is a mistake (silence_driver lets them speak again), and when ${PACK} or more go for one driver within ${WITHIN / 60e3} minutes each of them gets a strike, also for lines that would pass one by one; whoever they go for gets none for shouting back. The first admin gets a short letter. watch: it only writes down what it would have done (search_wireless, only: guarded), and nobody notices. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
       friends_for_a_pass: z.enum(STANDS).optional().describe(`Whether players can bring ${NEED} friends for a pass of three days, at ${HOME}/filoi. ending: nobody gets a new link and the game does not mention it, but those that are out there still count. off: the page says that it is over, and nobody counts any more. A pass that was earned stays good`),
       friend_passes_a_day: z.number().int().min(0).max(REWARDS).optional().describe('How many of these passes there are in a day, for all players together. Whoever earns one after the last of the day gets it the next day'),
@@ -651,7 +652,7 @@ export const TOOLS: Record<string, Tool> = {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
       return {
         radio: w.radio, moderation: w.moderate, recording: w.tape, rules: `a strike takes them off the radio for ${CUT}`, warning: PLAYERS,
-        may_not_speak: w.off.map((o) => ({ ...cab(o), until: ends(o.until), by: o.ai ? 'AI' : o.young ? 'AI, for a week, because they said that they are a child: no strike' : 'admin', ...brief({ strikes: o.strikes }) })),
+        may_not_speak: w.off.map((o) => ({ ...cab(o), until: ends(o.until), by: o.ai ? 'AI' : o.young ? 'AI: no strike' : 'admin', ...brief({ strikes: o.strikes }) })),
         strikes: w.strikes.map((t) => ({ id: t.id, at: when(t.at), ...cab(t), ...wrong(t), ...brief({ from_players: t.text }) })),
         strikes_by_driver: { drivers: w.drivers.length, got_another_one: w.drivers.filter((d) => d.at.length > 1).length, list: w.drivers.map((d) => ({ ...cab(d), strikes: d.at.map((at, i) => `${when(at)} ${d.kinds[i]}`), fine_lines_since_the_first: d.since })) },
         thanks: {
@@ -741,7 +742,7 @@ export const TOOLS: Record<string, Tool> = {
         return { line: text, last_word: last, reaches_last_word: reaches, doubt: 'error' in doubt ? doubt : { attack: n1(doubt.doubt.attack, 2), hate: n1(doubt.doubt.hate, 2), filth: n1(doubt.doubt.filth, 2), contact: n1(doubt.doubt.contact, 2), ms: doubt.ms }, claude,
           ...(twice && { second_insult: 'error' in twice ? twice : { strike: second(twice.lines, n), lines_of_taxi_7: twice.lines, why: twice.why, asked_in_the_game: rude && !('error' in doubt) && doubt.doubt.attack >= RUDE, ms: twice.ms } }),
           ...(child && { a_child: 'error' in child ? child : { yes: child.young, why: child.why, asked_in_the_game: old, ms: child.ms } }),
-          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack >= HARD })), { id: '7', hard: true }]), ms: many.ms } }) };
+          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack })), { id: '7', hard: doubt.doubt.attack }]), ms: many.ms } }) };
       })) };
     },
   }),

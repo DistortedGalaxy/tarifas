@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -58,7 +58,10 @@ import { Updates, brought } from './game/updates.js';
 import { Top } from './game/top.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
+import { allowed } from './allow.js';
 import { Record } from './game/record.js';
+import { Save } from './game/save.js';
+import { Costs, SLOW, told } from './picture/costs.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
@@ -122,6 +125,9 @@ hud.onFollow = (at) => follow.open(at);
 hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
+// what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
+const save = new Save({ still: () => !!hud.mn, onTake: (moved) => restart(moved ? 'moved' : 'save', onWay()), onMoved: () => restart('moved') });
+void save.begin();
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
 const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
 hud.onGraphics = (to) => {
@@ -246,7 +252,8 @@ await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   const asked = performance.now(), first = ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n));
   void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
-const lean = LEAN && lighter(cabin.scene, 0.0007); // less than a pixel, at arm's length
+/** How far the corners of the cab may move for fewer triangles, in metres: less than a pixel at arm's length, and those of the lower levels are larger. At 0.0015 the light on the pillars got stains, and at 0.0025 there were gaps in the bonnet. */
+const FEWER = 0.001, lean = LEAN && lighter(cabin.scene, LIGHT ? FEWER : 0.0007);
 hud.onDriver = (woman) => cabin.dress(woman);
 view.glass = cabin.glass;
 view.resize();
@@ -290,8 +297,23 @@ view.onThin = () => {
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
+  if (about === 'light') void lighter(cabin.scene, FEWER).then(() => view.hole?.again(view)); // the levels below have the same cab
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
+/** A phone that is slow on the lowest level finds out what its time goes into and tells us, each thing once: picture/costs.js. */
+const costs = !SMALL ? null : (view.costs = new Costs({
+  known: told(),
+  begins(part) {
+    const { ground, paint, leaves, bark } = mats, { material, steel, coat, blobMat } = vehicles;
+    view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
+    record.last = `costs ${part}`; // if it is too much for one, the next page says so
+  },
+  ends: () => view.tried(),
+  tell({ part, ...all }) {
+    told(part);
+    record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
+  },
+}));
 picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
 let asked = false;
 view.onSlow = () => {
@@ -337,6 +359,9 @@ car.len = 4.6;
 const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
+const head = { nod: 0.0035, tilt: 0.004 }; // how far the driver's head goes when the cab brakes and turns, in radians for each m/s²
+let swap; // between today's cab and the one on trial, with I. Only for ?drive=octavia
+if (params.get('drive') === 'octavia') void import('./cab/octavia.js').then(({ trial }) => (swap = trial(car, sound, pad, head))(true));
 
 const game = { record, updates, top, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
@@ -655,6 +680,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ' || e.code === 'KeyX') flash.press(e.code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
   if (e.code === 'KeyP') void send();
   if (e.code === 'KeyO') hud.visit();
+  if (e.code === 'KeyI' && swap) hud.toast(swap() ? 'Η νέα οδήγηση' : 'Η σημερινή οδήγηση');
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
@@ -798,9 +824,11 @@ async function go(spot, place) {
 }
 /** again: the old shift goes on. Otherwise a new one starts from nothing. */
 function begin(again) {
+  if (!again && was) record.note('anew', { rides: fares.done, euros: Math.round(fares.money), secs: was.secs, had: bought.lasting }); // it is gone for good, and they may ask where to
+  const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
@@ -874,23 +902,27 @@ async function technical() {
 }
 if (params.has('tech')) void technical();
 hud.graphics.details = technical;
+let mine = 0; // ms that our own code took for the last picture
 function frame(now) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
   if (!view.due(now) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
   const real = Math.min((now - then) / 1000, 2), dt = Math.min(real, 0.06); // real: what has gone by for the player. A page that was not looked at gets two seconds of it
   if (!wasReady) watch(now - then);
-  stats.ms += (now - then - stats.ms) * 0.05;
+  if (!costs?.on) stats.ms += (now - then - stats.ms) * 0.05;
   stats.scale = view.scale;
   stats.every = view.pace.every;
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
+  const { info } = renderer;
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && licence.started && !door.open && !covered() && stats.ms > SLOW); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
   const from = performance.now();
   tick(dt, now, real);
-  stats.page += (performance.now() - from - stats.page) * 0.05;
+  mine = performance.now() - from;
+  if (!costs?.on) stats.page += (mine - stats.page) * 0.05;
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
 function towards(p) {
@@ -900,7 +932,7 @@ function towards(p) {
 }
 /** Where the driver's eyes are, and all that depends on it. car, gaze: ours, or those of a film (src/clip). */
 function look(dt, now, car, gaze) {
-  eul.set(gaze.pitch - car.accel * 0.0035, -Math.PI / 2 + gaze.yaw, car.lateral * -0.004);
+  eul.set(gaze.pitch - car.accel * head.nod, -Math.PI / 2 + gaze.yaw, car.lateral * -head.tilt);
   local.setFromEuler(eul);
   eye.copy(EYE);
   eye.x += -car.accel * 0.004 - Math.abs(Math.sin(gaze.yaw)) * 0.02;
@@ -1048,9 +1080,11 @@ function tick(dt, now, real = dt) {
   renderer.info.reset();
   const from = performance.now();
   view.render(dt, mirror);
-  stats.draw += (performance.now() - from - stats.draw) * 0.05;
-  stats.calls += (renderer.info.render.calls - stats.calls) * 0.05;
-  stats.triangles += (renderer.info.render.triangles / 1000 - stats.triangles) * 0.05;
+  if (!costs?.on) { // or it draws more than it need
+    stats.draw += (performance.now() - from - stats.draw) * 0.05;
+    stats.calls += (renderer.info.render.calls - stats.calls) * 0.05;
+    stats.triangles += (renderer.info.render.triangles / 1000 - stats.triangles) * 0.05;
+  }
   if (wasReady && (seen += dt) >= PROVED && seen - dt < PROVED) {
     const back = earn();
     if (back) record.note('earns', { back });

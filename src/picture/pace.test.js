@@ -189,6 +189,23 @@ test('whoever does not get near 30 has less to draw, and then less again, and no
     assert.ok(often(card(50, 10, 8)) > 1), assert.equal(often(card(20, 8, 8)), 0);
   }
 });
+/** At which second it goes down a level, and the next visit with it, on a phone that takes so long for each picture. */
+function falls(takes, q = PHONE) {
+  const at = [];
+  let t = 0, lower = 0;
+  const pace = new Pace(q, 1, { rescale() {}, keep() {}, lower: () => lower++, thin: () => at.push(Math.round(t / 1000)) });
+  while (t < 30e3) { const ms = takes(t, at.length); t += ms, pace.adapt(ms, 20); }
+  return { at, lower };
+}
+test('a phone on which nobody can drive is on the lowest level within seconds, and begins there the next time', () => {
+  const worst = falls((t, down) => (down < 2 ? 220 : 36)), bad = falls((t, down) => [110, 90, 36][Math.min(2, down)]);
+  assert.equal(worst.at.length, 2), assert.ok(worst.at[1] <= 9, `${worst.at}`), assert.equal(worst.lower, 2);
+  assert.ok(bad.at[0] <= 8 && bad.at[1] <= 13, `${bad.at}`), assert.ok(bad.lower >= 2);
+  assert.ok(falls(() => 60).at[0] >= 10, 'one that is only slow has its ten seconds');
+  assert.deepEqual(falls((t) => (t < 3500 ? 150 : 33)), { at: [], lower: 0 }, 'the first seconds are slow on any phone');
+  assert.deepEqual(falls((t) => (t % 6000 < 1200 ? 150 : 33)), { at: [], lower: 0 }, 'nor does a second now and then say anything');
+  assert.equal(falls(() => 100, PLAIN).lower, 0, 'a computer has other ways');
+});
 test('nor is one left alone that makes 30 a second only every other time, as some laptops did for whole shifts', () => {
   for (const q of [PHONE, PLAIN, HIGH]) for (const seed of [1, 2, 3]) {
     const often = (needs) => drive({ q, most: 1, beat: 16.67, needs, jumpy: 1.3, seed }).thinned;
