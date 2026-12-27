@@ -5,7 +5,9 @@
 import { bought } from './bought.js';
 
 // el: with a keyboard, touch: with thumbs (without a line there is no tip for them), pad: with a controller, its button (ui/pad.js) and the line, when: only if it is of use now, first: also on the first ride of all, which has its own signs
+// times: said in so many shifts, and not in one only
 const TIPS = [
+  { id: 'dark', key: 'G', el: 'Το GPS είναι σβηστό, με αυτό ανοίγει', touch: 'Το GPS είναι σβηστό. Πατήστε το για να ανοίξει', pad: ['r3', 'Το GPS είναι σβηστό, κρατήστε πατημένο τον δεξιό μοχλό'], times: 3, when: () => dark() }, // switched off by a thumb, it looks like a thing that has gone
   { id: 'sideways', touch: 'Με το κινητό στο πλάι βλέπετε περισσότερο δρόμο', when: () => innerHeight > innerWidth }, // an iPhone does not turn the page by itself
   { id: 'look', key: 'Κλικ', el: 'Κοιτάτε γύρω με το ποντίκι', touch: 'Σύρετε το δάχτυλο για να κοιτάξετε γύρω', pad: ['rs', 'Κοιτάτε γύρω'] },
   { id: 'way', key: 'Space', el: 'Ρωτήστε τον πελάτη «από πού πάμε;»', touch: 'Πατήστε «Μιλήστε» και ρωτήστε «από πού πάμε;»', pad: ['lb', 'Ρωτήστε τον πελάτη «από πού πάμε;»'], first: true, when: ({ fares: { ride, talk } }) => talk.on && !talk.plain && ride?.t > 25 && !ride.asks },
@@ -14,9 +16,10 @@ const TIPS = [
   { id: 'map', key: 'M', el: 'Χάρτης', pad: ['view', 'Χάρτης'] },
   { id: 'gps', key: 'G', el: 'Σβήνει και ανοίγει το GPS', touch: 'Πατήστε το GPS για να σβήσει, και ξανά για να ανοίξει', pad: ['r3', 'Σβήνει και ανοίγει το GPS, κρατήστε πατημένο τον δεξιό μοχλό'], when: (g) => bought.guided && g.fares.ride?.t > 25 },
 ];
+const dark = () => bought.has.has('gps') && bought.off;
 const KEYS = { KeyN: 'radio', ShiftLeft: 'hand', ShiftRight: 'hand', KeyQ: 'glance', KeyE: 'glance', KeyB: 'glance', KeyR: 'address', KeyM: 'map', KeyH: 'horn', KeyZ: 'flash', KeyX: 'flash' }; // also those without a tip: the log counts them
 const COUNTED = [...new Set([...Object.values(KEYS), ...TIPS.map((t) => t.id), 'volume', 'smoke'])];
-const FIRST = 40, EVERY = 80, STORE = 'tarifas-tips';
+const FIRST = 40, SOON = 6, EVERY = 80, STORE = 'tarifas-tips';
 const PRESSED = 9; // seconds that the way to a pass stands there
 const RIDES = 3; // with a keyboard the button for it is there for so many passengers, and then only when they bring something up or the space bar is pressed
 const PUSHED = 1.4, BACK = 3; // seconds of gas that lead nowhere before we say how to back out, and how many times we say it
@@ -27,7 +30,7 @@ export class Tips {
   constructor(game, touch) {
     this.g = game;
     this.list = touch ? TIPS.filter((t) => t.touch).map((t) => ({ ...t, key: undefined, el: t.touch })) : TIPS.filter((t) => t.el);
-    this.wait = FIRST;
+    this.wait = dark() ? SOON : FIRST;
     this.pushed = this.inside = this.look = this.out = 0;
     this.touch = !!touch;
     this.told = new Set(); // on this shift
@@ -49,7 +52,7 @@ export class Tips {
   update(dt) {
     const { fares, first, hud } = this.g;
     if ((this.wait -= dt) > 0 || hud.busy || fares.talk.busy || fares.hush > 0 || fares.queue.length || fares.state === 'paying' || fares.state === 'leaving') return;
-    const tip = this.list.find((t) => (t.first || !first.on) && !this.told.has(t.id) && !this.seen[t.id] && (!t.when || t.when(this.g)));
+    const tip = this.list.find((t) => (t.first || !first.on) && !this.told.has(t.id) && !(this.seen[t.id] >= (t.times || 1)) && (!t.when || t.when(this.g)));
     if (!tip) return (this.wait = first.on ? 20 : 5);
     this.told.add(tip.id);
     this.g.record.note('tip', tip.id);
