@@ -8,10 +8,10 @@ import { BMW, MAKE_OF, MAKES_GLSL, MERCEDES, PLAIN, REAL, ROWS, SKODA, badges, f
 import { coat, first, improve, tops } from './models.js';
 import { PLATE_GLSL, POLICE as FORCED, PRIVATE, UNMOUNT, letters, mount, plate } from './plates.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
-import { KEEN, LEAN, PLATES, REAL_CARS } from '../level.js';
+import { KEEN, LEAN, PLATES, REAL_CARS, SMALL } from '../level.js';
 import { spent } from '../world/photo.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { Lod } from '../world/lod.js';
+import { Lod, pooled } from '../world/lod.js';
 import { COP } from '../world/grounds.js';
 import { scooterGeometry } from '../world/scooters.js';
 import { curve, oval, puff, rbox, skin, sm, soften, sweep } from '../cab/kit.js';
@@ -439,14 +439,16 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
 
   /** Static cars of one chunk; returns things to dispose. */
   parkedLods(scene, near = 42 * KEEN) {
-    const extras = { iPaint: 3, iState: 4 };
-    if (!loaded.length) return (this.lods = this.still[0].map((g, k) => new Lod(scene, [[g, near, 70], [this.still[1][k], near * 2.4, 170]], this.material[k], extras)));
+    const extras = { iPaint: 3, iState: 4 }, one = (k) => (SMALL ? [pooled(this.still[2][k].clone(), 500, { mat: this.material[k] })] : []);
+    this.shades = SMALL && new Lod(scene, [pooled(this.blobGeo, 700, { receive: false })], this.blobMat);
+    const all = () => (this.shades ? [...this.lods, this.shades] : this.lods);
+    if (!loaded.length) return (this.lods = this.still[0].map((g, k) => new Lod(scene, [[g, near, 70], [this.still[1][k], near * 2.4, 170], ...one(k)], this.material[k], extras))), all();
     // one for all of them: the old shapes, that some still have, and then the real cars, each at most as often as a street has it
     const steps = this.still[0].flatMap((g, k) => [[g, near, 70, , { of: k }], [this.still[1][k], near * 2.4, 170, , { of: k }]].map((s) => ((s[4].mat = this.material[k]), s)));
     loaded.forEach((m, i) => [[m.wear(LEAN ? 2 : 1), near, 30], [m.wear(PLAIN), near * 2.4, 90]].forEach((s) => steps.push([...s, , { of: KINDS.length + i, mat: this.coat }])));
-    this.lods = [new Lod(scene, steps, null, extras)];
+    this.lods = [new Lod(scene, [...steps, ...this.material.slice(0, KINDS.length).flatMap((_, k) => one(k))], null, extras)];
     for (const { mesh, of } of this.lods[0].steps) loaded[of - KINDS.length]?.on(mesh);
-    return this.lods;
+    return all();
   }
 
   /** Roof and bonnet of one of the cars of such a mesh: see tops() in models.js. i: its number in userData.src, for the instances lie in another order (lod.js). */
@@ -477,6 +479,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
         group.add(mesh);
         if (geo === g) mesh.userData.which = which;
         if (geo === g) lod.push(this.lods[which ? 0 : k].add(mesh, ox, oz, { iPaint: paint, iState: state }, which));
+        else if (this.shades) lod.push(this.shades.add(mesh, ox, oz));
       }
       own.push(g);
     });
