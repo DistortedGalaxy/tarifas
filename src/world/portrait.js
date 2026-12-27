@@ -76,7 +76,7 @@ function round({ at, r: R, n }, [, u, o, r, , , , a = 0, z = 360, , pieces]) {
 }
 /** What goes into the mesh of the houses: plain walls, and windows with a shop behind them. quad(corners, normal or those of its left and right edge, how many bays, storey, layer or null, room, colour, how worn a wall is) */
 export function walls(b, quad) {
-  const { frames, plain, panes, rounds = [] } = b.portrait;
+  const { frames, plain = [], panes = [], rounds = [] } = b.portrait;
   const four = (f, u0, u1, y0, y1, o) => [f.at(u0, o, b.y + y0), f.at(u1, o, b.y + y0), f.at(u1, o, b.y + y1), f.at(u0, o, b.y + y1)];
   for (const [f, u0, u1, y0, y1, o, col, much] of plain) quad(four(frames[f], u0, u1 ?? frames[f].len, y0, y1, o), frames[f].N3, ((u1 ?? frames[f].len) - u0) / 3.1, 1, null, 0, col, much ?? wornOf(b.portrait, f));
   for (const [f, u0, u1, y0, y1, o, layer, room = 0, n = 1, storey = 0] of panes) quad(four(frames[f], u0, u1, y0, y1, o), frames[f].N3, n, storey, layer, room, b.tint);

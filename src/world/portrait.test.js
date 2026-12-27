@@ -118,6 +118,11 @@ test('a piece of the map with a planted tree can be built, and a mulberry stays 
   for (let k = 0; k < c.s.trees.length; k += 4) assert.ok(Array.from({ length: r.trees[1].length / 16 }, (_, n) => n * 16).some((n) => Math.hypot(r.trees[1][n + 12] - c.s.trees[k] / 50, r.trees[1][n + 14] - c.s.trees[k + 1] / 50) < 0.1), key);
 });
 
+test('a house may have no plain walls, or no windows', () => {
+  const b = house({}), got = []; delete b.portrait.plain, delete b.portrait.panes;
+  walls(b, (...q) => got.push(q)); assert.deepEqual(got, []);
+});
+
 test('round pillars, corners and canopies come of one line, and look round', () => {
   const b = house({ rounds: [['N', 2, 1, 0.2, 0, 3, 0x111111], ['N', 5, 0, 2, 3, 3.3, 0x222222, -90, 90], ['N', 9, -1, 1, 0, 4, 0x333333, 0, 90, null], ['N', 9, -1, 1, 4, 7, 0, 0, 90, 21, 3, 15, 1]] }), { at, r, n } = b.portrait.frames.N, quads = [], panes = [];
   build({ quad: (...q) => { const one = { q, bent: null }; quads.push(one); return { bend: (...e) => (one.bent = e) }; } }, { plain: 0 }, b), walls(b, (...q) => panes.push(q));
