@@ -315,7 +315,8 @@ people.seat(cabin.scene);
 // Who cannot keep up in the middle of a shift gets less round them from now on, a level at a time: what was built for this one stays, but there are fewer to draw and nothing new so far away
 let about = LEVEL;
 view.onThin = () => {
-  if (!(about = BELOW[about])) return;
+  if (!BELOW[about]) return; // there is nothing lower, and it stays what it is: until 27 Dec 2026 a phone that was slow here for ten seconds no longer knew its own level
+  about = BELOW[about];
   const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
