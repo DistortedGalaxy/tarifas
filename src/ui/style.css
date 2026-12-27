@@ -326,6 +326,47 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .top .me, .top .me + li { border-color: transparent; }
 .top .below { margin-top: 8px; }
 .top :is(ol, p) + p { margin-top: 10px; }
+/* «Η καριέρα σας»: the clock of the kilometres, the figures, and then whom they have met and what they have done */
+@media (min-width: 721px) and (min-height: 521px) { .sheet.career { --edge: max(var(--left) + var(--title) * 3.75 + 26px, min(690px, 66vw)); } }
+.career h3 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0; font-size: 21px; line-height: 1.2; font-weight: 900; letter-spacing: -.02em; }
+.career h3 b { flex: none; color: var(--cab); font-size: 16px; letter-spacing: 0; }
+.career section { margin-top: 30px; }
+.career section > p { margin-top: 10px; font-size: 14px; line-height: 1.4; font-weight: 500; opacity: .85; text-wrap: pretty; }
+.career ul { margin: 11px 0 0; padding: 0; list-style: none; }
+.clock { display: flex; align-items: center; gap: 3px; margin-top: 20px; font-size: clamp(40px, 7.4vh, 62px); font-weight: 800; font-variant-numeric: tabular-nums; }
+.clock i { flex: none; position: relative; overflow: hidden; width: .86em; height: 1.24em; background: #0b0a09; font-style: normal; line-height: 1.24em; text-align: center; }
+.clock i::after { content: ''; position: absolute; inset: 0; background: linear-gradient(rgba(0,0,0,.72), rgba(255,255,255,.07) 32% 58%, rgba(0,0,0,.72)); } /* a drum, seen from the front */
+.clock b { display: block; font-weight: inherit; opacity: .38; translate: 0 calc(var(--n, 0) * -1.24em); transition: translate 1.9s cubic-bezier(.2, .7, .15, 1), opacity .4s; }
+.clock .on b { opacity: 1; }
+.clock i:nth-last-child(2) { margin-left: 4px; background: #e9e2d0; color: var(--red); } /* the one after the comma */
+.clock i:nth-last-child(2)::after { background: linear-gradient(rgba(0,0,0,.45), transparent 32% 60%, rgba(0,0,0,.45)); }
+.clock span { margin-left: 9px; font-size: 20px; }
+.sheet .slow { margin-top: 12px; font-size: 14px; }
+.career .sums { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 14px 18px; margin-top: 22px; }
+.career .sums p { margin: 0; font-size: 13.5px; line-height: 1.3; opacity: 1; }
+.sums b { display: block; font-size: 27px; line-height: 1.15; font-weight: 900; letter-spacing: -.03em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.career .first { padding: 15px 18px 16px; background: var(--cab); color: var(--ink); }
+.career .first p { margin-top: 4px; font-size: 15.5px; font-weight: 600; opacity: 1; }
+.first a { font-weight: 800; white-space: nowrap; }
+.career .rank { margin-top: 26px; padding-top: 16px; border-top: 2px solid rgba(243,238,224,.3); }
+.career .rank p { margin-top: 3px; }
+.rank i { display: block; height: 8px; margin-top: 10px; background: linear-gradient(var(--cab) 0 0) left / calc(var(--at) * 100%) 100% no-repeat rgba(243,238,224,.2); }
+.career .guests ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 13px 10px; }
+.guests i { display: block; background: #86a3b5; } /* like the wall behind somebody who needs a new passport */
+.guests img { display: block; width: 100%; height: auto; aspect-ratio: 1; }
+.guests .dark i { background: rgba(243,238,224,.17); }
+.guests .dark img { filter: brightness(0) opacity(.62); }
+.guests span { display: block; margin-top: 5px; font-size: 13.5px; line-height: 1.2; font-weight: 700; }
+.guests .dark span { font-weight: 500; opacity: .75; }
+.career :is(.did, .cab) ul { display: flex; flex-wrap: wrap; gap: 6px; }
+.career :is(.did, .cab) li { padding: 7px 11px 8px; background: rgba(243,238,224,.14); font-size: 15px; line-height: 1.2; font-weight: 600; }
+.career :is(.did, .cab) li b { margin-left: 3px; color: var(--cab); font-weight: 800; white-space: nowrap; }
+.career .best li { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 40px; padding: 7px 0; border-top: 1px solid rgba(243,238,224,.22); font-size: 15.5px; line-height: 1.25; font-weight: 600; }
+.career .best li:last-child { border-bottom: 1px solid rgba(243,238,224,.22); }
+.best small { display: block; font-size: 13.5px; font-weight: 500; opacity: .8; }
+.best li > b { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+@media (max-width: 420px) { .clock { font-size: 12.4vw; } .career .sums { grid-template-columns: 1fr 1fr; } }
+@media (prefers-reduced-motion: reduce) { .clock b { transition: none; } }
 .sheet .own { display: block; margin-top: 14px; max-width: 460px; font-size: 15px; line-height: 1.42; font-weight: 500; }
 .own label { display: inline-block; margin-top: 18px; font-weight: 800; }
 .own a { margin-left: 8px; }

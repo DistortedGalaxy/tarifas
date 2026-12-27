@@ -5,6 +5,7 @@ import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
 import { APP, arrived, came, friend } from '../ui/where.js';
+import { deeds } from './deeds.js';
 import { uuid } from '../uuid.js';
 
 const send = async (what, data) => {
@@ -135,6 +136,7 @@ export class Record {
   }
   /** Something happened. */
   note(what, more = null) {
+    deeds.note(what, more);
     if (allowed() && this.notes++ < MOST) this.log.push([Math.round(this.now * 10) / 10, what, more]);
     if (ROUTINE.has(what)) return;
     this.last = more?.is ? `${what} ${more.is}` : what; // how far they were with paying
@@ -165,6 +167,7 @@ export class Record {
   }
   /** A button or key, counted. */
   use(id) {
+    deeds.use(id);
     if (allowed()) this.uses[id] = (this.uses[id] || 0) + 1;
   }
   /** A bump, once however long it scrapes. */
@@ -250,6 +253,12 @@ export class Record {
   pass(what, data, last, then) {
     if (last && navigator.sendBeacon?.('play/' + what, new Blob([JSON.stringify(data)], { type: 'application/json' }))) return;
     quiet(send(what, data).then(then));
+  }
+
+  /** What our server knows of the way so far, for «Η καριέρα σας», with what it has not heard of yet. Null if nobody answers. */
+  async career(q) {
+    const is = await send('career', q).catch((e) => void console.warn('[record]', e.message));
+    return is?.km === undefined ? null : { ...is, km: is.km + this.km };
   }
 
   // ---- a ride. R.key is its name on the server, R.talk what was said.
