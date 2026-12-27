@@ -3,7 +3,7 @@
 // While a page with buttons is open (the menu, a card, the black screen) stick and cross choose one, the lower button presses it and the right one goes back.
 import { gentle } from './thumb.js';
 import { awake } from './touch.js';
-import { PEDALS, STICK, Watch, Wheels, steers, usual } from './wheels.js';
+import { PEDALS, STICK, Watch, Wheels, marked, steers, usual } from './wheels.js';
 
 const IDS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right']; // in the order of the standard: a is the lower one of the four, whatever is printed on it
 const KEYS = { a: 'Digit1', b: 'Escape', x: 'KeyH', y: 'KeyC', lb: 'Space', rb: 'ShiftLeft', view: 'KeyM', menu: 'Slash', up: 'KeyT', left: 'KeyZ', right: 'KeyX' };
@@ -23,6 +23,7 @@ const ROUND = { 12: 0, 13: 4, 14: 6, 15: 2 }; // the cross, by its numbers in th
 /** Whether a button is down. On one that is not of the standard, such as most steering wheels, a cross is the tenth axis, which goes round from -1, in eight steps, and is out of range at rest. The buttons with the numbers of a cross are something else there: gears, which stay down. */
 const pressed = (p, i) => (p.mapping === 'standard' || !(i in ROUND) ? !!p.buttons[i]?.pressed : Math.abs((p.axes[9] + 1) * 3.5 - ROUND[i]) < 0.2);
 const trigger = (b) => ((b?.value || 0) < SLACK ? 0 : b.value);
+const HORN = 2; // the button that sounds it, for whoever has not chosen another
 const SPARE = { lb: 'a', rb: 'b' }; // where talking and the handbrake go when their buttons change gears: to the two that only answer questions
 const MUTE = 1500; // milliseconds at the most until a button that has just been shown to us does something again
 const SLIPPED = 0.3; // of the wheel
@@ -61,6 +62,7 @@ export class Pad {
   wheels = new Wheels();
   watch = null; // while they show us which pedal or button is which: { what, look, done }
   mute = 0;
+  honks = false;
   map = null; // the paper map, once there is one
   also = {};
   busy = [];
@@ -95,7 +97,7 @@ export class Pad {
     // the one whose button was pressed last. There are keyboards and chairs that say they are controllers, with a button that is always down
     for (const p of all) {
       const down = p.buttons.map((b) => b.pressed), was = this.was.get(p.index), fresh = down.map((d, i) => d && (was ? !was[i] : this.index === undefined)), main = p.index === this.index;
-      const { up, down: low, ...has } = this.wheels.of(p, main), gears = [up, low, ...[...STICK, ...PEDALS].map((k) => has[k])].map((b) => b?.button);
+      const { up, down: low, ...has } = this.wheels.of(p, main), gears = [up, low, ...[...STICK, ...PEDALS, 'horn'].map((k) => has[k])].map((b) => b?.button);
       // a stick or pedals of their own, beside the wheel, do not take the wheel's place. And whoever has a wheel may begin with the gas
       if (!main && (fresh.some((d, i) => d && (this.index === undefined || !gears.includes(i))) || (this.index === undefined && this.wheels.of(p, true).gas && this.wheels.down(p, this.wheels.of(p, true).gas) > PUSHED))) this.take(p);
       if (this.hand && !page()) for (const [b, code] of [[up, 'Period'], [low, 'Comma']]) if (b && was && fresh[b.button]) this.used(), this.send('keydown', code), this.send('keyup', code);
@@ -118,17 +120,27 @@ export class Pad {
     this.busy = []; // its buttons that change gears, or are pedals
     if (!p) return;
     this.wheel = steers(p);
-    const has = this.wheels.of(p, true), names = { ...printed(p.id) }, std = p.mapping === 'standard', named = (k) => (!has[k] ? '' : std && IDS[has[k].button] ? printed(p.id)[IDS[has[k].button]] : has[k].button === usual(p)[k].button ? { up: 'δεξί', down: 'αριστερό' }[k] : `κουμπί ${has[k].button + 1}`); // of the two paddles
-    this.busy = [...PEDALS, ...(this.hand ? ['up', 'down', ...STICK] : [])].map((k) => has[k]?.button).filter((i) => i !== undefined && !(i in ROUND && !std));
+    const has = this.wheels.of(p, true), names = { ...printed(p.id) }, std = p.mapping === 'standard', name = (i) => (std && IDS[i] ? printed(p.id)[IDS[i]] : marked(p, i)), named = (k) => (!has[k] ? '' : !std && has[k].button === usual(p)[k].button ? { up: 'δεξί', down: 'αριστερό' }[k] : name(has[k].button)); // of the two paddles
+    if (this.wheel && !std) IDS.forEach((id, i) => (names[id] = i in ROUND ? names[id] : PEDALS.includes({ rt: 'gas', lt: 'brake' }[id]) ? 'πεντάλ' : marked(p, i)));
+    const horn = this.horn();
+    this.busy = [...PEDALS, ...(this.hand ? ['up', 'down', ...STICK] : [])].map((k) => has[k]?.button).concat(horn ? [HORN, has.horn?.button] : []).filter((i) => i !== undefined && !(i in ROUND && !std));
     for (const id of this.busy.map((i) => IDS[i]).filter((id) => id in PRESSED)) {
       const to = SPARE[id];
       if (to && !this.busy.includes(IDS.indexOf(to))) (this.also[to] = id), (names[id] = names[to]);
       else names[id] = PRESSED[id];
     }
+    if (horn) names.x = horn.p === p ? name(horn.button) : marked(horn.p, horn.button);
     this.names = names;
     for (const [id, name] of Object.entries({ ...names, gu: named('up'), gd: named('down') })) document.body.style.setProperty('--pad-' + id, JSON.stringify(name));
   }
-  /** They show us which pedal or button is which. what: 'gas', 'brake', 'up', 'down', or a place of the stick. done(is): what it was. null: they do not want to any more. */
+  /** The button that they have chosen for the horn, and on what it is: { p, button }. Nothing if it is where it always is. */
+  horn(all = [...(navigator.getGamepads?.() || [])].filter((p) => p?.connected)) {
+    for (const p of all) {
+      const b = this.wheels.of(p, p.index === this.index).horn;
+      if (b) return { p, button: b.button };
+    }
+  }
+  /** They show us which pedal or button is which. what: 'gas', 'brake', 'up', 'down', 'horn', or a place of the stick. done(is): what it was. null: they do not want to any more. */
   learn(what, done) {
     this.rest();
     this.watch = what && { what, done, is: new Watch(what) };
@@ -173,11 +185,13 @@ export class Pad {
     const all = [...navigator.getGamepads()].filter((p) => p?.connected), main = all.find((p) => p.index === this.index), on = {};
     if (main) for (const [k, i] of [['gas', 7], ['brake', 6]]) on[k] = this.pedal(k, main, all, i);
     for (const p of all) for (const [k, b] of Object.entries(this.wheels.of(p, p === main))) if (!PEDALS.includes(k)) on[k] ||= +!!p.buttons[b.button]?.pressed;
+    if (main && !this.horn(all) && !this.busy.includes(HORN)) on.horn = +!!main.buttons[HORN]?.pressed;
     return on;
   }
   /** Whether we know which one that is. */
   knows(what) {
     const all = [...navigator.getGamepads()].filter((p) => p?.connected), main = all.find((p) => p.index === this.index);
+    if (what === 'horn') return !!this.horn(all) || (!!main && !this.busy.includes(HORN));
     return all.some((p) => this.wheels.of(p, p === main)[what]) || (PEDALS.includes(what) && main?.mapping === 'standard');
   }
   /** Whether there is anything to press at all. */
@@ -186,6 +200,7 @@ export class Pad {
   }
   /** Nobody holds it any more. */
   rest() {
+    this.honk(false);
     for (const id of Object.keys(this.held)) this.release(id, true);
     this.gas = this.brake = this.steer = 0;
     this.look = null;
@@ -200,6 +215,8 @@ export class Pad {
     });
     this.gas = this.pedal('gas', p, all, 7);
     this.brake = this.pedal('brake', p, all, 6);
+    const horn = this.horn(all);
+    this.honk(!at && !!horn?.p.buttons[horn.button]?.pressed);
     const lever = this.hand ? this.leverAt(p, all) : null;
     if (lever !== this.lever) (this.lever = lever), lever !== null && (this.used(), this.put(lever));
     this.steer = at || map ? 0 : x;
@@ -212,6 +229,12 @@ export class Pad {
     const moved = p.axes.slice(0, std ? 4 : this.wheel ? 1 : 2).some((v) => Math.abs(v) > PUSHED); // a worn one that lies on the table is nobody at the wheel
     if (this.gas || this.brake || moved) this.used();
     if (Object.keys(this.held).length || moved) this.show(true);
+  }
+  honk(on) {
+    if (on === this.honks) return;
+    this.honks = on;
+    if (on) this.used();
+    this.send(on ? 'keydown' : 'keyup', KEYS.x);
   }
   show(on) {
     if (on !== this.on) document.body.classList.toggle('padded', (this.on = on));

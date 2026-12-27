@@ -37,6 +37,10 @@ export function usual({ id, mapping, axes }) {
   return axes.length > CROSS && gas ? is : rest; // elsewhere the axes stand closer together
 }
 
+const SIGNS = ['✕', '□', '○', '△', 'δεξί', 'αριστερό', 'R2', 'L2', 'Share', 'Options', 'R3', 'L3']; // on the wheels of Logitech for a PlayStation, by their numbers
+/** What stands on button i of a wheel, or which of the paddles it is. Of most we only know the number, which counts from 1, as in the settings of Windows. */
+export const marked = ({ id }, i) => (/^046d:c2(4f|66)$/.test(numbers(id)) && SIGNS[i]) || `κουμπί ${i + 1}`;
+
 export class Wheels {
   constructor() {
     this.seen = new Map(); // for each pedal, by what it hangs on: where it rests, once it has been seen there

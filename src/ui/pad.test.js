@@ -182,6 +182,18 @@ test('whoever shows us which is which has it that way, and what they pressed for
   assert.equal(names['--pad-a'], '"1"', 'for the answer there is the key');
   pad.forget(), pad.step(), p.put({ gas: 1 }), pad.step(), assert.equal(pad.gas, 0);
 });
+test('whoever shows us their horn has it there for as long as they press it, and no longer where it was', () => {
+  const p = G29(), pad = start(p), say = (b) => (p.put({}, b), pad.step());
+  say(3), say(), assert.equal(names['--pad-x'], '"○"');
+  assert.deepEqual([pad.knows('horn'), say(2), pad.pressed.horn, say()], [true, ['keydown KeyH'], 1, ['keyup KeyH']]);
+  pad.learn('horn', () => {}), pad.step(), say(23), say(), pad.step(3000);
+  assert.deepEqual([say(23), say(23), pad.pressed.horn, say(), say(2), say()], [['keydown KeyH'], [], 1, ['keyup KeyH'], [], []]);
+  assert.deepEqual([names['--pad-x'], pad.knows('horn')], ['"κουμπί 24"', true]);
+  pad.learn('horn', () => {}), pad.step(), say(4), say(), pad.step(6000);
+  assert.deepEqual([say(4), say(), say(0), say()], [['keydown KeyH'], ['keyup KeyH'], ['keydown Space'], ['keyup Space']], 'they talk with another one then');
+  say(4), page = { matches: () => false, querySelectorAll: () => [], querySelector: () => null }, assert.deepEqual(pad.step(), ['keyup KeyH'], 'not for ever, when a page opens'), page = null, say();
+  pad.forget(), assert.deepEqual([say(2), say()], [['keydown KeyH'], ['keyup KeyH']]);
+});
 test('a stick on a plug of its own does not take the place of the wheel', () => {
   const p = G29(), shifter = hands(1, 'T.Rudder shifter (Vendor: 9999 Product: 0001)', ''), pad = byHand(p, shifter), put = [];
   pad.put = (g) => put.push(g);
