@@ -6,6 +6,7 @@ globalThis.location = new URL('http://localhost/?q=light');
 globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { Fares, RANKS } = await import('./fares.js');
+const { First } = await import('./first.js');
 const { gaps } = await import('../world/halfup.js');
 
 /** An empty cab on a plain where a street is wherever one looks for it. done: rides so far. */
@@ -42,6 +43,30 @@ test('nor does somebody wait who has driven for long, but never here', () => {
   assert.ok(first({ lately: [] }) < 8, 'the first one in a new city');
   assert.equal(first({ lately: [], shift: 1 }), undefined, 'the second one');
   assert.equal(first({}), undefined, 'where they have driven before');
+});
+test('the second passenger ever is as easy to find as the first, for that half of the players', () => {
+  const next = (led) => { const f = alone(Object.assign(cab(1), { led })); f.addHailer = ((add) => function (min, ...o) { return min === 80 ? add.call(this, min, ...o) : null; })(f.addHailer); return pass(f, 60)[0]; };
+  assert.ok(next(true) < 8 && next(false) > 30);
+  const f = cab(1); f.led = true;
+  assert.deepEqual([f.outward().share, Object.assign(cab(1), { led: false }).outward().share, Object.assign(cab(2), { led: true }).outward().share], [0, RANKS[0].out, RANKS[0].out], 'nor do they go far');
+});
+test('whoever has just been paid for the first time sees the next one at once, and the sign and the paper say where', () => {
+  const f = Object.assign(cab(1, 'leaving'), { led: true, wait: 5, paper: 13 }), said = [], paper = [];
+  Object.assign(f.g, { hud: { prompt: (s) => said.push(s), receipt: (r) => paper.push(r) }, first: new First({ fares: f }) });
+  f.g.nav.at = () => [0, 0, 1, 0];
+  const [p, seen] = f.beckon();
+  assert.ok(seen && p.x > 20 && p.x < 140 && Math.abs(p.z) < p.x * 0.6, `${p.x} ${p.z}`);
+  assert.match(f.whereTo(p, seen), /^\d+0 μέτρα μπροστά, (δεξιά|αριστερά)$/);
+  Object.assign(p, { x: 60, z: 5 });
+  f.update(0.05);
+  assert.deepEqual([f.sees === p, p.wave > 0, said.at(-1)], [true, true, 'Ο επόμενος πελάτης κάνει νόημα δεξιά. Σταματήστε κοντά του'], 'while the first one is still walking away');
+  f.g.car.v = 5, f.update(0.05);
+  assert.deepEqual(paper, [null], 'driving on puts the paper away');
+  f.g.car.v = 0, f.hail = [{ x: 0, z: 210, h: 0, wave: 0 }], f.addHailer = () => null, f.update(0.05);
+  assert.equal(said.at(-1), 'Επόμενος πελάτης: 200 μέτρα από εδώ, στα δεξιά σας');
+  const g = Object.assign(cab(1, 'leaving'), { led: false, wait: 5 });
+  g.hail = [{ x: 60, z: 5, h: 0, wave: 0 }], g.update(0.05);
+  assert.deepEqual([g.sees, g.hail[0].wave], [undefined, 0], 'the other half looks for nobody yet');
 });
 test('those left over from the first search do not make the second one easy', () => {
   const f = cab(0, 'ride');

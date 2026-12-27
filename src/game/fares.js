@@ -26,6 +26,7 @@ import { Talk } from './talk.js';
 import { Tape } from './tape.js';
 import { PARTING, PAYING, worth } from './tales.js';
 import { raised } from './decks.js';
+import { half as drawn } from '../level.js';
 import { away, border } from './south.js';
 import { FINE, PASSED, WRONG, Way, bare, bareEn, called as street, metres } from './way.js';
 import { Workshop } from './workshop.js';
@@ -133,6 +134,7 @@ export class Fares {
     this.known = [...game.nav.places.famous.filter((f) => !unrecorded(f[1])).map((f) => [f[0].split(',')[0], f[1], f[2] / 10, f[3] / 10]), ...EXTRA];
     this.ways = new Way(game.nav, this.known, game.city);
     this.tape = new Tape();
+    this.led = drawn('onward'); // see `second`
     this.answers = new Answers(this);
     this.refusal = new Refusal(this);
     this.workshop = new Workshop(this);
@@ -200,6 +202,11 @@ export class Fares {
   get stranger() {
     return !this.done || (!this.shift && !this.lately.length);
   }
+  /** Somebody new has been paid for the first time, and the next passenger has not paid yet. That one is as easy to find as the first, stands in sight at once, and does not go far. One new player in four on a phone never had
+      a second passenger, and half of those were gone within half a minute, with nothing before them but a receipt (26 and 27 Dec 2026). A trial, for half of them: ?onward. */
+  get second() {
+    return this.done === 1 && !!this.led;
+  }
   /** What is left until the next rank. */
   get next() {
     const r = RANKS[this.rank + 1];
@@ -218,12 +225,12 @@ export class Fares {
     if (p.rank) return this.g.street.piatsa.reaches(p);
     if (metres < this.level.reach) return true;
     const { car, nav } = this.g;
-    return !this.done && car.travel > EARLY.reach && metres < EARLY.reach && nav.nearest(car.x, car.z, 20, (e) => e.name === p.street) !== null;
+    return (!this.done || this.second) && car.travel > EARLY.reach && metres < EARLY.reach && nav.nearest(car.x, car.z, 20, (e) => e.name === p.street) !== null;
   }
-  /** Is the first passenger still ahead of the cab? They come from so far away that one newcomer in nine drove on towards them. */
+  /** Is the first passenger, or the second, still ahead of the cab? They come from so far away that one newcomer in nine drove on towards them. */
   nears(p) {
     const { car } = this.g;
-    return !this.done && ((p.x - car.x) * Math.cos(car.h) + (p.z - car.z) * Math.sin(car.h)) * Math.sign(car.v) > 3;
+    return (!this.done || this.second) && ((p.x - car.x) * Math.cos(car.h) + (p.z - car.z) * Math.sin(car.h)) * Math.sign(car.v) > 3;
   }
   /** The average of the last thirty rides: more are not kept, and it must not change when the page is loaded again. The leaderboard counts as many (server/top.ts). */
   get rating() {
@@ -348,11 +355,12 @@ export class Fares {
   }
 
   // ---------------------------------------------------------------- people looking for a cab
-  addHailer(min, max, ahead) {
+  /** road: a place for them, { e, s, x, z }, instead of one somewhere around. fits(e, s, x, z): only where this says so. */
+  addHailer(min, max, ahead, fits, road) {
     const { nav, car } = this.g;
     for (let k = 0; k < 10; k++) {
       const a = ahead ? car.h + (Math.random() - 0.5) * 0.7 : Math.random() * 6.283, d = min + Math.random() * (max - min);
-      const hit = nav.nearest(car.x + Math.cos(a) * d, car.z + Math.sin(a) * d, 60, (e) => e.main && e.cls <= 4 && e.name && e.len > 24 && !nav.shut.off(e, SOON));
+      const hit = road ? road(d) : nav.nearest(car.x + Math.cos(a) * d, car.z + Math.sin(a) * d, 60, (e) => e.main && e.cls <= 4 && e.name && e.len > 24 && !nav.shut.off(e, SOON));
       if (!hit || raised(hit.e, hit.x, hit.z)) continue; // nobody waits in a tunnel or on a bridge
       const e = hit.e;
       let s = Math.min(Math.max(hit.s, 9), e.len - 9), sgn = Math.random() < 0.5 ? 1 : -1;
@@ -367,12 +375,45 @@ export class Fares {
         if (half(on > 0 ? e.kerbside : e.kerbleft)) s = gapBy(e, on, s); // where nobody has parked, or one drives past without seeing them
       }
       const [x, z, dx, dz] = this.g.people.side(e, s, sgn, 0.38);
-      if (this.hail.some((h) => Math.hypot(h.x - x, h.z - z) < 60) || Math.hypot(x - car.x, z - car.z) < min * 0.6 || this.g.city?.barred(car.x, car.z, x, z) || this.g.street?.night?.near(x, z) || this.g.street?.piatsa?.near(x, z)) continue;
+      if (this.hail.some((h) => Math.hypot(h.x - x, h.z - z) < 60) || Math.hypot(x - car.x, z - car.z) < min * 0.6 || this.g.city?.barred(car.x, car.z, x, z) || this.g.street?.night?.near(x, z) || this.g.street?.piatsa?.near(x, z) || (fits && !fits(e, s, x, z))) continue;
       const p = { x, z, h: Math.atan2(-dx * sgn, dz * sgn), look: dressed(look(), quarter(x, z), theirs(x, z).wear), wave: 0, phase: 0, stride: 0, umbrella: false, hail: true, street: e.name, ...this.rare?.next({ x, z }) };
       this.hail.push(p);
       this.g.people.actors.push(p);
       return p;
     }
+  }
+  /** Somebody new has just been paid, and the next one waves already: further down the road and in plain sight if there is such a place, or else round the bend. Returns whoever it is, and whether they are in sight. */
+  beckon() {
+    const { car, nav, street } = this.g, c = Math.cos(car.h), s = Math.sin(car.h), stage = street?.places?.stage, way = stage?.road(180) || [];
+    const seen = (x, z) => { const dx = x - car.x, dz = z - car.z, d = Math.hypot(dx, dz); return dx * c + dz * s > d * 0.87 && !stage?.walls(car.x, car.z, dx / d, dz / d, d, () => true); };
+    const fits = (e, at, x, z) => { const [, , ex, ez] = nav.at(e, at, 1); return seen(x, z) && (!e.one || ex * c + ez * s > -0.3); }; // and not where all the traffic comes towards us
+    const road = (d) => {
+      const on = way.findLast((w) => w.run <= d), e = on?.e, u = d - on?.run;
+      if (!e?.name || e.len < 24 || u > e.len || nav.shut.off(e, SOON)) return null;
+      const at = on.dir > 0 ? u : e.len - u, [x, z] = nav.at(e, at, 1);
+      return { e, s: at, x, z };
+    };
+    let p = this.hail.find((q) => Math.hypot(q.x - car.x, q.z - car.z) < 120 && seen(q.x, q.z));
+    if (way.length) for (const [min, max] of [[35, 80], [35, 120]]) p ??= this.addHailer(min, max, true, fits, road);
+    for (const [min, max] of [[35, 80], [60, 125]]) p ??= this.addHailer(min, max, true, fits);
+    if (p) return [p, true];
+    (way.length && this.addHailer(40, 175, true, null, road)) || this.addHailer(40, 170, true);
+    return [this.closer(), false];
+  }
+  /** Who is nearest of all who look for a cab. */
+  closer() {
+    const { car } = this.g, d = (p) => Math.hypot(p.x - car.x, p.z - car.z);
+    return this.hail.reduce((a, b) => (a && d(a) <= d(b) ? a : b), null);
+  }
+  /** How far it is to them and which way, in words: «80 μέτρα μπροστά, δεξιά». */
+  whereTo(p, seen) {
+    const { car } = this.g, d = Math.hypot(p.x - car.x, p.z - car.z), m = d < 100 ? Math.max(10, Math.round(d / 10) * 10) : Math.round(d / 50) * 50;
+    return seen ? `${m} μέτρα μπροστά, ${this.hand(p)}` : `${m} μέτρα από εδώ, ${side(this.bearing(p.x, p.z)[0])}`;
+  }
+  /** On which side of the cab. */
+  hand(p) {
+    const { car } = this.g;
+    return -(p.x - car.x) * Math.sin(car.h) + (p.z - car.z) * Math.cos(car.h) > 0 ? 'δεξιά' : 'αριστερά';
   }
   drop(p) {
     this.hail = this.hail.filter((q) => q !== p);
@@ -424,7 +465,7 @@ export class Fares {
   }
   /** How many of those who get in here go far out in any case, and how far as the crow flies, in metres. p: the passenger. */
   outward(p) {
-    return { share: this.done > 0 ? this.level.out : 0, reach: this.rank ? LONG : FAR };
+    return { share: this.done > 0 && !this.second ? this.level.out : 0, reach: this.rank ? LONG : FAR };
   }
   /** The same in steps. far: also to where no streets are yet. Then it hands out what has to come before it can go on: the places, as { x, z }, or { doors }, for which it wants addresses.
       voice: whose. Of the places that not everybody knows each voice has some recorded, and asks for no others: whoever drives has to hear where to. */
@@ -481,7 +522,7 @@ export class Fares {
     // to where a city goes at this hour, from a good way off too: ROADS.haunts, [english name, from, to, one ride in how many]
     const haunt = () => {
       const on = (ROADS.haunts || []).filter(([en, from, to, one]) => (this.g.clock.hour > from || this.g.clock.hour < to) && !this.lately.slice(-APART).includes(en) && Math.random() * one < 1).map(([en]) => en);
-      return [on.length ? P.famous.filter((f) => on.includes(f[1]) && ok(f[2], f[3], f[4], 1, [span[0], Math.max(span[1] * 1.6, this.done && FAR[1])])) : [], known, 2];
+      return [on.length ? P.famous.filter((f) => on.includes(f[1]) && ok(f[2], f[3], f[4], 1, [span[0], Math.max(span[1] * 1.6, this.done && !this.second && FAR[1])])) : [], known, 2];
     };
     const landmark = () => {
       const all = P.landmarks.filter((f) => goes(f) && (!f[7] || f[7][voice]) && ok(f[4], f[5], f[6])), l = this.seldom(all, all, (f) => f[0]);
@@ -511,7 +552,7 @@ export class Fares {
     const home = this.done > 0 && middle(car) > OUTSKIRTS && Math.random() < HOMEWARD[Math.min(this.outside, HOMEWARD.length - 1)];
     const long = ROADS.south && nav.towns && !here && r && Math.random() < SOUTHWARD;
     const out = Math.random() < outward.share;
-    for (const f of [haunt, ...(home ? [back] : []), ...(p?.rank && Math.random() < VOYAGES ? [voyage] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
+    for (const f of [haunt, ...(home ? [back] : []), ...(p?.rank && !this.second && Math.random() < VOYAGES ? [voyage] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
       const [l, make, at] = (f > 0 ? address(far ? yield { doors: voice } : P.addresses, f) : f()) || [];
       if (!l?.length) continue;
       const some = !r && (f === famous || f === back) ? [...l].sort(() => Math.random() - 0.5).slice(0, TRIES) : [pick(l)];
@@ -564,11 +605,11 @@ export class Fares {
     const wetNow = weather.rain > 0.12;
     if (this.bound && Math.hypot(this.bound.x - car.x, this.bound.z - car.z) > 2 * AROUND) this.bound = null;
 
-    const W = this.stranger ? FIRST : this.done >= EASY ? SCARCE : SPARSE, quiet = this.stranger ? FIRST.quiet : Math.max(this.level.quiet * (W.more || 1), W.least || 0), rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
+    const easy = this.stranger || this.second, W = easy ? FIRST : this.done >= EASY ? SCARCE : SPARSE, quiet = easy ? FIRST.quiet : Math.max(this.level.quiet * (W.more || 1), W.least || 0), rank = this.g.street?.piatsa, free = this.state === 'free', few = free ? W.free : W.ride;
     for (const p of [...this.hail]) {
       const d = Math.hypot(p.x - car.x, p.z - car.z);
       p.umbrella = wetNow;
-      p.wave += ((this.state === 'free' && d < 120 && !rank?.mine ? 1 : 0) - p.wave) * Math.min(1, dt * 4);
+      p.wave += ((this.looks && d < 120 && !rank?.mine ? 1 : 0) - p.wave) * Math.min(1, dt * 4);
       if (p.wave > 0.5) p.h += Math.atan2(Math.sin(Math.atan2(car.z - p.z, car.x - p.x) - p.h), Math.cos(Math.atan2(car.z - p.z, car.x - p.x) - p.h)) * Math.min(1, dt * 2);
       if (d > (!free && this.hail.length > few ? GONE : 560) || (p.away && (d > 90 || (p.x - car.x) * Math.cos(car.h) + (p.z - car.z) * Math.sin(car.h) < 0))) this.drop(p);
     }
@@ -577,15 +618,17 @@ export class Fares {
       if (this.addHailer(80, 170, true)) this.unseen = quiet - W.again;
     } else if (this.hail.length < few) this.t < 2 ? this.addHailer(...W.start, true) : this.addHailer(150, 430, Math.random() < 0.4);
 
-    if (this.state === 'free') {
-      let near = null, bd = 130;
+    let near = null, bd = 130;
+    if (this.looks) {
       if (!rank?.mine) for (const p of rank ? [...this.hail, ...rank.waiting] : this.hail) {
         const d = Math.hypot(p.x - car.x, p.z - car.z);
         if (d < bd && !this.g.city?.barred(car.x, car.z, p.x, p.z)) (bd = d), (near = p); // nobody climbs over the rail of an avenue
       }
-      if (rank?.next || (near && speed < 10 && bd < 70)) void this.expect(rank?.next || near);
       const ahead = near && (near.x - car.x) * Math.cos(car.h) + (near.z - car.z) * Math.sin(car.h) > -5;
       this.waving(near, ahead, bd, dt);
+    }
+    if (this.state === 'free') {
+      if (rank?.next || (near && speed < 10 && bd < 70)) void this.expect(rank?.next || near);
       if (this.stopFor > 2.5 && this.stopFor - dt <= 2.5 && bd < 80) this.g.record.note('nobody', { metres: Math.round(bd) });
       const comes = rank?.fare || (near && !near.rank && this.comes(near, bd) && near); // at a rank it is the queue that says whose turn it is
       if (comes && speed < 0.6) {
@@ -629,8 +672,9 @@ export class Fares {
     else if (this.state === 'leaving') {
       this.wait -= dt;
       if (this.wait <= 0) (this.state = 'free'), (this.paper = PAPER);
+      if (this.wait <= 0 && this.second && this.sees) sound.say(this.sees.tourist ? 'Taxi!' : 'Ταξί!', voiceFor(this.sees, this.fresh), 0.5); // from further down the road
     }
-    if (this.paper > 0 && ((this.paper -= hud.awaits ? 0 : dt) <= 0 || speed > 3 || this.state !== 'free')) (this.paper = 0), (this.slip = null), hud.receipt(null);
+    if (this.paper > 0 && ((this.paper -= hud.awaits ? 0 : dt) <= 0 || speed > 3 || !this.looks)) (this.paper = 0), (this.slip = null), hud.receipt(null);
 
     // someone walking away after paying
     if (this.gone) {
@@ -646,20 +690,26 @@ export class Fares {
     void clock, nav, people;
   }
 
+  /** Is the driver looking for somebody? In between two passengers only later, except before the second of all. */
+  get looks() {
+    return this.state === 'free' || (this.state === 'leaving' && this.second);
+  }
   /** Where the raised hand is; and, after a while without one, a call from the dispatcher. */
   waving(p, ahead, d, dt) {
     const { hud, car, first, nav, street } = this.g, here = p && this.comes(p, d), rank = street?.piatsa;
     this.sees = p && (ahead || here) ? p : null;
     if (rank?.mine) return (this.empty = 0), hud.prompt(...rank.line);
     if (this.sees) {
-      const at = -(p.x - car.x) * Math.sin(car.h) + (p.z - car.z) * Math.cos(car.h) > 0 ? 'δεξιά' : 'αριστερά';
+      const at = this.hand(p);
       this.empty = 0;
+      if (this.second && !here) return hud.prompt(first.next(at));
       return hud.prompt(first.on ? first.line(here ? 'here' : at) : here ? 'Σταματήστε εδώ. Θα έρθει ο πελάτης' : `${p.rank ? 'Πελάτης στην πιάτσα' : 'Κάποιος κάνει νόημα'} ${at}`);
     }
-    hud.prompt(first.on ? first.line('') : rank?.tip((x, z) => side(this.bearing(x, z)[0])) || '');
+    const far = this.second && this.closer();
+    hud.prompt(first.on ? first.line('') : this.second ? first.next('', far && this.whereTo(far)) : rank?.tip((x, z) => side(this.bearing(x, z)[0])) || '');
     this.empty += dt;
     this.unseen += dt;
-    if (this.empty < this.level.call) return;
+    if (this.empty < this.level.call || this.second) return; // the sign says it all the time
     const next = this.done >= EASY && rank?.nearest; // now a rank, now somebody in the street
     if (next && next.metres < DRIVE && (this.called = !this.called)) {
       const { x, z } = next.stand, [k] = this.closest(x, z), rel = this.bearing(x, z);
@@ -991,7 +1041,7 @@ export class Fares {
   /** Turns the arrow, once the camera has: it goes by what is on the screen, also when the driver looks aside. */
   point(camera) {
     const R = this.ride;
-    this.flag(camera, this.state === 'free' && !this.g.map.open ? this.sees : null);
+    this.flag(camera, this.looks && !this.g.map.open ? this.sees : null);
     if (this.state !== 'ride' || !R.arrow) return this.g.hud.arrow(null);
     const m = camera.matrixWorld.elements, x = R.dest.x - camera.position.x, z = R.dest.z - camera.position.z;
     const right = x * m[0] + z * m[2], ahead = -x * m[8] - z * m[10];
@@ -1176,16 +1226,19 @@ export class Fares {
     const line = own ? own.line : remark({ hits: R.hits, tour, late, lost: R.lost, arrow: R.arrow, asks: R.asks, wet: R.wet, tourist: R.tourist, stars, talked: !!R.turns }, this.wrote);
     this.wrote = [...(this.wrote || []), line].slice(-6);
     this.paper = 0;
-    const deal = this.talk.tells(), pass = !deal && this.shift === 1 && this.talk.price; // on the first one of a shift
+    const deal = this.talk.tells(), pass = !deal && !this.second && (this.shift === 1 || (this.led && this.done === 2)) && this.talk.price; // on the first one of a shift. The first of all says where the next passenger is, and nothing else
     if (pass) this.g.record.note('pass', { at: 'receipt' });
     if (verdict?.mean) this.tape.mark(0, true);
     const film = this.tape.cut() ?? this.tape.quick(last), paper = { remark: words(line, TALK), to: plain(R.dest.el.replace(/^(στ[ηο]ν?|στους|στις|στα) /, '')), fare, tour, tip, proper, extra, cut, bumps, half, ...(swap && { swap }), stars, story: R.turns ? { sum: story, times, el: verdict?.title, remark: own ? words(own.line) : verdict?.remark } : null };
     this.slip = this.g.record.session ? { ride: R.key, line, clip: film && { ...film, paper, mark: { x: R.dest.px, z: R.dest.pz }, meter: film.peak?.meter ?? [R.shown, R.tariff], who: R.p, mood: film.peak?.force ? Math.min(-1, R.mood) : R.mood } } : null;
     if (this.slip?.clip) this.g.record.note('film', { of: film.lines ? 'talk' : film.flat ? 'map' : film.peak.force ? 'crash' : 'speed' });
-    hud.receipt({ ...paper, pass, deal, sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
+    const [who, seen] = this.second ? this.beckon() : [];
+    if (this.done === 1) this.g.record.note('onward', { on: !!this.second, ...(who && { metres: Math.round(Math.hypot(who.x - this.g.car.x, who.z - this.g.car.z)), seen }) });
+    hud.receipt({ ...paper, pass, deal, onward: who && this.whereTo(who, seen), sends: this.slip && (film ? (film.flat ? 'way' : 'clip') : 'slip'), next: this.next, rank: this.rank > before ? { ...this.level, el: title(this.level) } : null });
     if (!swap) sound.cash();
     this.goodbye(R, R.dest.walk);
     this.wait = R.turns ? 10 : 5.5;
+    if (this.second) this.paper = this.wait + PAPER; // it goes as soon as they drive on: it would hang before the street, and the next one waits there
   }
   /** They get out and walk away, and the cab is free. to: the way to the door, if it is known. */
   goodbye(R, to) {

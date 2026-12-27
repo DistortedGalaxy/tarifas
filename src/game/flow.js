@@ -103,6 +103,7 @@ function leaning(pts, lean) {
 
 const MANY = 20000; // pieces of street kept for the next car, before those that nobody drives on are thrown away
 const CELL = 80; // metres: nobody looks further than this for whoever may be in the way
+const REGARD = 110; // metres: a cab that comes along the street into which somebody wants to turn, see `cuts`
 const WARY = 90; // metres: nobody minds a cab further away, however fast they are
 const NEAR = 380; // metres from a driver: the cars that count as theirs
 const FAR = 345; // metres: none comes into being further away
@@ -1003,7 +1004,11 @@ export class Flow {
     const node = T.node, N = this.nav.nodes[node];
     let box = this.boxes.get(node);
     if (!box) this.boxes.set(node, (box = new Map()));
-    if (box.has(c)) return true;
+    if (box.has(c)) {
+      if (chain || T.merge || dist < (c.v * c.v) / 6 + 0.3 || T.from.len < c.len + 3 || this.within(c) || !this.cuts(c, T, N, dist)) return true; // between the two halves of an avenue nobody waits: they would stand in the way of the first one
+      box.delete(c), (c.boxes = c.boxes.filter((b) => b[1] !== T)); // it can still stop, and lets the cab go first
+      return (c.no = 'cab'), false;
+    }
     if (this.nav.shut.on.length && !this.nav.shut.has(T.from.e) && this.nav.shut.over(node)) return (c.no = 'march'), false; // people are walking over it. Whoever is still among them has to get out
     if (N.deg <= 2 && !T.merge) return true;
     if (!this.mine(T.from.e, T.from.dir)) return (c.no = 'border'), false; // whoever looks after that junction takes it over in a moment
@@ -1061,11 +1066,10 @@ export class Flow {
         od += L.len;
         if (prior && o.v > 1.5 && od < far && od / o.v < gap) return (c.no = 'yield'), false;
       }
-      for (const cab of this.cabs) {
-        if (apart(cab, c)) continue;
-        const dx = N.x - cab.x, dz = N.z - cab.z, d = Math.hypot(dx, dz), to = dx * Math.cos(cab.h) + dz * Math.sin(cab.h);
-        if (cab.v > 2 && d < 40 && to > d * 0.86 && d / cab.v < eta + 2.6 && mine >= 3 && Math.abs(Math.atan2(Math.sin(cab.h - c.h), Math.cos(cab.h - c.h))) > 0.6) return false;
-      }
+    }
+    if (!T.merge && this.cuts(c, T, N, dist)) {
+      if (box.first?.c === c) (box.first = null), (c.queued = patience - 4); // or the others would let it go first, those in front of that cab as well, and all of them would wait for each other
+      return (c.no = 'cab'), false;
     }
     // the two sides of an avenue are two junctions close together: go only when both can be crossed
     const B = c.route[from + 1], T2 = c.route[from + 2];
@@ -1076,6 +1080,18 @@ export class Flow {
     c.since = undefined;
     (c.boxes ??= []).push([node, T]);
     return true;
+  }
+  /** Would somebody who drives a cab have to brake if c came out of a side street now? For everybody else it is enough to look once, as they see each other come. */
+  cuts(c, T, N, dist) {
+    if (T.from.e.cls < 3) return false;
+    const lit = !!T.from.sig, turn = (h) => Math.abs(Math.atan2(Math.sin(h), Math.cos(h))); // whoever has a green light only minds those who come towards them, or are about to drive through the red one
+    const until = Math.max(dist, 0) / clamp(c.v, 3, 6) + (T.len + c.len) / 5 + (c.v < 2 ? 2 : 0.5), soon = Math.max(dist, 0) / Math.max(c.v, 3) + 2.6; // seconds until it is over there: it turns with some 5 m/s, and it takes a while to set off
+    return this.cabs.some((o) => {
+      if (o.v < 2 || apart(o, c)) return false;
+      const dx = N.x - o.x, dz = N.z - o.z, d = Math.hypot(dx, dz), from = turn(o.h - c.h), near = lit && from < 2.4;
+      if (d > (near ? 40 : REGARD) || d > o.v * (near ? soon : until) || dx * Math.cos(o.h) + dz * Math.sin(o.h) < d * 0.86) return false;
+      return from > 0.6 && (from < 2.4 || T.ang < -0.5) && !(T.ang > 0.5 && turn(o.h - c.h - T.ang) > 2.4); // nobody is in the way of a cab that comes towards them, unless they turn left, nor of one on the other side of the street into which they turn right
+    });
   }
   /** Does this lane come out of a small street into an avenue, without lights? Then the avenue does not stop for it. */
   small(N, L) {

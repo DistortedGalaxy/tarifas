@@ -21,6 +21,7 @@ import { Cabin, EYE } from './cab/cabin.js';
 import * as flesh from './cab/flesh.js';
 import { driver } from './game/driver.js';
 import { Car } from './cab/drive.js';
+import { Aid, RIDES } from './cab/aid.js';
 import { Turning } from './cab/turning.js';
 import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
@@ -39,7 +40,7 @@ import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Atlas } from './ui/atlas.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -67,6 +68,7 @@ import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
+import { Waits } from './picture/waits.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
@@ -314,7 +316,8 @@ people.seat(cabin.scene);
 // Who cannot keep up in the middle of a shift gets less round them from now on, a level at a time: what was built for this one stays, but there are fewer to draw and nothing new so far away
 let about = LEVEL;
 view.onThin = () => {
-  if (!(about = BELOW[about])) return;
+  if (!BELOW[about]) return; // there is nothing lower, and it stays what it is: until 27 Dec 2026 a phone that was slow here for ten seconds no longer knew its own level
+  about = BELOW[about];
   const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
@@ -331,7 +334,7 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
     record.last = `costs ${part}`; // if it is too much for one, the next page says so
   },
-  ends: () => view.tried(),
+  ends: () => (view.tried(), waits?.stop()),
   tell({ part, ...all }) {
     told(part);
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
@@ -668,6 +671,7 @@ hud.onVisit = () => onair.opened();
 hud.note.onclick = () => (tips.used('address'), fares.repeat());
 hud.onKick = () => fares.kick('button');
 const input = { gas: 0, brake: 0, steer: 0, hand: false };
+let aid = null; // brakes for somebody new, see cab/aid.js
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
 pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ? (fares.answers.now ? 'Digit2' : hud.tuner ? 'Digit0' : null) : null);
@@ -867,6 +871,11 @@ function begin(again) {
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
   record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  if (touch && done < RIDES) {
+    const on = half('brakes');
+    aid = on ? new Aid(car, record) : null;
+    record.note('brakes', { on });
+  }
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
@@ -941,10 +950,14 @@ async function technical() {
 if (params.has('tech')) void technical();
 hud.graphics.details = technical;
 let mine = 0; // ms that our own code took for the last picture
-function frame(now) {
+const EVEN = 33; // ms: a phone is held to an even 30 a second
+let shown = false, waits = null; // the browser has asked for a picture since the last one, so that one is on its way to the screen
+/** soon: nobody has asked for this one, but the page is free and it is time (picture/waits.js). */
+function frame(now, soon) {
+  shown = soon !== true;
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
-  if (!view.due(now) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
+  if ((!view.due(now) && soon !== true) || (!wasReady && (hushed() || now - then < 70))) return; // while it loads the menu comes first
   const real = Math.min((now - then) / 1000, 2), dt = Math.min(real, 0.06); // real: what has gone by for the player. A page that was not looked at gets two seconds of it
   if (!wasReady) watch(now - then);
   if (!costs?.on) stats.ms += (now - then - stats.ms) * 0.05;
@@ -953,7 +966,7 @@ function frame(now) {
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
   const { info } = renderer;
-  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && licence.started && !door.open && !covered() && stats.ms > SLOW); // on its way down it has no time for that
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && !!licence.started && !door.open && !covered() && stats.ms > SLOW, waits?.before(performance.now())); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
@@ -961,6 +974,7 @@ function frame(now) {
   tick(dt, now, real);
   mine = performance.now() - from;
   if (!costs?.on) stats.page += (mine - stats.page) * 0.05;
+  if (costs?.waits) (waits ??= new Waits(renderer.getContext(), (at) => shown && costs.part === 'loop' && at - then > EVEN && frame(at, true))).after(from + mine);
 }
 /** How far the head has to turn (to the left) for somebody who stands beside the cab to be inside the picture, arms and all: a little on a wide screen, more on an upright phone. */
 function towards(p) {
@@ -1027,8 +1041,9 @@ function tick(dt, now, real = dt) {
   else if (playing) (input.gas = input.steer = 0), (input.hand = true); // reads something on the black screen, or the sign that a strike brings
   else input.gas = input.brake = input.steer = 0;
 
-  car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
-  if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
+  const movers = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid], does = aid && playing && fares.done < RIDES ? aid.drives(dt, input, weather.wet, movers) : input;
+  car.update(dt, does, weather.wet, movers);
+  if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, does), h.by && licence.ran(h);
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   view.rest(wasReady && cramped(now));
   if (!view.rests) city.update(car.x, car.z, dt, playing ? 1 : 3);
@@ -1138,7 +1153,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { get aid() { return aid; }, set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();
