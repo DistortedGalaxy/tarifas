@@ -1,3 +1,4 @@
+import { DriverWindow } from './window.js';
 // Engine, rain, wipers and horn are synthesised. The radio plays stations live, and a cassette.
 import { TALK } from '#talk';
 import { file, load, whole } from '../files.js';
@@ -13,8 +14,9 @@ const STATE = [
   { name: 'ΤΡΙΤΟ', fm: '90.9', url: ERT + 'trito' },
   { name: 'ZEPPELIN', fm: '106.7', url: ERT + 'zeppelin' },
   { name: 'ΕΡΑ ΣΠΟΡ', fm: '101.8', url: ERT + 'erasport' },
+  { name: 'ME GUSTA', by: 'radiomegusta.com', url: 'https://radiomegusta.com/radio/stream/radiomegusta' }, // on the internet alone, so it has no frequency. They asked for it on 27 Dec 2026
   // «Τουμπελέκι», recorded in Athens on 22 May 1931. Kostas Bezos, who called himself A. Kostis, wrote it, sang it and played the guitar. He died in 1943
-  { name: 'ΚΑΣΕΤΑ', by: 'Α. Κωστής, 1931', url: '/cab/cassette.mp3' },
+  { name: 'ΚΑΣΕΤΑ', by: 'Α. Κωστής, 1931', url: '/cab/cassette.mp3', tape: true },
 ];
 /** The dial of this city, from src/cities/<id>/talk.js. One of STATE stands there by its name, or with the frequency that it has there. */
 export const STATIONS = TALK.radio.map((st) => (st.url ? st : { ...STATE.find((s) => s.name === (st.name ?? st)), ...(st.fm && { fm: st.fm }) }));
@@ -127,6 +129,8 @@ export class Sound {
       o.start();
       return { o, m };
     });
+    if (typeof StereoPannerNode !== 'undefined') this.window = new DriverWindow(A, this.out, this.eng);
+    this.exterior = this.window?.input ?? this.out;
     this.road = this.loop('bandpass', 420, 0.6);
     this.wind = this.loop('lowpass', 500, 0.3);
     this.rain = new Rain(A, this.out);
@@ -162,6 +166,7 @@ export class Sound {
     set(this.eng.gain, (0.05 + 0.055 * gas + car.rpm * 0.009) * car.tune.noise);
     set(this.engLp.frequency, (210 + car.rpm * 105 + gas * 260) * (0.5 + 0.5 * car.tune.noise));
     const air = this.open || 0; // the driver's window, from 0 to 1
+    this.window?.update(air, this.town, this.wind, t);
     set(this.town.gain, 0.05 + air * 0.07);
     set(this.road.gain, Math.min(0.11, sp * 0.0052) * (1 + air * 0.7));
     set(this.road.filter.frequency, 280 + sp * 16 + wet * 160);
@@ -233,7 +238,7 @@ export class Sound {
       const b = A.createBiquadFilter();
       b.type = 'lowpass';
       b.frequency.value = 1900;
-      g.connect(b).connect(this.out);
+      g.connect(b).connect(this.exterior);
       this.h = { g, os };
     } else if (!on && this.h) {
       const { g, os } = this.h, t = this.ctx.currentTime;
@@ -245,7 +250,7 @@ export class Sound {
   /** Somebody else's horn. dist in metres. */
   toot(dist) {
     const v = 0.1 / (1 + dist * 0.09), f = 350 + Math.random() * 130;
-    for (const k of [0, 0.26]) this.tone(f, k ? 0.42 : 0.16, v, 'sawtooth', k), this.tone(f * 1.25, k ? 0.42 : 0.16, v * 0.8, 'sawtooth', k);
+    for (const k of [0, 0.26]) this.tone(f, k ? 0.42 : 0.16, v, 'sawtooth', k, this.exterior), this.tone(f * 1.25, k ? 0.42 : 0.16, v * 0.8, 'sawtooth', k, this.exterior);
   }
 
   /** Turns the dial: next station, or off after the last one. tell(station, state) updates the display. */
@@ -266,7 +271,7 @@ export class Sound {
     const a = (this.live = new Audio());
     a.preload = 'none';
     a.src = st.url;
-    if (st.by) (a.loop = true), (a.currentTime = this.wound || 0);
+    if (st.tape) (a.loop = true), (a.currentTime = this.wound || 0);
     a.volume = this.level();
     a.muted = this.silent;
     const fail = () => a === this.live && this.dial(tell);
