@@ -16,6 +16,7 @@ const WISH = 30; // seconds in which a hand has to be free for the one that was 
 const PAPER = { fat: 0, long: 0.084, tip: 0.026, thick: 0.0039, hold: 0.021, lips: 0.008, ash: 0.017, stub: 0.05, rest: [6, 9.5], draws: 4, again: AGAIN, eat: 1, up: [0.3, 0.6], out: 0.12, pose: 'smoke' };
 const LEAF = { fat: 1, long: 0.128, tip: 0.012, thick: 0.0092, hold: 0.032, lips: 0.013, ash: 0.03, stub: 0.074, rest: [9, 14], draws: 5, again: [240, 360], eat: 1.2, up: [0.1, 0.3], out: 0.3, pose: 'cigar' };
 const TREAT = [4, 7]; // seconds until the first one out of a new box
+const ray = new THREE.Raycaster();
 const pick = (a) => a[Math.floor(Math.random() * a.length)], between = ([a, b]) => a + Math.random() * (b - a);
 
 /** Paper, ember and ash on one stick, which gets shorter; or leaves, rolled, with a band round them. burn: length, ash, glow. make: tip, thick, fat, as above. */
@@ -228,6 +229,13 @@ export class Smoke extends Loose {
   slide(open) {
     if (!this.manualWindow) this.want = open ? this.wide() : 0;
   }
+  /** Whether the driver's window is at that place of the picture, from -1 to 1 across and up. */
+  at(x, y) {
+    const { camera, pane } = this.g.cabin;
+    ray.setFromCamera(new THREE.Vector2(x, y), camera);
+    return !!pane && ray.intersectObject(pane, false).length > 0;
+  }
+  /** The player wants it down, or up again. */
   toggleWindow() {
     // A window lowered by the player stays down after the cigarette.
     this.manualWindow = !this.want;

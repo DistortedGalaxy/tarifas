@@ -85,6 +85,7 @@ export function* buildBody(cab, { add, facing }) {
     m.renderOrder = -10; // drawn first: bonnet and cabin go on top
     m.userData.loose = true;
     cab.hideRear.push(m);
+    return m;
   };
   const grid = Array.from({ length: WR + 1 }, (_, r) => Array.from({ length: WN }, (_, c) => onScreen((c / (WN - 1)) * 2 - 1, r / WR)));
   pane(skin(grid), true);
@@ -131,7 +132,8 @@ export function* buildBody(cab, { add, facing }) {
   }
 
   for (const s of [-1, 1]) {
-    pane(skin(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => onSide(s, 0.88, -0.42, 0.185, -0.4, c / 8, r / 8)))), false, s < 0 ? cab.window : SHUT);
+    const front = pane(skin(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => onSide(s, 0.88, -0.42, 0.185, -0.4, c / 8, r / 8)))), false, s < 0 ? cab.window : SHUT);
+    if (s < 0) cab.pane = front; // the driver's
     pane(skin(Array.from({ length: 9 }, (_, r) => Array.from({ length: 9 }, (_, c) => onSide(s, -0.5, -1.32, -0.48, -1.05, c / 8, r / 8)))), false);
 
     yield;

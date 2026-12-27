@@ -627,7 +627,7 @@ hud.options.switches = () => {
     ...(extra?.switches || []),
   ];
 };
-const toggleWindow = () => hud.toast(smoke.toggleWindow() ? 'Κατεβαίνει το παράθυρο' : 'Ανεβαίνει το παράθυρο', 1.2);
+const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
 const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
@@ -719,6 +719,8 @@ const onIt = (it, { clientX, clientY }, more = 0) => {
   return it.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
 };
 const onGps = (e, more) => onIt(own.gps, e, more), onLights = (e, more) => onIt(own.dress, e, STRIP[more ? 1 : 0]);
+/** The driver's window goes down and up with a finger on it, but not where the thumb steers. A mouse turns the head there, and has a key. */
+const onPane = (e) => e.pointerType !== 'mouse' && onIt(smoke, e);
 const presses = (e, more) => (onGps(e, more) ? (pressGps(), true) : onLights(e, more) && own.dim());
 const pressGps = () => own.press() && (tips.used('gps'), canvas.title && over(true));
 const over = (on, strip) => {
@@ -732,7 +734,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!gaze.free) hold(canvas, e);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (drag && drag.far < 6 && !gaze.free && presses(e, e.pointerType === 'mouse' ? 0 : FINGER)) rest();
+  if (drag && drag.far < 6 && !gaze.free && (presses(e, e.pointerType === 'mouse' ? 0 : FINGER) || (onPane(e) && toggleWindow()))) rest();
   else if (playing && drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free), over(false);
   else if (!gaze.free) rest();
   drag = null;

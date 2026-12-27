@@ -1,10 +1,10 @@
-// The glass transmits mostly low frequencies. Even a small gap lets in
+// Shut, the street sounds as it always did in this cab. Even a small gap lets in
 // high frequencies, while wind builds as more of the pane goes down.
 export function transmission(open) {
   const gap = Math.sqrt(open);
   return {
-    cutoff: 950 * 15 ** gap,
-    level: .45 + .55 * gap,
+    cutoff: 5200 * 2.7 ** gap,
+    level: 1 + .6 * gap,
     pan: -.32 * gap,
     engine: .38 * gap,
     town: 190 + 1050 * gap,
@@ -14,8 +14,9 @@ export function transmission(open) {
 
 export class DriverWindow {
   constructor(ctx, out, engine) {
-    this.input = new BiquadFilterNode(ctx, { type: 'lowpass', Q: -3, frequency: 950 });
-    this.level = this.input.connect(new GainNode(ctx, { gain: .45 }));
+    this.input = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 5200 });
+    this.level = this.input.connect(new GainNode(ctx, { channelCount: 2, channelCountMode: 'explicit' }));
+    // two channels: the panner would take three decibels from one
     this.pan = this.level.connect(new StereoPannerNode(ctx));
     this.pan.connect(out);
     // Keep the low structural engine sound inside. Only the brighter
