@@ -11,13 +11,14 @@ const Q = 1 / 50, TOP = 999, { abs, floor, hypot, max, min, round, sign } = Math
 const FAR = 40, BESIDE = 45, NEAR = 14; // metres: how far a house may stand from its street, the two sides of an avenue from each other, and an address of the map from the front of its house
 const EACH = 13, EMPTY = 60; // metres of street to a number on each side, as it is where two of them are known, and how much of a stretch without houses counts
 
-/** Every wall that has room for a door: { h: its house, a, b: its ends, x, z: its middle, nx, nz: which way it looks }. pieces: [sheet, i, j, houses as in chunk.worker.js]. Written into `at`: for each piece its walls. */
+/** Every wall that has room for a door: { h: its house, style: what sort of house, a, b: its ends, x, z: its middle, nx, nz: which way it looks, busy: how much goes on there as far as the map knows }. pieces: [sheet, i, j, houses as in chunk.worker.js]. Written into `at`: for each piece its walls. */
 function walls(pieces, at) {
   const out = [], seen = new Map(), key = (w) => round(w.x * 5) * 1e6 + round(w.z * 5); // where the two sheets of Athens meet both have the same houses
   let h = 0;
   for (const [sheet, i, j, B] of pieces) {
     const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, mine = [];
     for (let p = 0; p < B.length; h++) {
+      const style = B[p];
       let rings = B[p + 5];
       const first = mine.length;
       for (p += 6; rings--; ) {
@@ -26,7 +27,7 @@ function walls(pieces, at) {
           const e = from + ((k + 1) % n) * 3;
           if (!fronts(B[p], B[p + 1], B[e], B[e + 1], B[p + 2])) continue;
           const a = [ox + B[p] * Q, oz + B[p + 1] * Q], b = [ox + B[e] * Q, oz + B[e + 1] * Q], l = hypot(b[0] - a[0], b[1] - a[1]);
-          mine.push({ a, b, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx: (b[1] - a[1]) / l, nz: (a[0] - b[0]) / l });
+          mine.push({ style, busy: (B[p + 2] >> 2) & 3, a, b, x: (a[0] + b[0]) / 2, z: (a[1] + b[1]) / 2, nx: (b[1] - a[1]) / l, nz: (a[0] - b[0]) / l });
         }
       }
       const twin = mine.slice(first).map((w) => seen.get(key(w))).find((v) => v !== undefined);
@@ -141,11 +142,11 @@ export function numbers(nav, pieces, told = {}) {
       const [x, z, dx, dz] = nav.at(e, s), cost = least + 14 * (1 - abs(dz * w.nx - dx * w.nz)); // one that the wall stands along, before one that it only looks into
       if (cost >= best || (x - w.x) * w.nx + (z - w.z) * w.nz <= 0) continue;
       best = cost;
-      on = { o, s: o.from + ((o.to - o.from) * s) / e.len, side: sign((dx * (w.z - z) - dz * (w.x - x)) * (o.to >= o.from ? 1 : -1)) || 1 };
+      on = { o, cls: e.cls, s: o.from + ((o.to - o.from) * s) / e.len, side: sign((dx * (w.z - z) - dz * (w.x - x)) * (o.to >= o.from ? 1 : -1)) || 1 };
     }
     if (!on) continue;
     const k = on.o.id, key = w.h, street = rows.get(k) ?? rows.set(k, new Map()).get(k), house = street.get(key) ?? street.set(key, { sum: 0, n: 0, left: 0, no: 0, d: NEAR, x: w.x, z: w.z }).get(key);
-    (house.sum += on.s), house.n++, (house.left += on.side), (w.house = house), (w.street = k);
+    (house.sum += on.s), house.n++, (house.left += on.side), (w.house = house), (w.street = k), (w.cls = on.cls);
     hash.insert(min(w.a[0], w.b[0]), min(w.a[1], w.b[1]), max(w.a[0], w.b[0]), max(w.a[1], w.b[1]), w);
   }
   // the numbers that the map knows go to the house whose front is nearest
@@ -159,7 +160,7 @@ export function numbers(nav, pieces, told = {}) {
     if (house && near < house.d) (used += !house.no), (house.no = no), (house.d = near), (house.real = true);
   }
   // street by street. What is known says which way they go, and where nothing is known, the majority
-  const list = [...rows.values()].flatMap((street) => apart([...street.values()].map((h) => Object.assign(h, { s: h.sum / h.n, side: h.left < 0 ? -1 : 1 })).sort((a, b) => a.s - b.s))).map((H) => {
+  const list = [...rows.values()].flatMap((street) => apart([...street.values()].map((h) => Object.assign(h, { s: h.sum / h.n, along: h.sum / h.n, side: h.left < 0 ? -1 : 1 })).sort((a, b) => a.s - b.s))).map((H) => {
     const real = H.filter((h) => h.no), n = real.length;
     const ms = real.reduce((t, h) => t + h.s, 0) / n, mn = real.reduce((t, h) => t + h.no, 0) / n, up = n > 1 ? real.reduce((t, h) => t + (h.s - ms) * (h.no - mn), 0) : 0;
     const vote = real.reduce((t, h) => t + (h.no % 2 ? h.side : -h.side), 0); // more than nothing: the odd ones are on the side that counts as 1
@@ -190,11 +191,11 @@ export function numbers(nav, pieces, told = {}) {
   return Object.assign(told, { files, walls: all, at }).files;
 }
 
-/** The houses of all pieces, as a page reads them: those with bridges made apart, and in the centre of Athens with the row of houses that came later (tools/rim.mjs). */
+/** The houses of all pieces, as a page reads them, and the shops that the map knows there: those with bridges made apart, and in the centre of Athens with the row of houses that came later (tools/rim.mjs). */
 export function* pieces({ inPublic, sheets, rim, RIM = {} }) {
   for (const sheet of sheets) for (const f of fs.readdirSync(inPublic(`${sheet}/c`)).sort()) {
-    const other = sheet === 'map' && inPublic(`levels/c/${f}`), buf = fs.readFileSync(other && fs.existsSync(other) ? other : inPublic(`${sheet}/c/${f}`)), n = buf.readUInt32LE(0), [, off, len] = JSON.parse(buf.subarray(4, 4 + n)).s.bld || [0, 0, 0];
+    const other = sheet === 'map' && inPublic(`levels/c/${f}`), buf = fs.readFileSync(other && fs.existsSync(other) ? other : inPublic(`${sheet}/c/${f}`)), n = buf.readUInt32LE(0), head = JSON.parse(buf.subarray(4, 4 + n)), [, off, len] = head.s.bld || [0, 0, 0];
     const k = f.slice(0, -4), [i, j] = k.split('_').map(Number), at = buf.byteOffset + 4 + n + off, own = new Int16Array(buf.buffer.slice(at, at + len * 2)), more = sheet === 'map' && RIM[k];
-    yield [sheet, i, j, more ? Int16Array.of(...own, ...new Int16Array(rim.buffer.slice(rim.byteOffset + more[0] * 2, rim.byteOffset + (more[0] + more[1]) * 2))) : own];
+    yield [sheet, i, j, more ? Int16Array.of(...own, ...new Int16Array(rim.buffer.slice(rim.byteOffset + more[0] * 2, rim.byteOffset + (more[0] + more[1]) * 2))) : own, head.shops || []];
   }
 }

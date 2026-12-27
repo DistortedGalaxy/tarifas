@@ -138,6 +138,15 @@ test('a motorcycle does not ride past the queue to the front of it, and a bus is
   nav.tell = tell, (nav.checks.lines = new Map());
   assert.ok(slow > 2, `the bus came down to ${slow} m/s`);
 });
+test('a cab hurries them once it stands in the queue, and not while it drives up to it', () => {
+  const o = { ...all[17], id: 3e9 }, f = new Flow(nav, 0), L = f.lane(o.e, o.dir, 0), at = f.before(o, L), put = (s) => { const c = f.make(L, s, { look: 1 }); return f.plan(c), f.add(c), c; }, first = put(at - 2.5);
+  put(at - 9.5), f.step(0.01, [{ x: o.x, z: o.z, h: 0 }], 0);
+  const [x, z, dx, dz] = L.at(at - 17, [0, 0, 0, 0]), cab = { x, z, h: Math.atan2(dz, dx), v: 9 };
+  f.cabs = [cab];
+  assert.equal(f.waiting(first, L), 1);
+  cab.v = 0.5;
+  assert.equal(f.waiting(first, L), 1 + CAB);
+});
 test('the longer the queue the faster it goes, and what they say fits on the screen', () => {
   for (let q = 1; q < 9; q++) assert.ok(takes(q, 1) <= takes(q - 1, 1));
   assert.ok(takes(0, 1) > 30 && takes(1, 1) > 15 && takes(CAB, 1) < 5 && takes(9, 1) > 1, 'one alone waits for a queue, and nobody with a driver behind them');

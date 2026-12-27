@@ -51,7 +51,7 @@ import { LAST24 } from './period';
 import { BACK } from './kept';
 import { UNGIVEN, give, restore } from './saves';
 import { STAYS, called } from '../src/game/bought.js';
-import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
+import { DAYS, ORDERS, barred, droveIn, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
 import { address, moveTo } from './seller';
@@ -330,6 +330,20 @@ export const TOOLS: Record<string, Tool> = {
       };
     },
   }),
+  list_players: tool({
+    title: 'Everybody who drove lately', reads: true,
+    about: `Every player who began a shift in the last so many hours, in all cities together, who drove the longest in them first: how long, how long since the first day, on how many different days, their paid rides, what they have paid, and with one_by_one all their shifts since the first day, to see who comes back and after how long. get_stats has the same as sums and get_player has all about one of them. A player is a browser. A shift goes on when somebody is back at the wheel within ${PAUSE} minutes.`,
+    takes: z.strictObject({ hours: z.number().int().min(1).max(24 * 90).default(24), one_by_one: z.boolean().default(false).describe('Also each shift: when it began and how many minutes they drove in it, the oldest first'), rows: z.number().int().min(1).max(5000).default(400).describe('Players on a page. A long page is only for who can put the answer into a file'), page: z.number().int().min(0).max(1000).default(0).describe('0 is the first page') }),
+    async run({ hours, one_by_one, rows: most, page }) {
+      const minutes = (secs: number) => n1(secs / 60), { list, ...pages } = part(await droveIn(hours), page, most);
+      return {
+        until: when(new Date()), ...pages,
+        means: 'minutes: at the wheel in the shifts that began in these hours. minutes_ever, shifts_ever, days_ever, paid_rides_ever: since the first day. days: different ones on which they began a shift, by the calendar of Athens. device: of their last shift. free_codes: the kinds of code that nobody paid for and that they have or had. driver: for get_player',
+        columns: ['driver', 'minutes', 'minutes_ever', 'shifts_ever', 'days_ever', 'paid_rides_ever', 'first_time', 'last_shift', 'device', 'paid_euros', 'free_codes', ...(one_by_one ? ['shifts'] : [])],
+        rows: list.map((p) => [p.id.slice(0, 8), minutes(p.seconds), minutes(p.ever), p.turns.length, p.days, p.rides, when(p.turns[0][0]), when(p.turns.at(-1)![0]), p.touch ? 'phone or tablet' : 'computer', euro(p.bought), p.free, ...(one_by_one ? [p.turns.map(([at, secs]) => [when(at), minutes(secs)])] : [])]),
+      };
+    },
+  }),
   get_server: tool({
     title: 'The machine', reads: true,
     about: 'How the server that the game runs on is doing: memory, swap, processors and disk now and over the last 1, 7 or 30 days, how the city server copes with traffic and drivers (a thread can only do one thing at a time, and with two processors one thread does it all, with more of them the traffic has threads of its own: how much of the time the busiest one was at work, how much of that it only waited because others had the processors, and the longest moment in which the other cars stood still for everybody, with what it did in each that was longer than half a second: what neither had a processor nor waited for one was spent on something else, like the disk), how big the database is and when it was last copied to somewhere else, how many credits are left at ElevenLabs, without which no passenger answers, and how many were used by the end of each day since new ones came, and under `look_at` what is running short. No `look_at`: all is well. short_of: the same as numbers, as the panel shows them: memory, swap and disk in percent, cpu and busy (the city server) in percent of the last 15 minutes, stood the longest standstill of that time in milliseconds, copy how many hours old the last copy of the database is (-1: there is none). New versions are built at GitHub. If the server ever has to build one itself, the processors are busy for a few minutes: the calm minutes show what the game alone takes. with_other_machines_percent: how much of the time that it wanted its processors they worked for other customers of the same host, which no other number here shows. In the history: other cars and milliseconds per step are what the city server had to do ten times a second and how long that took it, the small job is one and the same piece of work every minute: when that takes longer than before, the machine itself has become slower, not the game.',
@@ -525,13 +539,13 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_connections: tool({
     title: 'What is connected here', reads: true,
-    about: 'The programs that were let into these tools, such as Claude: the name that each gave itself, where it is, since when, when it was last used, and what it may do, which is what the one may who let it in. account: whose it is, from list_accounts; none: of whoever has the password. A reader gets only their own. you: the one that asks now. Another one is let in only by a person, in the panel.',
+    about: 'The programs that were let into these tools, such as Claude: the name that each gave itself, where it is, since when, when it was last used, and what it may do, which is what the one may who let it in. account: whose it is, from list_accounts; none: it was let in with the password, while that still opened the panel. A reader gets only their own. you: the one that asks now. Another one is let in only by a person, in the panel.',
     takes: z.strictObject({}),
     run: async (_, { who }) => ({ connections: (await connected(who.role === 'admin' ? undefined : who.account)).map((c) => ({ id: c.id, name: c.name, may: MAY[c.role], ...brief({ account: c.account }), at: /^(localhost|127\.0\.0\.1)(:|$)/.test(c.host) ? 'a computer' : c.host, since: when(c.at), last_used: when(c.used), ...(c.id === who.id && { you: true }) })) }),
   }),
   list_accounts: tool({
     title: 'Who may come into the panel', reads: true, admins: true,
-    about: 'Everybody with an account in the panel: their address, whether they may change things (admin) or only look (reader), since when, and when they last came in with a link. Whoever has the password is not in here. An admin adds, changes and removes accounts in the panel, and no tool does. The addresses are private: write them into no file and pass them on to nobody.',
+    about: 'Everybody with an account in the panel: their address, whether they may change things (admin) or only look (reader), since when, and when they last came in with a link. Only they get in: the password no longer opens the panel once an admin has come with a link. An admin adds, changes and removes accounts in the panel, and no tool does. The addresses are private: write them into no file and pass them on to nobody.',
     takes: z.strictObject({}),
     run: async () => ({ accounts: (await everybody()).map((a) => ({ id: a.id, email: a.email, role: a.role, may: MAY[a.role], since: when(a.at), last_came: when(a.seen) })) }),
   }),

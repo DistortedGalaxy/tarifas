@@ -11,6 +11,7 @@ import { ARCHED, ARCHES, GLASS, LOUVRE, MARBLE, NEO, OFFICE, PUNCHED, ROUGH, SHO
 import { ELLINIKO } from './elliniko.mjs';
 import { FALIRO } from './faliro.mjs';
 import { METRO } from './works.mjs';
+import { SMYRNI } from './smyrni.mjs';
 import { CORNERS } from './cities/athens-corners.mjs';
 import { archway, balcony, crown, flag, gable, hoods } from './centre.mjs';
 
@@ -830,6 +831,7 @@ export const SOUTHERN = [
   ['Άγονη Γραμμή', [-8562, 3040], [], nameplate, 1500], // it stands on the water and takes nobody's place
   ...ELLINIKO,
   ...FALIRO,
+  ...SMYRNI,
 ];
 
 export const number = (id) => Number(id.slice(1)) % 32749; // as the pieces keep it

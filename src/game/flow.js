@@ -1462,12 +1462,12 @@ export class Flow {
     const n = this.waiting(c, L), more = n > 6 ? 2 : n > 3 ? 1 : 0, next = L.cars.filter((o, q) => o !== c && L.on[q] < c.s && o.clear !== check).sort((a, b) => b.s - a.s).slice(0, more);
     for (const o of [c, ...next]) (o.clear = check), (o.tested = 0);
   }
-  /** How many wait behind the first car of a queue. A cab counts for more, see CAB in check.js. */
+  /** How many wait behind the first car of a queue. A cab counts for more, see CAB in check.js, and not before it stands: or else the queue is gone by the time it gets there. */
   waiting(c, L) {
     const cs = Math.cos(c.h), sn = Math.sin(c.h);
     let n = 0;
     for (let q = 0; q < L.cars.length; q++) if (L.on[q] < c.s) n++;
-    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += CAB; }
+    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(o.v) < 2 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += CAB; }
     return n;
   }
   /** What one of them makes of what it sees. */

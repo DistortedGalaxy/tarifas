@@ -10,7 +10,7 @@ export const { checks: SPOTS } = ROADS; // where
 const FROM = 20, TILL = 24 + 5; // from which hour of the day until which one of the next
 const STAY = 150_000, SET = 7500, LEAVE = 10_000; // milliseconds: about how long they are in one place, however long the night is, from when on they stop cars there, and how long before the end they no longer do
 const MANY = 7, APART = 350, OFTEN = 1.5; // so many at once, so many metres from each other, and how much more often in the first places of the list
-const LONG = 45, SHORT = 1.6, ALMOST = 2.2; // seconds that one of the others stands there: alone, with a long queue behind, and how much faster it goes for each one in it. Whoever is alone is kept for long, so that there nearly always is a queue
+const LONG = 45, SHORT = 3, ALMOST = 2.2; // seconds that one of the others stands there: alone, with a long queue behind, and how much faster it goes for each one in it. Whoever is alone is kept for long, so that there nearly always is a queue
 export const CAB = 3; // a cab in the queue counts for so many: somebody sits in it for whom this is a long time
 export const FINE = 10, SHARE = 0.3; // euros of the game, and how many of those who blow have to pay them, whatever the machine says
 export const SPILL = 15; // metres past the line: whoever has stopped by then is tested there, and whoever has not pays the fine for certain
