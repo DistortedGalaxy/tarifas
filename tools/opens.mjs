@@ -1,4 +1,4 @@
-// Opens the built game as a player would, in each city, on a phone and on a computer, waits until there is a street round the cab, and drives off:  npm run build && node tools/opens.mjs [phone | computer]
+// Opens the built game as a player would, in each city, on a phone and on a computer, waits until there is a street round the cab, and drives off:  npm run build && node tools/opens.mjs [phone | computer] [athens | thessaloniki]
 // On 26 December 2026 every test was green and no street came up in any city: only the bundler had put two files into another order. So this looks at what it has made, in Chrome.
 // The night after that nothing moved on computers: every picture ended in an error, in a line that is not there for phones. This had only been a phone, and had left as soon as there was a street.
 import { execFileSync, spawn } from 'node:child_process';
@@ -9,12 +9,13 @@ import { PGlite } from '@electric-sql/pglite';
 import { SIGNS, doorOf } from '../src/cities/signs.js';
 
 const CHROME = process.env.CHROME || 'google-chrome', PORT = 5189, TALKS = 9333;
-const LONG = 240e3; // ms until the cab drives. Without a graphics card it takes one or two minutes
+const LONG = 420e3; // ms until the cab drives. Without a graphics card it takes one or two minutes, and up to four on GitHub's machines
 const FAR = 0.1; // metres. A picture takes a second here and moves the cab for 60 ms, so it does not get far
 const LOOKS = [
   { name: 'phone', width: 195, height: 422, mobile: true, q: 'least' },
   { name: 'computer', width: 320, height: 180, mobile: false, q: 'medium' }, // the lowest that has nothing of what is made for phones and weak cards (SMALL and LEAN in src/level.js)
 ]; // small, as every dot is worked out by the processor
+const [, , only, where] = process.argv, CITIES = Object.keys(SIGNS).filter((id) => !where || id === where);
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), home = fs.mkdtempSync(join(os.tmpdir(), 'opens-'));
 // a database of its own, in which every city is open
 const env = { ...process.env, LOCAL_DB: join(home, 'db'), DATABASE_URL: '', DATABASE_URL_UNPOOLED: '' };
@@ -26,7 +27,7 @@ await db.close();
 const runs = (what, args, more) => spawn(what, args, { env: { ...env, ...more }, stdio: 'ignore', detached: true });
 const all = [
   runs('npx', ['next', 'start', '-p', PORT]),
-  ...Object.keys(SIGNS).map((id) => runs('npx', ['tsx', 'server/index.ts'], { CITY_ID: id })), // nobody drives without a licence. They need no database
+  ...CITIES.map((id) => runs('npx', ['tsx', 'server/index.ts'], { CITY_ID: id })), // nobody drives without a licence. They need no database
   runs(CHROME, ['--headless=new', '--no-sandbox', '--no-first-run', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--user-data-dir=${join(home, 'chrome')}`, `--remote-debugging-port=${TALKS}`, 'about:blank']),
 ];
 
@@ -81,16 +82,17 @@ async function drives(path, { width, height, mobile, q }) {
   return faults[0] || (gone > FAR ? '' : `${street ? 'there is a street, but the cab does not drive' : 'no street'} after ${LONG / 1000} s, at ${at}`);
 }
 
-let bad = 0;
+let bad = 0, tried = 0;
 try {
-  await Promise.all([up(`http://127.0.0.1:${PORT}/`), up(`http://127.0.0.1:${TALKS}/json/version`), ...Object.keys(SIGNS).map((id) => up(`http://localhost:${doorOf(id).port}/city`))]);
+  await Promise.all([up(`http://127.0.0.1:${PORT}/`), up(`http://127.0.0.1:${TALKS}/json/version`), ...CITIES.map((id) => up(`http://localhost:${doorOf(id).port}/city`))]);
   // one after the other: side by side each of them takes twice as long
-  for (const { path } of Object.values(SIGNS)) for (const look of LOOKS.filter((l) => !process.argv[2] || l.name === process.argv[2])) {
+  for (const { path } of CITIES.map((id) => SIGNS[id])) for (const look of LOOKS.filter(({ name }) => !only || name === only)) {
     const since = Date.now(), fault = await drives(path, look);
     console.log(path, `${look.name}:`, fault || 'there is a street, and the cab drives', `${Math.round((Date.now() - since) / 1000)} s`);
+    tried++;
     if (fault) bad = 1;
   }
 } finally {
   for (const p of all) try { process.kill(-p.pid); } catch { /* it is gone already */ }
 }
-process.exit(bad);
+process.exit(tried ? bad : 1); // a name that does not exist would try nothing

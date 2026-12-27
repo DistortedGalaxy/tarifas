@@ -37,13 +37,13 @@ jobs:
         shell: bash
         env: { FILES: "${{ matrix.files }}" }
   build:
-    name: types, build, a ${{ matrix.look }} drives
+    name: types, build, a ${{ matrix.drives }} drives
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    concurrency: { group: "${{ github.event_name == 'push' && 'main' || github.run_id }} build ${{ matrix.look }}", cancel-in-progress: true }
+    timeout-minutes: 15
+    concurrency: { group: "${{ github.event_name == 'push' && 'main' || github.run_id }} build ${{ matrix.drives }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
-      matrix: { look: [phone, computer] } # they do not run the same lines, and one after the other they would hold up a release
+      matrix: { drives: [phone, computer athens, computer thessaloniki] } # a phone does not run the same lines. One after the other they would hold up a release
     steps:
       - *code
       - *again
@@ -52,7 +52,7 @@ jobs:
       - *packages
       - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
-      - run: node tools/opens.mjs ${{ matrix.look }} # in Chrome, in every city: does the cab drive?
+      - run: node tools/opens.mjs ${{ matrix.drives }} # in Chrome, in every city: does the cab drive?
   # The same image that the droplet would build. It fetches this one instead (deploy/up.sh), because building takes both its processors for minutes, and whoever is loading the game then waits.
   image:
     if: github.event_name == 'push'
