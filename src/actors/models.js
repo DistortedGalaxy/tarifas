@@ -33,6 +33,16 @@ function across(hubs, n, index, at, surf, color, dark) {
   }
   return hubs;
 }
+/** Where the red lamps at the back are, for their glow (hazard.js): how far back, how high, and how far to the side, 0 for the one in the middle of a motorbike. The third one of a car is high up in its window and does not count. */
+export function lampOf(n, places, kinds) {
+  const middle = [0, 0, 0, 0], sides = [0, 0, 0, 0]; // the last: how many corners
+  for (let i = 0; i < n; i++) {
+    const [x, y, z] = [0, 1, 2].map((k) => places[i * 3 + k] / UNIT), of = Math.abs(z) < 0.35 ? middle : sides;
+    if (kinds[i * 3 + 2] === KIND.tail && x < 0) (of[0] = Math.min(of[0], x)), (of[1] += y), (of[2] += Math.abs(z)), of[3]++;
+  }
+  const [x, y, z, m] = sides[3] ? sides : middle;
+  return m ? [x, y / m, sides[3] ? z / m : 0] : null;
+}
 /** One of these files, read. */
 function open(buf) {
   const n = new DataView(buf).getUint32(0, true), v = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, n))), g = new THREE.BufferGeometry();
@@ -57,14 +67,14 @@ function open(buf) {
   // once the card has it nobody reads it again, but for how large it is
   g.computeBoundingBox(), g.computeBoundingSphere();
   for (const a of [g.index, ...Object.values(g.attributes)]) (a.data ?? a).onUpload(function () { this.array = null; });
-  return { g, colours: v.colours, schemes: v.schemes, fit: v.fit };
+  return { g, colours: v.colours, schemes: v.schemes, fit: v.fit, lamp: lampOf(v.n, places, kinds) };
 }
 
 /** A real car or motorbike as far as it has come. Every mesh of it wears the plainest shape until the one that it is meant to have is here. */
 export class Model {
   /** colours: those of a car. A motorbike has schemes of several, and where one sits on it (bikes.js). */
-  constructor(what, { g, colours, schemes, fit }) {
-    Object.assign(this, what, { plain: g, schemes, fit, worn: [], asked: new Set([PLAIN]) });
+  constructor(what, { g, colours, schemes, fit, lamp }) {
+    Object.assign(this, what, { plain: g, schemes, fit, lamp, worn: [], asked: new Set([PLAIN]) });
     if (colours) Object.assign(this, { tops: tops(g).map(([x, y]) => [x, y + 0.025]) /* close to it the finer shapes are a little higher */, paintOf: painter(colours) });
   }
   /** The shape for a mesh that is to show this version. */
@@ -87,7 +97,8 @@ export class Model {
   /** Fetches a version. Whoever waits for a finer one wears it meanwhile. */
   async finer(version) {
     this.asked.add(version);
-    const { g } = await load(file(this.id, version), 'arrayBuffer', open, { priority: 'low' });
+    const { g, lamp } = await load(file(this.id, version), 'arrayBuffer', open, { priority: 'low' });
+    if (lamp) this.lamp = lamp; // the plainest shape of most motorbikes has none
     for (const w of this.worn) if (w.version <= version && version < w.has) share(g, w.g), (w.has = version);
   }
 }

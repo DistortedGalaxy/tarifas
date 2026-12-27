@@ -597,8 +597,8 @@ export class View {
     return this.pace.scale;
   }
   /** Whether this turn of the screen gets a picture. */
-  due(now) {
-    return this.pace.due(now);
+  due(...at) {
+    return this.pace.due(...at);
   }
   /** ms: since the last one, page: how many of them our own code takes, drives: they are at the wheel. */
   adapt(ms, page, drives) {

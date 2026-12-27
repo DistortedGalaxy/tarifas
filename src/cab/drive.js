@@ -1,6 +1,7 @@
 // Arcade-real driving: a bicycle model with grip limits, plus body movement and collisions.
 import * as THREE from 'three';
 import { apart, liftAt, onStreet, ROOM } from '../game/decks.js';
+import { automatic, geared, revved, turns } from './gears.js';
 import { HALF, Springs } from './springs.js';
 
 export const G = 9.81;
@@ -61,7 +62,10 @@ export class Car {
     this.travel = 0;
     this.lift = 0; // on the pavement: how high that is
     this.kerbs = [0, 0]; // the same under the front wheels and under the rear ones
-    this.gear = 1;
+    this.gear = 1; // by hand also 0, the neutral, and -1, the reverse
+    this.manual = false; // whether the driver changes gears, see gears.js
+    this.lever = null; // where the stick of a steering wheel is, once somebody has touched it
+    this.changing = 0; // seconds that a change by hand still takes
     this.rpm = 0.8;
     this.hits = [];
     this.accel = this.lateral = 0;
@@ -72,6 +76,7 @@ export class Car {
 
   place(x, z, h) {
     Object.assign(this, { x, z, h, v: 0, side: 0, yaw: 0, steer: 0, drift: 0, deck: undefined });
+    if (this.manual) this.gear = this.lever ?? 1;
     this.settle(1);
   }
   /** Would it stand there without touching anything, and not behind the wall of a house? It is put there to see. */
@@ -128,14 +133,14 @@ export class Car {
     // engine, brakes, drag, hill
     const grade = (this.road(this.x + c, this.z + s) - this.road(this.x - c, this.z - s)) / 2;
     let a = -G * grade * 0.85 - 0.0011 * T.drag * this.v * speed - Math.sign(this.v) * 0.14;
-    if (gas > 0) {
-      if (this.v < -0.4) a += 7;
-      else a += gas * T.pull * kick * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
-    }
+    const full = gas * T.pull * kick * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
+    if (this.manual) a += this.dry ? 0 : geared(this, dt, gas, full);
+    else if (gas > 0) a += this.v < -0.4 ? 7 : full;
     let brake = 0;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
-      if (this.v > 0.4) (brake = input.brake * stops), (this.hold = 1.2);
+      if (this.v > 0.4 || (this.manual && this.v < -0.4)) (brake = input.brake * stops), (this.hold = 1.2);
+      else if (this.manual) brake = 9; // there the reverse is a gear
       else if (input.stay || (this.hold -= dt) > 0) brake = 9;
       else if (this.v > -7 && !this.dry) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
@@ -165,13 +170,9 @@ export class Car {
     this.slip = Math.abs(this.side) + (brake > stops * 0.815 && speed > 7 ? 1 : 0);
     this.go(dt, a, brake, speed, c, s, movers);
 
-    // automatic gearbox, for the engine note and rev counter
-    const kmh = speed * 3.6;
-    const ups = [18, 36, 58, 84, 999], g = this.gear - 1;
-    if (kmh > ups[g] && this.gear < 5) this.gear++;
-    else if (g > 0 && kmh < ups[g - 1] - 9) this.gear--;
-    const top = [30, 52, 78, 108, 170][this.gear - 1];
-    const target = this.dry ? 0 : Math.max(0.82, (kmh / top) * 5 * T.revs + (gas ? 0.5 : 0) + (speed < 1.5 ? gas * 1.1 : 0));
+    // the gearbox, for the engine note and rev counter
+    if (!this.manual) automatic(this, speed * 3.6);
+    const target = this.dry ? 0 : this.manual ? revved(this, gas) : Math.max(0.82, turns(this.gear, speed, T.revs) + (gas ? 0.5 : 0) + (speed < 1.5 ? gas * 1.1 : 0));
     this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
   }
 

@@ -65,7 +65,7 @@ export class Tips {
   /** Whether the nose is against a tree or a wall while the driver steps on the gas, from 0 to 1. Newcomers used to give up there: nothing said that the brake also goes backwards. */
   blocked(dt, gas, brake = 0) {
     const { car, record } = this.g, was = this.pushed;
-    this.pushed = gas < 0.8 || Math.abs(car.v) > 0.5 ? 0 : was + dt;
+    this.pushed = gas < 0.8 || Math.abs(car.v) > 0.5 || (car.manual && car.gear < 1) ? 0 : was + dt;
     const held = this.pushed >= PUSHED;
     this.indoors(dt);
     this.beyond(dt);
@@ -77,7 +77,8 @@ export class Tips {
       if (say) {
         this.seen.back = (this.seen.back || 0) + 1;
         this.save();
-        this.say(!this.touch && 'S', this.touch ? 'Κολλήσατε; Κρατήστε το «Όπισθεν»' : 'Κολλήσατε; Με αυτό πάτε όπισθεν', ['lt', 'Κολλήσατε; Με αυτό πάτε όπισθεν']);
+        if (car.manual) this.say(!this.touch && ',', this.touch ? 'Κολλήσατε; Κατεβάστε με το − ως το R, και γκάζι' : 'Κολλήσατε; Κατεβάστε ως το R, και γκάζι', ['gd', 'Κολλήσατε; Κατεβάστε ως το R, και γκάζι']);
+        else this.say(!this.touch && 'S', this.touch ? 'Κολλήσατε; Κρατήστε το «Όπισθεν»' : 'Κολλήσατε; Με αυτό πάτε όπισθεν', ['lt', 'Κολλήσατε; Με αυτό πάτε όπισθεν']);
       }
     }
     return true;

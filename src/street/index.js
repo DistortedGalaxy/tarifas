@@ -36,6 +36,7 @@ import { cigarbox, Kiosk } from './kiosk.js';
 import { palmModel, Palms } from './palms.js';
 import { Piatsa, piatsaModels } from './piatsa.js';
 import { petrolModels, Pumps } from './petrol.js';
+import { Walkout, walkoutModels } from './walkout.js';
 import { Onward } from './onward.js';
 import { CITY } from '#here';
 import { onwards, SIGNS } from '../cities/signs.js';
@@ -56,9 +57,9 @@ export class Street {
   *build(hand) {
     const { g, quality } = this;
     this.today();
-    const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })));
+    const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })), LOOK.metro.strike);
     yield;
-    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...bougatsaModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), ...petrolModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
+    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...bougatsaModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), ...walkoutModels(), ...petrolModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
     yield;
     this.puffs = new Puffs(g.scene, g.sky, 190);
     this.folk = new Folk(g.scene, g.people, this.k);
@@ -94,6 +95,7 @@ export class Street {
     this.onward = new Onward(this, to);
     this.piatsa = new Piatsa(this);
     this.pumps = new Pumps(this);
+    this.walkout = new Walkout(this);
     yield;
     if (LOOK.life.evzones) this.evzones = new Evzones(this, [yield* evzone(true), yield* evzone(false)]);
     yield;
@@ -138,6 +140,7 @@ export class Street {
     this.coffee.update(dt, playing);
     this.kiosk.update(dt, playing);
     this.pumps.update(dt, playing);
+    this.walkout.update(playing);
     this.waits.update(playing);
     this.fireworks?.update(playing);
     this.wheels.update(playing ? dt : 0);

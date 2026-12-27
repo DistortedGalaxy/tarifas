@@ -15,10 +15,10 @@ import { Dirt } from './dirt.js';
 import * as clay from './clay/index.js';
 import { buildHands, clothe, Fingers } from './fingers.js';
 import { FOREARM, WRIST } from './hands.js';
-import { BARE, canvas, compiled, curve, felt, frame, hide, lerp, oval, pane, panel, PARTS, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
+import { BARE, canvas, compiled, curve, frame, grains, lerp, oval, pane, panel, PARTS, plain, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V } from './kit.js';
 import { COAT, furs, SHIRT } from './fur.js';
 import { joins } from './joined.js';
-import { packing } from './pack.js';
+import { again, packing } from './pack.js';
 import { paintMaterial } from './paint.js';
 import { MERCEDES, SKODA, badge } from '../actors/makes.js';
 import { Sleeve, Watch } from './sleeve.js';
@@ -124,36 +124,36 @@ export class Cabin {
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
     PARTS.on = SMALL;
-    const T = { hide: yield* hide(), weave: yield* weave(), felt: yield* felt() };
-    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { tex: T.hide, joins: true, ...tx });
-    const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { tex: T.felt, size: 0.03, amount: 0, ...tx });
-    const smooth = (o) => std(o, { tex: T.felt, amount: 0, smudge: 0 }); // no grain: a small part that costs no call of its own
+    yield* grains();
+    const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { joins: true, ...tx });
+    const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { grain: 'felt', size: 0.03, amount: 0, joins: true, ...tx });
+    const smooth = (o) => std(o, { grain: 'felt', amount: 0, smudge: 0 }); // no grain: a small part that costs no call of its own
     const M = (this.mat = {
       dash: std({ color: 0x2b2a29, roughness: 0.7 }, { size: 0.045, amount: 0.34, dust: 0.03 }),
       lower: std({ color: 0x4b4842, roughness: 0.7 }, { size: 0.045, amount: 0.3 }),
-      plastic: std({ color: 0x242527, roughness: 0.5 }, { tex: T.felt, size: 0.02, amount: 0.1 }),
-      rubber: std({ color: 0x141414, roughness: 0.85 }, { tex: T.felt, size: 0.03, amount: 0.12 }),
+      plastic: std({ color: 0x242527, roughness: 0.5 }, { grain: 'felt', size: 0.02, amount: 0.1 }),
+      rubber: std({ color: 0x141414, roughness: 0.85 }, { grain: 'felt', size: 0.03, amount: 0.12 }),
       void: smooth({ color: 0x050505, roughness: 1 }),
       gloss: phys({ color: 0x08090a, roughness: 0.16, clearcoat: 1, clearcoatRoughness: 0.05 }, { smudge: 0.18 }),
-      satin: std({ color: 0x9a9da0, roughness: 0.34, metalness: 0.92 }, { tex: T.felt, size: 0.012, amount: 0.05, smudge: 0.1 }),
+      satin: std({ color: 0x9a9da0, roughness: 0.34, metalness: 0.92 }, { grain: 'felt', size: 0.012, amount: 0.05, smudge: 0.1 }),
       chrome: phys({ color: 0xd4d7da, roughness: 0.12, metalness: 1 }, { smudge: 0.08 }),
       wood: phys({ color: 0x43301f, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.08 }, { smudge: 0, figure: 1 }),
       leather: std({ color: 0x232222, roughness: 0.56 }, { size: 0.034, amount: 0.42, smudge: 0.4 }),
-      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { tex: T.felt, size: 0.03, amount: 0.3, joins: false }), // these two follow the light, see refreshEnv
-      roof: std({ color: 0xaea89d, roughness: 1 }, { tex: T.felt, size: 0.03, amount: 0.34, joins: false }),
-      carpet: std({ color: 0x201f1e, roughness: 1 }, { tex: T.felt, size: 0.06, amount: 0.9 }),
-      cloth: std({ color: 0x5a564f, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
-      seat: std({ color: 0x403f3e, roughness: 0.96 }, { tex: T.weave, size: 0.075, amount: 0.5 }),
+      pillar: std({ color: 0x9c988f, roughness: 0.95 }, { grain: 'felt', size: 0.03, amount: 0.3, joins: false }), // these two follow the light, see refreshEnv
+      roof: std({ color: 0xaea89d, roughness: 1 }, { grain: 'felt', size: 0.03, amount: 0.34, joins: false }),
+      carpet: std({ color: 0x201f1e, roughness: 1 }, { grain: 'felt', size: 0.06, amount: 0.9 }),
+      cloth: std({ color: 0x5a564f, roughness: 0.96 }, { grain: 'weave', size: 0.075, amount: 0.5 }),
+      seat: std({ color: 0x403f3e, roughness: 0.96 }, { grain: 'weave', size: 0.075, amount: 0.5 }),
       seatSide: std({ color: 0x262524, roughness: 0.62 }, { size: 0.04, amount: 0.4 }),
-      thread: stuff({ color: 0x9b9488, roughness: 0.9 }),
-      belt: std({ color: 0x1a1b1d, roughness: 0.7 }, { tex: T.weave, size: 0.028, amount: 0.4 }),
-      sleeve: std({ color: SHIRT, roughness: 0.96 }, { tex: T.weave, size: 0.03, amount: 0.5 }),
-      jeans: std({ color: 0x262e3b, roughness: 0.98 }, { tex: T.weave, size: 0.03, amount: 0.6 }),
+      thread: plain({ color: 0x9b9488, roughness: 0.9 }),
+      belt: std({ color: 0x1a1b1d, roughness: 0.7 }, { grain: 'weave', size: 0.028, amount: 0.4 }),
+      sleeve: std({ color: SHIRT, roughness: 0.96 }, { grain: 'weave', size: 0.03, amount: 0.5 }),
+      jeans: std({ color: 0x262e3b, roughness: 0.98 }, { grain: 'weave', size: 0.03, amount: 0.6 }),
       paint: paintMaterial(view, this.camera),
-      cowl: std({ color: 0x1b1c1e, roughness: 0.72 }, { tex: T.felt, size: 0.03, amount: 0.2 }),
+      cowl: std({ color: 0x1b1c1e, roughness: 0.72 }, { grain: 'felt', size: 0.03, amount: 0.2 }),
       grille: sheer({ map: slats(), roughness: 0.75 }),
-      wiper: std({ color: 0x0c0c0d, roughness: 0.5 }, { tex: T.felt, size: 0.03, amount: 0.06 }),
-      glassSeal: std({ color: 0x101011, roughness: 0.8 }, { tex: T.felt, size: 0.03, amount: 0.1 }),
+      wiper: std({ color: 0x0c0c0d, roughness: 0.5 }, { grain: 'felt', size: 0.03, amount: 0.06 }),
+      glassSeal: std({ color: 0x101011, roughness: 0.8 }, { grain: 'felt', size: 0.03, amount: 0.1 }),
     });
     const add = (geo, mat, x = 0, y = 0, z = 0, parent = S) => {
       const m = new THREE.Mesh(geo, mat);
@@ -335,7 +335,7 @@ export class Cabin {
       q0.setFromEuler(new THREE.Euler(s ? 0.95 : -0.95, 0, a, 'ZYX')).multiply(new THREE.Quaternion().setFromAxisAngle(V(1, 0, 0), 0));
       stitches.push(new THREE.Matrix4().compose(V(Math.cos(a) * r, Math.sin(a) * r, s ? 0.0016 : -0.0016), q0, V(1, 1, 1)));
     }
-    wheel.add(new THREE.Mesh(sown(stitch(0.00055, 0.0042), stitches), M.thread));
+    add(sown(stitch(0.00055, 0.0042), stitches), M.thread, 0, 0, 0, wheel);
     // spokes: a broad pair at the sides and a split one below
     const spoke = (a, w0, w1, r0 = 0.055, r1 = RIM - 0.008) => skin(Array.from({ length: 22 }, (_, i) => {
       const t = i / 21, r = lerp(r0, r1, t), w = lerp(w0, w1, sm(0, 1, t)) + 0.012 * sm(0.75, 1, t), dip = Math.sin(t * Math.PI) * 0.007;
@@ -360,13 +360,14 @@ export class Cabin {
     pod.g.textAlign = 'center';
     pod.g.fillText('+', 128, 90);
     pod.g.fillText('–', 128, 214);
+    const keys = stuff({ map: pod.t, emissive: 0xffffff, emissiveMap: pod.t, emissiveIntensity: 0.15, roughness: 0.3, clearcoat: 0.6 });
     for (const s of [-1, 1]) {
       const g = new THREE.Group();
       g.position.set(s * 0.108, -0.006, 0.0005);
       g.rotation.set(0, s * -0.1, s * -0.06);
       wheel.add(g);
       add(rbox(0.044, 0.044, 0.008, 0.01, 4), M.satin, 0, 0, -0.0015, g);
-      add(panel(0.038, 0.038, 0.008), stuff({ map: pod.t, emissive: 0xffffff, emissiveMap: pod.t, emissiveIntensity: 0.15, roughness: 0.3, clearcoat: 0.6 }), 0, 0, 0.0029, g);
+      add(panel(0.038, 0.038, 0.008), keys, 0, 0, 0.0029, g);
     }
     add(puff(0.079, 0.06, 0.026, 0.55, 0.62, 64, 36), M.dash, 0, -0.004, -0.004, wheel);
     const crease = (a, b, z, r) => {
@@ -397,7 +398,7 @@ export class Cabin {
     // ---------------------------------------------------------------- hands, sleeves, watch
     const grip = (this.grip = new THREE.Group());
     col.add(grip);
-    this.hands = (yield* buildHands(hand, T.hide)).map((g, i) => {
+    this.hands = (yield* buildHands(hand)).map((g, i) => {
       const s = i ? 1 : -1, a = s > 0 ? 0.36 : Math.PI - 0.36;
       g.position.set(Math.cos(a) * RIM, Math.sin(a) * RIM, 0);
       g.rotation.z = s > 0 ? a : a - Math.PI;
@@ -455,8 +456,7 @@ export class Cabin {
     this.tuner = knob(0.099, 0.054, 0.0115, 0.013);
     for (let i = 0; i < 6; i++) add(rbox(0.0205, 0.0125, 0.006, 0.0022), M.plastic, -0.0615 + i * 0.0246, 0.0195, 0.0008, stack);
     for (const x of [-0.078, 0, 0.078]) knob(x, -0.041, 0.0195, 0.017);
-    const hz = add(rbox(0.019, 0.015, 0.006, 0.003), stuff({ color: 0x8c0f0a, roughness: 0.35, clearcoat: 0.6 }), 0.0985, 0.0195, 0.0008, stack);
-    void hz;
+    add(rbox(0.019, 0.015, 0.006, 0.003), plain({ color: 0x8c0f0a, roughness: 0.35, clearcoat: 0.6 }), 0.0985, 0.0195, 0.0008, stack);
 
     yield;
     // ---------------------------------------------------------------- tunnel, gear lever, coffee
@@ -585,8 +585,8 @@ export class Cabin {
     this.swing = { a: 0, va: 0, b: 0, vb: 0 };
 
     this.sew(M);
-    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
     S.traverse((m) => (m.material === M.chrome || m.material === M.thread) && (m.castShadow = false)); // too thin for a shadow anyone sees
+    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
     if (SMALL) joins(S);
     // half of the dashboard's corners were worked out for the mirror, which looks the other way
     const room = new THREE.Box3();
@@ -600,7 +600,7 @@ export class Cabin {
   /** Whose hands are on the wheel. */
   dress(woman) {
     void this.hold.clothe(this.hands, woman);
-    this.mat.sleeve.color.set(woman ? COAT : SHIRT);
+    this.mat.sleeve.color.set(woman ? COAT : SHIRT), again(this.mat.sleeve);
     void this.trim(woman);
   }
 
@@ -1006,7 +1006,9 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    text(gear, 86, 54, '600 76px', '#e9f1f5');
+    const n = /^\d/.test(gear) ? gear[0] : gear, up = gear.at(-1) === '▲'; // changed by hand: larger, and with an arrow when it is time to
+    text(n, n === gear ? 86 : 66, 54, `600 ${n.length < 2 ? 92 : 76}px`, '#e9f1f5');
+    if (n !== gear) (g.fillStyle = '#ffb000'), g.beginPath(), g.moveTo(108, up ? 66 : 42), g.lineTo(148, up ? 66 : 42), g.lineTo(128, up ? 34 : 74), g.fill();
     text(clock, 86, 120, '500 44px', '#e9f1f5');
     text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
     const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
