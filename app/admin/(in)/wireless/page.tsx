@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { Fragment } from 'react';
 import { requireReader } from '@/lib/admin';
-import { built, cityOf, state } from '@/lib/city';
+import { built, cityOf } from '@/lib/city';
 import type { Given } from '@/lib/strikes';
 import { KINDS } from '@/lib/strikes';
 import { transcript, wireless } from '@/lib/moderate';
@@ -14,7 +13,9 @@ import { Back, Head } from '../head';
 import { arrived, spoke, struck } from '../kept';
 import { CLOCK, SPANS, along, at, n1, pick, upTo } from '../say';
 import { Line, Quiet } from './lines';
-import { Speaking } from './modes';
+import { Channels, Live } from './live';
+import { Second, Speaking } from './modes';
+import { towns as channels } from './towns';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
 const LAST = 6;
@@ -29,27 +30,25 @@ const hour = (h: number) => `${at(h, CLOCK)}–${at(h + 3600e3, CLOCK)}`;
 /** Those of several hours as one. How many drivers they were is left out: the same one may be in more than one hour. */
 const together = (list: Given['days']) => list.reduce((a, b) => ({ n: a.n + b.n, drivers: 0, void: a.void + b.void, of: Object.fromEntries(KINDS.map((k) => [k, a.of[k] + b.of[k]])) as typeof a.of }), { n: 0, drivers: 0, void: 0, of: { attack: 0, hate: 0, filth: 0, contact: 0, young: 0 } });
 
-/** Whether the drivers talk to each other: how many do, whether they come back to it, what is being said now, and how often somebody had to be cut off. */
+/** The wireless as a whole: what is on the air in each city and channel, who may speak there, whether the drivers talk to each other and come back to it, and how often somebody had to be cut off. */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless'>) {
   await requireReader();
   const p = await searchParams, days = pick(p.days, SPANS, 14), ids = built(), city = ids.includes(cityOf(p.city)) ? cityOf(p.city) : ids[0];
-  const [t, g, came, w, log, modes, ...airs] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), Promise.all(ids.map(async (id) => (await settled(id)).speak)), ...ids.map((id) => state(id))]), free = modes.every((m) => m === 'open'), on = airs.map((s) => s && s.drivers.filter((d) => d.radio).length); // how many drivers hear it
+  const from = Date.now(), [t, g, came, w, log, towns, modes] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), channels(), Promise.all(ids.map(async (id) => (await settled(id)).speak))]), free = modes.every((m) => m === 'open');
+  const who = Object.fromEntries(towns.map(({ id, name, drive }, i) => [id, <Speaking key={id} city={id} name={name} mode={modes[i]} of={drive} />]));
   const first = t.since && day(t.since), counted = (d: string) => !!first && d >= first, today = t.days.at(-1)!, { yesterday, week } = t, players = came.now.players;
   const hourly = days === 1, names = along(t.days), minutes = hourly ? t.days.reduce((n, d) => n + d.minutes, 0) : today.minutes, struckNow = hourly ? together(g.days) : g.days.at(-1)!;
   const strikes = hourly ? g.days.map((h, i) => ({ ...h, name: names.at[i], known: !!g.since && h.day >= g.since })) : g.hours.map((h) => ({ ...h, name: hour(h.at), known: !!g.since && day(h.at) >= g.since }));
   const to = (o: { days?: number; city?: string }) => `/admin/wireless?${new URLSearchParams({ days: String(o.days || days), ...(ids.length > 1 && { city: o.city || city }) })}`;
   return (
-    <>
-      {w.radio && <Fresh every={20} from={Date.now()} />}
+    <Live cities={w.radio ? ids : []} from={from} written={w.on} looks={false}>
+      {w.radio && <Fresh every={20} from={from} />}
       <Head title="Ασύρματος" when={<span className={w.radio ? (w.on && free ? 'pill' : 'pill warn') : 'pill off'}><i className={w.radio ? (w.on && free ? 'dot' : 'dot warn') : 'dot off'} />{!w.radio ? 'Κλειστός' : `${free ? 'Ανοιχτός' : 'Με περιορισμό'}${free && ids.length > 1 ? ' σε όλες τις πόλεις' : ''}${w.on ? '' : ', χωρίς έλεγχο'}`}</span>}>
         {ids.length > 1 && <span className="sign all">Όλες οι πόλεις</span>}
         <Back days={days} to={(d) => to({ days: d })} />
       </Head>
+      {!!w.radio && <><Channels towns={towns} feet={who} /><Second rule={w.second} opens={towns.find((t) => t.opens)?.opens} /></>}
       <div className="board">
-        {!!w.radio && <section className="modes">
-          <header><h2>Ποιος μιλάει</h2><span className="soft">ισχύει αμέσως, και συνεχίζουν να τον ακούν όλοι</span></header>
-          {ids.map((id, i) => { const all = airs[i]?.drivers; return <Speaking key={id} city={id} name={SIGNS[id].is} mode={modes[i]} of={all?.every((d) => d.payer !== undefined) ? { all: all.length, payers: all.filter((d) => d.payer).length } : null} />; })}
-        </section>}
         <div className="tiles t5">
           <div className="tile"><span>Μίλησαν</span><b>{n1(t.people)}</b><small>{part(t.people, players)} των παικτών</small></div>
           <div className="tile"><span>Ξαναμίλησαν άλλη μέρα</span><b>{n1(t.again)}</b><small>{part(t.again, t.people)} όσων μίλησαν</small></div>
@@ -66,9 +65,9 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless'
           {first && first > t.days[0].day && <p className="under">Μετράμε από {at(t.since!, { day: 'numeric', month: 'long', ...CLOCK })}.</p>}
         </section>
         <section className="c5">
-          <header><h2>Τώρα στον αέρα</h2>{ids.length > 1 && <nav className="pick right" aria-label="Πόλη">{ids.map((id) => <Link key={id} href={to({ city: id })} scroll={false} aria-current={id === city ? 'true' : undefined}>{SIGNS[id].is}</Link>)}</nav>}</header>
+          <header><h2>Οι τελευταίες γραμμές</h2>{ids.length > 1 && <nav className="pick right" aria-label="Πόλη">{ids.map((id) => <Link key={id} href={to({ city: id })} scroll={false} aria-current={id === city ? 'true' : undefined}>{SIGNS[id].is}</Link>)}</nav>}</header>
           {log.talks.length ? <ul className="log">{log.talks.slice(0, LAST).map((l) => <Line key={l.id} t={l} brief />)}</ul> : <p className="soft">{w.on ? 'Κανείς δεν μίλησε τις τελευταίες 48 ώρες.' : 'Ό,τι λένε γράφεται μόνο όσο ο έλεγχος με AI είναι ενεργός.'}</p>}
-          <p className="under"><Link className="onward" href={`/admin/wireless/said${ids.length > 1 ? `?city=${city}` : ''}`}>Όλα όσα ειπώθηκαν →</Link>{ids.map((id, i) => id === city && on[i] !== null && <Fragment key={id}> · {n1(on[i]!)} {on[i] === 1 ? 'οδηγός έχει' : 'οδηγοί έχουν'} τον ασύρματο ανοιχτό</Fragment>)}</p>
+          <p className="under"><Link className="onward" href={`/admin/wireless/said${ids.length > 1 ? `?city=${city}` : ''}`}>Όλα όσα ειπώθηκαν →</Link></p>
         </section>
         <section className="c7">
           <header><h2>Προειδοποιήσεις, ανά ώρα</h2><span className="soft">το τελευταίο 24ωρο</span></header>
@@ -80,6 +79,6 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless'
           {w.off.length ? <Quiet off={w.off} /> : <p className="soft">Όλοι μπορούν να μιλήσουν.</p>}
         </section>
       </div>
-    </>
+    </Live>
   );
 }

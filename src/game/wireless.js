@@ -325,10 +325,6 @@ export class Listener {
   show() {}
   /** There is no radio any more. */
   gone() {}
-  /** Over to the other channel, while there are two. The city says who speaks there. */
-  over() {
-    if (this.channel) this.line.say({ t: 'channel', n: (this.line.n = 3 - this.channel) });
-  }
   turn(on, why) {
     if (on === this.on) return;
     this.on = on;
@@ -670,16 +666,16 @@ export default class Wireless {
   /** That there are two now: once, and only while there is nothing else to read or to do. Never before the first passenger has paid. */
   learn() {
     const { hud } = this.g, sings = this.room && performance.now() - this.room < LATELY;
-    if (!this.channel || (this.knows && !sings) || !this.on || !this.seat.started || hud.to?.classList.contains('on') || hud.pr.classList.contains('on') || !lull(this.g)) return;
+    if (!this.channel || (this.knows && !sings) || !this.on || !this.seat.started || hud.to?.classList.contains('on') || hud.pr.classList.contains('on') || !lull(this.g, sings && this.all)) return;
     this.knows = true, (this.room = 0);
     if (sings && this.channel === 2) return; // they have found it themselves
-    if (sings) this.g.record.use('air roomy');
-    hud.toast(sings ? 'Τραγούδι και κουβέντα χωράνε καλύτερα στο κανάλι 2.' : 'Ο ασύρματος γέμισε. Άνοιξε και κανάλι 2, για κουβέντα.', 6);
+    if (sings) this.g.record.use(this.all ? 'air company' : 'air roomy');
+    hud.toast(!sings ? 'Ο ασύρματος έχει τώρα και κανάλι 2, για κουβέντα.' : this.all ? 'Η παρέα σας χωράει καλύτερα στο κανάλι 2. Το είπαμε και στους άλλους.' : 'Τραγούδι και κουβέντα χωράνε καλύτερα στο κανάλι 2.', 6);
     hud.to.classList.add('aside');
   }
-  /** They keep singing or chattering on the first channel, says the city, once in a shift. They read it in the next quiet moment, or if there is none for a while not at all. Nothing else comes of it. */
-  roomy() {
-    this.room = performance.now();
+  /** They keep singing or chattering on the first channel, says the city, once in a shift. They read it in the next quiet moment, or if there is none for a while not at all. Nothing else comes of it. 'all': they and a few others chat with each other. Those read it as well, so it does not wait until the passenger has got out. */
+  roomy(who) {
+    this.room = performance.now(), (this.all = who === 'all');
   }
 
   // ---- hold to talk

@@ -30,7 +30,7 @@ export type Player = {
   moves: { at: number; from: string | null; to: string | null; gone: boolean }[]; // when what they have came from another device, or went to one, and under which number it stands there. gone: what they had was wiped, because that came in its place
   before: Awaited<ReturnType<typeof before>>; // what they had before a new game, which can be brought back
   cab: string[] | null; // the things in it that stay, by the names of src/game/bought.js. null: we have nothing of theirs yet
-  strikes: number; said: Pick<Talk, 'id' | 'city' | 'at' | 'text' | 'strike' | 'trouble'>[]; lines: number; // the last things they said on it, and how many there are
+  strikes: number; said: Pick<Talk, 'id' | 'city' | 'channel' | 'at' | 'text' | 'strike' | 'trouble'>[]; lines: number; // the last things they said on it, and how many there are
 };
 export type Day = { day: string; seconds: number; shifts: number; rides: number };
 /** One of their passes, as lib/codes.ts counts it, without the code itself. at, until: milliseconds. */
@@ -73,7 +73,7 @@ export async function player(who: string | number, at: Id = FIRST): Promise<Play
     touch: p?.touch ?? null, stars: rated ? sum(rode, (r) => r.stars) / rated : null, answers: p?.answers || 0,
     pass: pass?.now || null, bought: pass?.bought || 0, free: pass?.free || [], passes: mine.map(({ kind, fine, name, hours, cents, said, cost, profit, is, at, until }) => ({ kind, fine, name, hours, cents, said, cost, profit, is, at: +at, until: until && +until })), cost: sum(mine, (c) => c.cost), profit: sum(mine, (c) => c.profit), friends, known,
     moves: went.map((m) => ({ at: m.at, from: m.to === id ? m.from : null, to: m.to === id ? null : m.to, gone: m.gone === id })), before: had, cab,
-    strikes: bad.length, said: talks.talks.slice(0, LAST).map(({ id, city, at, text, strike, trouble }) => ({ id, city, at, text, strike, trouble })), lines: talks.of || 0,
+    strikes: bad.length, said: talks.talks.slice(0, LAST).map(({ id, city, channel, at, text, strike, trouble }) => ({ id, city, channel, at, text, strike, trouble })), lines: talks.of || 0,
   };
 }
 export const ORDERS = ['hours', 'rides', 'days'] as const;

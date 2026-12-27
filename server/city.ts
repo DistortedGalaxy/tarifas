@@ -1,6 +1,6 @@
 // The city: who holds a licence, who waits for one, and where the cabs are. All in memory, and with no sockets or clocks of its own, so that
 // a test can run a whole evening in a moment. server/index.ts connects it to the world.
-import { type Driver, EDGE, type Handover, type Place, type Trip } from '../lib/city';
+import { type Driver, EDGE, type Fill, type Handover, type Place, type Trip } from '../lib/city';
 import { DEFAULTS, FREE, LAST, type Mode, type Settings } from '../lib/settings';
 import type { Kind, Spoken } from '../lib/moderate';
 import { MINOR } from '../lib/terms';
@@ -78,7 +78,7 @@ export type ToPlayer =
   | { t: 'warn'; secs: number | null } // null: never mind
   | { t: 'out'; why: Out; until?: number } // until: an admin keeps them out until then
   | { t: 'ticket'; ticket: string }
-  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind; channel?: Channel; there?: number; roomy?: true } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. there: how many would hear you on the second, only to those on the first and when it has changed: whoever cannot see that somebody is there does not go, and whoever went alone calls out and comes back. roomy: you keep singing or chattering on the first, and on the second there is room for it
+  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind; channel?: Channel; there?: number; roomy?: true | 'all' } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. there: how many would hear you on the second, only to those on the first and when it has changed: whoever cannot see that somebody is there does not go, and whoever went alone calls out and comes back. roomy: you keep singing or chattering on the first, and on the second there is room for it
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
@@ -99,7 +99,7 @@ type Person = {
   channel: Channel; two: boolean; vain: number; gave: boolean; // which one they are on, on both of which they are muted, cut off and counted alike. two: their page knows that there may be two, and how to wait for a turn (turns.ts). vain: when they last wanted to speak and could not, because somebody else did. gave: they have let somebody go first, and have not spoken since
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
   mum: number; // how many times in a row they have held the key for nothing
-  roomy?: true; // they have read in this shift that the second channel has room for songs and chatter
+  roomy?: true; // they have read in this shift that the second channel has room for songs and chatter, or for them and some others
   rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
   ears: number; // how many others would hear them, as we last said, or -1
   there: number; // the same for the second channel, while they are on the first
@@ -565,16 +565,19 @@ export class City {
     this.io.send(id, { ...this.set(id), ears: p.ears }); // from this word on all that they hear is from there
     this.joins(p);
   }
-  /** Once a second: opens the second channel when the first is full, and closes it when one is enough again. Nobody is cut off by that: it waits until nobody speaks there or is about to. */
+  /** Once a second: opens the second channel when the first is full (`company` does it for a few who chat with each other), and closes it when one is enough again. Nobody is cut off by that: it waits until nobody speaks there or is about to. */
   private widen(now: number) {
     const { radio, second = 'auto' } = this.settings, { airtime } = this;
     if (!radio || second === 'off') return this.narrow();
     if (this.second) {
-      if (second === 'auto' && now - this.second >= TURN.least && !this.on(2) && ![...this.asks].some((id) => this.people.get(id)?.channel === 2) && airtime.share(now) <= TURN.calm && now - airtime.last(2) >= TURN.still) this.narrow();
+      if (second === 'auto' && now - this.second >= TURN.least && !this.on(2) && ![...this.asks].some((id) => this.people.get(id)?.channel === 2) && airtime.share(now) <= TURN.calm && now - airtime.last(2) >= (this.listeners(2).length > 1 ? TURN.chat : TURN.still)) this.narrow();
     } else if (second === 'on' || (airtime.share(now, 1) >= TURN.full && airtime.voices(now, 1) >= TURN.voices)) {
-      this.second = now;
-      for (const p of this.people.values()) this.io.send(p.id, this.set(p.id));
+      this.open(now);
     }
+  }
+  private open(now: number) {
+    this.second = now;
+    for (const p of this.people.values()) this.io.send(p.id, this.set(p.id));
   }
   /** One channel is enough: whoever is on the second is on the first from now on. */
   private narrow() {
@@ -785,6 +788,19 @@ export class City {
     p.roomy = true;
     this.io.send(id, { ...this.set(id), roomy: true });
   }
+  /** Who of these may read that they have room on the second: everybody once in a shift, and nobody if there is never to be one, or if there are hardly any others whom it would leave in peace. */
+  free(ids: string[]): string[] {
+    const { radio, second = 'auto' } = this.settings;
+    if (!radio || second === 'off' || this.awake(1).filter((p) => !ids.includes(p.id)).length < TURN.crowd) return [];
+    return ids.filter((id) => { const p = this.people.get(id); return p?.radio && p.two && !p.roomy && p.state === 'drive' && !p.lost && p.channel === 1; });
+  }
+  /** These chat with each other on the first channel (`company` in lib/moderate.ts): all of them read at once that there is room for them on the second, which opens for that if it has to. One alone would find nobody there. */
+  company(ids: string[]) {
+    const those = this.free(ids);
+    if (those.length < 2) return;
+    if (!this.second) this.open(this.io.now());
+    for (const id of those) (this.people.get(id)!.roomy = true), this.io.send(id, { ...this.set(id), roomy: 'all' });
+  }
   /** Says it to all who hear this one. */
   private tune(m: ToPlayer, air: Air) {
     for (const p of this.listeners(air.channel, air.id)) this.io.send(p.id, m);
@@ -804,6 +820,11 @@ export class City {
   /** Whether there are two channels at the moment. */
   get two() {
     return this.second;
+  }
+  /** How full each of them is, for /admin. */
+  get fill(): Fill {
+    const now = this.io.now();
+    return { of: CHANNELS.map((c) => ({ full: Math.round(this.airtime.share(now, c) * 100) / 100, voices: this.airtime.voices(now, c) })), opens: { full: TURN.full, voices: TURN.voices } };
   }
 
   private calm(p: Person) {

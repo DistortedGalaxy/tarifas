@@ -1103,10 +1103,13 @@ test('the second channel opens when the first is full, and closes when one is en
   const c = talkers('abcdefgh'), channels = () => [...'ah'].map((id) => c.last(id, 'set')?.channel);
   c.chat('abcdef', 290, 5);
   assert.deepEqual([!!c.city.two, channels()], [false, [undefined, undefined]], 'half of the time is an ordinary evening');
+  const { of: [one, two], opens } = c.city.fill; // what /admin shows of it
+  assert.deepEqual([one.full > 0.4 && one.full < opens.full, one.voices, two, opens], [true, 6, { full: 0, voices: 0 }, { full: TURN.full, voices: TURN.voices }]);
   c.wait(60), c.chat('abc', 360, 1);
   assert.equal(!!c.city.two, false, 'three who talk a lot are not a crowd');
   c.chat('abcdef', 290, 1);
   assert.deepEqual([!!c.city.two, channels(), c.on('a')], [true, [1, 1], 1], 'and everybody stays where they are');
+  assert.ok(c.city.fill.of[0].full >= TURN.full);
   c.city.channel('h', 2);
   assert.deepEqual([c.on('h'), c.got.h.at(-1)], [2, { t: 'set', licences: 8, radio: 5, channel: 2, ears: 0 }]);
   c.wait(Math.floor((c.city.save().second + TURN.least - c.t) / 1000) - 5);
@@ -1181,6 +1184,22 @@ test('whoever sings on the first channel hears once in a shift that there is roo
   c.city.channel('b', 2);
   for (const id of ['a', 'a', 'b', 'nobody']) c.city.roomy(id);
   assert.deepEqual([roomy('a'), roomy('b'), roomy('c'), c.on('a')], [1, 0, 0, 1], 'only they, only once, and they stay where they are');
+});
+test('a few who chat with each other all read at once that they have room on the second, which opens for them', () => {
+  const c = talkers('abcdefghi', 'c'), all = (id: string) => c.got[id].filter((m) => m.t === 'set' && m.roomy === 'all').length, read = () => [...'abcdefghi'].map(all).join('');
+  assert.deepEqual(c.city.free([...'abcd', 'nobody']), [...'abd'], 'the page of c knows of one channel');
+  for (const id of 'efghi') c.city.radio(id, false);
+  c.city.company([...'abd']), assert.deepEqual([!!c.city.two, read()], [false, '000000000'], 'there is nobody to leave in peace');
+  for (const id of 'efghi') c.city.radio(id, true, 2, true);
+  c.city.change({ ...c.city.settings, second: 'off' }), c.city.company([...'abd']), assert.deepEqual([!!c.city.two, read()], [false, '000000000']);
+  c.city.change({ ...c.city.settings, second: 'auto' }), c.city.company(['a']), assert.equal(!!c.city.two, false, 'one alone would find nobody there');
+  c.city.company([...'abcd']);
+  assert.deepEqual([!!c.city.two, read(), c.last('e', 'set')?.channel, c.on('a')], [true, '110100000', 1, 1], 'they stay where they are, and the others see that there are two');
+  c.city.company([...'abd']), c.city.roomy('a'), assert.equal(read(), '110100000', 'once in a shift');
+  c.city.channel('a', 2), c.city.channel('b', 2), c.wait(TURN.least / 1000 - 100);
+  c.say('a', 5), c.wait(TURN.still / 1000 + 60), c.say('b', 5), c.wait(TURN.still / 1000 + 60);
+  assert.equal(!!c.city.two, true, 'two who talk slowly are still there');
+  c.wait(70), assert.equal(!!c.city.two, false);
 });
 test('an admin closes the second channel at once, or the whole of it', () => {
   const c = talkers('abc');

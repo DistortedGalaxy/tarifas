@@ -12,7 +12,9 @@ export const TURN = {
   waits: 1.8 * S, // until so long after the last one has finished, and no longer. The others hear the end of it half a second late, or a whole one, and only then can they press. It is less than anybody has to wait after they have spoken themselves (`breath` in server/city.ts). And nobody does it twice before they have spoken
   full: 0.65, voices: 5, // the second channel opens when somebody was speaking for so much of that time, and they were so many. People need a moment between two lines: in the busiest quarters of an hour of 26 and 27 Dec it was 0.7 to 0.8, and in fourteen of 190 above two thirds
   calm: 0.4, // it closes when all that is said on both would fill so much of one ...
-  still: 60 * S, least: 600 * S, // ... and nobody has spoken on it for so long, and it has been open for so long: it must not come and go
+  still: 60 * S, least: 600 * S, // ... and nobody has spoken on it for so long, and it has been open for so long: it must not come and go ...
+  chat: 180 * S, // ... and for so long while there are two or more: they talk with each other, and slowly
+  crowd: 5, // it opens for a few who chat with each other only if at least so many others hear them on the first
 };
 /** Who spoke, on which channel, from when until when. */
 export type Said = [id: string, channel: Channel, from: number, to: number];
