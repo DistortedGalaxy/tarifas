@@ -750,7 +750,8 @@ body:not(.gps) .with-gps { display: none !important; }
   /* the stars under the money: beside it they would stand under the buttons */
   .touch .stats { flex-direction: column; gap: 4px; }
   /* one below the other: the buttons, the passenger's note, the sign, a message */
-  .touch .job { top: 66px; max-width: min(210px, 100% - 180px); } /* as far as the buttons */
+  .touch .job { top: 66px; max-width: min(210px, 100% - 226px); } /* as far as the buttons: the second row has four of them, too */
+  .touch .note b { hyphens: auto; overflow-wrap: anywhere; } /* Κωνσταντινουπόλεως is wider than that on a small phone */
   .touch .prompt { top: 116px; left: 14px; right: 14px; }
   .touch .plate { top: calc(116px + var(--said, 0px)); } /* below the lines, if there are any */
   .touch .playing:has(.job.on) .prompt { top: 168px; }
@@ -942,7 +943,8 @@ body:not(.gps) .with-gps { display: none !important; }
   .touch .hold { min-height: 44px; padding: 5px 14px; }
 }
 @media (orientation: landscape) and (max-height: 350px) { .extras [data-do="palm"] { grid-area: 2 / 4; } .touch :is(.toast, .keys) { right: 214px; max-width: max(200px, min(276px, 100% - 430px)); } } /* here the button to talk comes up as far as that: they stand beside it */
-@media (orientation: portrait) and (max-width: 340px) { .extras { grid-template-columns: repeat(4, 40px); gap: 4px; } .extras button { width: 40px; } .touch .stats b { font-size: 22px; } .touch .job { top: 58px; } .touch .choices button { padding-inline: 11px; } }
+@media (orientation: portrait) and (max-width: 380px) { .extras { grid-template-columns: repeat(4, 40px); gap: 4px; } .extras button { width: 40px; } .touch .job { max-width: calc(100% - 206px); } .touch .note b { font-size: 14px; } }
+@media (orientation: portrait) and (max-width: 340px) { .extras [data-do="window"] { display: none; } /* the passenger's note needs its place */ .touch .stats b { font-size: 22px; } .touch .job { top: 58px; max-width: calc(100% - 162px); } .touch .choices button { padding-inline: 11px; } }
 @media (orientation: landscape) and (max-width: 760px) { .touch .plate { left: calc(50% - 56px); } .touch .prompt { top: 10px; padding: 6px 14px; } } /* between the money and the buttons, and above the lines */
 
 /* the black screen between the menu and the street */
