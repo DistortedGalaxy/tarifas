@@ -189,7 +189,7 @@ export class Souvlaki extends Seller {
     const { grill } = this, man = grill?.man, path = man && this.across(man);
     if (!path) return null;
     this.place = grill;
-    grill.away = man.off = true; // it is he who walks now
+    grill.away = man.away = true; // it is he who walks now
     const { x, z, h, look } = man, { wears } = grill;
     grill.wears = null;
     return { x, z, h, look, wears, way: path, home: [...path.slice(0, -1).reverse(), [x, z]] };
@@ -237,7 +237,7 @@ export class Souvlaki extends Seller {
   clear() {
     const { grill } = this, { things } = this.st;
     for (const k of this.who) things.drop(k.pita), k.wears?.forEach((it) => things.drop(it));
-    if (grill) (grill.away = false), grill.man && ((grill.man.off = false), this.st.grills.dress(grill));
+    if (grill) (grill.away = false), grill.man && ((grill.man.away = false), this.st.grills.dress(grill));
     super.clear();
   }
 }

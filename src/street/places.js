@@ -215,7 +215,7 @@ export class Places {
     let wait = 2 + Math.random() * 5;
     this.tick(bag, (dt) => {
       const { car } = this.st.g, d = Math.hypot(car.x - x, car.z - z);
-      if (d < far && !bag.fire?.man?.off && (wait -= dt) < 0) (wait = 11 + Math.random() * 14), this.st.shout(who, 1 - (0.75 * d) / far);
+      if (d < far && !bag.fire?.man?.away && (wait -= dt) < 0) (wait = 11 + Math.random() * 14), this.st.shout(who, 1 - (0.75 * d) / far);
     });
   }
 
