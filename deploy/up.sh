@@ -173,7 +173,7 @@ fetch() { # <version>
   local from
   from=$IMAGE:$(git rev-parse HEAD)
   [ "$SITE_URL" = https://www.tarifas.cab ] || return 1 # it is built for one address
-  for _ in {1..12}; do
+  for _ in {1..20}; do # ten minutes. If GitHub fails it says so before
     if docker pull -q "$from" > /dev/null 2>&1; then
       docker build -q -t "tarifas:$1" - > /dev/null <<< "FROM $from
 USER root
@@ -270,8 +270,8 @@ deploy() {
   if ! fetch "$web"; then
     say "building $web here"
     docker ps -q | xargs -r docker update --cpu-shares 10240 > /dev/null || true # who plays comes first: building takes what the processors have left
-    # GitHub's last image says which of its layers it would come to as well: only the others are built. Without it everything is
-    docker build -q -f deploy/Dockerfile --cache-from "$IMAGE:latest" --build-arg SITE_URL="$SITE_URL" --build-arg BUILD_SHA="$web" -t "tarifas:$web" .
+    # What GitHub has built before is fetched, and only the rest is built here. Without it everything is
+    docker build -q -f deploy/Dockerfile --cache-from "$IMAGE:cache" --build-arg SITE_URL="$SITE_URL" --build-arg BUILD_SHA="$web" -t "tarifas:$web" .
   fi
   # Payments: with a new key, or a new address, Stripe is told where to send word of them, and gives us the secret for it. If that fails the game goes online with what there was before.
   stripe=$(sed -n 's/^STRIPE_SECRET_KEY=//p' "$SRV/env")

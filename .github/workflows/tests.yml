@@ -85,7 +85,7 @@ jobs:
   image:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 17
     permissions: { contents: read, packages: write }
     steps:
       - *before
@@ -93,11 +93,12 @@ jobs:
       - *again
       - run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
         env: { TOKEN: "${{ github.token }}" }
-      # It takes one and a half minutes. If it hangs or fails: once more
+      # It takes one and a half minutes, and five when everything is compressed anew. If it hangs or fails: once more, with what is done by then.
+      # `cache` has all that it came to before, also what is only on the way to the image: the image itself knows only its own layers
       - run: |
           go() {
-            timeout -k 10 300 docker build --push -f deploy/Dockerfile -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" \
-              --cache-from "$IMAGE:latest" --build-arg BUILDKIT_INLINE_CACHE=1 \
+            timeout -k 10 420 docker build --push -f deploy/Dockerfile -t "$IMAGE:$GITHUB_SHA" -t "$IMAGE:latest" \
+              --cache-from "$IMAGE:cache" --cache-to "type=registry,ref=$IMAGE:cache,mode=max,ignore-error=true" \
               --label org.opencontainers.image.source=https://github.com/christosporios/tarifas \
               --build-arg SITE_URL=https://www.tarifas.cab --build-arg BUILD_SHA="${GITHUB_SHA::7}" .
           }
