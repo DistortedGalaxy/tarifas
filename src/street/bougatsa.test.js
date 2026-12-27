@@ -43,7 +43,7 @@ test('whoever stops before such a shop has him at the window, at any hour, in th
 });
 test('he comes from as far as one sees his sign, and stays in when that is too far or there is no money', () => {
   const far = street({ door: 20, wall: 7 });
-  far.go(25), assert.equal(far.him.step, 'ask');
+  far.go(14), assert.equal(far.him.step, 'ask');
   for (const more of [{ door: NEAR + 1 }, { money: 2 }, { room: () => false }]) { const s = street(more); s.go(25), assert.equal(s.him.who.length + s.notes.length, 0, JSON.stringify(more)); }
 });
 test('a no, no answer and driving off cost nothing, and each has its own word', () => {

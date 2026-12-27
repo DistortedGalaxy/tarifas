@@ -10,7 +10,7 @@ export const SEATS = [ROOM.bakery, ROOM.cafe, ROOM.taverna, ROOM.grill];
 export const BAYS = 8;
 
 /** What the sign of a shop says that has souvlaki, for it is there that a driver can have one (grills.js). */
-export const PITA = /ΣΟΥΒΛ|ΨΗΤΟΠ|ΨΗΣΤ|ΟΒΕΛΙΣ|(^|[^Α-Ω])(ΓΥΡΟ|ΠΙΤΤ?ΑΣ?([^Α-Ω]|$))|ΚΑΛΑΜΑΚ|ΚΕΜΠΑΠ|ΤΥΛΙΧΤ|SOUVL|GYRO|(^|[^A-Z])PITA|KEBA[BP]|GRILL/;
+export const PITA = /ΣΟΥΒΛ|ΨΗΤΟΠ|ΨΗΣΤ|ΟΒΕΛΙΣ|ΓΥΡΑΔΙΚ|ΠΙΤΟΓΥΡ|(^|[^Α-Ω])(ΓΥΡΟ|ΨΗΤ|ΣΧΑΡ|ΠΙΤΤ?ΑΣ?([^Α-Ω]|$))|ΚΑΛΑΜΑΚ|ΚΕΜΠΑΠ|ΝΤΟΝΕΡ|ΤΥΛΙΧΤ|SOUVL|GYRO|(^|[^A-Z])(PITA|PITTA([^A-Z]|$)|DONER)|KEBA[BP]|GRILL/;
 /** And what it says where there is coffee, for the same reason (cafes.js). The chains need not say it. */
 export const KAFE = /ΚΑΦΕ|CAFE|COFFEE|ESPRESSO|CAFFE|KAF+E|MIKEL|ΜΙΚΕΛ|STARBUCKS|^EVEREST$|^ΓΡΗΓΟΡΗΣ( ΜΙΚΡ|$)/;
 /** And where there is bougatsa (pies.js). */

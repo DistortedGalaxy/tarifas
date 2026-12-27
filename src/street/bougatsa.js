@@ -6,9 +6,9 @@ import { bought } from '../game/bought.js';
 import { may, NEAR, REFUSE, SAY, TAKE, YES } from '../game/bougatsa.js';
 import { Kit } from './kit.js';
 import { Seller } from './seller.js';
-import { apron, SEEN } from './souvlaki.js';
+import { apron, brisk, PACE, SEEN } from './souvlaki.js';
 
-const PACE = 1.8, AWAY = 30; // m/s; metres from the door until a driver who has had an answer there may be asked there again
+const AWAY = NEAR + 6; // metres from the door until a driver who has had an answer there may be asked there again
 const HANDS = [0.5, 1.13]; // metres before him and above the ground: what he holds with both, as the tray in seller.js
 
 /** As it goes over the counter: white paper with its edges up, and eight pieces under sugar and cinnamon. It lies at the origin, and he looks towards +x. */
@@ -68,6 +68,7 @@ export class Bougatsa extends Seller {
     him.bib = things.put('bib', x, -50, z, h, { far: 60, s: him.look.size });
     him.parcel = things.put('parcel', x, -50, z, h, { far: 50 });
     this.g.sound.preload([...SAY[this.offer], ...SAY.bougatsa_sold], this.voice);
+    this.pace = brisk(him);
     this.who.push(him), this.g.people.actors.push(him);
     this.hold(him, true);
     this.go('come');
@@ -94,7 +95,7 @@ export class Bougatsa extends Seller {
   leave() {
     if (this.step === 'ask') this.g.fares.answers.drop(this.asked), (this.served = this.shop);
     const [him] = this.who;
-    (him.way = [...him.home]), (him.off = true);
+    (him.way = [...him.home]), (him.off = true), (this.pace = PACE);
     this.go('go');
   }
   dress(k) {

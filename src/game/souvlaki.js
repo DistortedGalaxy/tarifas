@@ -5,7 +5,7 @@ import { bought, PRICES } from './bought.js';
 import { quiet, THERE } from './carols.js';
 import { open, yesNo } from './workshop.js';
 
-export const NEAR = 16; // metres from the middle of the cab to the spit, or to the door of the shop: across the pavement and whoever has parked there, and a little further along
+export const NEAR = 25; // metres from the middle of the cab to the spit, or to the door of the shop: whoever stops for one stops where there is room, which is a few houses further along or in the lane that is not next to the pavement. There are few of these shops, so it is hardly ever by chance; cafés are everywhere, and there it is less (coffee.js)
 const AGAIN = 3 * 60; // seconds that whoever has just refused one is left alone, by all of them
 const FROM = 11, TILL = 4; // hours
 const OFTEN = [0, 0.6, 0.8, 1], SOONEST = 13, END = 180; // how many say something, by how many rides it still smells; seconds into the ride, and metres before its end where nobody begins
