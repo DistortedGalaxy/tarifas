@@ -320,6 +320,7 @@ export default {
     [-1804, -3172, 'Δενδροποτάμου'], [-1778, -3186, 'Δενδροποτάμου'],
     [2871, 3866, 'Νικάνορος'], [2867, 3845, 'Νικάνορος'],
     [-786, -788, ''], [-848, -771, ''], // the two slip roads by Politechniou and 26is Oktovriou, in four hours of the day: waits of over two minutes 104 -> 17, 24 % more cars
+    [3133, 8166, ''], [58, -2796, 'Παναγή Τσαλδάρη'], // Λητούς by Γεωργικής Σχολής, and Παναγή Τσαλδάρη by Δαβάκη, found later in the same way: waits of over two minutes 151 -> 0 in ten hours of the day
   ],
   landmarks: LANDMARKS,
 };
