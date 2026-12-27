@@ -40,7 +40,7 @@ function bankName(g, w, h) {
   ground(g, w, h, '#d5cec2'), says(g, 'ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ', w * 0.23, h * 0.54, w * 0.42, 'plain', h * 0.62, '#3c3a36'), says(g, 'NATIONAL BANK', w * 0.77, h * 0.54, w * 0.42, 'plain', h * 0.62, '#3c3a36');
   (g.fillStyle = '#3c3a36'), g.fillRect(w / 2 - h * 0.38, h * 0.12, h * 0.76, h * 0.76), (g.strokeStyle = '#d5cec2'), (g.lineWidth = 2), g.beginPath(), g.arc(w / 2, h / 2, h * 0.22, 0, 7), g.stroke();
 }
-const L1 = 5.75, L2 = 10.4, L3 = 15.2, TOP = 19.5, MID = 20.9;
+const L1 = 5.75, L2 = 10.4, TOP = 19.5, MID = 20.9;
 const axes = {
   S: [2.7, 5.2, 7.8, 12, 15.1, 26.7, 29.8, 34, 36.6, 39.1].map((u) => [u, u === 5.2 || u === 36.6]), E: [2.3, 5.3, 7.8, 10.7, 14.8, 18.8, 21.7, 24.6].map((u) => [u, false]), W: [2.4, 5.8, 9.2, 12.6].map((u) => [u, false]),
 };

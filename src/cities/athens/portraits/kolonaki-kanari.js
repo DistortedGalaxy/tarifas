@@ -101,7 +101,7 @@ const bread = {
   glows: [['K', 4.4, 1.2, 3.6, 2.8, 1.8, 0.9]],
 };
 
-const CREAM = 0xf6efdc, NAVY = 0x23275a, st = (k) => 4 + k * 3.1, KW = 20.72, AW = 11.33;
+const CREAM = 0xf6efdc, st = (k) => 4 + k * 3.1, KW = 20.72, AW = 11.33;
 /** Pots on a balcony and what hangs from them, before the dark room behind. */
 const leaves = (g, w, h) => {
   ground(g, w, h, '#4b4a42'); let s = 9; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;

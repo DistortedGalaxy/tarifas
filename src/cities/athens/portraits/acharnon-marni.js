@@ -38,7 +38,7 @@ const pantry = (words, sub) => (g, w, h) => {
   for (let k = 0; k < 13; k++) oval(g, ['#f0d060', '#e9e3d0', '#b8362c', '#7fae4a'][k % 4], w * (0.06 + k * 0.074), h * (0.74 + 0.08 * r()), 11, h * 0.09);
 };
 function sacks(g, w, h) { ground(g, w, h, '#30312f'); for (let y = 0; y < 5; y++) for (let x = 0; x < 3; x++) oval(g, ['#e4ddca', '#d8cfae', '#c9d0d0', '#e8e4d8'][(x + y) % 4], w * (0.18 + x * 0.32), h * (0.24 + y * 0.13), w * 0.155, h * 0.06); for (let x = 0; x <= 4; x++) box(g, '#d9d6cc', (w * x) / 4 - 2, h * 0.15, 4, h); roller('#9aa09a', '#6d726d')(g, w, h * 0.16); }
-const WX = [1.85, 9.95], CONS = (f, from, to) => Array.from({ length: Math.floor((to - from) / 0.75) }, (_, k) => [f, from + 0.2 + k * 0.75, from + 0.42 + k * 0.75, 17.35, 17.62, 0, 0.75, 0xb7beb4]);
+const CONS = (f, from, to) => Array.from({ length: Math.floor((to - from) / 0.75) }, (_, k) => [f, from + 0.2 + k * 0.75, from + 0.42 + k * 0.75, 17.35, 17.62, 0, 0.75, 0xb7beb4]);
 const LINESF = [['R', 0, 8.09], ['C', 0, 4.437], ['W', 0, 12.303], ['L', 0, 5.459]];
 const axis = (f, u, y, wide = 0.75) => [[f, u - wide, u - wide + 0.16, y, y + 2.55, 0, 0.1, TRIM], [f, u + wide - 0.16, u + wide, y, y + 2.55, 0, 0.1, TRIM], [f, u - wide - 0.08, u + wide + 0.08, y + 2.5, y + 2.7, 0, 0.2, TRIM]];
 const small = (f, u, y, half, deep) => [[f, u - half, u + half, y - 0.15, y, 0, deep, 0xd6cfbf], [f, u - half + 0.15, u - half + 0.33, y - 0.6, y - 0.15, 0, deep * 0.7, 0xd6cfbf], [f, u + half - 0.33, u + half - 0.15, y - 0.6, y - 0.15, 0, deep * 0.7, 0xd6cfbf]];

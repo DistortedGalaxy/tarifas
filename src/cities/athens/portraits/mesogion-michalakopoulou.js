@@ -1,6 +1,6 @@
 // The crossing of Μεσογείων and Μιχαλακοπούλου, measured on panoramas of 2021 and 2022 (Mapillary 315290127304740, 438700538329305, 632975244673448, 2023088497887130, 1130843687813511, 647105436568077,
 // 1921098084740041, 521454326008401, 972204990078941) that tools/fronts-flat.py straightened. See src/world/portrait.js for what the numbers are. What is sprayed on the empty shops can be read nowhere, and is not meant to.
-import { BIG, CAFE, DOOR, MARKET, OFFICE, SHOP, SMALL, WINDOW, ground, plate, says } from './draw.js';
+import { BIG, CAFE, DOOR, MARKET, OFFICE, SHOP, SMALL, WINDOW, ground, says } from './draw.js';
 
 const AT = [2850, -1404], FRENCH = 3, SHUTTERS = 4, LEAVES = 7; // two more layers of the wall shader (balcony doors with curtains, and with shutters), and the leaves among the pictures of the props
 const range = (n) => Array.from({ length: n }, (_, k) => k), dice = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;

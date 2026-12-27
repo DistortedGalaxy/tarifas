@@ -88,7 +88,7 @@ const maragkos = {
 };
 
 /* Two fronts of one house: Γρηγόρης, and Βενέτης on the corner */
-const ASH = 0xcbc2b8, SOOT = 0x2a2728, BRICK = 0xb06f49, SLAB = 0xd8d3ca, LIGHT = 0xb9b7b0;
+const ASH = 0xcbc2b8, SOOT = 0x2a2728, SLAB = 0xd8d3ca, LIGHT = 0xb9b7b0;
 const gregoris = (g, w, h) => {
   ground(g, w, h, '#74776b'), (g.fillStyle = '#e9e9e4'); for (const y of [0.26, 0.68]) g.fillRect(0, h * y, w, 5);
   g.save(), g.translate(w / 2, h * 0.5), g.rotate(-0.05), (g.lineJoin = 'round'); says(g, 'Γρηγόρης', 0, 0, w * 0.6, 'brush', h * 0.8, '#5cb84a'), (g.strokeStyle = '#f4f4ef'), (g.lineWidth = 13), g.strokeText('Γρηγόρης', 0, 0, w * 0.6), says(g, 'Γρηγόρης', 0, 0, w * 0.6, 'brush', h * 0.8, '#4fae3f'), (g.strokeStyle = '#4fae3f'), (g.lineWidth = 2.5), g.strokeText('Γρηγόρης', 0, 0, w * 0.6), g.restore();

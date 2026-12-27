@@ -7,7 +7,6 @@ const dice = (s) => () => (s = (s * 16807) % 2147483647) / 2147483647;
 const box = (g, col, x, y, w, h) => ((g.fillStyle = col), g.fillRect(x, y, w, h));
 const line = (g, col, wide, ...pts) => { (g.strokeStyle = col), (g.lineWidth = wide), g.beginPath(), pts.forEach(([x, y], k) => g[k ? 'lineTo' : 'moveTo'](x, y)), g.stroke(); };
 const glass = (g, x, y, w, h, a, b) => { const f = g.createLinearGradient(x, y, x + w * 0.6, y + h); f.addColorStop(0, a), f.addColorStop(1, b), (g.fillStyle = f), g.fillRect(x, y, w, h); };
-const many = (n, f) => Array.from({ length: n }, (_, k) => f(k));
 /** Tags that nobody can read. */
 function tags(g, x, y, w, h, s, n, cols, wide = 2) {
   const r = dice(s); g.lineCap = g.lineJoin = 'round';
@@ -104,7 +103,7 @@ function vouri(g, w, h) {
 }
 const vitamin = (g, w, h) => { ground(g, w, h, '#dcdcd2'); says(g, '«BIT-A-MIN»', w * 0.27, h * 0.54, w * 0.5, 'slab', h * 0.68, '#6d7f8a'), says(g, 'ΣΙΔΗΡΙΚΑ - ΕΡΓΑΛΕΙΑ', w * 0.72, h * 0.54, w * 0.34, 'slab', h * 0.42, '#59656c'), says(g, 'Α.Ε.', w * 0.95, h * 0.66, w * 0.06, 'plain', h * 0.34, '#59656c'); };
 const scrawl = (s, back) => (g, w, h) => { ground(g, w, h, back), tags(g, 4, 0, w, h, s, Math.round(w / 26), ['#1d1d1f'], 3.4); };
-const LONG = [['W', 0], ['W'], ['c1'], ['c2'], ['c3'], ['S']], ROUND = { c1: 1.308, c2: 1.344, c3: 1.32 };
+const LONG = [['W', 0], ['W'], ['c1'], ['c2'], ['c3'], ['S']];
 const rounded = {
   name: 'ermou-ag-asomaton-round', at: AT, seed: 6720, style: 2, levels: 2, gf: 4.8, fh: 3.2, back: 0, first: 99, paint: CREAM,
   ring: [[14.1, -23.9, 0], [23.8, -19.3, 2], [21.9, -10.9, 2], [25.5, -10.3, 0], [23, -3.8, 1], [14.46, -5.43, 1], [13.27, -6, 1], [12.47, -7.08, 1], [12.29, -8.38, 1]],

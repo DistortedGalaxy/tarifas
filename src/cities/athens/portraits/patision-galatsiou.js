@@ -26,7 +26,7 @@ const shutter = (seed, col, line, tag) => (g, w, h) => {
 const ledge = (path, y, deep, high, col) => ({ path, col, profile: [[0, y - 0.18], [deep, y - 0.18], [deep, y + high], [deep - 0.1, y + high], [deep - 0.1, y + 0.02], [0, y + 0.02]] });
 
 // ---- Οπτικά Γιαννακόπουλος: salmon plaster, an arcade along Πατησίων with canvas hung between its pillars
-const SALMON = 0xcdb09a, DULL = 0xb9a99c, SILL = 0xc9beb0, MARBLE = 0xd9d6ce, YO = [0, 1, 2, 3].map((k) => 4.9 + 3.1 * k), PORCH = -3.7;
+const SALMON = 0xcdb09a, SILL = 0xc9beb0, MARBLE = 0xd9d6ce, YO = [0, 1, 2, 3].map((k) => 4.9 + 3.1 * k), PORCH = -3.7;
 function optician(g, w, h) {
   ground(g, w, h, '#ddd6bd'); (g.fillStyle = 'rgba(120,110,80,.22)'); for (let x = 18; x < w; x += 24) g.fillRect(x, 0, 1.5, h); (g.fillStyle = '#8f8a78'), g.fillRect(w * 0.49, 0, 3, h);
   // letters of tin that stand off the board and throw a shadow

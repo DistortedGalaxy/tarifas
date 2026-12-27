@@ -91,7 +91,6 @@ const lamps = (g, w, h) => {
   for (let k = 0; k < w / 42; k++) { const x = 20 + 42 * k; g.strokeStyle = '#d9b866', g.lineWidth = 2, g.beginPath(), g.moveTo(x, 0), g.lineTo(x, h * 0.16), g.arc(x, h * 0.2, 11, -1.57, 4.7), g.stroke(); for (let q = 0; q < 5; q++) (g.fillStyle = '#ffeec2'), g.beginPath(), g.arc(x - 12 + 6 * q, h * 0.2, 2.6, 0, 7), g.fill(); }
   for (const y of [0.5, 0.72, 0.95]) { (g.fillStyle = 'rgba(225,230,225,.65)'), g.fillRect(0, h * y, w, 3); for (let x = 4; x < w - 10; x += 12 + 7 * r()) { const q = h * (0.08 + 0.08 * r()); (g.fillStyle = ['#c9a24a', '#5e7f6b', '#d8d2c4', '#8a4a3a', '#6a5a8c', '#e3c98c'][Math.floor(6 * r())]), g.beginPath(), g.ellipse(x + 5, h * y - q * 0.45, 4 + 2 * r(), q * 0.45, 0, 0, 7), g.fill(), g.fillRect(x + 3, h * y - q, 4, q); } }
 };
-const HIGH = [[8.7, 11.8], [11.8, 13.6]];
 const lampShop = {
   name: 'nea-smyrni lamps', at: AT, seed: 16012, levels: 2, gf: 4.9, fh: 3.8, back: 0, first: 9, paint: WHITE,
   ring: [[-10.3, -36.7, 1], [-15.3, -18.2, 1], [-17.3, -17.3, 1], [-36.7, -22.2, 1], [-32.9, -37.1, 2], [-29.6, -36, 2], [-28.3, -41.7, 1]],

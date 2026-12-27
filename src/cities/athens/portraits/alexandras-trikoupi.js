@@ -195,7 +195,7 @@ const ruin = {
 };
 
 /* South-east: the National Bank in the two lowest storeys of the corner, blue bands on the balconies above */
-const SHELL = 0xddd0bd, BAND = 0x3c5180, MARBLE = 0xdedbd2, STEEL = 0xb4b6b8, SHUTTER = 0x6d6b69;
+const SHELL = 0xddd0bd, BAND = 0x3c5180, MARBLE = 0xdedbd2, STEEL = 0xb4b6b8;
 const mark = (g, x, y, r) => { (g.fillStyle = '#0f6f74'), g.fillRect(x - r, y - r, 2 * r, 2 * r), (g.fillStyle = '#d9c9a0'), g.beginPath(), g.ellipse(x, y, r * 0.72, r * 0.58, 0, 0, 7), g.fill(), (g.fillStyle = '#0f6f74'), g.beginPath(), g.ellipse(x, y, r * 0.58, r * 0.45, 0, 0, 7), g.fill(), (g.fillStyle = '#d9c9a0'), g.fillRect(x - r * 0.5, y - r * 0.02, r, r * 0.14); for (let k = -2; k < 3; k++) g.fillRect(x + r * (0.2 * k - 0.05), y - r * 0.18, r * 0.1, r * 0.2); };
 const ethniki = (g, w, h) => { const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#d3d5d7'), f.addColorStop(1, '#b5b8bb'), (g.fillStyle = f), g.fillRect(0, 0, w, h), mark(g, w * 0.17, h * 0.5, h * 0.4), says(g, 'ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ', w * 0.54, h * 0.53, w * 0.56, 'plain', h * 0.44, '#1f5f66'), (g.fillStyle = '#d9a93a'), g.fillRect(w * 0.02, h * 0.47, w * 0.07, h * 0.07), g.fillRect(w * 0.86, h * 0.47, w * 0.12, h * 0.07); };
 const national = (g, w, h) => { const f = g.createLinearGradient(0, 0, 0, h); f.addColorStop(0, '#d3d5d7'), f.addColorStop(1, '#b5b8bb'), (g.fillStyle = f), g.fillRect(0, 0, w, h), mark(g, w * 0.5, h * 0.5, h * 0.42), says(g, 'ΕΘΝΙΚΗ ΤΡΑΠΕΖΑ', w * 0.31, h * 0.53, w * 0.3, 'plain', h * 0.52, '#1f5f66'), says(g, 'NATIONAL BANK', w * 0.69, h * 0.53, w * 0.3, 'plain', h * 0.52, '#1f5f66'); };

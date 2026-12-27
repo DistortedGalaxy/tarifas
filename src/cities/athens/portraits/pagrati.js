@@ -142,7 +142,7 @@ const flatsOf = joined(middle, balcony(MR, [['NW', 1]], 8.6, 14.2, 1.2, row(4, (
 
 // --- north-west: dried fruit and nuts since 1983
 const ROUGH = 0xc4ad97, SIGN = 0xa8906f, NG = 4.6, NF = 2.95, nf = (k) => NG + NF * (k - 1), MARBLE = 0x33211c;
-const NR = [[-15, -23, 2], [-11.3, -22.5, 2], [-9.9, -33.1, 2], [-4.8, -32.4, 2], [-4.2, -37, 0], [6.4, -35.7, 1], [3.1, -7.9, 1], [-16.6, -10.6, 2]], NP = [['S', 6], ['E', 5]], nl = [6, 5].map((i) => wall(NR, i).len);
+const NR = [[-15, -23, 2], [-11.3, -22.5, 2], [-9.9, -33.1, 2], [-4.8, -32.4, 2], [-4.2, -37, 0], [6.4, -35.7, 1], [3.1, -7.9, 1], [-16.6, -10.6, 2]], nl = [6, 5].map((i) => wall(NR, i).len);
 function badge(g, x, y, r) { for (let k = 0; k < 24; k++) { const a = (k / 24) * 2 * Math.PI; oval(g, '#f2dc2e', x + r * 0.86 * Math.cos(a), y + r * 0.86 * Math.sin(a), r * 0.17, r * 0.17); } oval(g, '#f2dc2e', x, y, r * 0.84, r * 0.84), oval(g, '#4a4a48', x, y, r * 0.68, r * 0.68), says(g, 'Από το', x, y - r * 0.24, r * 1.1, 'soft', r * 0.34, '#fff'), says(g, '1983', x, y + r * 0.2, r * 1.1, 'soft', r * 0.44, '#fff'); }
 const lit = (g, t, x, y, wide, face, size, col, edge) => { g.save(), (g.lineJoin = 'round'), says(g, t, x + 3, y + 3, wide, face, size, edge), says(g, t, x, y, wide, face, size, col), g.restore(); };
 const makers = (g, x, y, w, h) => { lit(g, 'ΒΙΟΤΕΧΝΙΑ', x, y - h * 0.2, w, 'fat', h * 0.3, '#f4f3ee', '#6d5b45'), lit(g, 'ΞΗΡΩΝ ΚΑΡΠΩΝ', x, y + h * 0.18, w, 'fat', h * 0.3, '#f4f3ee', '#6d5b45'); };

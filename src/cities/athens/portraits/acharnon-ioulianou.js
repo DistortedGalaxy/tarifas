@@ -1,6 +1,6 @@
 // Αχαρνών and Ιουλιανού, measured on panoramas of 2022 (Mapillary 162984952771859, 401493921465108, 1296572480831792, 164049606045460, 300940235529869, 688641492447936, 1424003444712121, 148850820968172, 2143107009193565, 970041620316102, 701457887714451).
 // Of the plates of offices and shops only the trade is kept, never whose they are.
-import { BIG, CAFE, CLOTHES, DOOR, MARKET, SHOP, SMALL, WINDOW, ground, says } from './draw.js';
+import { BIG, CLOTHES, DOOR, MARKET, SHOP, SMALL, WINDOW, ground, says } from './draw.js';
 
 const AT = [-690, -1827];
 /** A bay with a door to the balcony, in the wall shader. */
@@ -133,7 +133,7 @@ const gas = {
 };
 
 // ---- the taverna ο Σπεσιαλίστας, and the block over it
-const WINE = 0x4d1620, BUFF = 0xe2cf98, CHALK = 0xd3cdc0, TAUPE = 0x8c7f74;
+const BUFF = 0xe2cf98, CHALK = 0xd3cdc0, TAUPE = 0x8c7f74;
 const SY = [1, 2, 3, 4, 5].map((k) => 5.1 + 3.05 * (k - 1));
 /** The stone with a labyrinth in relief that goes up beside the balconies: 3.1 m by 3.05 m. */
 function maze(g, w, h) {

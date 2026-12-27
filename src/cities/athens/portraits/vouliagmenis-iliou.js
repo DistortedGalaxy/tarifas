@@ -32,7 +32,7 @@ const tag = (back, inks, seed, slats) => (g, w, h) => {
 };
 const slats = (col, gap = 6) => (g, w, h) => { ground(g, w, h, col); (g.fillStyle = 'rgba(0,0,0,.28)'); for (let y = 0; y < h; y += gap) g.fillRect(0, y, w, gap * 0.35); };
 
-const WHITE = 0xf2f1ee, STONE = 0xe9e8e5, DUSK = 0x3b3d42, ORANGE = 0xe0581e, LIME = 0x5fae2b, WINE = 0x7a1f3c;
+const WHITE = 0xf2f1ee, STONE = 0xe9e8e5, ORANGE = 0xe0581e, LIME = 0x5fae2b, WINE = 0x7a1f3c;
 const RIBS = [[3.5, 0x4aa3c4], [7.3, 0x2fa35c], [11.1, 0xe2bf2e], [14.9, 0xc94a94], [18.7, 0x3f9cc0], [22.5, 0x2fa35c], [26.3, 0xe6c42c]];
 /** The flags on the hotel's window, in rounds. */
 function flags(g, w, h) {
