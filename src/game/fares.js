@@ -30,6 +30,7 @@ import { FINE, PASSED, WRONG, Way, bare, bareEn, called as street, metres } from
 import { Workshop } from './workshop.js';
 import { Admire } from './admire.js';
 import { Treat } from './chestnuts.js';
+import { Sugar } from './bougatsa.js';
 import { Smell } from './souvlaki.js';
 import { gapBy, half } from '../world/halfup.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
@@ -83,6 +84,7 @@ export const OUCH = [
 const SEATED = 15; // seconds with a passenger after which whoever stands at a taxi rank is told that they wait in vain
 const SHORT = 60, HINT = 260; // metres past the circle round the destination where they still get out; metres from it at which they say how far it is
 const REST = 9, WALLET = 5; // seconds: the longest that a passenger goes on talking in a cab that has arrived, and that they wait for the verdict on a story
+const UNPAID = 'Ο πελάτης κατέβηκε χωρίς να πληρώσει', STARRED = ' και σας έβαλε ένα αστέρι';
 const CLOSE = 150, ORDER = 60, AGAIN = 12; // metres from the destination within which whoever is told to get out pays; seconds until such a word is forgotten, and until a passenger who wants to get out says so again
 const PAPER = 8; // seconds that a receipt stays for whoever goes on standing there, once the next passenger may come
 const SOON = 60, LATER = 200; // seconds: nobody waits in a street that closes that soon, or wants to go to one
@@ -136,6 +138,7 @@ export class Fares {
     this.treat = new Treat(this);
     this.admire = new Admire(this);
     this.smell = new Smell(this);
+    this.sugar = new Sugar(this);
     this.rare = new Rare(this);
     this.talk = new Talk(this);
   }
@@ -164,6 +167,13 @@ export class Fares {
     hud.stats(this);
     hud.toast(`${name}: −${euros} €`, 4);
     return true;
+  }
+  /** Pays for something that is no thing: petrol. Never more than there is. */
+  spend(euros, text) {
+    this.money = Math.max(0, Math.round((this.money - euros) * 100) / 100);
+    this.save();
+    this.g.hud.stats(this);
+    this.g.hud.toast(text, 5);
   }
   /** Whether any of the rides that are kept has less than five stars. */
   get lacks() {
@@ -706,7 +716,7 @@ export class Fares {
     const from = (this.ride.start = was?.start || { x: car.x, z: car.z });
     this.g.map.ride(from, { x: dest.px, z: dest.pz });
     if (p.guest) this.rare.board(this.ride, was);
-    else if (!was) this.workshop.board(this.ride), this.smell.board(this.ride);
+    else if (!was) this.workshop.board(this.ride), this.smell.board(this.ride), this.sugar.board(this.ride);
     this.talk.board(this.ride, was);
     if (was?.quits) (this.queue.length = 0), (this.ride.out = this.t || 0.01); // they were about to get out, and still are
     if (!this.ride.first && !was && !p.guest) this.refusal.begin(); // the first of all is a lesson, and nobody sends away the one whom they will never meet again
@@ -780,7 +790,7 @@ export class Fares {
     this.bump(R, dt);
     if (R.quits) return;
     if (R.p.guest) this.rare.update(R, d, dt); // they have their own things to say
-    else this.workshop.update(R, d), this.treat.update(R, d), this.smell.update(R, d), this.admire.update(R, d);
+    else this.workshop.update(R, d), this.treat.update(R, d), this.smell.update(R, d), this.sugar.update(R, d), this.admire.update(R, d);
     // the driver has nothing to say: first the passenger brings something up, after that it is only small talk
     if (!R.p.guest && R.chats < SMALL.length && this.hush < -1.5 && !this.asking && !this.queue.length && !this.talk.on && (R.chat -= dt) < 0 && !this.turning && !this.refusal.step && !R.quits && !this.g.onair?.soon && !this.workshop.waits(R, d)) {
       if (d > 260) {
@@ -798,7 +808,7 @@ export class Fares {
   bump(R, dt) {
     const { car, hud, record } = this.g, b = feel(R, car.hits, dt, R.first || R.p.guest || this.here);
     if (!b) return;
-    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', 'Ο πελάτης κατέβηκε χωρίς να πληρώσει', STOP);
+    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `${UNPAID}${STARRED}`, STOP, true);
     const { busy } = this.talk;
     let line = null;
     if (R.p.guest) {
@@ -854,11 +864,12 @@ export class Fares {
     this.leaving(R, !this.here);
   }
   /** The passenger wants to get out, whatever the driver says: as soon as the cab stands, wherever that is, and without paying. It is never forgotten.
-      line: what they say as they go, what: its name in the log, toast: what the driver reads then, if anything, halt: what they say while it still moves. */
-  quit(line, what, toast, halt) {
+      line: what they say as they go, what: its name in the log, toast: what the driver reads then, if anything, halt: what they say while it still moves, star: they leave one, as whoever is thrown out does. */
+  quit(line, what, toast, halt, star) {
     const R = this.ride;
     if (!R || this.state !== 'ride' || R.quits) return;
     R.quits = { line, what, toast, halt, again: AGAIN };
+    if (star) R.thrown = true;
     this.leaving(R, !!toast, halt);
   }
   halt(R) {
@@ -879,7 +890,7 @@ export class Fares {
   }
   /** Far from where they wanted to go: they leave, and keep their money. */
   putOut() {
-    const R = this.ride, { hud, record } = this.g, star = R.thrown && (!R.quits || R.quits.what === 'refused'), { line, what, toast } = R.quits || { line: R.p.guest ? this.rare.mum(R) : pick(PUTOUT), what: 'put out', toast: `Ο πελάτης κατέβηκε χωρίς να πληρώσει${star ? ' και σας έβαλε ένα αστέρι' : ''}` };
+    const R = this.ride, { hud, record } = this.g, star = R.thrown, { line, what, toast } = R.quits || { line: R.p.guest ? this.rare.mum(R) : pick(PUTOUT), what: 'put out', toast: `${UNPAID}${star ? STARRED : ''}` };
     if (star) this.stars.push(STAR), this.save();
     record.note(what, { ...this.progress(R), ...(star && { stars: STAR, rating: +this.rating.toFixed(2) }) });
     this.freeAt = this.t;

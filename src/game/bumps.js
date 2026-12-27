@@ -1,5 +1,5 @@
 // What a crash does to a ride. It takes a part of the tip, by how fast the cab ran into something, and that part does not come back. It also makes the passenger angry, which passes:
-// whoever goes on crashing is told once, and then left without paying.
+// whoever goes on crashing is told once, and then left without paying, and with one star (STAR in kick.js).
 
 const SLOW = 1.6; // m/s: less than that is only leaning on something
 const EACH = 0.03, STEP = 0.05, MOST = 0.4; // of the tip: for every m/s, in what steps, and for one crash

@@ -112,3 +112,11 @@ test('beside today stands yesterday until this time of day, and not the whole of
   const [market] = (await met(7)).filter((m) => m.what === 'market');
   assert.deepEqual([market.players, market.yesterday], [2, 1]);
 });
+test('petrol: what it was, what it cost, and what was not sold', () => {
+  const row = (more: Record<string, unknown>) => found([[1, 'petrol', more]]).map((e) => [e.what, e.how, e.euros]);
+  assert.deepEqual(row({ filled: true, euros: 26.7, litres: 13.2, had: 12 }), [['petrol', 'petrol', 26.7]]);
+  assert.deepEqual(row({ filled: true, euros: 8, finer: true }), [['petrol', 'premium', 8]]);
+  assert.deepEqual(row({ dry: true, euros: 56.4 }), [['petrol', 'can', 56.4]]);
+  assert.deepEqual([row({ dry: true, euros: 0 })[0][1], row({ no: 'full' })[0][1], row({ left: true })[0][1]], ['can', 'no', 'left']);
+  assert.deepEqual(row({ low: 1, away: 800 }), [], 'a lamp that comes on is nothing one meets');
+});
