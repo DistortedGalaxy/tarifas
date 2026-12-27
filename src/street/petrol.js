@@ -1,5 +1,6 @@
 // Whoever works at a petrol station and comes to a cab that has stopped at the pumps, whoever comes with a can to one that has none left, and the red digits on the posts with the prices.
 // What it costs and how long it lasts: game/petrol.js. The stations themselves: world/station.js.
+import { sink } from '../actors/gait.js';
 import { look } from '../actors/people.js';
 import { bought } from '../game/bought.js';
 import { HIS } from '../game/cast.js';
@@ -17,10 +18,13 @@ const LEFT = [[1.1, -1.45], [1.9, -1.5], [0.3, -1.5], [1.1, -1.35]], RIGHT = [[1
 const ALONE = 5, LATE = 14; // seconds: after that he does without somebody for whom there is no way to the cab, at the pumps and on the road
 const LIT = 130, SEEN = 150; // metres from the cab within which a post has its digits
 
-/** A can of petrol, carried in both hands. */
+/** A can of petrol, carried in both hands: red plastic with a cross pressed into it, a handle and a black cap. Its middle is the origin. */
 export function can() {
-  const k = new Kit();
-  return k.box(0.16, 0.32, 0.27, 0, -0.17, 0, 0xa3201a, { rough: 0.45 }).box(0.13, 0.025, 0.24, 0, 0.15, 0, 0xa3201a, { rough: 0.45 }).box(0.165, 0.015, 0.275, 0, -0.02, 0, 0x7e1813, { rough: 0.5 }).box(0.03, 0.03, 0.17, 0, 0.2, -0.02, 0xa3201a, { rough: 0.45 }).tube([0, 0.16, 0.09], [0, 0.22, 0.11], 0.024, 0.02, 0x17181a, { rough: 0.5 }, 6).done();
+  const k = new Kit(), red = [0x7d120c, { rough: 0.5 }], dark = [0x5f0d08, { rough: 0.6 }];
+  k.at(0, 0, 0, 0, Math.PI / 2).slab(0.27, 0.13, 0.29, 0, -0.065, 0, 0.035, ...red), (k.m = null);
+  for (const e of [-1, 1]) for (const d of [-1, 1]) k.tube([e * 0.066, -0.085 * d, -0.095], [e * 0.066, 0.085 * d, 0.095], 0.008, 0.008, ...dark, 5);
+  k.box(0.04, 0.05, 0.03, 0, 0.12, -0.1, ...red).box(0.04, 0.05, 0.03, 0, 0.12, 0.02, ...red).box(0.04, 0.026, 0.15, 0, 0.165, -0.04, ...red);
+  return k.tube([0, 0.13, 0.095], [0, 0.175, 0.105], 0.027, 0.027, 0x15171a, { rough: 0.5 }, 9).done();
 }
 /** The digits from 0 to 9, each in one piece, upright and looking towards +x; and the point. */
 export function digits() {
@@ -48,14 +52,14 @@ class Posts {
     }
   }
   put(s, prices) {
-    const { things, g: { city } } = this.st, [u, v] = s.post, [x, z] = s.at(u, v), y = city.H(x, z) + 0.14 + TOTEM.y, its = [], { step, from, h } = DIGIT;
+    const { things, g: { city } } = this.st, [u, v] = s.post, [x, z] = s.at(u, v), y = city.H(x, z) + 0.14 + TOTEM.y, its = [], { step, from, point, h } = DIGIT;
     for (const e of [-1, 1]) {
       const a = s.a + (e < 0 ? Math.PI : 0), out = TOTEM.thick + 0.03, c = Math.cos(a), n = Math.sin(a);
       // seen from before it, left is where -across is: whoever looks at it looks against `a`
       const put = (name, across, up) => its.push(things.put(name, x + c * out + n * across, y + up, z + n * out - c * across, a, { far: SEEN }));
       prices.forEach((p, row) => {
-        [...p.replace('.', '')].forEach((d, k) => put(`led${d}`, from + k * step + (k ? 0.06 : 0), ROWS[row]));
-        put('ledDot', from + step / 2 + 0.03, ROWS[row] - h / 2);
+        [...p.replace('.', '')].forEach((d, k) => put(`led${d}`, from + k * step + (k ? point : 0), ROWS[row]));
+        put('ledDot', from + (step + point) / 2, ROWS[row] - h / 2);
       });
     }
     return its;
@@ -124,20 +128,24 @@ export class Attendant extends Hand {
   }
   /** The shortest way round the island and the cab: [places], the last of them at a window. */
   route(s, out) {
-    const local = [...LEFT, ...RIGHT].map((p) => this.at(...p)), round = [[-5.7, 1.5], [5.7, 1.5], [-5.7, -1.5], [5.7, -1.5], [-5.7, 0], [5.7, 0]].map((p) => s.at(...p)), about = [[3.2, -1.7], [3.2, 1.7], [-3.2, -1.7], [-3.2, 1.7]].map((p) => this.at(...p));
-    const all = [out, ...round, ...about, ...local].filter((p, i) => !i || (this.free(...p) && !this.under(...p))), far = all.map((_, i) => (i ? Infinity : 0)), by = [], done = new Set(), last = new Set(local);
-    const open = ([x0, z0], [x1, z1]) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let k = 1; k <= n; k++) if (this.under(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n)) return false; return this.along([x0, z0], [x1, z1]); };
-    for (;;) {
-      let i = -1;
-      all.forEach((_, k) => { if (!done.has(k) && far[k] < Infinity && (i < 0 || far[k] < far[i])) i = k; });
-      if (i < 0) return null;
-      if (last.has(all[i])) { const way = []; for (let k = i; k; k = by[k]) way.unshift(all[k]); return way; }
-      done.add(i);
-      all.forEach((p, k) => { const d = far[i] + Math.hypot(p[0] - all[i][0], p[1] - all[i][1]); if (!done.has(k) && d < far[k] && open(all[i], p)) (far[k] = d), (by[k] = i); });
+    const windows = [LEFT, RIGHT].flatMap((side) => side.map((p, i) => Object.assign(this.at(...p), { worse: i * 1.5 }))); // metres that he walks further for one where the driver sees all of him
+    const round = [-5.7, 5.7].flatMap((u) => [-1.5, 0, 1.5].map((v) => s.at(u, v))), about = [[3.2, -1.7], [3.2, 1.7], [-3.2, -1.7], [-3.2, 1.7]].map((p) => this.at(...p));
+    const all = [out, ...round, ...about, ...windows].filter((p, i) => !i || (this.free(...p) && !this.under(...p))), far = all.map((_, i) => (i ? Infinity : 0)), by = [], left = new Set(all.keys());
+    const open = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.4); for (let k = 1; k <= n; k++) if (this.under(p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n)) return false; return this.along(p, q); };
+    while (left.size) {
+      const i = [...left].reduce((a, b) => (far[b] < far[a] ? b : a));
+      if (far[i] === Infinity) break;
+      left.delete(i);
+      for (const k of left) { const d = far[i] + Math.hypot(all[k][0] - all[i][0], all[k][1] - all[i][1]); if (d < far[k] && open(all[i], all[k])) (far[k] = d), (by[k] = i); }
     }
+    const cost = (k) => far[k] + (all[k].worse ?? Infinity), way = [];
+    let k = [...all.keys()].reduce((a, b) => (cost(b) < cost(a) ? b : a));
+    if (cost(k) === Infinity) return null;
+    for (; k; k = by[k]) way.unshift(all[k]);
+    return way;
   }
   play(dt, v, playing) {
-    const { fares, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing;
+    const { car, fares, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing || !beside(this.pump, car.x, car.z);
     this.t += dt;
     if (drove && S !== 'go') {
       if (S === 'ask') this.note({ left: true });
@@ -224,7 +232,7 @@ export class Rescue extends Hand {
   get shows() { return this.step === 'bye' && this.t < 3 && this.still > 0.3 ? this.who[0] : null; }
   dress(k) {
     const c = Math.cos(k.h), s = Math.sin(k.h), z = k.look.size;
-    if (k.can) this.st.things.set(Object.assign(k.can, { x: k.x + c * 0.47 * z, y: k.y + 1.02 * z, z: k.z + s * 0.47 * z, h: k.h }));
+    if (k.can) this.st.things.set(Object.assign(k.can, { x: k.x + c * 0.4 * z, y: k.y + (1.08 + sink(k)) * z, z: k.z + s * 0.4 * z, h: k.h }));
   }
   clear() {
     for (const k of this.who) this.st.things.drop(k.can);

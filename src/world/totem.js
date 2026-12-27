@@ -5,8 +5,8 @@ import { type } from './letters.js';
 export const TOTEM = { hw: 0.8, hh: 1.5, y: 3.35, thick: 0.13 };
 /** The two rows: how high the middle of the digits is, from the middle of the board. */
 export const ROWS = [0.16, -0.98];
-/** One digit: how wide and high it is, from one to the next, how thick its strokes are, and by how much all four lie to the left of the middle. */
-export const DIGIT = { w: 0.23, h: 0.44, step: 0.335, thick: 0.052, from: -0.5 };
+/** One digit: how wide and high it is, from one to the next, how thick its strokes are, where the first of the four is, and how much room the point takes behind that. */
+export const DIGIT = { w: 0.23, h: 0.44, step: 0.335, thick: 0.052, from: -0.53, point: 0.085 };
 
 /** Which of its seven strokes each digit from 0 to 9 has: across at the top, in the middle, at the bottom, and up and down on the left and the right, above and below. */
 export const STROKES = ['1011111', '0000101', '1110110', '1110101', '0101101', '1111001', '1111011', '1000101', '1111111', '1111101'];

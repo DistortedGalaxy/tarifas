@@ -122,5 +122,5 @@ test('the posts near the cab show what a litre costs, on both sides', () => {
 test('its models are small', () => {
   const m = petrolModels();
   assert.equal(Object.keys(m).length, 12);
-  for (const [name, g] of Object.entries(m)) assert.ok(g.index.count / 3 < (name === 'can' ? 200 : 15), `${name}: ${g.index.count / 3} triangles`);
+  for (const [name, g] of Object.entries(m)) assert.ok(g.index.count / 3 < (name === 'can' ? 450 : 15), `${name}: ${g.index.count / 3} triangles`);
 });
