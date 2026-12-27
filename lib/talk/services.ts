@@ -199,7 +199,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     async company(talk: Heard[]): Promise<{ lines: number[] }> {
       const f = { rules: company(there()), content: numbered(talk), schema: IDLE, what: 'company' };
       spent('air-company', 1);
-      return chatting((await small<{ lines: number[] }>(f)).lines, talk.map((h) => h.licence)).length ? large(f) : { lines: [] };
+      return chatting((await small<{ lines: number[] }>(f)).lines, talk.map((h) => h.licence), true).length ? large(f) : { lines: [] };
     },
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
