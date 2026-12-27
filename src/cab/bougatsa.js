@@ -38,7 +38,7 @@ function picture() {
     for (let i = 0; i < 150; i++) blot(512 + noise(i, 8) * 512, noise(i, 9) * 384, 10 + 34 * noise(i, 10), i % 3 ? 'rgba(126,66,20,1)' : 'rgba(248,212,132,1)', 0.62); // blisters
     g.lineWidth = 1.5;
     for (let i = 0; i < 70; i++) { const x = 512 + noise(i, 11) * 512, y = noise(i, 12) * 384, a = noise(i, 13) * 6; (g.strokeStyle = i % 2 ? 'rgba(98,50,14,.6)' : 'rgba(255,232,176,.7)'), g.beginPath(), g.moveTo(x, y), g.quadraticCurveTo(x + 26 * Math.cos(a), y + 26 * Math.sin(a), x + 46 * Math.cos(a + 0.7), y + 46 * Math.sin(a + 0.7)), g.stroke(); } // where the leaves of it have cracked
-    for (let i = 0; i < 70; i++) blot(512 + noise(i, 14) * 512, noise(i, 15) * 384, 24 + 46 * noise(i, 16), 'rgba(255,252,246,1)', 0.7); // sugar
+    for (let i = 0; i < 170; i++) blot(512 + noise(i, 14) * 512, noise(i, 15) * 384, 24 + 46 * noise(i, 16), 'rgba(255,252,246,1)', 0.8); // sugar, a lot of it
     dust(512, 5200, 1);
     for (let i = 0; i < 1100; i++) (g.fillStyle = `rgba(122,62,24,${0.25 + 0.6 * noise(i, 17)})`), g.fillRect(512 + noise(i, 18) * 512, noise(i, 19) * 384, 1.5 + 1.8 * noise(i, 20), 1.5 + 1.8 * noise(i, 21)); // and cinnamon
   });
@@ -56,7 +56,7 @@ export const CUT = Array.from({ length: SLICES }, (_, i) => { const k = SLICES -
 function piece(i) {
   const g = new THREE.BoxGeometry(D, H, W, 4, 1, 4), { position: P, uv: U } = g.attributes, [u, v] = CUT[i], all = [2 * D + GAP, 4 * W + 3 * GAP];
   for (let k = 0; k < P.count; k++) {
-    const x = P.getX(k), y = P.getY(k), z = P.getZ(k), top = y > 0, up = k >= 50 && k < 75, a = Math.round((x / D) * 4) + i * 7, b = Math.round((z / W) * 4) + i * 3; // 25 corners to a side: the third is the top
+    const x = P.getX(k), y = P.getY(k), z = P.getZ(k), top = y > 0, up = k >= 20 && k < 45, a = Math.round((x / D) * 4) + i * 7, b = Math.round((z / W) * 4) + i * 3; // the top: after two ends of 10 corners each
     const edge = Math.max(Math.abs(x) * 2 / D, Math.abs(z) * 2 / W);
     if (up) U.setXY(k, 0.5 + 0.5 * (0.5 + (v + z) / all[1]), SIDE + (1 - SIDE) * (0.5 + (u + x) / all[0]));
     else U.setXY(k, (U.getX(k) * 0.12 + i * 0.121 + Math.floor(k / 25) * 0.03) % 0.88, SIDE * (top ? 0.985 : 0.015));
@@ -174,10 +174,11 @@ export class Pie extends Eater {
     if (this.taken) this.hold();
     if (this.t >= this.end) this.back(), (this.taken = false), (this.wait = between(AGAIN));
   }
-  /** The piece hangs from the tips of the fingers. */
+  /** The piece hangs from the tips of the fingers, and turns between them on its way up, so that the sugar stays on top. */
   hold() {
-    const { bit } = this.pie.userData;
-    this.seen(this.palm.clone().multiply(this.has).multiply(IN)).decompose(bit.position, bit.quaternion, bit.scale);
+    const { bit } = this.pie.userData, { at, secs } = this.steps.find((s) => s.to === 'near');
+    this.seen(this.palm.clone().multiply(this.has).multiply(_turn.makeRotationZ(LEVEL * sm(0, 1, (this.t - at) / secs))).multiply(IN)).decompose(bit.position, bit.quaternion, bit.scale);
   }
 }
-const IN = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0.012, 0); // its top is where the fingers come from
+const IN = new THREE.Matrix4().makeRotationX(Math.PI).setPosition(0, 0.012, 0); // its top is where the fingers come from,
+const LEVEL = -Math.PI * 0.72, _turn = new THREE.Matrix4(); // and how far it turns until it is level before the face
