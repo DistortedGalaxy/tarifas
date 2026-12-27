@@ -437,8 +437,8 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
 
   /** Static cars of one chunk; returns things to dispose. */
   parkedLods(scene, near = 42 * KEEN) {
-    const extras = { iPaint: 3, iState: 4 }, one = (k) => (SMALL ? [pooled(this.still[2][k].clone(), 500, { mat: this.material[k] })] : []);
-    this.shades = SMALL && new Lod(scene, [pooled(this.blobGeo, 700, { receive: false })], this.blobMat);
+    const extras = { iPaint: 3, iState: 4 }, one = (k) => (SMALL ? [pooled(this.still[2][k].clone(), 800, { mat: this.material[k] })] : []);
+    this.shades = SMALL && new Lod(scene, [pooled(this.blobGeo, 1500, { receive: false })], this.blobMat);
     const all = () => (this.shades ? [...this.lods, this.shades] : this.lods);
     if (!loaded.length) return (this.lods = this.still[0].map((g, k) => new Lod(scene, [[g, near, 70], [this.still[1][k], near * 2.4, 170], ...one(k)], this.material[k], extras))), all();
     // one for all of them: the old shapes, that some still have, and then the real cars, each at most as often as a street has it
