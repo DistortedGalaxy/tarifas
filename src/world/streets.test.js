@@ -6,8 +6,9 @@ import { everything } from '../../tools/dividers.mjs';
 import { open, Town } from '../../tools/halfup.mjs';
 import { streets as made } from '../../tools/lines.mjs';
 import { STREETS } from '../cities/athens/lines-map.js';
+import { stones, yellow } from './kerbs.js';
 import { paving, turns } from './paving.js';
-import { BIT, BLUE, GREEN, guided, lines, paved, sorted } from './streets.js';
+import { BIT, BLUE, GREEN, guided, lines, painted, paved, sorted, street } from './streets.js';
 
 const nav = everything(), town = new Town(), Q = 1 / 50;
 const piece = (x, z) => { const i = Math.floor((x - X0) / CHUNK), j = Math.floor((z - Z0) / CHUNK), c = open(town.files.get(`${i}_${j}`)[0]); (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK); return c; };
@@ -44,6 +45,15 @@ test('the middle line is a double one or gone where photographs say so, and dash
   }
   for (const [x, z] of with_(BIT.middle, 2).slice(0, 12)) { const { was, now } = both(x, z), thin = (l) => l.filter((m) => m.type % 4 === 0 && m.w <= 13).length; assert.ok(thin(now) <= thin(was)); bare += thin(was) - thin(now); }
   assert.ok(double > 300 && bare > 30, `${double} ${bare}`);
+});
+
+test('the kerbs round the islands of the avenues are yellow, and those along the pavements as they were', () => {
+  let more = 0;
+  for (const [x, z] of with_(BIT.island).slice(0, 30)) {
+    const c = piece(x, z), was = yellow(c), now = yellow(c, painted(c));
+    stones(c).forEach((s, k) => { if (was[k] === now[k]) return; more++; const at = street(c.ox + s.ax + (s.dx * s.l) / 2, c.oz + s.az + (s.dz * s.l) / 2, 1, s.dx, s.dz); assert.ok(at.off < 0 && at.f & BIT.island); });
+  }
+  assert.ok(more > 100, `${more}`);
 });
 
 test('red slabs on Πατησίων, pale ones on Βασιλέως Κωνσταντίνου, bands on Σταδίου, and nothing new elsewhere', () => {
