@@ -838,7 +838,7 @@ function facadeProps(P, b, ox, oz, c) {
   GROUND.folk?.ready(b, c, (p) => toKerb(c, p), Q);
   const wall = b.tint;
   const slab = 0xd9d5cb;
-  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], empty = forsaken(b), hidden = FINE && works(b);
+  const cloths = b.theirs.cloth || CLOTH[b.q] || AWN, over = b.theirs.awnings || AWNINGS[b.q], empty = forsaken(b), hidden = FINE && !b.portrait && works(b);
   /** The railings and awnings of its balconies: as `look` has them, and for the rest by chance. */
   const dress = (look) => {
     const railKind = look.rail ? { wall: 0, bars: 0.5, ornate: 0.5, none: 0.5, glass: 0.9 }[look.rail] : rnd(b.seed, 60);

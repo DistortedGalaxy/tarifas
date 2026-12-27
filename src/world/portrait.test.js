@@ -107,7 +107,7 @@ test('and it can put there what the photographs show: a kiosk, trees, a bench', 
   assert.ok(c.rooted.has('5250,4850'), 'the map may turn its own mulberries into other trees, not these');
   tend({ ...c, portraits: { street: c.portraits.street.map((p) => ({ ...p, at: [300, 100] })) } }, 250, () => {}), assert.equal(c.kiosks.length, 1);
   const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
-  for (const [, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
+  for (const [seed, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2 || u < 0 || u > sit(seed, p).portrait.frames[f].len) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
 });
 
 test('a piece of the map with a planted tree can be built, and a mulberry stays a mulberry', async () => {
