@@ -97,6 +97,9 @@ test('the question has two answers, on the keys and in words, and each has its o
   assert.equal(ask('frapes', (r) => r.f.answers.give(1, 'key')), no);
   for (const [id, text, reply] of [['frapes', 'Ναι, στην Κρήτη.', yes], ['frapes', 'Όχι, δεν έχω δει.', no], ['airbnb', 'Κανέναν, βρε παιδί μου.', none], ['airbnb', 'Κανένα.', none], ['airbnb', 'Τέσσερις άνετα.', four], ['airbnb', '4', four], ['airbnb', 'Πέντε, αν στριμωχτούν.', four]])
     assert.equal(ask(id, (r) => assert.ok(r.f.answers.hears(text), text)), reply, text);
+  for (const [id, ...said] of [['pateras', 'Έδωσα εξετάσεις για το δίπλωμα.', 'Από έναν θείο μου.'], ['pateras', 'Δεν ήξερα κανέναν.', 'Είχα μέσον.'], ['astrologos', 'Ταύρος είναι.', 'Λέω τοξότης.'], ['astrologos', 'Λέων!', 'Ζυγός.'],
+    ['marathonios', 'Λίγο.', 'Όχι, καθόλου.'], ['reporter', 'Μια χαρά.', 'Όχι και τόσο καλά.'], ['reporter', 'Πολύ καλά, ευχαριστώ.', 'Κουρασμένος.'], ['proedros', 'Δύο εκατομμύρια.', 'Δεν θέλω τίποτα.'], ['proedros', 'Πολλά λεφτά.', 'Δωρεάν.']])
+    said.forEach((text, i) => assert.equal(ask(id, (r) => assert.ok(r.f.answers.hears(text), text)), GUESTS[id].road.find((l) => l.ask).answers[i][1], text));
   assert.equal(ask('airbnb', (r) => assert.ok(!r.f.answers.hears('Χθες είδα έναν ελέφαντα στην Πατησίων.'))) === none, false);
 });
 test('nobody of them gets out for a crash, and each has one thing to say to it', () => {
