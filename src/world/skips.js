@@ -25,10 +25,12 @@ export function squares(B) {
   }
   return out;
 }
-/** Asks for those of piece i, j. Without them its bins are made up. get: load() of files.js. */
-export async function skips(get, i, j) {
+/** Asks for those of piece i, j. Without them its bins are made up. get: load() of files.js. mine: whether a place, in metres from the corner of the piece, belongs to this sheet of the map: along the border the centre and the south both
+    have the piece. */
+export async function skips(get, i, j, mine = () => true) {
   const of = square(i, j);
   if (!asked.has(of)) asked.set(of, get(`pieces/skips/${of}.bin`, 'arrayBuffer', read).then((some) => some.forEach((v, k) => all.set(k, v)), () => {}));
   await asked.get(of);
-  return all.get(`${i}_${j}`) || null;
+  const known = all.get(`${i}_${j}`);
+  return known ? { ...known, bins: known.bins.filter(([x, z]) => mine(x, z)) } : null;
 }

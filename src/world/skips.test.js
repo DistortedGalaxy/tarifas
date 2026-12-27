@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { test } from 'node:test';
-import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
+import { central, CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { open, Town } from '../../tools/halfup.mjs';
 import { settle } from './kerbs.js';
 import { cell, read, skips, squares } from './skips.js';
@@ -19,6 +19,15 @@ test('the squares together are the whole file, and a page finds the bins of a pi
   assert.deepEqual(mine.bins, all.get(k).bins);
   assert.equal(asked.length, 1);
   assert.equal(await skips(() => Promise.reject(new Error('offline')), 900, 900), null, 'without the file bins are made up as before');
+});
+
+test('along the border, where the centre and the south both have the piece, each bin stands in one of them', async () => {
+  const cut = squares(rows), get = async (name, _, as) => as(Int16Array.from(cut.get(name.match(/skips\/(.*)\.bin/)[1])).buffer), shared = [...town.files].filter(([k, f]) => f.length > 1 && all.get(k)?.bins.length).map(([k]) => k);
+  assert.ok(shared.length > 20, `${shared.length} pieces`);
+  for (const k of shared) {
+    const [i, j] = k.split('_').map(Number), of = (centre) => skips(get, i, j, (x, z) => central(X0 + i * CHUNK + x, Z0 + j * CHUNK + z) === centre), [a, b] = [await of(true), await of(false)];
+    assert.equal(a.bins.length + b.bins.length, all.get(k).bins.length, k);
+  }
 });
 
 test('a cell is seen or not by itself, up to the last one of a piece', () => {
