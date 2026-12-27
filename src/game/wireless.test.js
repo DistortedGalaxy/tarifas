@@ -427,6 +427,8 @@ test('a strike says for how long, what it was for and what the next one brings',
   assert.match(said.pop(), /^Το AI .* για 10 λεπτά\. Δεν σας ανέφερε κανείς\. Ακούτε/); // nor for who has reported them
   w.hear({ t: 'quiet', secs: 70 * 365 * 86400 });
   assert.match(said.pop(), /κλειστός\. Ακούτε/); // for good: nobody counts the days
+  w.hear({ t: 'quiet', secs: 1500, later: true });
+  assert.equal(said.pop(), 'Για εσάς ο ασύρματος ανοίγει σε 25 λεπτά. Ως τότε ακούτε, αλλά δεν μιλάτε.'); // somebody new, who has done nothing
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
 });
