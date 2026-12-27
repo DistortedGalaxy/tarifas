@@ -18,8 +18,8 @@ function cab(fuel = 1, { finer = 0, money = 100, ...more } = {}) {
 }
 beforeEach(() => bought.clear());
 
-test('a tank lasts about three hours of play and costs about a third of what the average driver earns in them', () => {
-  assert.ok(LASTS / DRIVES > 2.7 && LASTS / DRIVES < 3.3, `${LASTS / DRIVES} hours`);
+test('a tank costs about as much as the average driver earns in an hour, and lasts more than four: 30 % less is burnt than for three', () => {
+  assert.ok(Math.abs(LASTS / DRIVES - 3 / 0.7) < 0.2, `${LASTS / DRIVES} hours`);
   assert.ok(Math.abs((TANK * AVERAGE) / EARNS - 1) < 0.1, `${TANK * AVERAGE} euros`);
   const { p, drive } = cab();
   drive(LASTS - 0.5), assert.ok(!p.dry && p.low), drive(1), assert.ok(p.dry);
