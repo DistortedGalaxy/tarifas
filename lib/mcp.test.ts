@@ -19,7 +19,7 @@ const city = createServer((req, res) => {
   let body = '';
   req.on('data', (d) => (body += d)).on('end', () => {
     if (body) out.push(`${req.url} ${JSON.parse(body).id}`);
-    res.end(JSON.stringify({ '/city/drivers': { licences: 5, offered: 0, waiting: 2, drivers: [req.url!.startsWith('/thessaloniki') ? { ...cab, id: THERE } : cab], traffic: { cars: 900, thin: 0.8 }, handover: { at: Date.UTC(2026, 11, 25, 10), took: 250, drove: 4, back: [300, 500, 4000] } }, '/city/streets': { 7: 'Σταδίου' }, '/city/radio': { radios: 3, air: null, next: null }, '/city/ad': { out: { radios: 3, secs: 8 } } }[town ? req.url!.replace('/thessaloniki', '') : req.url!] || {}));
+    res.end(JSON.stringify({ '/city/drivers': { licences: 5, offered: 0, waiting: 2, drivers: [req.url!.startsWith('/thessaloniki') ? { ...cab, id: THERE } : cab], second: req.url!.startsWith('/thessaloniki') ? 0 : Date.UTC(2026, 11, 25, 10), fill: { of: [{ full: 0.62, voices: 7 }, { full: 0.1, voices: 2 }], opens: { full: 0.65, voices: 5 } }, traffic: { cars: 900, thin: 0.8 }, handover: { at: Date.UTC(2026, 11, 25, 10), took: 250, drove: 4, back: [300, 500, 4000] } }, '/city/streets': { 7: 'Σταδίου' }, '/city/radio': { radios: 3, air: null, next: null }, '/city/ad': { out: { radios: 3, secs: 8 } } }[town ? req.url!.replace('/thessaloniki', '') : req.url!] || {}));
   });
 }).listen(0, '127.0.0.1');
 await new Promise((r) => city.once('listening', r));
@@ -294,6 +294,9 @@ test('codes', async () => {
 test('the city', async () => {
   const { now } = await good('change_settings', { licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', wireless_second_channel: 'off', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.deepEqual(now, { licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', wireless_second_channel: 'off', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  const { wireless_channels: air, second_channel_opens_at: from } = await good('get_city');
+  assert.deepEqual([air, from], [[{ channel: 1, for: 'work', listen: 1, percent_full: 62, drivers_who_spoke: 7 }, { channel: 2, for: 'chat', open_since: '2026-12-25 12:00', listen: 0, percent_full: 10, drivers_who_spoke: 2 }], undefined], 'nothing opens it by itself');
+  assert.deepEqual([(await good('change_settings', { wireless_second_channel: 'auto' })).now.wireless_second_channel, (await good('get_city')).second_channel_opens_at], ['auto', { percent_full: 65, drivers_who_spoke: 5 }]);
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { licences: 0 }, /nvalid|mall/);
@@ -336,6 +339,7 @@ test('a new city is closed, then for those with a pass alone, then for everybody
   await bad('change_settings', { city: 'thessaloniki', open_to: 'pass_holders' }, /δεν απαντάει/); // nobody would get in: it has no server yet
   town = true;
   assert.deepEqual(await is(), ['nobody', [], false, false]);
+  assert.deepEqual((await good('get_city', { city: 'thessaloniki' })).wireless_channels[1], { channel: 2, for: 'chat', closed: true });
   assert.equal((await to('pass_holders')).now.open_to, 'pass_holders');
   assert.deepEqual(await is(), ['pass_holders', ['thessaloniki'], true, false]); // the first city is as it was
   await to('everybody');
@@ -392,6 +396,9 @@ test('what drivers said on the radio, and what came of it', async () => {
   assert.deepEqual([(await good('read_wireless', { city: 'thessaloniki' })).from_players.length, (await good('search_wireless', { city: 'thessaloniki', text: 'κακό' })).found, (await good('search_wireless', { city: 'athens', text: 'κακό' })).found], [0, 0, 1]);
   await bad('read_wireless', { driver: 'ffffffff' }, /Δεν είπε/);
   const [base] = await d.insert(s.talks).values({ secs: 3, at: ago(0.5), text: 'εδώ κέντρο' }).returning(); // an admin
+  const [other] = await d.insert(s.talks).values({ ...said, playerId: ME, at: ago(0.2), text: 'στο δύο', channel: 2 }).returning(), heard = async (channel: number) => (await good('search_wireless', { channel })).from_players.map((t: Got) => [t.said, t.channel]);
+  assert.deepEqual([(await heard(1)).length, await heard(2), (await good('read_wireless')).cities[0].channels.map((c: Got) => c.in_the_last_hour)], [3, [['στο δύο', 2]], [1, 1]]);
+  await d.delete(s.talks).where(eq(s.talks.id, other.id));
   for (const [tool, i] of [['read_wireless', {}], ['search_wireless', { text: 'κεντρο' }]] as const) { const [{ at: _, ...first }] = (await good(tool, i)).from_players; assert.deepEqual(first, { speaker: 'admin', seconds: 3, said: 'εδώ κέντρο' }); }
   await d.delete(s.talks).where(eq(s.talks.id, base.id));
   const { by_day, last_24_hours } = (await good('get_stats', { days: 7 })).wireless.strikes;

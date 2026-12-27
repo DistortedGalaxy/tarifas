@@ -107,7 +107,7 @@ export class Nav {
   }
 
   /** A street, from what graph.json says about it. up: if it runs over another one or under it, cm above the ground at so many places evenly from one end to the other. Nobody walks there. */
-  street(i, [a, b, cls, name, one, hw, speed, main, lanes, flat, walk, park, sides, own = 0], up) {
+  street(i, [a, b, cls, name, one, hw, speed, main, lanes, flat, walk, park, sides, own = 0, laid = 0], up) {
     const pts = [], cum = [0];
     for (let k = 0; k < flat.length; k += 2) {
       pts.push([flat[k] / 10, flat[k + 1] / 10]);
@@ -115,6 +115,7 @@ export class Nav {
       if (n > 1) cum.push(cum[n - 2] + Math.hypot(pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]));
     }
     const e = { i, a, b, cls, name, one, hw: hw / 10, speed, main, lanes, pts, cum, walk: (walk ?? 15) / 10, kerbside: ((park || 0) % 100) / 10, kerbleft: (Math.floor((park || 0) / 100) % 100) / 10, sides: sides ? [0, 4].map((k) => (sides[k + 1] ? sides.slice(k, k + 4).map((v) => v / 10) : null)) : [null, null], bus: own & 3, wire: own >> 2, len: cum[cum.length - 1] };
+    if (laid) e.laid = [Math.floor(laid / 1000) / 100 - 10, (laid % 1000) / 100]; // cm: 1000 times how far to the right of the middle, from ten metres to its left, and how wide a lane is
     if (park >= 10000) e.moved = true; // for tools/halfup.mjs: cars at the kerb made room for those
     if (half(e.kerbside)) e.sides[0] = beside(e.sides[0]);
     if (half(e.kerbleft)) e.sides[1] = beside(e.sides[1]);
@@ -155,13 +156,12 @@ export class Nav {
     for (const e of N.all) e.ends = null; // flow.js
   }
 
-  /** Lane centre offsets (to the right of travel) - mirrors the parking rules in the map builder. */
+  /** Lane centre offsets (to the right of travel) - mirrors the parking rules in the map builder. e.laid: where tools/straight.mjs has put them, so that they go on from one street into the next without a jump. */
   lanesOf(e) {
-    const wide = e.hw * 2, by = kerbs(e), pr = e.kerbside || by[0], pl = e.kerbleft || by[1]; // cars left along the right-hand kerb of narrow one-way streets, or half up on the pavement
+    const { n, at, lane, pr, pl } = this.usual(e), [mid, wide] = e.laid || [at, lane]; // mid: metres to the right of the middle of the street, for the middle of its lanes, or for the line between the two directions
     e.free = [pl + 1 - e.hw, e.hw - pr - 1]; // where the middle of a car fits
     if (e.one) {
-      const free = wide - pr - pl, n = Math.max(1, e.cls > 3 ? 1 : e.lanes || Math.floor(free / (half(pr) || half(pl) ? 2.7 : 3.1))), lw = Math.min(free / n, 3.6);
-      e.fwd = Array.from({ length: n }, (_, k) => (pl - pr) / 2 + (k - (n - 1) / 2) * lw);
+      e.fwd = Array.from({ length: n }, (_, k) => mid + (k - (n - 1) / 2) * wide);
       e.bwd = [];
       const cut = e.cls <= 2 && RAILED.get(e.i) / 100;
       if (cut) {
@@ -171,16 +171,20 @@ export class Nav {
         e.free[0] = Math.max(e.free[0], cut + 1 - e.hw);
       }
     } else {
-      const mid = (pl - pr) / 2;
-      const room = (wide - pr - pl) / 2;
-      const o = Math.max(room / 2, 0.9);
-      const n = e.lanes >= 4 && e.cls <= 2 ? Math.min(ABREAST, e.lanes >> 1) : 1;
-      const side = (sgn) => Array.from({ length: n }, (_, k) => (n === 1 ? o : room * ((k + 0.5) / n)) + sgn * mid);
+      const side = (sgn) => Array.from({ length: n }, (_, k) => wide * (k + 0.5) + sgn * mid);
       e.fwd = side(1);
       e.bwd = side(-1);
     }
     // the lane by the left-hand kerb of a one-way street in which buses come the other way, to the right of their travel
     e.contra = e.one && e.bus & 2 && e.fwd.length > 1 ? -e.fwd[0] : null;
+  }
+  /** The lanes of a street by itself, spread over what its parked cars leave of it. n: how many, in each direction, at: metres from the middle of the street to the middle of them, to the right, lane: from one to the next,
+      pr and pl: metres that cars take on the right and on the left. */
+  usual(e) {
+    const by = kerbs(e), pr = e.kerbside || by[0], pl = e.kerbleft || by[1], free = e.hw * 2 - pr - pl, at = (pl - pr) / 2; // cars left along the right-hand kerb of narrow one-way streets, or half up on the pavement
+    if (e.one) { const n = Math.max(1, e.cls > 3 ? 1 : e.lanes || Math.floor(free / (half(pr) || half(pl) ? 2.7 : 3.1))); return { n, at, lane: Math.min(free / n, 3.6), pr, pl }; }
+    const n = e.lanes >= 4 && e.cls <= 2 ? Math.min(ABREAST, e.lanes >> 1) : 1;
+    return { n, at, lane: n === 1 ? Math.max(free / 2, 1.8) : free / 2 / n, pr, pl };
   }
 
   /** Where cars wait for the lights: stops, and on every edge `stop` by direction. Traffic, people and the map builder all go by this one

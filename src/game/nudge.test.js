@@ -35,10 +35,17 @@ test('a few seconds after a check the button lights up, for a while, and not aga
 });
 test('whoever takes it up is asked again later, and a star that nobody asked for counts as well', () => {
   const d = drive();
-  d.wait(40, 10), (d.air.mine = 1), d.wait(3, 10), (d.air.mine = false);
+  d.wait(40, 10), (d.air.mine = d.air.talks = true), d.wait(3, 10), (d.air.mine = d.air.talks = false);
   assert.deepEqual([d.shown, d.n.star(), d.n.star(), d.n.kept.missed], [['check', null], true, false, 0]);
   const e = drive();
   kept.clear(), e.n.star(), e.wait(60, 10), assert.deepEqual(e.shown, []);
+});
+test('whoever only taps the button finds it lit for as long again', () => {
+  const d = drive();
+  d.wait(40, 10), d.wait(15, 10), (d.air.mine = true), d.wait(1, 10), (d.air.mine = false), d.n.again();
+  d.wait(20, 10), assert.deepEqual(d.shown, ['check']);
+  d.wait(6, 10), assert.deepEqual([d.shown, d.n.kept.missed], [['check', null], 1]);
+  d.n.again(), assert.equal(d.n.lit, null);
 });
 test('it never talks over anybody, and only where it is of use', () => {
   for (const [why, set] of Object.entries({

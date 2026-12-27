@@ -5,14 +5,14 @@ import { CUTS, KEEP, SPAN, wireless } from '@/lib/moderate';
 import { CHILD, PACK, WITHIN } from '@/lib/shield';
 import { taped } from '@/lib/tapes';
 import { APART, DAILY, ENOUGH, thanked } from '@/lib/thanks';
-import { guard, moderate, record, second, thank, wireless as turn } from '../../../actions';
+import { guard, moderate, record, thank, wireless as turn } from '../../../actions';
 import { Head } from '../../head';
 import { Only } from '../../only';
 import { CLOCK, at, dayName, long, n1 } from '../../say';
 
 export const metadata: Metadata = { title: 'Ρυθμίσεις του ασυρμάτου' };
 
-/** The switches of the wireless: whether there is one at all, whether it has a second channel, whether AI checks what is said on it, whether its sound is kept, whether it looks after children and after one whom several go for, and whether those who talk like cabbies are thanked. */
+/** The switches of the wireless: whether there is one at all, whether AI checks what is said on it, whether its sound is kept, whether it looks after children and after one whom several go for, and whether those who talk like cabbies are thanked. */
 export default async function Page() {
   await requireReader();
   const [w, days, sound] = await Promise.all([wireless(), thanked(), taped()]), many = built().length > 1;
@@ -22,14 +22,9 @@ export default async function Page() {
       <div className="forms">
         <form className="form" action={turn}>
           <h2>Ασύρματος <span className="soft">{w.radio ? 'ανοιχτός' : 'κλειστός'}{many && ' σε όλες τις πόλεις'}</span></h2>
-          <p className="soft">{w.radio ? 'Οι οδηγοί μιλούν μεταξύ τους με τη φωνή τους, ένας κάθε φορά. Τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα, κι εσείς με τη μπάρα κάτω δεξιά. Όποιον βάλουν δέκα σε σίγαση, δεν μιλάει για 10 λεπτά. Αν τον κλείσετε, εξαφανίζεται αμέσως από το παιχνίδι, σε όλες τις πόλεις. Για να τον ακούν χωρίς να μιλούν, ή για μία πόλη μόνο, υπάρχει το «Ποιος μιλάει» στην Κοινότητα.' : 'Οι οδηγοί θα μπορούν να μιλούν μεταξύ τους με τη φωνή τους, και θα τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα. Όσο είναι κλειστός δεν αναφέρεται πουθενά στο παιχνίδι.'}</p>
+          <p className="soft">{w.radio ? 'Οι οδηγοί μιλούν μεταξύ τους με τη φωνή τους, ένας κάθε φορά. Τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα, κι εσείς με τη μπάρα κάτω δεξιά. Όποιον βάλουν δέκα σε σίγαση, δεν μιλάει για 10 λεπτά. Αν τον κλείσετε, εξαφανίζεται αμέσως από το παιχνίδι, σε όλες τις πόλεις. Στην Κοινότητα διαλέγετε ποιος μιλάει σε κάθε πόλη, και πότε ανοίγει δεύτερο κανάλι.' : 'Οι οδηγοί θα μπορούν να μιλούν μεταξύ τους με τη φωνή τους, και θα τους ακούν και όσοι περιμένουν στην ουρά ή τον ανοίξουν από την αρχική σελίδα. Όσο είναι κλειστός δεν αναφέρεται πουθενά στο παιχνίδι.'}</p>
           <input type="hidden" name="to" value={w.radio ? 'off' : 'on'} />
           <Only><button className={w.radio ? 'plain' : 'go'}>{w.radio ? 'Κλείστε τον' : 'Ανοίξτε τον'}</button></Only>
-        </form>
-        <form className="form" action={second}>
-          <h2>Δεύτερο κανάλι <span className="soft">{{ auto: 'μόνο όταν χρειάζεται', on: 'πάντα', off: 'ποτέ' }[w.second]}</span></h2>
-          <p className="soft">Όταν σε μια πόλη μιλούν πολλοί και η κουβέντα δεν χωράει σε ένα κανάλι, ανοίγει μόνο του και δεύτερο. Οι οδηγοί βλέπουν τότε έναν μικρό διακόπτη «1 | 2» στον ασύρματο και διαλέγουν. Όταν ησυχάσει κλείνει, και όσοι είναι στο 2 γυρίζουν στο 1. Ό,τι ισχύει για το ένα ισχύει και για το άλλο: προειδοποιήσεις, σίγαση, ηχογράφηση. Μόνο τα νέα του δρόμου μετράνε στο 1 και όχι στο 2. Όποιος τραγουδάει ή φλυαρεί συνέχεια στο 1 διαβάζει μία φορά ότι στο 2 έχει χώρο, χωρίς άλλη συνέπεια. Εσάς σας ακούν και στα δύο.</p>
-          <Only><div className="row">{([['auto', 'Όταν χρειάζεται'], ['on', 'Πάντα'], ['off', 'Ποτέ']] as const).filter(([to]) => to !== w.second).map(([to, is]) => <button key={to} name="to" value={to} className={to === 'auto' ? 'go' : 'plain'}>{is}</button>)}</div></Only>
         </form>
         <form className="form" action={moderate}>
           <h2>Έλεγχος με AI <span className="soft">{w.moderate ? 'ενεργός' : 'ανενεργός'}</span></h2>
