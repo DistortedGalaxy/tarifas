@@ -605,6 +605,11 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .receipt button kbd { border-color: currentColor; }
 .touch .receipt button { position: sticky; bottom: 0; min-height: 44px; margin-top: 9px; box-shadow: 0 12px #fbfaf5; } /* a long paper scrolls behind it */
 .touch .receipt kbd { display: none; }
+/* the first receipt of all ends with where the next passenger is */
+.receipt .onward { padding: 11px 12px 12px; background: var(--cab); color: var(--ink); font-size: 16px; }
+.receipt .onward:hover { background: color-mix(in srgb, var(--cab) 88%, #000); }
+.receipt .onward span { display: block; text-wrap: balance; margin-top: 3px; font-size: 12.5px; font-weight: 600; }
+.touch .receipt button:has(~ .onward) { position: static; box-shadow: none; }
 /* thumbs */
 body:not(.gps) .with-gps { display: none !important; }
 .no-talk, .plain .with-talk { display: none !important; } /* what there is only for those who talk to the passengers, and only for those who do not */
@@ -745,7 +750,8 @@ body:not(.gps) .with-gps { display: none !important; }
   /* the stars under the money: beside it they would stand under the buttons */
   .touch .stats { flex-direction: column; gap: 4px; }
   /* one below the other: the buttons, the passenger's note, the sign, a message */
-  .touch .job { top: 66px; max-width: min(210px, 100% - 180px); } /* as far as the buttons */
+  .touch .job { top: 66px; max-width: min(210px, 100% - 226px); } /* as far as the buttons: the second row has four of them, too */
+  .touch .note b { hyphens: auto; overflow-wrap: anywhere; } /* Κωνσταντινουπόλεως is wider than that on a small phone */
   .touch .prompt { top: 116px; left: 14px; right: 14px; }
   .touch .plate { top: calc(116px + var(--said, 0px)); } /* below the lines, if there are any */
   .touch .playing:has(.job.on) .prompt { top: 168px; }
@@ -937,7 +943,8 @@ body:not(.gps) .with-gps { display: none !important; }
   .touch .hold { min-height: 44px; padding: 5px 14px; }
 }
 @media (orientation: landscape) and (max-height: 350px) { .extras [data-do="palm"] { grid-area: 2 / 4; } .touch :is(.toast, .keys) { right: 214px; max-width: max(200px, min(276px, 100% - 430px)); } } /* here the button to talk comes up as far as that: they stand beside it */
-@media (orientation: portrait) and (max-width: 340px) { .extras { grid-template-columns: repeat(4, 40px); gap: 4px; } .extras button { width: 40px; } .touch .stats b { font-size: 22px; } .touch .job { top: 58px; } .touch .choices button { padding-inline: 11px; } }
+@media (orientation: portrait) and (max-width: 380px) { .extras { grid-template-columns: repeat(4, 40px); gap: 4px; } .extras button { width: 40px; } .touch .job { max-width: calc(100% - 206px); } .touch .note b { font-size: 14px; } }
+@media (orientation: portrait) and (max-width: 340px) { .extras [data-do="window"] { display: none; } /* the passenger's note needs its place */ .touch .stats b { font-size: 22px; } .touch .job { top: 58px; max-width: calc(100% - 162px); } .touch .choices button { padding-inline: 11px; } }
 @media (orientation: landscape) and (max-width: 760px) { .touch .plate { left: calc(50% - 56px); } .touch .prompt { top: 10px; padding: 6px 14px; } } /* between the money and the buttons, and above the lines */
 
 /* the black screen between the menu and the street */
