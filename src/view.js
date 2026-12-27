@@ -588,7 +588,8 @@ export class View {
     const r = this.renderer, { layers } = this.camera, { mask } = layers, auto = r.shadowMap.autoUpdate, { width, height } = this.current;
     this.apart ??= new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: this.current.samples, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType) });
     r.shadowMap.autoUpdate = false; // those are for the real one
-    layers.set(layerOf(part));
+    if (part === 'small') this.apart.viewport.set(0, 0, width >> 4, height >> 4);
+    else layers.set(layerOf(part)), this.apart.viewport.set(0, 0, width, height);
     r.setRenderTarget(this.apart);
     r.render(this.scene, this.camera);
     layers.mask = mask;
@@ -648,7 +649,7 @@ export class View {
     this.current = prev === this.pair[0] ? this.pair[1] : this.pair[0];
     U.prevColor.value = prev.texture;
     U.prevDepth.value = prev.depthTexture;
-    if (APART.includes(part)) this.again(part);
+    if (APART.includes(part) || part === 'small') this.again(part);
     r.setRenderTarget(this.current);
     const still = VP.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse), grain = this.rebuild ? 5.588238 * (this.frame % 64) : 0;
     this.rebuild?.shake(this.camera, this.current.width, this.current.height);
