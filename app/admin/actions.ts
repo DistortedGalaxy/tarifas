@@ -17,7 +17,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { MODES, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
+import { MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -240,6 +240,13 @@ export async function guard(f: FormData) {
   await requireAdmin();
   const to = GUARDS.find((g) => g === text(f, 'to'));
   if (to) await changeCity({ guard: to });
+  revalidatePath('/admin/wireless/settings');
+}
+/** Whether the wireless has a second channel: only while the first is full, always, or never. */
+export async function second(f: FormData) {
+  await requireAdmin();
+  const to = SECONDS.find((s) => s === text(f, 'to'));
+  if (to) await changeCity({ second: to });
   revalidatePath('/admin/wireless/settings');
 }
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */

@@ -31,6 +31,7 @@ export class Licence {
     this.state = 'out'; // calling, wait, offer, drive
     this.said = this.alive = this.struck = 0;
     this.ears = null; // how many others would hear us on the wireless, if the city has said so
+    this.channel = undefined; // on which of its two channels we are, while there are two
     this.only = null; // who alone may speak on it for now, if we are not one of them: 'paid' or 'closed'
     this.felt = new Map(); // other cabs, and when we last felt them
     this.line = new Line((m) => this.hear(m), (b) => this.bytes(b));
@@ -170,7 +171,7 @@ export class Licence {
       if (g.traffic.shared) trams()?.told(m.trams, m.now / 1000); // as long as the cars are our own, so are the trams
       return g.clock.heard(m.now), g.others.hear(m), door.cabs(m.cabs);
     }
-    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), this.more(m.radio || 0), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks, m.ranks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told), m.cut && this.extra?.cut(m.cut); // in here, not as word of its own: a page from before would take that for somebody who speaks
+    if (m.t === 'set') return (this.ears = m.ears ?? this.ears), (this.only = m.listen), (this.channel = m.channel), this.more(m.radio || 0), this.extra?.band(m.channel), this.extra?.show(), m.marks !== undefined && this.extra?.mark(m.marks, m.ranks), m.thanks && this.extra?.thanks(), m.told && this.extra?.told(m.told), m.cut && this.extra?.cut(m.cut); // in here, not as word of its own: a page from before would take that for somebody who speaks
     if (m.t === 'up') return clearTimeout(this.cutT), clearTimeout(this.lateT), this.state === 'calling' && door.calling(), g.hud.cut(false), this.paying && this.line.say({ t: 'pay', on: true }), this.extra?.again();
     if (m.t === 'down') return this.down();
     if (m.t === 'warn') return g.hud.warn(m.secs);

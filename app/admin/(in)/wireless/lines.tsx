@@ -11,6 +11,7 @@ import { Only } from '../only';
 import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
 import { KIND } from '../words';
+import { Way } from './live';
 import { Play } from './play';
 import { around } from './to';
 
@@ -35,6 +36,7 @@ export function Line({ t, q = '', here, apart, all, brief, town, children }: { t
       {town && <span className="sign">{town}</span>}
       {t.player ? <Who id={t.player} licence={t.licence!} /> : <span className="plate base">{BASE}</span>}
       <div className="words">
+        {t.channel === 2 && <Way />}
         {t.text ? <span className="text">{found(t.text, q).map((s, i) => (i % 2 ? <mark key={i}>{s}</mark> : s))}</span> : <span className="soft">{t.trouble ? `Δεν γράφτηκε: ${t.trouble}` : t.taped ? 'Χωρίς λόγια, μόνο ήχος.' : `Το κείμενο και η κουβέντα έχουν σβηστεί, κρατιούνται ${KEEP} ώρες.`}</span>}
         {t.text && t.trouble && <span className="soft"> Χωρίς απόφαση: {t.trouble}</span>}
         {t.strike ? <span className="why"><b>{KIND[t.strike]}</b> {t.why}{!t.counts && t.strike !== 'young' && ' Δεν μετράει.'}</span> : t.why && <span className="soft"> {t.why}</span>}
