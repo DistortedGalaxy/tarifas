@@ -156,6 +156,17 @@ test('a longer way round is a square only where it is one street all the way', (
   assert.deepEqual(rings((k) => (k < 4 ? 1 : 2)), Array(8).fill(undefined));
   assert.deepEqual(rings(() => 0), Array(8).fill(undefined), 'streets without a name have none in common');
 });
+test('a trolleybus at a red light and a tram do not wait for each other for ever', () => {
+  // Καλλιρρόης at Αμβροσίου Φραντζή: the line where one stops is a metre from the tracks. Whoever is long stood there with the nose on them, so the tram waited, and so did the trolleybus, for a tram that was due
+  for (const first of [3, 71]) {
+    const waits = new Map();
+    let long = 0;
+    stand(-864, 1480, 16, 360, (flow, k) => {
+      if (!(k % 10)) for (const c of flow.cars) if (c.kind >= BUS && c.v < 0.3 && c.why === 'tracks') waits.set(c, (waits.get(c) || 0) + 1), (long = Math.max(long, waits.get(c)));
+    }, first);
+    assert.ok(long < 60, `one stood before the tracks for ${long} s`);
+  }
+});
 test('an avenue does not stop for whoever comes out of a small street', { timeout: 120_000 }, () => {
   let all = 0, small = 0, late = 0;
   const held = new Set();

@@ -620,7 +620,7 @@ export class Flow {
       while (s > end && i < near) end += c.route[++i].len;
       const [x, z, h] = this.stance(c, s - back, this.shy(c, c.route[i])), cs = Math.cos(h), sn = Math.sin(h);
       for (let u = -half; u <= half + 0.1; u += c.len / 6) for (const v of [-c.hw, c.hw]) look(x + cs * u - sn * v, z + sn * u + cs * v);
-    }) || []) (c.rails ??= []).push({ from: c.s - back + from + half + c.hw + 0.5, to: c.s - back + to - half, when });
+    }) || []) (c.rails ??= []).push({ from: c.s - back + from - 1.2 + half + c.hw + 0.5, to: c.s - back + to - half, when });
   }
   /** Where a wide one drives beside the tracks: a little away from them. */
   shy(c, P) {
@@ -1520,7 +1520,11 @@ export class Flow {
           const d = run + Q.sig.s - half + (c.slip ? 1.5 : 0), st = this.state(Q);
           if (d > -1.2) (bar = d), (held ||= st === 2);
           if (d > -1.2 && d < reach + 12 && d + half - c.len > over && !(asked && d < 1)) { // rather over the line than on the tracks
-            if (st === 2 || (st === 1 && d > (c.v * c.v) / 7)) follow(Math.max(d, 0.05) + 0.6, 0, 0.7, 'light', enough(d)), (c.atLight = d < 40), this.yields(c, i);
+            if (st === 2 || (st === 1 && d > (c.v * c.v) / 7)) {
+              // where the line is so near to tracks that a long one would stand there with its nose in the way of the tram, it stops before them. The two of them waited for each other for ever
+              const g = c.rails?.find((g) => g.from - c.s - half - gap < d && g.to - c.s + half > d), off = g ? g.from - c.s - half - gap : d, at = off > -0.3 && c.v * c.v < 10 * (off + gap) ? off : d;
+              follow(Math.max(at, 0.05) + 0.6, 0, 0.7, 'light', enough(at)), (c.atLight = d < 40), this.yields(c, i);
+            }
           }
         }
         if (stops.size) {
