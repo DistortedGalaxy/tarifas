@@ -1,6 +1,6 @@
 // Keeps the drivers' wireless bearable, while an admin has this switched on (moderate in lib/settings.ts). Whatever somebody has said is written down, Jev says whether it could be anything, and if so Claude decides whether it is a strike: first the small one, and then the large one has the last word.
 // Swear words are none: it is about attacks on others, hatred, extreme obscenity, and contacts asked for or given out (lib/talk/referee.ts). An everyday insult for another driver passes once, and is one the second time within ten minutes. Every strike takes them off the air at once, the next one in the same week for longer. The city server runs this (server/index.ts), and /admin/wireless shows it.
-// Two things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for a week, kindly, and several who go for one driver get a strike together, also for lines that would pass one by one.
+// Two things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, and several who go for one driver get a strike together, also for lines that would pass one by one.
 // What an admin says from the base is written down between their lines, because they answer it, and judged by nobody.
 // The words are deleted after 48 hours, whether this is on or not, and they are in no copy of the database (deploy/backup.sh). The sound is not kept at all, unless an admin has that switched on as well (lib/tapes.ts): then it goes with them.
 import { FIRST } from '../src/cities/signs.js';
@@ -14,6 +14,7 @@ import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
 import type { Services } from './talk/services';
+import { MINOR } from './terms';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
 import { why } from './why';
 
@@ -28,7 +29,6 @@ export const RUDE = 0.2; // of Jev's for an attack: what is no strike may be an 
 const TWICE = 600_000; // ... and another one in so long is a strike. Claude decides on that, and reads all that they have said in that time ...
 const BY = 20_000; // ... and what others said so shortly before or after an insult
 const TALK = 180_000, LINES = 6; // how far back Claude is told what others said, and how much of it
-const YOUNG = 7 * 86400_000; // off the air, for whoever has said that they are a child: the channel is for adults, and nobody is off it for good without an admin's word
 const HUNTED = 600_000; // after several have gone for somebody: so long what they shout back is no strike
 const LATE = 120_000; // when something was wrong for a while: a warning that comes later than this is about nothing any more
 const LEAST = 0.4; // seconds: a slip of the finger
@@ -43,7 +43,7 @@ export type Spoken = { id: string; licence: Heard['licence']; at: number; pieces
 /** secs: so long they are off the air. next: and so long the next time. soon: and so long if that comes within so many seconds (within) of when they are back, if it is longer still. again: this one did. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. */
 export type Strike = { secs: number; next: number; soon?: number; within?: number; again?: true; kind: Kind; twice?: true; pack?: true };
 /** No strike: they have said that they are a child. */
-export type Young = { secs: number; young: true };
+export type Young = { secs: number; young: true; who: string }; // who: the short name that /admin has for them, to be written to us if it is a mistake
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
 export type Alarm = 'young' | 'pack' | 'contact';
 /** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
@@ -156,9 +156,8 @@ export class Moderator {
     const id = said.id!, near = this.lines.filter((l) => said.at - l.at < TWICE && l.at <= said.at);
     if (child) {
       this.children.set(id, said.at);
-      const from = this.o.now?.() ?? Date.now();
-      await quieten(id, from + YOUNG);
-      this.o.told(id, { secs: YOUNG / 1000, young: true });
+      await quieten(id, MINOR);
+      this.o.told(id, { secs: Math.ceil((MINOR - (this.o.now?.() ?? Date.now())) / 1000), young: true, who: id.slice(0, 8) });
     }
     const contact = child ? near.some((l) => l.strike === 'contact') : said.strike === 'contact' && near.some((l) => l.id !== id && this.children.has(l.id!));
     if (child || contact) this.o.alarm?.(contact ? 'contact' : 'young', said.at);
@@ -299,7 +298,7 @@ export async function wireless() {
   }
   const off = Object.entries(quiet).filter(([, until]) => until > now).map(([who, until]) => {
     const own = count.filter(theirs(who)), last = own.at(-1);
-    return { player: who, until, young: bad.some((t) => t.player === who && t.strike === 'young' && Math.abs(until - t.at - YOUNG) < 2 * LATE), licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: own.length, ai: !!last && until <= latest(nth.get(last.id)!, last) };
+    return { player: who, until, young: until === MINOR, licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: own.length, ai: !!last && until <= latest(nth.get(last.id)!, last) };
   });
   return { on: !!radio && moderate, radio: !!radio, moderate, tape: taping, thanks, guard, strikes: bad.map(({ carried, back, ...t }) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: n ? took(n, { at: t.at, back }).is : '' }; }), drivers: [...drivers.values()], off };
 }

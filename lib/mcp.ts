@@ -54,7 +54,7 @@ import { address, moveTo } from './seller';
 import { LAST, MODES, MOST, DAILY as REWARDS, STANDS, settled } from './settings';
 import { NAME } from './site';
 import { SLOW, smooth } from './smooth';
-import { ADULT, GUARDS, HARD, PACK, WITHIN, childish, crowded, hunters } from './shield';
+import { CHILD, GUARDS, HARD, PACK, WITHIN, childish, crowded, hunters } from './shield';
 import { PAUSE } from './shifts';
 import { QUEUE, heed, latest, sofar, type Heed, type Item, type SoFar } from './sofar';
 import { bought, buyers, kind, played, queues, rate, sorts } from './sold';
@@ -64,7 +64,7 @@ import { RHYTHMS } from './talk/ask';
 import { second } from './talk/referee';
 import { WRITERS, services, type Writer } from './talk/services';
 import { type Held as Stretch, MOST as HOURS, allHeld, heldWords, hold, release, taped } from './tapes';
-import { EVER, type Term, until } from './terms';
+import { EVER, MINOR, type Term, until } from './terms';
 import { APART, DAILY, ENOUGH, correct, thanked } from './thanks';
 import { day as dayOf, towns } from './towns';
 import { LONGEST as LETTERS, dropUpdate, everyUpdate, liked, pinUpdate, saveUpdate } from './updates';
@@ -117,7 +117,7 @@ async function anybody(name: string) {
   return id;
 }
 const For = z.enum(['day', 'week', 'ever']).default('day').describe('For how long, from now'), LONG_IS: Record<Term, string> = { day: 'για μία μέρα', week: 'για μία εβδομάδα', ever: 'για πάντα' };
-const ends = (t: number) => (t >= EVER ? 'for good' : when(t));
+const ends = (t: number) => (t === MINOR ? `for good, because they said that they are ${CHILD} or younger` : t >= EVER ? 'for good' : when(t));
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
 const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
@@ -584,7 +584,7 @@ export const TOOLS: Record<string, Tool> = {
       wireless_moderation: z.boolean().optional().describe(`Whether what drivers say to each other is written down and checked by AI: attacks on others, hatred and extreme obscenity are a strike, which takes the driver off the radio at once for ${CUT}. read_wireless shows what was said and what came of it`),
       wireless_recording: z.boolean().optional().describe(`Whether the sound of what drivers say to each other is kept for ${KEEP} hours, like the words. It only works while wireless_moderation is on, and only for drivers who have read that it is recorded and agreed. Only admins hear it, in the panel; no tool plays it. Off records nothing more, and what there is goes with its ${KEEP} hours. list_recordings shows how much there is`),
       wireless_thanks: z.enum(['off', 'on']).optional().describe(`Whether drivers who talk to each other like real cabbies are thanked with a message and half a star, at most once in ${APART} minutes and ${DAILY} times a day, and whether the first to tell of a check, a closed street, a jam or passengers at a taxi rank gets a star. It only works while wireless_moderation is on`),
-      wireless_guard: z.enum(GUARDS).optional().describe(`Whether the check also looks after children and after one driver whom several go for. on: whoever says that they are under ${ADULT} may not speak for a week, with kind words and without a strike, and when ${PACK} or more go for one driver within ${WITHIN / 60e3} minutes each of them gets a strike, also for lines that would pass one by one; whoever they go for gets none for shouting back. The first admin gets a short letter. watch: it only writes down what it would have done (search_wireless, only: guarded), and nobody notices. It only works while wireless_moderation is on`),
+      wireless_guard: z.enum(GUARDS).optional().describe(`Whether the check also looks after children and after one driver whom several go for. on: whoever says that they are ${CHILD} or younger may not speak any more, with kind words, without a strike and with a code to write to us if it is a mistake (silence_driver lets them speak again), and when ${PACK} or more go for one driver within ${WITHIN / 60e3} minutes each of them gets a strike, also for lines that would pass one by one; whoever they go for gets none for shouting back. The first admin gets a short letter. watch: it only writes down what it would have done (search_wireless, only: guarded), and nobody notices. It only works while wireless_moderation is on`),
       minutes_between_radio_breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).optional().describe('Minutes of music between two breaks with adverts'),
       friends_for_a_pass: z.enum(STANDS).optional().describe(`Whether players can bring ${NEED} friends for a pass of three days, at ${HOME}/filoi. ending: nobody gets a new link and the game does not mention it, but those that are out there still count. off: the page says that it is over, and nobody counts any more. A pass that was earned stays good`),
       friend_passes_a_day: z.number().int().min(0).max(REWARDS).optional().describe('How many of these passes there are in a day, for all players together. Whoever earns one after the last of the day gets it the next day'),
@@ -630,7 +630,7 @@ export const TOOLS: Record<string, Tool> = {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
       return {
         radio: w.radio, moderation: w.moderate, recording: w.tape, rules: `a strike takes them off the radio for ${CUT}`, warning: PLAYERS,
-        may_not_speak: w.off.map((o) => ({ ...cab(o), until: ends(o.until), by: o.ai ? 'AI' : o.young ? 'AI, for a week, because they said that they are a child: no strike' : 'admin', ...brief({ strikes: o.strikes }) })),
+        may_not_speak: w.off.map((o) => ({ ...cab(o), until: ends(o.until), by: o.ai ? 'AI' : o.young ? 'AI: no strike' : 'admin', ...brief({ strikes: o.strikes }) })),
         strikes: w.strikes.map((t) => ({ id: t.id, at: when(t.at), ...cab(t), ...wrong(t), ...brief({ from_players: t.text }) })),
         strikes_by_driver: { drivers: w.drivers.length, got_another_one: w.drivers.filter((d) => d.at.length > 1).length, list: w.drivers.map((d) => ({ ...cab(d), strikes: d.at.map((at, i) => `${when(at)} ${d.kinds[i]}`), fine_lines_since_the_first: d.since })) },
         thanks: {
