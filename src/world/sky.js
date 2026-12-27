@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { U } from './materials.js';
 import { NEW } from '../look.js';
+import { LIGHT } from '../level.js';
 import { EYES } from '../picture/quad.js';
 import { sunAt } from '../game/clock.js';
 import { cloudPhoto } from './photo.js';
@@ -109,6 +110,8 @@ export class Sky {
     if (NEW) cloudPhoto().then((t) => ((this.uniforms.tCloud.value = t), (this.lastElev = 999)));
     const mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
+      // it is drawn over what the cabin hides as well, and leaves standing there that nothing is to be seen (Hole in view.js)
+      ...(LIGHT && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }),
       vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }',
       fragmentShader: /* glsl */ `
         varying vec3 vD; ${heaven()}

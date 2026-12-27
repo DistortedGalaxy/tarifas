@@ -181,6 +181,18 @@ test('what somebody has chosen stays, and a strong card has to show that it is o
     p = await opens(PHONE);
     assert.deepEqual([p.LEVEL, p.chosen, level()], ['light', null, 'light'], 'nor what made it close the page');
 
+    // the last one of a phone is only the most it gets: from there it goes down and up again by itself
+    once = {}, kept = { 'tarifas-scale': '0.6', 'tarifas-level': JSON.stringify({ level: 'phone', at: Date.now() }) };
+    p = await opens(PHONE);
+    assert.deepEqual([p.holds(), p.choose('least'), kept['tarifas-scale']], [false, true, undefined], 'and it begins with every pixel');
+    p = await opens(PHONE);
+    assert.deepEqual([p.LEVEL, p.chosen, p.holds(), p.higher(), p.lower(), p.chosen], ['least', 'least', false, false, 'bare', 'least']);
+    p = await opens(PHONE);
+    assert.deepEqual([p.LEVEL, p.chosen, p.strains('least', {}), p.higher()], ['bare', 'least', 0, 'least']);
+    assert.deepEqual([(await opens(PHONE)).LEVEL, p.choose('light')], ['least', true]);
+    p = await opens(PHONE);
+    assert.deepEqual([p.LEVEL, p.holds(), p.higher()], ['light', true, false]);
+
     // far too slow: ours to find again, and theirs if they choose it once more
     const INTEL = 'Intel(R) UHD Graphics 630', of = (p, more) => p.CHOICES.map((l) => p.strains(l, { name: INTEL, ...more }));
     once = {}, kept = { 'tarifas-graphics': 'high' }, card(INTEL);

@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -334,7 +334,8 @@ const costs = !SMALL ? null : (view.costs = new Costs({
     record.note('costs', { part, ...all, level: about, size: [view.current.width, view.current.height] });
   },
 }));
-picture.hold = (on) => about === LEVEL && (view.pace.hold(on, meant()), true); // not where something has been taken out of it since
+// not where something has been taken out of it since. And whoever has just chosen it begins with every pixel
+picture.hold = (on) => about === LEVEL && (view.pace.hold(on && holds(), meant()), on && holds() && view.pace.scale < 1 && view.pace.rescale(1), true);
 let asked = false;
 view.onSlow = () => {
   if (asked) return;
