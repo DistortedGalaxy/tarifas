@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
@@ -8,8 +9,7 @@ const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')
 const ride = async (n: number, more = {}) => { await (await db()).insert(rides).values({ id: id(n), sessionId: id(10), playerId: A, destination: 'στο Προεδρικό Μέγαρο', outcome: 'paid', fare: 4.2, tip: 1.3, stars: 4.5, ...more } as never); return { ride: id(n), line: '' }; };
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
   await (await db()).insert(players).values([{ id: A }, { id: B }]);
   await (await db()).insert(sessions).values({ id: id(10), playerId: A } as never);
 });

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import type Stripe from 'stripe';
+import { fresh } from './fresh';
 
 // a database of its own, in memory, and a Resend that says what it is told to
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), STRIPE_SECRET_KEY: 'sk_test_none', STRIPE_WEBHOOK_SECRET: 'whsec_none', RESEND_API_KEY: 're_none', SITE_URL: 'https://www.tarifas.cab' });
-const { db } = await import('./db'), { grant, revoke } = await import('./pay'), { held } = await import('./hours'), { letter, link, post } = await import('./mail'), { counts } = await import('./log'), { read } = await import('./codes');
+const { grant, revoke } = await import('./pay'), { held } = await import('./hours'), { letter, link, post } = await import('./mail'), { counts } = await import('./log'), { read } = await import('./codes');
 
 type Asked = { url: string; key: string; name: string; body: { from: string; to: string; subject: string; text: string; html: string } };
 let asked: Asked[] = [], answers: (() => Response | Promise<Response>)[] = [], said: string[] = [];
@@ -16,8 +17,7 @@ globalThis.fetch = (async (url: string, { headers, body }: { headers: Record<str
 console.warn = (...a) => void said.push(a.join(' '));
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(() => void ((asked = []), (answers = []), (said = [])));
 const A = '00000000-0000-4000-8000-00000000000a', TO = 'driver@example.com', PASS = { id: 'cs_test_1', code: 'AEHK3479', fine: false, hours: 48, until: new Date('2026-12-27T00:50:00Z') };
