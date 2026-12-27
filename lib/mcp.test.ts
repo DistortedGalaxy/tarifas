@@ -1,4 +1,5 @@
 // Every tool at least once, through the client of the official SDK, against a database in memory and a city that only answers. And that the panel has nothing that no tool has.
+import '../tools/clock.mjs';
 import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';

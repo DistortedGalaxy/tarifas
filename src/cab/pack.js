@@ -44,7 +44,8 @@ export function* packing(roots) {
     for (const lot of lots.values()) {
       const [first] = lot[0], one = common(first.material), joined = mergeGeometries(lot.map((q) => q[1])), m = new THREE.Mesh(one.userData.sheer ? lined(joined) : joined, one);
       let from = 0;
-      if (one !== first.material) for (const [{ material }, { attributes: { position } }] of lot) places.set(material, [...(places.get(material) ?? []), [joined, from, position.count]]), (from += position.count);
+      const own = (joined.userData.runs = []); // lean.js leaves corners out, and then they lie elsewhere
+      if (one !== first.material) for (const [{ material }, { attributes: { position } }] of lot) own.push([joined, from, position.count]), places.set(material, [...(places.get(material) ?? []), own.at(-1)]), (from += position.count);
       if (first.geometry.userData.whole) m.geometry.userData.whole = true;
       for (const k of ['castShadow', 'receiveShadow', 'renderOrder']) m[k] = first[k];
       m.onBeforeRender = first.onBeforeRender;

@@ -13,7 +13,7 @@ import { seal, today, type Paid } from './guard';
 import { FINER, HOUR, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
-import { DEAL, DEALS, DRIVEN, OLD, type Pass } from './passes';
+import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, ROSE, reduced, wanted } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
 import { follow } from './strikes';
@@ -40,8 +40,13 @@ export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|l
 /** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
 export async function soon(player: string): Promise<number | null> {
   const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,
-    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and refunded_at is null) as had`);
+    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and (cents <> ${DEAL.cents} or created_at >= ${new Date(ROSE).toISOString()}::timestamptz) and refunded_at is null) as had`);
   return had ? null : Math.max(0, DRIVEN - secs);
+}
+/** What this player gets of what their page asked for, or null. The month for less is for whoever has it coming. What it costs was the price for everybody before, and pages from then ask for that. */
+export async function gets(player: string, asked: Asked, now = Date.now()): Promise<Pass | null> {
+  const less = reduced(asked, now);
+  return less && (await soon(player)) === 0 ? less : wanted(asked, now);
 }
 
 /** Where to pay: url is a page at Stripe, id, secret and key are what its form needs on a page of ours (src/ui/till.js). */

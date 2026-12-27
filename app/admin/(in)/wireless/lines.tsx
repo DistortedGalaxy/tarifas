@@ -12,12 +12,10 @@ import { Acts, Who } from '../player';
 import { CLOCK, at } from '../say';
 import { KIND } from '../words';
 import { Play } from './play';
-import { to } from './to';
+import { around } from './to';
 
 const CAME: Record<Outcome, string> = { sent: 'Πήρε ευχαριστώ', soon: 'Σαν ταρίφας, αλλά είχε πάρει ευχαριστώ πριν από λίγο', most: `Σαν ταρίφας, αλλά είχε πάρει ήδη ${DAILY} σήμερα`, told: 'Είπε πρώτος τι γίνεται στον δρόμο, και πήρε ένα αστέρι' };
 export const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK });
-/** What everybody said before and after it, in its city: each has a channel of its own. */
-const around = (t: Talk) => to({ at: t.at, on: t.id, city: t.city });
 
 /** What Jev made of a line, and a button for when it was wrong. all: these are the lines to go through, so the button is there without a mouse on it. */
 function Role({ t, all }: { t: Talk; all?: boolean }) {
@@ -66,7 +64,7 @@ export const Strikes = ({ list, town }: { list: (Talk & { nth: number; off: stri
 export const Quiet = ({ off }: { off: { player: string; licence: number | null; until: number; ai: boolean; young: boolean; strikes: number }[] }) => (
   <ul className="list">{off.map((o) => (
     <li key={o.player} className="item">
-      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.young ? 'είπε ότι είναι κάτω από 18' : o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
+      <p>{o.licence ? <Who id={o.player} licence={o.licence} look="" /> : <Who id={o.player}>Παίκτης {o.player.slice(0, 8)}</Who>} {o.until >= EVER ? 'Για πάντα' : `Ως ${when(o.until)}`}<span className="soft small"> {o.young ? 'είπε ότι είναι παιδί' : o.ai ? `για την ${o.strikes}η προειδοποίηση` : 'από διαχειριστή'}</span></p>
       <Acts id={o.player} quiet={o.until} only="quiet" />
     </li>
   ))}</ul>
