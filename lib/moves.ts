@@ -25,9 +25,9 @@ const has = (s?: { items: Record<string, string>; streets: Record<string, string
   const { money, done, good, stars } = purse(s.items.tarifas);
   return { money, done, good, stars: stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : null };
 };
-/** Until when nothing can be moved from or to these, or 0. A number has at most one move behind it: with the next one it changes. */
+/** Until when nothing can be moved from or to these, or 0. A number has at most one move behind it: with the next one it changes. Also a browser that did not hear of its new number has had one: with a second, nobody would know the first any more. */
 async function rests(players: string[], now: number, t?: Tx) {
-  const ids = sql.param(`{${players.join(',')}}`), [{ at }] = await rows<{ at: number }>(sql`select coalesce(extract(epoch from max(used_at)) * 1000, 0)::float8 as at from moves where from_id = any (${ids}::uuid[]) or to_id = any (${ids}::uuid[])`, t), until = at + REST * 3600e3;
+  const ids = sql.param(`{${players.join(',')}}`), [{ at }] = await rows<{ at: number }>(sql`select coalesce(extract(epoch from max(used_at)) * 1000, 0)::float8 as at from moves where from_id = any (${ids}::uuid[]) or to_id = any (${ids}::uuid[]) or gone_id = any (${ids}::uuid[])`, t), until = at + REST * 3600e3;
   return at && until > now ? until : 0;
 }
 
@@ -53,7 +53,8 @@ async function good(text: string, player: string, now: number, t?: Tx): Promise<
   if (!code) return { is: 'unknown' };
   const q = d.select().from(moves).where(eq(moves.hash, hashed(code))), [move] = await (t ? q.for('update') : q);
   if (!move) return { is: 'unknown' };
-  if (move.usedAt) return move.gone === player ? { is: 'again', move } : { is: move.to === player ? 'own' : 'over' };
+  if (move.usedAt && (move.gone === player || (move.to === player && +move.usedAt > now - LIFE * 60e3))) return { is: 'again', move }; // the second: a page that was still open has told them their new number meanwhile, and nothing else
+  if (move.usedAt) return { is: move.to === player ? 'own' : 'over' };
   if (move.from === player) return { is: 'own' };
   if (+move.until <= now) return { is: 'over' };
   const at = await rests([move.from, player], now, t);
@@ -68,7 +69,7 @@ export async function look(text: string, player: string): Promise<Seen> {
     const [[s], pass] = await Promise.all([d.select().from(saves).where(eq(saves.playerId, id)), rows(sql`select 1 from passes where player_id = ${id} and refunded_at is null and until > now() limit 1`)]), it = has(s);
     return it && { ...it, pass: pass.length > 0 };
   };
-  const [theirs, mine] = await Promise.all([of(is.is === 'again' ? is.move.to! : is.move.from), of(player)]);
+  const [theirs, mine] = await Promise.all([of(is.is === 'again' ? is.move.to! : is.move.from), is.move.to === player ? null : of(player)]);
   return theirs ? { is: 'ok', has: theirs, mine } : { is: 'over' };
 }
 

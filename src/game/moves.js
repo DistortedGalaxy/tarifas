@@ -34,7 +34,7 @@ export class Moves {
     save.off = true;
     const is = await this.send({ code, take: true });
     if (is.is === 'ok') save.arrive(is);
-    else save.off = off;
+    else (save.off = off), is.is === 'failed' && (save.asked = false); // it may have come all the same, and only the answer is lost: then the page asks anew what is theirs, and gets it
     return is;
   }
 }

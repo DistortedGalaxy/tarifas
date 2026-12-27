@@ -31,7 +31,7 @@ class Browser {
       const s = S.Save.parse(q);
       if (!this.who && !s.v.length && !Object.values({ ...s.items, ...s.streets }).some(Boolean)) return {};
       const id = this.who ?? randomUUID(), is = await S.save(id, s); // as app/play/[what]/route.ts
-      if (is.v) this.who = id;
+      if (is.who || is.v) this.who = is.who || id;
       if (!this.hears) throw new Error('closed');
       return JSON.parse(JSON.stringify(is));
     });
@@ -172,4 +172,19 @@ test('a row that is gone comes back whole', async () => {
   await (await db()).delete(saves);
   await b.set('tarifas', state(34)).bring();
   assert.deepEqual([await money(b.who!), Object.keys((await kept(b.who!)).items)], [34, ['tarifas', 'tarifas-bought']]);
+});
+test('what has come from another device is there without pressing again, if only the answer was lost', async () => {
+  const { ask, take } = await import('./moves'), { Moves } = await import('../src/game/moves.js');
+  const a = await new Browser().set('tarifas', state(90, 9)).open(), b = await new Browser().set('tarifas', state(15, 2)).open(), is = await ask(a.who!);
+  assert.ok(is.is === 'ok');
+  const over = (arrives: boolean) => new Moves(b.page, async (q: { code: string }) => { if (arrives) await take(q.code, b.who!); throw new Error('closed'); });
+  b.use();
+  assert.deepEqual(await over(false).take(is.code), { is: 'failed' });
+  await b.set('tarifas', state(17, 3)).bring();
+  assert.deepEqual([b.money, b.told, await money(b.who!)], [17, [], 17], 'it never got there, and all is as it was');
+  assert.deepEqual(await over(true).take(is.code), { is: 'failed' });
+  await b.bring();
+  assert.deepEqual([b.money, b.told, await money(b.who!)], [90, ['took'], 90]);
+  await (await b.open()).set('tarifas', state(95, 10)).bring();
+  assert.deepEqual([b.money, await money(b.who!)], [95, 95], 'and what they earn from then on counts');
 });

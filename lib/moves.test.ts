@@ -79,6 +79,21 @@ test('whoever did not hear the answer has it all the same', async () => {
   assert.ok(one.is === 'ok' && back.who === one.to && JSON.parse(back.take!.tarifas).money === 90);
   assert.deepEqual([(await M.take(c, randomUUID())).is, (await M.look(c, b.id)).is], ['over', 'ok']);
 });
+test('nor does it matter if a page that was still open has told them their new number meanwhile', async () => {
+  const a = await driver(90), b = await driver(15), c = await code(a.id), one = await M.take(c, b.id); // the answer is lost
+  assert.ok(one.is === 'ok');
+  const { who } = await S.save(b.id, S.Save.parse({ me: b.me, v: [b.me], items: state(16) }));
+  assert.equal(who, one.to);
+  const seen = await M.look(c, who!);
+  assert.deepEqual([seen.is === 'ok' && [seen.has.money, seen.mine], await M.take(c, who!), await money(who!)], [[90, null], one, 90]);
+  await rows(sql`update moves set used_at = used_at - interval '11 minutes' where to_id = ${who!}`);
+  assert.deepEqual([(await M.take(c, who!)).is, (await M.look(c, who!)).is], ['own', 'own'], 'later it is only the code from then');
+});
+test('and with nothing heard of the first they cannot take a second', async () => {
+  const a = await driver(90), other = await driver(60), b = await driver(15), one = await M.take(await code(a.id), b.id), c = await code(other.id);
+  assert.ok(one.is === 'ok');
+  assert.deepEqual([(await M.look(c, b.id)).is, (await M.take(c, b.id)).is, await money(one.to), await money(other.id)], ['wait', 'wait', 90, 60]);
+});
 test('what was there before is gone, and nothing is added up', async () => {
   const a = await driver(100), b = await driver(30), c = await code(a.id), seen = await M.look(c, b.id);
   assert.deepEqual(seen.is === 'ok' && [seen.has.money, seen.mine?.money], [100, 30]);
