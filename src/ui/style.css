@@ -255,7 +255,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .sheet .back { align-self: flex-start; display: flex; align-items: center; gap: 9px; margin: clamp(12px, 3.4vh, 34px) 0 0 calc(var(--in) - 8px); padding: 10px 14px 10px 8px; border: 0; background: none; color: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .back svg { height: 14px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
 .back:hover svg { transform: translateX(-3px); }
-.sheet .page { --out: calc(17vh + 34px); flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: clamp(4px, 1.2vh, 18px) var(--out) 12px var(--in); } /* --out: as much as the slant takes at the top */
+.sheet .page { --out: calc(17vh + 34px); flex: 1; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; padding: clamp(4px, 1.2vh, 18px) var(--out) 12px var(--in); } /* --out: as much as the slant takes at the top */
 .sheet h2 { margin: 0; color: var(--cab); font-size: 44px; line-height: 1; font-weight: 900; letter-spacing: -.04em; }
 .sheet p { margin: 0; }
 .sheet .page > p { margin-top: 14px; font-size: 16px; line-height: 1.42; font-weight: 500; text-wrap: pretty; }

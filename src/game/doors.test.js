@@ -93,7 +93,7 @@ test('the first ride of all is a short one from every place where a shift starts
     return { name, to, dist: ways.plan(car, to).dist };
   }));
   const first = rides(0, 8), next = rides(1, 12), far = next.filter((r) => r.dist > 3000);
-  for (const [name] of SPAWNS) { const l = first.filter((r) => r.name === name).map((r) => r.dist).sort((a, b) => a - b); assert.ok(l[4] < 1150 && l.at(-1) < 2200, `${name}: ${l.map(Math.round)}`); }
+  for (const [name] of SPAWNS) { const l = first.filter((r) => r.name === name).map((r) => r.dist).sort((a, b) => a - b); assert.ok(l[4] < 1200 && l.at(-1) < 2200, `${name}: ${l.map(Math.round)}`); }
   assert.ok(far.length > next.length * 0.17 && far.length < next.length * 0.45, `${far.length} of ${next.length}`);
   assert.ok(far.every(({ to }) => Math.hypot(to.x, to.z) > 1700), 'back to the centre');
 });

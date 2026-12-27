@@ -5,6 +5,8 @@ export const signed = (to) => { const [name, where] = to.split(', ').map((t) => 
 
 /** The ways a passenger asks for a place. Recordings are found by these words. */
 export const asks = (to) => { const To = to[0].toUpperCase() + to.slice(1); return [`Καλησπέρα! ${To}, παρακαλώ.`, `Γεια σας, πάμε ${to};`, `${To}, όσο πιο γρήγορα γίνεται.`]; };
+/** Did they ask for it like that? Then they do not say later on that they are in no hurry. */
+export const hurried = (ask) => /πιο γρήγορα γίνεται\.$/.test(ask);
 export const asksEn = (en) => `To ${en}, please.`;
 /** How they explain where something is, by a place that everybody knows: right next to it, near it, further on. Without what comes after it, and found by these words as well. */
 export const beside = (to, en) => [[`Δίπλα ${to}`, `Right next to ${en}`], [`Κοντά ${to}`, `Near ${en}`], [`Λίγο πιο πέρα, αν ξέρετε να πάτε ${to}`, `A bit further on, if you know ${en}`]];
