@@ -10,7 +10,6 @@ import { atOnce } from '../breathe.js';
 import { ENOUGH, HEAVY, KEPT, LAST, LIGHT, STOP, UNSEEN, feel } from './bumps.js';
 import { nextTalk } from './chat.js';
 import { voiceFor } from './audio.js';
-import { tongue } from './cast.js';
 import { Detour } from './detour.js';
 import { SIGHTS, asks, asksDoor, asksEn, asksPlace, beside, goes, named, town, unrecorded } from './doors.js';
 import { kept } from './kept.js';
@@ -233,7 +232,7 @@ export class Fares {
     const R = who ? null : this.ride;
     if (R) [el, en] = told([el, en], R);
     if (who === 'me') this.g.sound.hushNow();
-    const secs = R ? this.g.sound.say(R.tourist ? en : el, tongue(R.p), undefined, (!aside && this.tape.says(el, prompt)) || keep) : 0;
+    const secs = R ? this.g.sound.say(R.tourist ? en : el, R.p.voice, undefined, (!aside && this.tape.says(el, prompt)) || keep) : 0;
     this.show(el, who, R?.tourist && en);
     this.hush = Math.max(this.hush, secs + 0.4);
     if (who !== 'base' && !aside) this.talk.note(who === 'me' ? 'd' : 'p', this.ride?.tourist ? en : el, prompt);
@@ -258,7 +257,7 @@ export class Fares {
   cut(el, en, cry, keep) {
     if (this.talk.on && (this.talk.busy || this.hush > 0.2)) {
       // never talk over a good story: a cry slips in between, directions go on the street sign
-      if (cry) return this.g.sound.say(told([el, en], this.ride)[this.ride.tourist ? 1 : 0], tongue(this.ride.p), 'soft', keep);
+      if (cry) return this.g.sound.say(told([el, en], this.ride)[this.ride.tourist ? 1 : 0], this.ride.p.voice, 'soft', keep);
       return void this.sign(el);
     }
     this.hold();
@@ -321,7 +320,7 @@ export class Fares {
     if (this.hush > 0 || this.talk.busy) return;
     if (this.queue.length) {
       const q = this.queue.shift();
-      return q.way ? this.direct(q.way()) : this.talk.lends(q) || this.say(...q);
+      return q.way ? this.direct(q.way()) : this.say(...q);
     }
     if (this.ride?.ask) this.asks();
   }
@@ -396,7 +395,7 @@ export class Fares {
   /** They have got in, and say it. Where the name of a well-known place is not recorded yet, the greeting at least is heard. */
   asked(to) {
     if (!to) return null;
-    const { forms, seen, ...dest } = to, heard = forms?.filter((f) => this.g.sound.recorded(f, this.p && tongue(this.p)));
+    const { forms, seen, ...dest } = to, heard = forms?.filter((f) => this.g.sound.recorded(f, this.p?.voice));
     if (forms) dest.ask = [heard.length ? pick(heard) : forms[0], asksEn(dest.en)];
     if (seen) this.went(seen);
     return dest;
@@ -508,16 +507,11 @@ export class Fares {
     const { car, nav } = this.g;
     return Math.hypot(x - car.x, z - car.z) > this.least && !nav.shut.off(e, LATER);
   }
-  /** Who this is, and with which voice. */
-  casts(p) {
-    voiceFor(p, this.fresh);
-    this.talk.casts(p);
-  }
   /** Somebody waves, and the cab slows down. Where they want to go is settled now, for the streets there have to come first. It holds for whoever gets in around here, unless only this voice can say it. */
   async expect(p) {
     const { car, pieces } = this.g, { bound } = this;
     if (!pieces) return;
-    this.casts(p);
+    voiceFor(p, this.fresh);
     if (bound && bound.tourist === !!p.tourist && bound.queue === !!p.rank && bound.guest === p.guest && (bound.voice === p.voice || !bound.to?.clip) && this.t < bound.until && Math.hypot(bound.x - car.x, bound.z - car.z) < AROUND && (!bound.to || this.still(bound.to))) return;
     const mine = (this.bound = { tourist: !!p.tourist, queue: !!p.rank, guest: p.guest, voice: p.voice, x: car.x, z: car.z, until: Infinity, to: null }), work = this.choosing(true, mine.tourist, p.voice, p);
     try {
@@ -525,7 +519,7 @@ export class Fares {
         const { done, value } = work.next(given);
         if (done) {
           if (value) await pieces.hold('ride', pieces.along(value, this.ways.plan(car, value)?.legs));
-          if (value?.clip) this.learn(value), this.g.sound.preload([value.ask[0]], tongue(p)); // so that it is here when they get in
+          if (value?.clip) this.learn(value), this.g.sound.preload([value.ask[0]], p.voice); // so that it is here when they get in
           if (p.guest && value?.forms) this.g.sound.preload(value.forms, p.voice);
           return void (mine.to = value);
         }
@@ -582,8 +576,8 @@ export class Fares {
       }
       if (!this.shout && near && bd < 34) {
         this.shout = near;
-        this.casts(near);
-        sound.say(near.tourist ? 'Taxi!' : 'Ταξί!', tongue(near), true);
+        const voice = voiceFor(near, this.fresh);
+        sound.say(near.tourist ? 'Taxi!' : 'Ταξί!', voice, true);
       } else if (this.shout && this.shout !== near) this.shout = null;
     } else if (this.state === 'boarding') {
       const c = Math.cos(car.h), s = Math.sin(car.h);
@@ -678,7 +672,7 @@ export class Fares {
   /** was: the same ride, before the page was closed. */
   board(p, was) {
     const { car, sound, hud, people, weather } = this.g;
-    was ? this.talk.goesOn(p) : this.casts(p);
+    voiceFor(p, this.fresh);
     this.tourist = p.tourist;
     const dest = was?.dest || this.asked(this.bound?.to) || this.destination();
     if (!dest) return void (this.wait = 10); // nothing around here either: in a few seconds once more
@@ -702,7 +696,7 @@ export class Fares {
     this.hush = 0.7;
     this.tell([dest.ask]);
     this.ride.first = !this.done;
-    const soon = (lines) => this.g.sound.preload(lines.map((l) => l[p.tourist ? 1 : 0]), tongue(p)), first = plan ? this.ways.now(plan).slice(0, 2) : [];
+    const soon = (lines) => this.g.sound.preload(lines.map((l) => l[p.tourist ? 1 : 0]), p.voice), first = plan ? this.ways.now(plan).slice(0, 2) : [];
     soon([dest.ask, ...first]);
     this.talk.streets(p.voice).then(() => soon(first)); // the same with the names of the streets
     if (this.ride.first && plan && !was) this.queue.push(Object.assign([], { 3: true, way: () => this.unasked() }));
@@ -717,7 +711,7 @@ export class Fares {
     if (!this.ride.first && !was && !p.guest) this.refusal.begin(); // the first of all is a lesson, and nobody sends away the one whom they will never meet again
     if (this.tape.short && (this.tape.on || this.tape.flat)) hud.onSoon?.(true); // it has the whole ride to come
     this.g.record.board(this.ride);
-    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.model && { model: p.model }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000), at: p.stand.key }) });
+    this.g.record.note('board', { ride: this.ride.key, metres: Math.round(dist), rank: this.rank, tourist: !!p.tourist, alone: Math.round(this.t - this.freeAt), ...(was && { again: true }), ...(p.rank && { queue: Math.round((this.g.clock.frame - this.g.street.piatsa.since) / 1000), at: p.stand.key }) });
   }
 
   riding(dt, speed) {
@@ -1064,7 +1058,7 @@ export class Fares {
   follow(R, w) {
     const t = w.turns[0];
     R.next = t ? { exit: t.exit, left: w.dist, told: t.at < 45 } : null;
-    if (t) this.g.sound.preload([this.ways.remind(w), ...w.turns.slice(1, 2).map((u) => this.ways.act(u))].map((l) => l[R.tourist ? 1 : 0]), tongue(R.p));
+    if (t) this.g.sound.preload([this.ways.remind(w), ...w.turns.slice(1, 2).map((u) => this.ways.act(u))].map((l) => l[R.tourist ? 1 : 0]), R.p.voice);
     else R.lead = 0;
   }
   guide(R, d, speed) {
