@@ -9,9 +9,9 @@ import { BASE } from '../src/game/wire.js';
 import { rows } from './db';
 import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
-import { APART as QUIET, type Guard, HARD, READ, WITHIN, childish, crowded, hunters } from './shield';
+import { APART as QUIET, type Guard, HARD, JOINS, READ, WITHIN, childish, crowded, hunters } from './shield';
 import { behind, retire } from './strikes';
-import { KEEP, drop as dropTapes, sheet, tape, wav, young } from './tapes';
+import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
 import type { Services } from './talk/services';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
@@ -20,6 +20,7 @@ import { why } from './why';
 export const CUTS = [{ mins: 5, is: '5 λεπτά' }, { mins: 60, is: '1 ώρα' }, { mins: 24 * 60, is: '1 μέρα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ...
 export const SPAN = 7; // ... in so many days
 const cut = (n: number) => CUTS[Math.min(n, CUTS.length) - 1];
+export const SOON = 2 * 60_000; // whoever gets the next one so soon after they were back has learned nothing: that takes them off the air for as long as the last of CUTS, at once
 export { KEEP, sheet, wav };
 export const DOUBT = 0.15; // of Jev, from 0 to 1: from here on Claude is asked, first the small one ...
 export const SURE = 0.4; // ... and from here on the large one at once: the worst is what has to end first
@@ -31,6 +32,7 @@ const YOUNG = 7 * 86400_000; // off the air, for whoever has said that they are 
 const HUNTED = 600_000; // after several have gone for somebody: so long what they shout back is no strike
 const LATE = 120_000; // when something was wrong for a while: a warning that comes later than this is about nothing any more
 const LEAST = 0.4; // seconds: a slip of the finger
+const SLOWEST = 6; // seconds: one word in so long is as good as none. What writes them down hears one in a noise now and then
 export const NOISE = 2; // seconds: what is longer and has no word in it is written down as well if it is recorded. Somebody may have shouted, or played something
 
 export type Kind = Exclude<Ruling['verdict'], 'none'>;
@@ -38,16 +40,16 @@ export type Kind = Exclude<Ruling['verdict'], 'none'>;
 export type Mark = Kind | 'young';
 /** What somebody has just said, as it came from their page: a tenth of a second in each piece, all of them as the others heard it or all of them finer. licence: BASE if it was an admin. agreed: it is recorded, and to these rules they have said yes. */
 export type Spoken = { id: string; licence: Heard['licence']; at: number; pieces: Uint8Array[]; agreed?: number };
-/** secs: so long they are off the air. next: and so long the next time. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. */
-export type Strike = { secs: number; next: number; kind: Kind; twice?: true; pack?: true };
+/** secs: so long they are off the air. next: and so long the next time. soon: and so long if that comes within so many seconds (within) of when they are back, if it is longer still. again: this one did. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. */
+export type Strike = { secs: number; next: number; soon?: number; within?: number; again?: true; kind: Kind; twice?: true; pack?: true };
 /** No strike: they have said that they are a child. */
 export type Young = { secs: number; young: true };
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
 export type Alarm = 'young' | 'pack' | 'contact';
-/** rude: it may be an insult. hard: it may be a word against somebody. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
-type Line = Heard & { id: string | null; at: number; rude: boolean; hard: boolean; row?: string; strike?: Kind; twice?: true };
-/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; now?: () => number };
+/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
+type Line = Heard & { id: string | null; at: number; rude: boolean; hard: number; row?: string; strike?: Kind; twice?: true };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -67,12 +69,13 @@ export class Moderator {
   private turns = new Map<string, Promise<void>>(); // the last thing that each of them has said, for as long as it takes. In a quarrel one waited for the lines of all the others
   private children = new Map<string, number>(); // who has said that they are one, and when
   private hunted = new Map<string, number>(); // whom several have gone for, and until when that counts for them
-  private asked = 0; // when Claude was last asked whether that is happening
+  private asked = { at: 0, who: new Set<string | null>() }; // when Claude was last asked whether that is happening, and who had said hard words
   constructor(private o: Outside) {}
   heard(s: Spoken): Promise<void> {
     const { file, secs } = wav(s.pieces), last = this.turns.get(s.id);
     if (secs < LEAST) return last ?? Promise.resolve();
     const words = this.o.ears.words(file, secs).then((text) => ({ text, trouble: null }), (e) => ({ text: '', trouble: why(e) }));
+    if (s.licence !== BASE) void words.then((w) => w.trouble || this.o.held?.(s.id, w.text.split(/\s+/).filter(Boolean).length * SLOWEST < secs && silent(s.pieces), secs)).catch((e) => console.warn('[wireless]', why(e)));
     const before = (this.order = this.order.then(() => words).then((w) => this.note(s, w.text))) as Promise<{ line: Line; before: Line[] }>;
     const turn = Promise.all([words, before, last]).then(([w, b]) => this.weigh(s, file, secs, w, b)).catch((e) => console.warn('[wireless]', why(e)));
     this.turns.set(s.id, turn);
@@ -80,7 +83,7 @@ export class Moderator {
   }
   /** Keeps it for those who speak next, and gives what was said just before. */
   private note({ id, licence, at }: Spoken, text: string): { line: Line; before: Line[] } {
-    const recent = this.lines.filter((l) => at - l.at < TWICE), line: Line = { id: licence === BASE ? null : id, licence, text, at, rude: false, hard: false };
+    const recent = this.lines.filter((l) => at - l.at < TWICE), line: Line = { id: licence === BASE ? null : id, licence, text, at, rude: false, hard: 0 };
     if (text) this.lines = [...recent, line];
     return { line, before: recent.filter((l) => at - l.at < TALK).slice(-LINES) };
   }
@@ -89,7 +92,7 @@ export class Moderator {
     const { ears } = this.o, none = { verdict: 'none', why: '' } as const;
     const jev = await ears.doubt(said.text, cabbies).catch((e) => console.warn('[wireless] Jev:', why(e).slice(0, 40))); // no more of it: it could have the words in it
     const role = jev?.role ?? null, doubt = jev ? Math.max(...Object.values(jev.doubt)) : null, hunted = (this.hunted.get(said.id!) ?? 0) > said.at;
-    said.hard = !!jev && jev.doubt.attack >= HARD;
+    said.hard = jev?.doubt.attack ?? 0;
     if (doubt !== null && doubt < DOUBT) return { ...none, role };
     if (grave(doubt, grave(doubt, null) ? null : (await ears.referee(said, before)).verdict)) {
       const text = await again(), r = text ? await ears.appeal(said, text, before, hunted) : none;
@@ -129,16 +132,18 @@ export class Moderator {
     if (good?.outcome === 'sent') this.o.thank?.(id);
     if (role !== null || told) await tally(good && good.outcome, !!good?.first);
     Object.assign(line, { row: kept.id, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
-    if (kind && counts) await this.off(id, had.length + 1, { kind, ...(r.twice && { twice: true }) });
+    if (kind && counts) await this.off(line, had, { kind, ...(r.twice && { twice: true }) });
     if (guard === 'on') await this.keep(line, child !== null);
-    if (guard !== 'off' && line.hard) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
+    if (guard !== 'off' && line.hard >= HARD) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
   }
-  /** Takes them off the air, for their nth strike. */
-  private async off(id: string, n: number, how: Omit<Strike, 'secs' | 'next'>) {
-    const { mins } = cut(n), from = this.o.now?.() ?? Date.now();
+  /** Takes them off the air for what they have said. had: the strikes that they had before, the last one first. */
+  private async off(said: Line, had: Had[], how: Pick<Strike, 'kind' | 'twice' | 'pack'>) {
+    const id = said.id!, n = had.length + 1, ended = Math.max(0, ...had.map((h) => h.back ?? 0)), again = said.at >= ended && said.at - ended < SOON;
+    const { mins } = cut(again ? CUTS.length : n), next = cut(n + 1).mins, most = cut(CUTS.length).mins, from = this.o.now?.() ?? Date.now(), until = from + mins * 60e3;
     this.cut.set(id, from);
-    await quieten(id, from + mins * 60e3); // the city hears of it at once, and if they speak at this moment it ends there
-    this.o.told(id, { secs: mins * 60, next: cut(n + 1).mins * 60, ...how });
+    await quieten(id, until); // the city hears of it at once, and if they speak at this moment it ends there
+    await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
+    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how });
   }
   /** Why, if they have just said that they are a child, and null if not. */
   private async child(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
@@ -161,11 +166,12 @@ export class Moderator {
   /** Several against one: whoever takes part gets a strike for the last thing that they said to it, also those whose lines passed one by one, and nobody a second one for what was said before they were cut off. acts: or it is only written down. */
   private async pack(said: Line, acts: boolean) {
     const talk = this.lines.filter((l) => l.at <= said.at && said.at - l.at < WITHIN).slice(-READ);
-    if (said.at - this.asked < QUIET || !crowded(talk)) return;
-    this.asked = said.at;
+    if (said.at - this.asked.at < (this.asked.who.has(said.id) ? QUIET : JOINS) || !crowded(talk)) return;
+    this.asked = { at: said.at, who: new Set(talk.filter((l) => l.hard >= HARD).map((l) => l.id)) };
     const r = await this.o.ears.pack(talk), found = hunters(talk, r);
     if (!found) return;
     const { target, by } = found, reason = `${PACKED} ${r.why}`.trim();
+    if (target) this.asked.who.add(target.id); // that they shout back now is nothing new
     if (acts && target) {
       this.hunted.set(target.id!, said.at + HUNTED);
       for (const l of talk) if (l.id === target.id && l.twice && l.row) await forgive(l.row); // they had answered twice before anybody saw what was going on
@@ -174,18 +180,20 @@ export class Moderator {
     for (const l of by) {
       if (!l.row || l.strike || (this.cut.get(l.id!) ?? 0) >= l.at) continue;
       if (!acts) { await rows(sql`update talks set why = ${noted('watch', reason)} where id = ${l.row} and strike is null returning id`); continue; }
-      const n = (await strikes(l.id!)).length + 1;
+      const had = await strikes(l.id!);
       if ((await settled()).quiet[l.id!] > l.at) continue;
       if (!(await rows(sql`update talks set strike = 'attack', why = ${reason}, counts = true where id = ${l.row} and strike is null returning id`)).length) continue;
       l.strike = 'attack', some = true;
-      await this.off(l.id!, n, { kind: 'attack', pack: true });
+      await this.off(l, had, { kind: 'attack', pack: true });
     }
     if (some) this.o.alarm?.('pack', said.at);
   }
 }
 
-/** When the strikes were that still count for somebody, the last one first. Also those that came with a pass. */
-export const strikes = async (player: string) => (await rows<{ at: number }>(sql`select (extract(epoch from at) * 1000)::float8 as at from talks where ${behind(player)} and strike is not null and counts and at > now() - make_interval(days => ${SPAN}) order by at desc`)).map((r) => r.at);
+/** at: when they said it. back: until when that took them off the air, if we know. */
+export type Had = { at: number; back: number | null };
+/** The strikes that still count for somebody, the last one first. Also those that came with a pass. */
+export const strikes = (player: string) => rows<Had>(sql`select (extract(epoch from at) * 1000)::float8 as at, (extract(epoch from back) * 1000)::float8 as back from talks where ${behind(player)} and strike is not null and counts and at > now() - make_interval(days => ${SPAN}) order by at desc`);
 
 /** The last quarrel: at least MANY strikes with not more than NEAR minutes from the first to the last of any MANY of them, whoever got them, in the same city: each has a channel of its own. Null: there was none in the last hours. */
 const MANY = 3, NEAR = 10;
@@ -214,17 +222,19 @@ export async function pardon(who: string) {
 /** Who has these passes now. */
 const having = async (passes: string[]) => new Map(passes.length ? (await rows<{ id: string; player: string }>(sql`select id, player_id as player from passes where ${inArray(sql`id`, passes)} and player_id is not null and ${GOOD}`)).map((p) => [p.id, p.player]) : []);
 /** When somebody is back on the air at the latest, if it was the nth strike that cut them off. Longer than that is the word of an admin. */
-const back = (n: number, at: number) => at + LATE + cut(n).mins * 60e3;
+const latest = (n: number, { at, back }: Had) => (back === null ? at + LATE + cut(n).mins * 60e3 : back + 1); // a stamp in the table has no fractions of a millisecond
+/** For how long the nth strike took them off the air. It begins when it has been judged, some seconds after what they said. */
+const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : CUTS.findLast((c) => back - at >= c.mins * 60e3) ?? CUTS[0]);
 /** An admin takes one strike back, and if they are off the air for that one they may speak again. False: there is none, or it does not count anyway. */
 export async function forgive(strike: string) {
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(strike)) return false;
   // n: which one it was, the same count as in wireless(). They may have given away the pass that the others came with
-  const [r] = await rows<{ player: string; at: number; carried: string[]; n: number }>(sql`
-    update talks t set counts = false where id = ${strike} and strike is not null and counts returning player_id as player, (extract(epoch from at) * 1000)::float8 as at, carried,
+  const [r] = await rows<Had & { player: string; carried: string[]; n: number }>(sql`
+    update talks t set counts = false where id = ${strike} and strike is not null and counts returning player_id as player, (extract(epoch from at) * 1000)::float8 as at, (extract(epoch from back) * 1000)::float8 as back, carried,
     (select count(*)::int from talks s where s.strike is not null and s.counts and s.at <= t.at and s.at > now() - make_interval(days => ${SPAN}) and (s.player_id = t.player_id or s.carried && (t.carried || array(select id from passes where player_id = t.player_id and ${GOOD})))) as n`);
   if (!r) return false;
   const { quiet } = await settled();
-  for (const who of new Set([r.player, ...(await having(r.carried)).values()])) if (!((await strikes(who))[0] > r.at) && quiet[who] <= back(r.n, r.at)) await quieten(who, 0);
+  for (const who of new Set([r.player, ...(await having(r.carried)).values()])) if (!((await strikes(who))[0]?.at > r.at) && quiet[who] <= latest(r.n, r)) await quieten(who, 0);
   return true;
 }
 
@@ -275,7 +285,7 @@ export type Struck = { player: string; licence: number; at: number[]; kinds: Kin
 /** For /admin/wireless. strikes: all of the last week, also those that do not count, without the words once those are gone; nth: which one of theirs it is, 0 if it does not count, and for how long that one took them off the air. And in off who may not speak now, and whether it was for a strike (ai), because they said that they are a child (young) or by an admin. */
 export async function wireless() {
   const [bad, after, { quiet, radio, moderate, tape: taping, thanks, guard }] = await Promise.all([
-    rows<Talk & { player: string; licence: number; carried: string[] }>(sql`select ${talk}, t.carried, case when ${fresh} then t.text else '' end as text, case when ${fresh} then t.why else '' end as why, null as trouble from talks t where t.strike is not null and t.at > now() - make_interval(days => ${SPAN}) order by t.at desc limit 200`),
+    rows<Talk & { player: string; licence: number; carried: string[]; back: number | null }>(sql`select ${talk}, t.carried, (extract(epoch from t.back) * 1000)::float8 as back, case when ${fresh} then t.text else '' end as text, case when ${fresh} then t.why else '' end as why, null as trouble from talks t where t.strike is not null and t.at > now() - make_interval(days => ${SPAN}) order by t.at desc limit 200`),
     rows<{ player: string; n: number }>(sql`
       select t.player_id as player, count(*)::int as n from talks t join (select player_id, min(at) as first from talks where strike is not null and counts and at > now() - make_interval(days => ${SPAN}) group by player_id) f
       on f.player_id = t.player_id and t.at > f.first where t.strike is null and ${fresh} group by t.player_id`),
@@ -289,7 +299,7 @@ export async function wireless() {
   }
   const off = Object.entries(quiet).filter(([, until]) => until > now).map(([who, until]) => {
     const own = count.filter(theirs(who)), last = own.at(-1);
-    return { player: who, until, young: bad.some((t) => t.player === who && t.strike === 'young' && Math.abs(until - t.at - YOUNG) < 2 * LATE), licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: own.length, ai: !!last && until <= back(nth.get(last.id)!, last.at) };
+    return { player: who, until, young: bad.some((t) => t.player === who && t.strike === 'young' && Math.abs(until - t.at - YOUNG) < 2 * LATE), licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: own.length, ai: !!last && until <= latest(nth.get(last.id)!, last) };
   });
-  return { on: !!radio && moderate, radio: !!radio, moderate, tape: taping, thanks, guard, strikes: bad.map(({ carried, ...t }) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: n ? cut(n).is : '' }; }), drivers: [...drivers.values()], off };
+  return { on: !!radio && moderate, radio: !!radio, moderate, tape: taping, thanks, guard, strikes: bad.map(({ carried, back, ...t }) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: n ? took(n, { at: t.at, back }).is : '' }; }), drivers: [...drivers.values()], off };
 }

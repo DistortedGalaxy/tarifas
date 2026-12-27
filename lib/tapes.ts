@@ -18,6 +18,12 @@ export const young = (at: SQL) => sql`${at} > now() - make_interval(hours => ${K
 const FULL = 0.7, FAINT = 0.02; // how loud the loudest moment is made, and the faintest that is taken for a voice
 /** As a file that anybody can read. */
 export const wav = (pieces: Uint8Array[]) => sheet(pieces.filter((p) => p.length > 4).map((p) => decode(p) as Float32Array), pieces.some(isFine) ? FINE : RATE);
+const FLAT = 3, NEAR = 0.1; // a voice, a tune or a beat is louder than the quietest of itself by more than so many times, and whoever hums one note without a breath is at least so loud
+/** Whether there is nothing in it but the noise of a room. Not by loudness alone: the browser gives us the microphone as it is, and the voice in one is fainter than the fan in another. But a room is as loud all the time. In the thin copy a quiet microphone has been made louder already, so there a room counts as something: better that than to stop whoever hums. */
+export function silent(pieces: Uint8Array[]) {
+  const loud = pieces.filter((p) => p.length > 4).map((p) => (decode(p) as Float32Array).reduce((most, x) => Math.max(most, Math.abs(x)), 0)).sort((a, b) => a - b), at = (share: number) => loud[Math.floor(share * (loud.length - 1))] ?? 0;
+  return at(0.95) < NEAR && at(0.95) <= Math.max(FLAT * at(0.05), 0.001);
+}
 /** The same from samples between -1 and 1. Some microphones are very quiet: all of it is made louder at once, so that nothing jumps in the middle of a word. */
 export function sheet(sound: Float32Array[], rate: number) {
   let peak = FAINT;
