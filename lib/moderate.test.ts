@@ -57,7 +57,7 @@ function radio({ jev = true, now = Date.now, report, held }: { jev?: boolean; no
       },
     },
   });
-  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null) => ((next = words), (again = twice), m.heard({ id, licence, at, pieces: typeof secs === 'number' ? voice(secs) : secs }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null, channel?: 0 | 1 | 2) => ((next = words), (again = twice), m.heard({ id, licence, at, ...(channel !== undefined && { channel }), pieces: typeof secs === 'number' ? voice(secs) : secs }));
   return { say, told, claude, large, shields, thanks, read, kind, alarms, packs, shouted, gang: (target: number, ...lines: number[]) => void (gang = { target, lines }) };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -452,6 +452,24 @@ test('several who go for one are cut off together, also for lines that would pas
   t = from + 6.2 * MIN;
   await say(A, 7, 6.2, 'mild 4');
   assert.deepEqual([r.packs.length, r.told.length], [1, 4], 'after that one alone is no crowd');
+});
+test('with two channels a talk is what was said on one of them, and a driver is the same on both', async () => {
+  const from = Date.now(), say = (id: string, licence: number | typeof BASE, secs: number, words: string, channel: 0 | 1 | 2) => ((t = from + secs * 1000), r.say(id, licence, t, words, 2, null, channel));
+  let t = from, r = radio({ now: () => t });
+  await rows(sql`insert into players (id) values (${C}), (${D}) on conflict do nothing returning id`);
+  await say(A, 7, 0, 'καλησπέρα', 1), await say(C, 3, 1, 'πού είσαι;', 2), await say(BASE, BASE, 2, 'προσοχή', 0), await say(B, 9, 3, 'odd', 2);
+  assert.deepEqual(r.claude.splice(0), [{ text: 'odd', before: ['3 πού είσαι;', `${BASE} προσοχή`] }], 'what the base says is heard on both');
+  assert.deepEqual((await transcript()).talks.map((t) => [t.licence, t.channel]), [[9, 2], [null, 0], [3, 2], [7, 1]]);
+  await say(A, 7, 100, 'rude', 1), await say(D, 5, 101, 'ε, σιγά', 1), await say(C, 3, 102, 'εδώ όλα καλά', 2), await say(B, 9, 140, 'τι έγινε;', 1), await say(A, 7, 141, 'rude', 2);
+  assert.deepEqual([r.read.splice(0), r.told.splice(0).map(([id, , , kind]) => [id, kind])], [['καλησπέρα|rude|5 ε, σιγά|rude'], [[A, 'attack']]], 'the second insult counts wherever it is, each with what those said who heard it');
+  r = radio({ now: () => t }), r.gang(5, 1, 2, 3);
+  await say(B, 9, 150, 'mild', 2), await say(C, 3, 151, 'mild', 1), await say(D, 5, 152, 'mild', 2);
+  assert.deepEqual(r.packs, [], 'three who do not hear each other are no crowd');
+  r = radio({ now: () => t });
+  await say(D, 5, 160, 'είμαι 17', 1), await say(B, 9, 161, 'hint', 2);
+  assert.deepEqual([r.shields, r.told], [[], []], 'nobody under 18 has heard that');
+  await say(D, 5, 162, 'γεια σας κι εδώ', 2), await say(B, 9, 163, 'hint', 2);
+  assert.deepEqual(r.told.map(([id, , , kind]) => [id, kind]), [[B, 'filth']], 'now they have');
 });
 test('nobody is cut off with others for less than three, for what they were cut off for already, or for a guess of the large one', async () => {
   const from = Date.now(), r = radio({ now: () => t });

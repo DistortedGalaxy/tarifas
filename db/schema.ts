@@ -334,7 +334,8 @@ export const talks = pgTable('talks', {
   id: uuid().primaryKey().defaultRandom(),
   playerId: uuid('player_id').references(() => players.id, { onDelete: 'cascade' }), // null: an admin, from the base
   licence: integer(), // the number that the others saw, and null with an admin
-  city: city(), // and where: every city has a channel of its own
+  city: city(), // and where: every city has a wireless of its own
+  channel: smallint().notNull().default(1), // and on which of its channels. There is a second one while the first is full (server/turns.ts). 0: on both, from the base
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
   text: text().notNull().default(''),
@@ -374,6 +375,7 @@ export const heldLines = pgTable('held_lines', {
   secs: real().notNull(),
   text: text().notNull(),
   strike: text(),
+  channel: smallint().notNull().default(1),
   sound: bytes(), // null: it was not recorded
 }, (t) => [primaryKey({ columns: [t.heldId, t.talkId] })]);
 

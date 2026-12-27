@@ -202,6 +202,73 @@ test('whoever has held the key for nothing reads why they have to wait, and a mi
   w.asking = true, w.hear({ t: 'busy', mum: 28 }), w.hear({ t: 'busy', mum: 1 }), w.hear({ t: 'busy' });
   assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
 });
+/** A wireless at the wheel, in taxi 3, with everything that it says and shows in `log`. */
+const cab = (more = {}) => {
+  const log = [], hud = { toast: (t) => log.push(t), to: { classList: { add() {}, contains: () => false } } }, talk = { state: 'idle', mic: { node: {}, flush: async () => {} }, air: (to) => (w.piece = to) };
+  const seat = { number: 3, started: true, line: { waiting: 0, say: ({ t, ...m }) => log.push([t, ...Object.values(m)].join(' ')), send: (b) => log.push(b) } };
+  const w = Object.setPrototypeOf({ on: true, theirs: null, mine: false, asking: false, kept: [], muted: new Set(), show() {}, click() {}, spoken() {}, seat, g: { sound: {}, hud, record: { use: (u) => log.push(`(${u})`), note() {} }, fares: { talk } }, log, ...more }, Wireless.prototype);
+  return Object.assign(w, { took: () => log.splice(0) });
+};
+test('whoever presses while somebody speaks reads why, and the city hears of it: who speaks a lot lets them go first', async () => {
+  const w = cab({ theirs: 7 });
+  await w.press();
+  assert.deepEqual([w.took(), w.asking], [['want', 'Μιλάει άλλος. Περιμένετε να τελειώσει.'], false]);
+  w.channel = 1, await w.press();
+  assert.deepEqual(w.took(), ['want', 'Μιλάει άλλος. Περιμένετε, ή αλλάξτε κανάλι.']);
+});
+test('whoever is kept waiting for a moment is heard from their first word, without the silence before it, and nothing that they say after they have let go', async (c) => {
+  c.mock.timers.enable({ apis: ['setTimeout'] });
+  let now = 1000;
+  c.mock.method(performance, 'now', () => now);
+  const w = cab(), say = (...levels) => levels.forEach((level) => ((now += 100), w.piece({ pcm: new Int16Array(1600), level })));
+  let n = 0;
+  w.words = function () { const all = Wireless.prototype.words.call(this); return (n = all.length), all; };
+  const turn = () => (w.hear({ t: 'air', licence: 3 }), n);
+  await w.press(), say(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.3, 0.3, 0.3);
+  assert.equal(turn(), 8, 'a short wait is sent whole, up to eight pieces');
+  w.drop(), await w.press(), say(0, 0, 0, 0, 0.3, 0.3, 0, 0, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.3);
+  assert.equal(turn(), 14, 'two before the first word, and all since');
+  w.drop(), w.took(), await w.press(), say(0.3, 0.3);
+  w.release(), say(0.3), (now += 100), say(0.3, 0.3);
+  assert.equal(turn(), 3);
+  assert.deepEqual(w.took().filter((m) => typeof m === 'string'), ['talk', '(air)', '(air turn)']);
+});
+test('somebody else is on: whoever waited gives way, and a turn that comes when nobody wants it any more is given back', async () => {
+  const w = cab();
+  await w.press(), w.took();
+  w.hear({ t: 'air', licence: 7 });
+  assert.deepEqual([w.asking, w.theirs, w.kept], [false, 7, []]);
+  w.theirs = null, w.hear({ t: 'air', licence: 3 });
+  assert.deepEqual([w.took(), w.mine, w.theirs], [['over'], false, null]);
+});
+test('the switch between the two channels is there only while there are two, and nothing of the other one is heard', async () => {
+  const w = cab(), says = (channel) => (w.band(channel), [w.took(), w.channel]);
+  w.go(), assert.deepEqual([w.took(), w.switches], [[], []]);
+  assert.deepEqual(says(1), [['Πολλή κουβέντα στον ασύρματο. Άνοιξε και κανάλι 2.'], 1]);
+  assert.deepEqual(w.switches.map((s) => [s.name, s.now()]), [['Κανάλι 2', false]]);
+  w.theirs = 7, w.go();
+  assert.deepEqual([w.took(), w.channel, w.theirs], [['channel 2'], 1, 7], 'not before the city says so');
+  assert.deepEqual([says(2), w.theirs, w.switches[0].now()], [[['(air other)'], 2], null, true]);
+  w.theirs = 8, assert.deepEqual([says(2), w.theirs], [[[], 2], 8]);
+  await w.press(), w.theirs = null, w.took(), await w.press();
+  assert.deepEqual([w.took(), w.asking], [['talk', '(air)'], true]);
+  assert.deepEqual([says(undefined), w.asking], [[['Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.'], undefined], false], 'whoever wanted to speak there does not speak here');
+  assert.deepEqual([says(1), says(undefined)], [[[], 1], [[], undefined]], 'said once, and nothing to whoever stayed on the first');
+  w.on = false, assert.deepEqual([says(1), w.switches], [[[], 1], []]);
+});
+test('the switch shows where one is, and is not under the thumb of whoever speaks', () => {
+  const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { childNodes: [b(), b()] } }, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];
+  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { started: true, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype), look = (o) => (Object.assign(w, o), w.show(), ways.hidden ? null : ways.childNodes.map((b) => +b.classList.on).join(''));
+  assert.deepEqual([look({}), look({ channel: 1 }), look({ channel: 2 }), look({ theirs: 7 }), look({ theirs: null, mine: 1 }), look({ mine: false, on: false })], [null, '10', '01', '01', null, null]);
+  assert.equal(ways.ariaLabel, 'Κανάλι 2 από 2. Αλλάξτε στο 1');
+});
+test('who only listens, in /admin, goes over to the other channel and is there again after the line was cut', () => {
+  const said = [], w = Object.setPrototypeOf({ on: true, theirs: null, channel: 0, line: { n: 1, say: (m) => said.push(m) }, show() {} }, Listener.prototype);
+  w.over(), w.hear({ t: 'set', radio: 1, channel: 1 }), w.over();
+  assert.deepEqual([said, w.line.n], [[{ t: 'channel', n: 2 }], 2]);
+  w.hear({ t: 'set', radio: 1, channel: 2 }), assert.deepEqual([w.channel, w.line.n], [2, 2]);
+  w.hear({ t: 'set', radio: 1 }), assert.deepEqual([w.channel, w.line.n], [0, 1], 'it has closed');
+});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);
@@ -293,13 +360,13 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
     }
     w.turn(true);
     asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: RULES }]);
-    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
+    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, two: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
     w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: RULES }]);
-    assert.deepEqual(told.at(-1), { t: 'radio', on: false });
+    assert.deepEqual(told.at(-1), { t: 'radio', on: false, two: true });
     w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
     assert.ok(RULES >= TAPED);
     was({ since: 5, on: true, rules: 1 }), (told.length = 0), (w = make()), w.begin(), assert.ok(asked && !w.on && !told.length, 'who agreed before it was recorded is asked again, and the city is told nothing until then');
-    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, rules: RULES }]);
+    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, two: true, rules: RULES }]);
     was({ since: 5, on: false, rules: 1 }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'or once they press');
     w.press(), assert.ok(asked && !w.on);
     was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');

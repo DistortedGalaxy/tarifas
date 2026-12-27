@@ -9,16 +9,16 @@ import { Who } from '../player';
 import { ago, n1 } from '../say';
 import { type Turn, airOf, watch } from './air';
 
-type Seen = { up: boolean; turns: Turn[]; from: number };
-const Now = createContext<Seen>({ up: false, turns: [], from: 0 });
+type Seen = { up: boolean; turns: Turn[]; two: string[]; from: number }; // two: the cities with a second channel now
+const Now = createContext<Seen>({ up: false, turns: [], two: [], from: 0 });
 
 /** cities: whose wireless is on. from: when the server began to make this page. What was ready before that is among its lines, or had not a word in it. written: whether anybody writes the words down. looks: whether new lines belong on this page. */
 export function Live({ cities, from, written, looks, children }: { cities: string[]; from: number; written: boolean; looks: boolean; children: ReactNode }) {
   const router = useRouter(), [, changed] = useReducer((n: number) => n + 1, 0), [here, come] = useState(false), all = cities.join(' ');
   useEffect(() => (come(true), watch(all.split(' ').filter(Boolean), changed)), [all]);
-  const airs = here ? cities.map(airOf) : [], turns = airs.flatMap((a) => a.turns).filter((t) => t.secs === undefined || (written && !(t.said && t.said < from))).sort((a, b) => b.from - a.from), last = Math.max(0, ...airs.flatMap((a) => a.turns.map((t) => t.said || 0)));
+  const airs = here ? cities.flatMap((c) => airOf(c).all) : [], turns = airs.flatMap((a) => a.turns).filter((t) => t.secs === undefined || (written && !(t.said && t.said < from))).sort((a, b) => b.from - a.from), last = Math.max(0, ...airs.flatMap((a) => a.turns.map((t) => t.said || 0)));
   useEffect(() => { if (looks && last > from && !document.hidden) router.refresh(); }, [router, looks, last, from]);
-  return <Now value={{ up: !!airs.length && airs.every((a) => a.up), turns, from }}>{children}</Now>;
+  return <Now value={{ up: !!airs.length && airs.every((a) => a.channel === 2 || a.up), turns, two: airs.flatMap((a) => (a.channel === 2 ? [a.city] : [])), from }}>{children}</Now>;
 }
 
 /** A voice, a tenth of a second in each stroke. last: only so many of them. */
@@ -27,13 +27,14 @@ function Wave({ of, last = 1e4 }: { of: number[]; last?: number }) {
   return <span className="wave" aria-hidden="true">{of.slice(skip).map((v, i) => <i key={i + skip} style={{ '--v': v.toFixed(2) } as React.CSSProperties} />)}</span>;
 }
 const long = (t: Turn) => `${Math.max(1, Math.round(t.secs ?? (performance.now() - t.from) / 1000))}″`;
+export const Way = () => <span className="way">κανάλι 2</span>;
 const Plate = ({ of: { who, city } }: { of: Turn }) => (typeof who === 'number' ? <Who licence={who} city={city} /> : <span className="plate base">{BASE}</span>);
 
 export type Town = { id: string; name: string; to: string; lines: number; hour: number; last: number; on: number | null }; // last: when somebody was last heard. on: how many drivers have it on, if the city answers
 const lines = (n: number) => `${n1(n)} ${n === 1 ? 'γραμμή' : 'γραμμές'}`;
 /** The cities, each with its sign, to choose from, and what is on its air. here: the one that is chosen, or nothing for all. */
 export function Airs({ towns, here, all }: { towns: Town[]; here: string; all: string }) {
-  const { turns, from } = useContext(Now), plays = useHears(), now = useClock(from), sum = (of: 'lines' | 'hour') => towns.reduce((n, t) => n + t[of], 0);
+  const { turns, two, from } = useContext(Now), plays = useHears(), now = useClock(from), sum = (of: 'lines' | 'hour') => towns.reduce((n, t) => n + t[of], 0);
   return (
     <nav className="airs" aria-label="Πόλη">
       {towns.length > 1 && (
@@ -44,11 +45,11 @@ export function Airs({ towns, here, all }: { towns: Town[]; here: string; all: s
         </div>
       )}
       {towns.map((t) => {
-        const [turn] = turns.filter((o) => o.city === t.id), speaks = turn && turn.secs === undefined, on = plays === t.id;
+        const those = turns.filter((o) => o.city === t.id), turn = those.find((o) => o.secs === undefined) ?? those[0], speaks = turn && turn.secs === undefined, on = plays === t.id;
         return (
           <div key={t.id} data-on={here === t.id ? '' : undefined} data-city={t.id} data-air={speaks ? '' : undefined}>
             <Link href={t.to} scroll={false} aria-current={here === t.id ? 'true' : undefined}>{t.name}</Link>
-            <p>{t.on !== null && `${n1(t.on)} ${t.on === 1 ? 'ακούει' : 'ακούν'} · `}{lines(t.hour)} την ώρα</p>
+            <p>{t.on !== null && `${n1(t.on)} ${t.on === 1 ? 'ακούει' : 'ακούν'} · `}{lines(t.hour)} την ώρα{two.includes(t.id) && ' · 2 κανάλια'}</p>
             <div className="is">{speaks ? <><Plate of={turn} />μιλάει<Wave of={turn.voice} last={40} /><span className="long">{long(turn)}</span></> : turn ? <><Plate of={turn} />μόλις μίλησε</> : !t.last ? 'Κανείς δεν έχει μιλήσει' : now - t.last < 60e3 ? 'Μόλις μίλησαν' : <span>Ησυχία <i>εδώ και </i>{ago(now - t.last)}</span>}</div>
             <button type="button" className="hear" aria-pressed={on} title={on ? 'Σταματήστε τον ήχο' : 'Ακούστε τη ζωντανά'} aria-label={`${on ? 'Σταματήστε' : 'Ακούστε'} τον ασύρματο: ${t.name}`} onClick={() => hear(on ? '' : t.id)}>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z" />{on ? <path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" /> : <path d="M16 9.5l5 5M21 9.5l-5 5" />}</svg>
@@ -115,7 +116,7 @@ export function Stream({ day, city, town, children }: { day?: string; city?: str
             <span className="time"><i className="dot" />{t.secs === undefined ? 'τώρα' : 'μόλις'}</span>
             {town && <span className="sign">{town[t.city]}</span>}
             <Plate of={t} />
-            <div className="words"><Wave of={t.voice} />{t.secs !== undefined && <span className="soft">γράφεται…</span>}</div>
+            <div className="words">{t.channel === 2 && <Way />}<Wave of={t.voice} />{t.secs !== undefined && <span className="soft">γράφεται…</span>}</div>
             <span className="secs"><span className="long">{long(t)}</span></span>
           </li>
         ))}
