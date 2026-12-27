@@ -52,11 +52,17 @@ test('at the next visit it tries what it has not tried yet, and in the end nothi
 });
 test('what no phone has told us about comes first, and then the rest', () => {
   const tries = (known) => new Costs({ known }).parts;
-  assert.deepEqual(tries([]).slice(0, 1), BEFORE);
-  assert.ok(tries([]).slice(1).every((p) => FIRST.includes(p)));
-  const next = tries(['beat', 'mips', 'sent', 'calls', 'cab', 'air']);
+  assert.deepEqual(tries([]).slice(0, 2).sort(), [...BEFORE].sort());
+  assert.ok(tries([]).slice(2).every((p) => FIRST.includes(p)));
+  const next = tries(['beat', 'ahead', 'mips', 'sent', 'calls', 'cab', 'air']);
   assert.deepEqual([next.slice(0, 2).sort(), next.length], [['glow', 'small'], VISIT]);
   assert.ok(next.slice(2).every((p) => PARTS.includes(p) && ![...BEFORE, ...FIRST, 'cab', 'air'].includes(p)));
+});
+test('how late the card is belongs to one trial, and no other tells it', () => {
+  const said = [], costs = new Costs({ parts: ['ahead', 'cab'], tell: (o) => said.push(o) });
+  assert.ok(costs.timing);
+  for (let k = 0; k < 2000 && !costs.over; k++) assert.equal(costs.late, !!costs.now && !said.length), costs.next(50, 28, 180, 5e5, true, costs.part ? 80 : 130);
+  assert.deepEqual(said.map((o) => [o.part, o.late]), [['ahead', [130, 80]], ['cab', undefined]]);
 });
 test('the numbers sent for nothing all go again with every picture', () => {
   const { all, change, dispose } = sendings(), lists = all.children.flatMap((m) => Object.values(m.geometry.attributes).filter((a) => a.isInstancedBufferAttribute));
