@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { type Cab, City, FLAG, T, telling, type ToPlayer, type Word } from './city';
 import { FREE, LAST } from '../lib/settings';
 import type { Spoken } from '../lib/moderate';
+import { MINOR } from '../lib/terms';
 import { SPAWNS, spawn } from './spawns';
 import { FLAG as PALM } from '../src/actors/others.js';
 import { BASE, TAPED } from '../src/game/wire.js';
@@ -918,6 +919,8 @@ test('whoever presses the key while the AI has them off the air hears that it wa
   assert.deepEqual(why(next), { t: 'quiet', secs: 3540, ai: true });
   c.city.change({ ...rules, quiet: { a: from + 86460_000 } });
   assert.deepEqual(why(c), { t: 'quiet', secs: 86400 });
+  c.city.change({ ...rules, quiet: { a: MINOR } });
+  assert.deepEqual(why(c), { t: 'quiet', secs: Math.ceil((MINOR - from - 60_000) / 1000), young: true, who: 'a' }, 'who has said that they are a child sees the kind sign again, with where to write');
   const { ai, ...older } = c.city.save();
   open(3).city.load(older); // the one before does not know of it
 });

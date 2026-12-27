@@ -6,6 +6,7 @@ import { CITIES } from '../src/cities/all.js';
 import { Coder } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
 import type { Strike } from './moderate';
+import { EVER, MINOR } from './terms';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, game, insults, often, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel'), { given } = await import('./strikes'), { MOST, warn } = await import('./alarm');
@@ -25,11 +26,11 @@ const finer = new Coder(true), noise = (secs: number, loud: number) => Array.fro
 
 /** Says things one after the other. The words come with them: 'bad' is a strike, 'odd' makes only Jev wonder, 'worst' makes it as good as sure, 'teasing' is none for the large one, 'rude' is an insult, unless they laugh about it, 'rain' is what a cabbie would say. */
 function radio({ jev = true, now = Date.now, report, held }: { jev?: boolean; now?: () => number; report?: (said: { id: string }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void } = {}) {
-  const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [], read: string[] = [], kind: [string, number][] = [], alarms: string[] = [], packs: string[][] = [], shouted: string[] = [];
+  const told: [string, number, number, string][] = [], was = new Map<object, string | Error>(), claude: { text: string; before: string[] }[] = [], large: string[] = [], thanks: string[] = [], read: string[] = [], kind: [string, string, boolean][] = [], alarms: string[] = [], packs: string[][] = [], shouted: string[] = [];
   let gang = { target: 0, lines: [] as number[] }; // what the large one says about several against one
   let next: string | Error = '', again: string | Error | null = null; // again: the second time, if not the same
   const m = new Moderator({
-    now, told: (id, s) => void ('young' in s ? kind.push([id, s.secs / 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report, held,
+    now, told: (id, s) => void ('young' in s ? kind.push([id, s.who, s.secs > 70 * 365 * 86400]) : told.push([id, s.secs / 60, s.next / 60, s.pack ? 'pack' : s.kind])), alarm: (what) => void alarms.push(what), thank: (id) => void thanks.push(id), report, held,
     ears: {
       async words(file, _, how) { const w = how ? (again ?? was.get(file)!) : next; if (!how) was.set(file, next); if (w instanceof Error) throw w; return w; },
       async doubt(text, ask) { if (!jev) throw new Error('Jev 500'); const n = text.includes('worst') ? 0.95 : /bad|odd|mild/.test(text) ? 0.3 : text.includes('rude') ? 0.2 : 0.02; return { doubt: { attack: n, hate: 0, filth: 0, contact: 0 }, role: ask ? (text.includes('rain') ? 0.9 : 0.2) : null }; },
@@ -387,19 +388,23 @@ test('in each city they are judged and understood by its own streets', () => {
   }
 });
 const [C, D] = 'de'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`);
-test('whoever says that they are a child is off the air for a week, without a strike, and an admin hears of it', async () => {
+test('whoever says that they are a child is off the air for good, without a strike, until an admin lets them speak again', async () => {
   await rows(sql`insert into players (id) values (${C}), (${D}) on conflict do nothing returning id`);
   const r = radio(), t = Date.now() - 20e3;
   await r.say(A, 7, t, 'είμαι 13 joke'), await r.say(A, 7, t + 1e3, 'είμαι 13', 2, 'είμαι το 30 joke'), await r.say(B, 9, t + 2e3, 'είμαι 5 λεπτά μακριά');
   assert.deepEqual([r.kind, r.alarms, await off(A)], [[], [], 0], 'a joke, misheard, and no age at all');
   await r.say(A, 7, t + 3e3, 'είμαι 13');
-  assert.deepEqual([r.kind, r.told, r.alarms, await off(A)], [[[A, 7]], [], ['young'], 7 * 1440]);
+  assert.deepEqual([r.kind, r.told, r.alarms, await off(A)], [[[A, '00000000', true]], [], ['young'], Math.round((MINOR - Date.now()) / MIN)]);
   const w = await wireless(), [last] = w.strikes;
   assert.deepEqual([last.strike, last.why, last.counts, last.nth, w.drivers, w.off.map((o) => [o.player, o.young, o.ai, o.strikes])], ['young', 'Είπε ότι είναι 13 χρονών.', false, 0, [], [[A, true, false, 0]]]);
   assert.deepEqual((await transcript({ only: 'guarded' })).talks.map((l) => l.text), ['είμαι 13']);
   assert.equal(await quarrel(), null);
   const [today] = (await given(1)).days.slice(-1);
   assert.deepEqual([today.n, today.void, today.of.young, today.drivers], [0, 0, 1, 0], 'counted, and as no strike');
+  await quieten(A, EVER);
+  assert.equal((await wireless()).off[0].young, true, 'also when an admin does it as well');
+  await pardon(A);
+  assert.deepEqual([await off(A), (await wireless()).off], [0, []], 'it was a mistake');
 });
 test('an admin hears of it when a child is asked for an account, before they said how old they are or after', async () => {
   const from = Date.now();

@@ -347,10 +347,10 @@ test('whoever has said that they are a child reads kind words, and the wireless 
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem: (k, v) => (kept[k] = JSON.parse(v)) } });
   try {
     const w = Object.assign(Object.create(Wireless.prototype), { g: { record: { use() {} }, hud: { toast: () => assert.fail('one sign is enough') } }, since: 5, agreed: true, refused: false, on: true, drop() {}, scold: (...sign) => signs.push(sign), tune: (on) => tuned.push(on) });
-    w.hear({ t: 'quiet', secs: 7 * 86400, young: true });
+    w.hear({ t: 'quiet', secs: 70 * 365 * 86400, young: true, who: '1a2b3c4d' });
     assert.deepEqual([tuned, w.want, w.agreed, w.refused, Object.values(kept)], [[false], false, false, true, [{ since: 5, on: false, rules: 0 }]]);
     const [[text, head, kind]] = signs;
-    assert.match(text, /^Δεν κάνατε κάτι κακό.* για 7 μέρες\..*hello@tarifas\.cab\.$/), assert.match(head, /18/), assert.ok(kind);
+    assert.match(text, /Δεν κάνατε κάτι κακό.* οριστικά\..*hello@tarifas\.cab με τον κωδικό 1a2b3c4d\.$/), assert.match(head, /18/), assert.ok(kind);
     assert.doesNotMatch(text + head, /παιδί|ανήλικ|Λόγος|προειδοποίηση/);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });

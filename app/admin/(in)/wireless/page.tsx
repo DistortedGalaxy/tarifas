@@ -18,7 +18,7 @@ import { Speaking } from './modes';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
 const LAST = 6;
-const FOR: Record<(typeof KINDS)[number], [string, string]> = { attack: ['επίθεση', 'επιθέσεις'], hate: ['μίσος', 'μίσος'], filth: ['χυδαιότητα', 'χυδαιότητες'], contact: ['στοιχεία', 'στοιχεία'], young: ['κάτω από 18', 'κάτω από 18'] };
+const FOR: Record<(typeof KINDS)[number], [string, string]> = { attack: ['επίθεση', 'επιθέσεις'], hate: ['μίσος', 'μίσος'], filth: ['χυδαιότητα', 'χυδαιότητες'], contact: ['στοιχεία', 'στοιχεία'], young: ['παιδί', 'παιδιά'] };
 const drivers = (n: number) => `${n1(n)} ${n === 1 ? 'οδηγός' : 'οδηγοί'}`, part = (n: number, of: number) => (of ? `${n1(Math.round((n / of) * 100))}%` : '0%');
 /** The date of a moment, as in the lists by day. */
 const day = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });

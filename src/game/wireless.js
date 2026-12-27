@@ -509,9 +509,9 @@ export default class Wireless {
     this.click(0.3);
     setTimeout(() => ((b.disabled = false), b.focus()), READ);
   }
-  /** They have said that they are a child (lib/shield.ts). Not a punishment, and it must not read like one. The wireless closes, and opens only for whoever says once more that they are an adult: to hear it, because the city lets nobody speak for so long. */
-  adults({ secs }) {
-    this.scold(`Δεν κάνατε κάτι κακό, και η βάρδια σας συνεχίζεται κανονικά. Στον ασύρματο μιλάνε άγνωστοι μεταξύ τους, γι’ αυτό τον κλείσαμε για ${long(secs)}. Είστε ενήλικος και έγινε λάθος; Γράψτε μας στο hello@tarifas.cab.`, 'Ο ασύρματος είναι για 18 και πάνω', true);
+  /** They have said that they are a child (lib/shield.ts). Not a punishment, and it must not read like one. The wireless closes, and opens only for whoever says once more that they are an adult: to hear it, because the city does not let them speak any more, and shows this again if they try. who: what they write to us if it is a mistake, so that we find them. */
+  adults({ who }) {
+    this.scold(`Καταλάβαμε ότι είστε μικρότεροι. Δεν κάνατε κάτι κακό, και η βάρδια σας συνεχίζεται κανονικά. Στον ασύρματο μιλάνε άγνωστοι μεταξύ τους, γι’ αυτό σας τον κλείσαμε οριστικά. Αν έγινε λάθος, γράψτε μας στο hello@tarifas.cab με τον κωδικό ${who}.`, 'Ο ασύρματος είναι για 18 και πάνω', true);
     this.agreed = false;
     this.choose(false);
     this.tune(false);
