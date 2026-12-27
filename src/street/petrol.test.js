@@ -60,6 +60,23 @@ test('on the pavement he comes out of the house to whoever has pulled in, but no
   whole.go(5), assert.deepEqual([whole.him.step, whole.can.engaged], [null, '']);
   whole.go(12), assert.equal(whole.him.step, 'ask', 'whoever stays wants something');
 });
+test('whoever drives up onto that pavement, among the pumps or up to the house, gets petrol as well', () => {
+  for (const [u, v] of [[0.3, 1.6], [-4.7, 1.5], [-5.7, 0.6], [2, 1.9], [6.5, -2.2]]) for (const turn of [0, 0.6, Math.PI]) {
+    const s = stop({ row: PAVED, u, v, turn });
+    s.go(14), assert.equal(s.him.step, 'ask', `at ${u}, ${v}, turned by ${turn}`);
+  }
+});
+test('he comes to whoever smokes or drinks a coffee, and to whoever looks at the map, but asks only when that is closed again', () => {
+  for (const row of [ROW, PAVED]) for (const hand of [{ smoker: { on: true } }, { rightBusy: true }]) {
+    const s = stop({ row, v: row === ROW ? -3 : -2.2 });
+    Object.assign(s.g.cabin, hand), s.go(14), assert.equal(s.him.step, 'ask');
+  }
+  const reads = stop();
+  reads.g.map.open = true, reads.go(14), assert.equal(reads.him.step, 'come'), assert.ok(reads.him.who.length), assert.equal(reads.heard.length, 0);
+  reads.g.map.open = false, reads.go(1), assert.equal(reads.him.step, 'ask');
+  const held = stop();
+  held.pumps.attendant.st.police = { holds: true }, held.go(14), assert.equal(held.him.step, null, 'not while the police are at the window');
+});
 test('the tank fills while one watches, he says a word and goes, and does not come again', () => {
   const s = stop();
   s.go(14), assert.ok(s.f.answers.give(0, 'key'));

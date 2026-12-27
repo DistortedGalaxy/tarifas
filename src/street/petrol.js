@@ -117,11 +117,12 @@ export class Attendant extends Hand {
     return beside(s, car.x, car.z) && this.served !== s && !(s.front && this.plenty);
   }
   get plenty() { return bought.fuel > PLENTY && !this.g.petrol.dry; }
+  /** The cab has come to him, so he comes out whatever the driver is doing: smoking, drinking a coffee, looking at the map. Somebody waited here for ten seconds with a cigarette and drove off without petrol (27 Dec 2026). */
   may() {
     const { car, fares, petrol } = this.g;
     this.wait = 0.3;
     const { s } = petrol.next;
-    if (!beside(s, car.x, car.z) || this.served === s || this.engaged || /boarding|paying|leaving/.test(fares.state)) return false;
+    if (!beside(s, car.x, car.z) || this.served === s || this.held || /boarding|paying|leaving/.test(fares.state)) return false;
     if (s.front && this.stands < (this.plenty ? WAITS : STOPS)) return false;
     this.pump = s;
     return true;
@@ -155,14 +156,14 @@ export class Attendant extends Hand {
     return way;
   }
   play(dt, v, playing) {
-    const { car, fares, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing || !beside(this.pump, car.x, car.z);
+    const { car, fares, hud, map, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing || !beside(this.pump, car.x, car.z);
     this.t += dt;
     if (drove && S !== 'go') {
       if (S === 'ask') this.note({ left: true });
       return this.leave();
     }
     if (S === 'come' && (!this.who[0]?.way.length || this.t > 16)) {
-      if (fares.hush > 0.6 || fares.asking || fares.talk.busy) return void (this.t > 30 && this.leave()); // not into the words of the passenger
+      if (fares.hush > 0.6 || fares.asking || fares.talk.busy || hud.full || map.open) return void (this.t > 30 && this.leave()); // not into the words of the passenger, nor behind the map
       this.serve();
     } else if (S === 'ask') fares.hush = Math.max(fares.hush, 0.6);
     else if (S === 'fill' && petrol.shown >= bought.fuel - 0.004) this.say(this.last), this.rider('stop', 0), this.go('bye');
