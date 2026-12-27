@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict';
 import { after, test } from 'node:test';
 import { BLACK, MOTO } from '../src/game/flow.js';
+import { ready } from '../src/game/ready.js';
 import { unpack } from '../src/game/wire.js';
 import { Part } from './quarter';
 import { Quarters, quarters, threads, together } from './quarters';
 import { type Driver, Streets, streets } from './traffic';
 
 const START = Date.UTC(2026, 0, 1, 19), json = <T>(o: T): T => JSON.parse(JSON.stringify(o));
-const nav = streets(), navs = [streets(), streets(), streets()]; // each quarter has a map of its own, as each thread has
+const nav = ready(streets()), navs = [streets(), streets(), streets()].map(ready); // each quarter has a map of its own, as each thread has
 const at = (x: number, z: number) => { const { x: a, z: b } = nav.nearest(x, z, 400, (e: { main: boolean; cls: number }) => e.main && e.cls < 4)!; return { x: a, z: b }; };
 const driver = (id: string, x: number, z: number): Driver => ({ id, ...at(x, z), h: 0, v: 0, here: true });
 const town = [[73, 40], [-610, -984], [150, 2050], [600, -300], [1160, -1387]].map(([x, z], i) => driver('abcde'[i], x, z));

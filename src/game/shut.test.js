@@ -67,10 +67,12 @@ test('a march stays between the two ends, and walks no faster than people do', (
   }
 });
 test('it does not matter when somebody has come: everybody has the same streets closed', () => {
+  // a new one looks for the streets of its day among all there are, 37 000 times here: it gets those with the right names
+  const names = new Set([...MARKETS, ...MARCHES].map(([name]) => name)), few = Object.create(nav, { edges: { value: nav.edges.filter((e) => names.has(nav.names[e.name]?.[0])) } });
   const a = new Shut(nav), at = (s) => [...s.edges].map((e) => e.i).join();
   let turns = 0;
   for (let t = momentOf(TODAY, 0); t < momentOf(TODAY + 3, 0); t += 7000) {
-    const was = at(a), { turn } = a, b = new Shut(nav);
+    const was = at(a), { turn } = a, b = new Shut(few);
     a.set(t), b.set(t);
     assert.equal(at(a), at(b));
     assert.equal(a.turn > turn, at(a) !== was);
@@ -179,12 +181,12 @@ test('no car comes into being in a closed street, also not in the strip that is 
   seeded(5);
   let ahead = 0, born = 0;
   const first = new Flow(nav, USUAL), { e } = nav.nearest(0, 0, 200, (e) => e.main && e.cls < 4);
-  first.leads(e, 1), first.reach(e, 1); // where one can drive on for ever, closed streets or not: a matter of the map, and worked out once for all 624 of them
+  first.leads(e, 1), first.reach(e, 1), first.mains(0, 0, 1, 1); // where one can drive on for ever, closed streets or not, and which streets are where: a matter of the map, and worked out once for all 624 of them
   for (const o of all) {
     nav.shut.set((o.set + o.open) / 2);
     for (let k = 0; k < 16; k++) for (const at of [o.len * 0.2, o.len * 0.5, o.len * 0.8]) {
       // from every side towards it, so far away that it lies in that strip
-      const { x, z } = o.at(at), a = (k / 16) * Math.PI * 2, me = { x: x + Math.cos(a) * 335, z: z + Math.sin(a) * 335, h: a + Math.PI, v: 25 }, flow = Object.assign(new Flow(nav, USUAL), { open: first.open, far: first.far });
+      const { x, z } = o.at(at), a = (k / 16) * Math.PI * 2, me = { x: x + Math.cos(a) * 335, z: z + Math.sin(a) * 335, h: a + Math.PI, v: 25 }, flow = Object.assign(new Flow(nav, USUAL), { open: first.open, far: first.far, grid: first.grid });
       flow.time = 1000, flow.rush = 1e9, flow.detour();
       const { list } = flow.rim(me);
       ahead += list.length;

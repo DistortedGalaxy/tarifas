@@ -3,14 +3,14 @@ import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import { Coder, FINE, RATE } from '../src/game/adpcm.js';
 import { BASE } from '../src/game/wire.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { Moderator, NOISE, prune, transcript } = await import('./moderate'), { KEEP, MOST, allHeld, heldWords, hold, listen, pack, reel, release, script, silent, taped, unpack } = await import('./tapes'), { settle } = await import('./settings'), { forget } = await import('./play'), { copy } = await import('./kept'), { sql } = await import('drizzle-orm');
+const { rows } = await import('./db'), { Moderator, NOISE, prune, transcript } = await import('./moderate'), { KEEP, MOST, allHeld, heldWords, hold, listen, pack, reel, release, script, silent, taped, unpack } = await import('./tapes'), { settle } = await import('./settings'), { forget } = await import('./play'), { copy } = await import('./kept'), { sql } = await import('drizzle-orm');
 
 const [A, B] = 'ab'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), MIN = 60e3, HOUR = 60 * MIN;
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => {
   for (const table of ['held', 'players', 'talks']) await rows(sql`delete from ${sql.identifier(table)} returning 1`);

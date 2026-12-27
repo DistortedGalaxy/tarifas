@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { globSync, readFileSync } from 'node:fs';
 import { before, beforeEach, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 // a database of its own, in memory, and a Resend that says what it is told to
 const OLD = 'ο κωδικός μου εδώ', SITE = 'https://game.example';
@@ -31,8 +32,7 @@ const one = async (email = MAIL) => (await everybody()).find((a) => a.email === 
 const later = async (hours: number, work: () => Promise<unknown>) => { await rows(sql`update links set until = until - ${hours} * interval '1 hour' returning hash`); await work(); };
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => {
   (sent = []), (answers = []), (said = []);

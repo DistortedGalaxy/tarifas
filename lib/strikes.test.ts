@@ -1,14 +1,14 @@
 // How many strikes there were, by day and by hour, before and after the strikes themselves are deleted. With a database in memory.
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { db, rows } = await import('./db'), { prune } = await import('./moderate'), { given } = await import('./strikes'), { sql } = await import('drizzle-orm');
+const { rows } = await import('./db'), { prune } = await import('./moderate'), { given } = await import('./strikes'), { sql } = await import('drizzle-orm');
 
 const [A, B] = 'ab'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`);
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
   await rows(sql`insert into players (id) values (${A}), (${B}) returning id`);
 });
 beforeEach(async () => { await rows(sql`delete from talks returning id`), await rows(sql`delete from usage returning n`); });

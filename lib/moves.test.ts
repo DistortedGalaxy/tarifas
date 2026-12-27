@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
@@ -9,8 +10,7 @@ const { claim, soon, OFTEN } = await import('./pay'), { give, everyCode } = awai
 const { players, sessions, rides, saves, moves, passes, talks, invited, invites, usage } = T;
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 const at = (ip: string) => new Headers({ 'x-forwarded-for': ip, 'user-agent': 'Phone' });
 const state = (money: number, done = 10) => ({ tarifas: JSON.stringify({ money, done, good: done, stars: [4, 5] }) });

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
@@ -10,8 +11,7 @@ Object.assign(globalThis, { document: { hidden: false, addEventListener() {} }, 
 const { Save: Client, wipe } = await import('../src/game/save.js'), { Bought } = await import('../src/game/bought.js');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 const state = (money: number, done = 1, stars = [5]) => JSON.stringify({ money, done, good: done, stars });
