@@ -52,7 +52,7 @@ import { LAST24 } from './period';
 import { BACK } from './kept';
 import { UNGIVEN, give, restore } from './saves';
 import { STAYS, called } from '../src/game/bought.js';
-import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
+import { DAYS, ORDERS, barred, droveIn, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
 import { address, moveTo } from './seller';
@@ -328,6 +328,20 @@ export const TOOLS: Record<string, Tool> = {
         ...(p.before && { before_a_new_game: { euros: n1(p.before.money, 2), rides: p.before.done, until: when(p.before.at) } }),
         ...(p.cab && { in_the_cab: p.cab }),
         strikes: p.strikes, said_in_48_hours: p.lines, from_players: p.said.map((t) => ({ at: when(t.at, 19), ...brief({ said: t.text, trouble: t.trouble, strike: t.strike }) })),
+      };
+    },
+  }),
+  list_players: tool({
+    title: 'Everybody who drove lately', reads: true,
+    about: `Every player who began a shift in the last so many hours, in all cities together, who drove the longest in them first: how long, how long since the first day, on how many different days, their paid rides, what they have paid, and with one_by_one all their shifts since the first day, to see who comes back and after how long. get_stats has the same as sums and get_player has all about one of them. A player is a browser. A shift goes on when somebody is back at the wheel within ${PAUSE} minutes.`,
+    takes: z.strictObject({ hours: z.number().int().min(1).max(24 * 90).default(24), one_by_one: z.boolean().default(false).describe('Also each shift: when it began and how many minutes they drove in it, the oldest first'), rows: z.number().int().min(1).max(5000).default(400).describe('Players on a page. A long page is only for who can put the answer into a file'), page: z.number().int().min(0).max(1000).default(0).describe('0 is the first page') }),
+    async run({ hours, one_by_one, rows: most, page }) {
+      const minutes = (secs: number) => n1(secs / 60), { list, ...pages } = part(await droveIn(hours), page, most);
+      return {
+        until: when(new Date()), ...pages,
+        means: 'minutes: at the wheel in the shifts that began in these hours. minutes_ever, shifts_ever, days_ever, paid_rides_ever: since the first day. days: different ones on which they began a shift, by the calendar of Athens. device: of their last shift. free_codes: the kinds of code that nobody paid for and that they have or had. driver: for get_player',
+        columns: ['driver', 'minutes', 'minutes_ever', 'shifts_ever', 'days_ever', 'paid_rides_ever', 'first_time', 'last_shift', 'device', 'paid_euros', 'free_codes', ...(one_by_one ? ['shifts'] : [])],
+        rows: list.map((p) => [p.id.slice(0, 8), minutes(p.seconds), minutes(p.ever), p.turns.length, p.days, p.rides, when(p.turns[0][0]), when(p.turns.at(-1)![0]), p.touch ? 'phone or tablet' : 'computer', euro(p.bought), p.free, ...(one_by_one ? [p.turns.map(([at, secs]) => [when(at), minutes(secs)])] : [])]),
       };
     },
   }),
