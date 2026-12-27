@@ -77,7 +77,7 @@ export class Kiosk extends Seller {
     const ok = (p) => !this.under(...p) && nav.offRoad(...p) && this.free(...p), ways = [];
     for (const side of [1, -1]) for (let a = 0; a < 3; a++) {
       const out = at(a * side), over = ok(out) && this.across({ x: out[0], z: out[1] });
-      if (!over || !this.along(out, over[0])) continue;
+      if (!over) continue;
       const arc = [out];
       for (let b = a + 1, p; b <= 4 && ok((p = at(b * side))) && this.along(arc[0], p); b++) arc.unshift(p);
       ways.push([at((a + arc.length - 1) * side, 0.5), ...arc, ...over]);
