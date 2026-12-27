@@ -6,16 +6,9 @@ import { U } from '../world/materials.js';
 import { AMBER } from './coat.js';
 import { KIND, MAKES_GLSL, PLAIN, file, painter } from './makes.js';
 import { PLATE_GLSL, UNMOUNT } from './plates.js';
+import { share } from './share.js';
 import { FINER, RUBBER, TURNS, WHEEL, WHEEL_GLSL } from './sway.js';
 import { file as address, load, whole } from '../files.js';
-
-/** The same shape for one more mesh, with nothing in memory twice: only what is told about its instances is its own. */
-export function share(g, to = new THREE.BufferGeometry()) {
-  to.setIndex(g.index);
-  for (const k in g.attributes) to.setAttribute(k, g.attributes[k]);
-  (to.boundingBox = g.boundingBox), (to.boundingSphere = g.boundingSphere);
-  return to;
-}
 
 const BACK = [-0.25, 1.35], ray = new THREE.Raycaster(), both = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 /** Where a cat can sleep on a car of this shape: [how far to the front, how high], on the roof and on the bonnet. */
@@ -81,8 +74,8 @@ export class Model {
     return g;
   }
   /** Which mesh has put one of these shapes on: only what is seen gets better. */
-  on(mesh) {
-    const w = this.worn.find((w) => w.g === mesh.geometry);
+  on(mesh, g) {
+    const w = this.worn.find((w) => w.g === g);
     if (w) w.mesh = mesh;
   }
   /** The next better version of what is in the street now, or nothing. A version is asked for once: if it does not come, the one after it is next. */
