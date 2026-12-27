@@ -348,8 +348,15 @@
     {
       "idx": 49,
       "version": "7",
-      "when": 1798354611169,
-      "tag": "0049_moves",
+      "when": 1798356633265,
+      "tag": "0049_adverts_city",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1798358060045,
+      "tag": "0050_moves",
       "breakpoints": true
     }
   ]
