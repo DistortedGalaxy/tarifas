@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { SPAWNS } from '../../server/spawns';
 import { streets } from '../../server/traffic';
-import { Checks, plan, SAY, SPOTS, takes } from './check.js';
+import { CAB, Checks, FINE, fine, plan, SAY, SPOTS, takes } from './check.js';
 import { dayAt, hourAt, momentOf } from './clock.js';
 import { BUS, Flow, HALF, LENS, MOTO, USUAL } from './flow.js';
 
@@ -127,7 +127,7 @@ test('a motorcycle does not ride past the queue to the front of it, and a bus is
   nav.checks.lines = new Map([[dir > 0 ? e.i : -1 - e.i, o]]);
   const put = (s, more) => { const c = f.make(L, s, { len: LENS[more.kind || 0], hw: HALF[more.kind || 0], think: 0, ...more }); return f.plan(c), f.add(c), c; }, at = f.before(o, L), first = put(at - 4, { look: 1 }), second = put(at - 11, { look: 2 }), moto = put(at - 24, { kind: MOTO, look: 3, v: 6 });
   let order = [];
-  for (let k = 0; k < 900; k++) {
+  for (let k = 0; k < 1500; k++) { // the last one is alone there, and is kept for the longest
     (f.time = 1e6 + k / 10), f.step(0.1, [me], 0);
     for (const c of [first, second, moto]) if (c.clear === o.id && !order.includes(c)) order.push(c);
   }
@@ -140,6 +140,9 @@ test('a motorcycle does not ride past the queue to the front of it, and a bus is
 });
 test('the longer the queue the faster it goes, and what they say fits on the screen', () => {
   for (let q = 1; q < 9; q++) assert.ok(takes(q, 1) <= takes(q - 1, 1));
-  assert.ok(takes(0, 1) < 15 && takes(9, 1) > 1);
+  assert.ok(takes(0, 1) > 30 && takes(1, 1) > 15 && takes(CAB, 1) < 5 && takes(9, 1) > 1, 'one alone waits for a queue, and nobody with a driver behind them');
   for (const l of Object.values(SAY).flat()) assert.ok(l.length < 75, l);
+});
+test('a fine takes whole euros, never more than half of what they have', () => {
+  assert.deepEqual([0, 0.9, 1.99, 2, 9, 19.99, 20, 500].map(fine), [0, 0, 0, 1, 4, 9, FINE, FINE]);
 });

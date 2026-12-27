@@ -5,7 +5,7 @@ import { apart, liftAt, onStreet } from './decks.js';
 import { LENS } from './lens.js';
 import { FROM, lookOf } from './lines.js';
 import { lightState } from './nav.js';
-import { takes } from './check.js';
+import { CAB, takes } from './check.js';
 import { Squares } from './squares.js';
 import { STANDS } from './stands.js';
 import { ASKED } from './tram.js';
@@ -1459,12 +1459,12 @@ export class Flow {
     const n = this.waiting(c, L), more = n > 6 ? 2 : n > 3 ? 1 : 0, next = L.cars.filter((o, q) => o !== c && L.on[q] < c.s && o.clear !== check).sort((a, b) => b.s - a.s).slice(0, more);
     for (const o of [c, ...next]) (o.clear = check), (o.tested = 0);
   }
-  /** How many wait behind the first car of a queue. A cab counts for two: somebody sits in it for whom this is a long time. */
+  /** How many wait behind the first car of a queue. A cab counts for more, see CAB in check.js. */
   waiting(c, L) {
     const cs = Math.cos(c.h), sn = Math.sin(c.h);
     let n = 0;
     for (let q = 0; q < L.cars.length; q++) if (L.on[q] < c.s) n++;
-    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += 2; }
+    for (const o of this.cabs) { const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn; if (u < 0 && u > -50 && Math.abs(dz * cs - dx * sn) < 1.7 && !apart(o, c)) n += CAB; }
     return n;
   }
   /** What one of them makes of what it sees. */
