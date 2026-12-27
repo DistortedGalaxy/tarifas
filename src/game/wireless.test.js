@@ -254,11 +254,11 @@ test('no key does two things: the wireless listens for its own, beside those of 
   const said = [...KEYS, ...MORE].flatMap(([k]) => k.split(' '));
   assert.deepEqual(said.filter((k, i) => said.indexOf(k) !== i || ours.has('Key' + k)), [], 'nor is it twice in the list, and its own two are on its button and in the menu');
 });
-test('the page before the first word says who hears it, and right above the mark that it is recorded, for what and for how long, and that an AI checks it', () => {
+test('the page before the first word says who hears it, and right above the mark that it is recorded, for what and for how long, and that an AI reads it, to check it and to make the game better', () => {
   for (const g of [{}, { touch: {} }, { pad: { on: true, names: { y: 'Y' } } }]) {
     const { says, tick } = page(g);
     assert.match(says[0], /ζωντανά/);
-    assert.match(says.at(-1), /γράφονται σε κείμενο.*ελέγχει AI.*\/aporrito/);
+    assert.match(says.at(-1), /γράφονται σε κείμενο.*διαβάζει AI.*έλεγχο και βελτιώσεις.*\/aporrito/);
     assert.match(says.at(-1), /ηχογραφείται για λόγους ασφαλείας.*σε (\d+) ώρες/);
     assert.equal(+says.at(-1).match(/σε (\d+) ώρες/)[1], +readFileSync(new URL('../../lib/tapes.ts', import.meta.url), 'utf8').match(/KEEP = (\d+)/)[1]);
     assert.match(tick, /18\+.*κανόνες.*ηχογράφηση/);
