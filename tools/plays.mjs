@@ -2,6 +2,7 @@
 // tools/opens.mjs only sees whether the cab drives off. On 28 December 2026 every picture stopped for whoever had driven until the dispatcher spoke of the metro strike: two features had the same name for something, and no test had let time go on.
 // So here is somebody who knows no fear: they fetch passengers, bring them along the way that is given, answer or do not, buy, run into things, press every key there is, and it gets night and day meanwhile. Nothing may go wrong in the page.
 // No picture is drawn and no city server asked (?alone), and what is heard is over at once: a ride takes some seconds. What only a picture or another player can break, this does not find.
+// Whoever puts several changes together runs it before they go out. GitHub's machines were tried, and take a quarter of an hour for two minutes of game.
 import { execFileSync, spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
