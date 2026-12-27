@@ -22,9 +22,7 @@ export const RINGS = `
     }
   #endif`;
 
-const ONCE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE ) && defined( SHADOWMAP_TYPE_PCF )
-    { // a block of its own: the leaves have names like these too
-      float through = 0.;
+const ADDED = `
       vec2 around[5];
       float turned = interleavedGradientNoise(gl_FragCoord.xy + uTurn) * PI2;
       around[0] = vogelDiskSample(0, 5, turned);
@@ -47,7 +45,10 @@ const ONCE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE ) && defined( SH
           }
         }
       }
-    #pragma unroll_loop_end
+    #pragma unroll_loop_end`;
+const ONCE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE ) && defined( SHADOWMAP_TYPE_PCF )
+    { // a block of its own: the leaves have names like these too
+      float through = 0.;${ADDED}
       directionalLight = directionalLights[ 0 ];
       getDirectionalLightInfo( directionalLight, directLight );
       directLight.color *= through;
@@ -71,10 +72,20 @@ const FOUND = `
         dotUp = normalize((vec4(vNormal, 0.) * viewMatrix).xyz);
       #endif`;
 
-/** The light text of CSM, with the part that adds the rings up replaced. */
+/** The light text of CSM, with the part that adds the rings up replaced. perDot: that has been done already, by FIRST. */
 export function oneSun(text, perDot) {
   const from = text.indexOf('#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )'), to = text.indexOf('#elif defined (USE_SHADOWMAP)', from);
   if (from < 0 || to < 0) throw new Error('CSM: its light has changed');
-  const once = !perDot ? ONCE : swap(swap(ONCE, 'vDirectionalShadowCoord[ i ]', 'directionalShadowMatrix[ i ] * vec4(dotAt + dotUp * directionalLightShadows[ i ].shadowNormalBias, 1.)'), 'vec2 around[5];', 'vec2 around[5];' + FOUND);
-  return text.slice(0, from) + once + text.slice(to);
+  return text.slice(0, from) + (perDot ? swap(ONCE, `float through = 0.;${ADDED}`, 'float through = sunThrough;') : ONCE) + text.slice(to);
 }
+/** How much of the sun comes through the three rings of shadow, for phones: goes where a dot begins, before anything else is known of it. The look into the shadows keeps some thirty numbers at once. After all that a wall, a road or a
+    lacquer is made of, the card had no room for them: it wrote numbers away into plain memory and read them back, at every dot. Counted with the compiler of a Mali-G52: 184 of those for what stands along
+    the street, 37 with the shadow first; 141 and 19 for what is drawn many times over in its own colours. The picture is the same. */
+export const FIRST = `
+  float sunThrough = 1.;
+  #if defined( USE_CSM ) && defined( USE_SHADOWMAP ) && defined( CSM_FADE ) && defined( SHADOWMAP_TYPE_PCF ) && NUM_DIR_LIGHT_SHADOWS > 0
+    {
+      float through = 0., linearDepth = vViewPosition.z / (shadowFar - cameraNear);${swap(swap(ADDED, 'vDirectionalShadowCoord[ i ]', 'directionalShadowMatrix[ i ] * vec4(dotAt + dotUp * directionalLightShadows[ i ].shadowNormalBias, 1.)'), 'vec2 around[5];', 'vec2 around[5];' + FOUND)}
+      sunThrough = through;
+    }
+  #endif`;

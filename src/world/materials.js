@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { LOOK } from '#look';
 import { watchRings } from './rings.js';
-import { oneSun, PER_DOT, RINGS } from './sun.js';
+import { FIRST, oneSun, PER_DOT, RINGS } from './sun.js';
+import { dullBeam, lessLight, PANES, wall } from './brief.js';
 import { lowBeam } from './headlights.js';
 import { turned } from './slivers.js';
 import { CSM } from 'three/examples/jsm/csm/CSM.js';
@@ -10,7 +11,7 @@ import { noises, facadeTextures, surfaceTextures, propTextures, leafTexture, noi
 import { NEW } from '../look.js';
 import { layer } from './grounds.js';
 import { loadPhotos, photographed, streetSheet, leafPhotos, FACED, GROUND_SIZE, WALL_SIZE } from './photo.js';
-import { LEVEL, LEVELS, SMALL } from '../level.js';
+import { LEVEL, LEVELS, LIGHT, SMALL } from '../level.js';
 import { ambient, AMBIENT_GLSL } from './ambient.js';
 import { roads, ROAD_GLSL } from './roads.js';
 import { SHELTERS, STEP } from './posters.js';
@@ -22,11 +23,14 @@ import { roundU, ROUND_GLSL } from './round.js';
 import { SANE } from '../picture/quad.js';
 import { grain, grainTexture, BARK, CAST, METAL, PEEL, STONE } from './grain.js';
 
+/** The lowest levels say it in fewer words: brief.js. */
+const BRIEF = NEW && LIGHT;
+
 /** Uniforms shared by every material; the sky updates them. */
 export const U = {
   night: { value: 0 },
   time: { value: 0 },
-  rich: { value: LEVEL === 'bare' ? 0 : 1 }, // 0 on the lowest level, where a dot does without what takes it many looks at a photograph: windows that sit back in their walls (up to fifty), and ground that never repeats
+  rich: { value: BRIEF ? 0 : 1 }, // 0 on the lowest levels, where a dot does without what takes it many looks at a photograph: windows that sit back in their walls (up to fifty), and ground that never repeats
   noise: { value: null },
   wet: { value: 0 }, // how wet surfaces are, 0..1
   rain: { value: 0 }, // how hard it is raining now, 0..1
@@ -120,6 +124,10 @@ export function cascades(scene, camera, shadowMapSize) {
   });
   csm.fade = true;
   THREE.ShaderChunk.lights_fragment_begin = oneSun(THREE.ShaderChunk.lights_fragment_begin, SMALL); // where CSM has put its own
+  if (LIGHT) {
+    THREE.ShaderChunk.lights_fragment_begin = dullBeam(THREE.ShaderChunk.lights_fragment_begin);
+    THREE.ShaderChunk.lights_physical_pars_fragment = lessLight(THREE.ShaderChunk.lights_physical_pars_fragment);
+  }
   THREE.ShaderChunk.lights_pars_begin = lowBeam(THREE.ShaderChunk.lights_pars_begin);
   THREE.ShaderChunk.defaultnormal_vertex = turned(THREE.ShaderChunk.defaultnormal_vertex);
   watchRings(csm);
@@ -135,6 +143,7 @@ export async function makeMaterials(csm) {
       moves: it does not stand where the last picture had it, so it cannot look itself up there. */
   function lit(name, material, patch, { relief, moves } = {}) {
     csm.setupMaterial(material);
+    delete material.defines.PHYSICAL; // paint that throws back more or less than glass does, or in a colour: nobody out here has any (ior, specularIntensity and specularColor stay as they are), and asking cost each dot of a car 120 trips to memory on a small card
     const base = material.onBeforeCompile;
     material.onBeforeCompile = (shader, renderer) => {
       base(shader, renderer);
@@ -156,7 +165,7 @@ export async function makeMaterials(csm) {
       shader.uniforms.uLampOn = U.night;
       if (SMALL) shader.vertexShader = PER_DOT.vertex(shader.vertexShader);
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
+        .replace('#include <common>', '#include <common>\n' + (NEW ? '#define PHOTO\n' : '') + (BRIEF ? '#define BRIEF\n' : '') + LAMP_GLSL + (NEW ? AMBIENT_GLSL : '') + LAST + SANE + (contact && !moves ? CONTACT_GLSL : '') + (round ? ROUND_GLSL : ''))
         // the grain in soft shadows changes from picture to picture, and is gone once they are put together
         .replace('#include <shadowmap_pars_fragment>', (SMALL ? PER_DOT.pars : String)(THREE.ShaderChunk.shadowmap_pars_fragment).replaceAll('interleavedGradientNoise( gl_FragCoord.xy )', 'interleavedGradientNoise( gl_FragCoord.xy + uTurn )') + RINGS)
         .replace('#include <opaque_fragment>', `
@@ -173,6 +182,11 @@ export async function makeMaterials(csm) {
               #endif
           #endif
           gl_FragColor.rgb = min(gl_FragColor.rgb, vec3(1e3));`);
+      // the shadow before all else, or for what has holes, once it is known that there is something: see FIRST
+      if (SMALL) {
+        const holes = material.alphaTest > 0;
+        shader.fragmentShader = shader.fragmentShader.replace(...(holes ? ['#include <alphahash_fragment>', FIRST + '\n#include <alphahash_fragment>'] : ['vec4 diffuseColor = vec4( diffuse, opacity );', FIRST + '\nvec4 diffuseColor = vec4( diffuse, opacity );']));
+      }
       if (round) Object.assign(shader.uniforms, roundU);
       if (contact && !moves) {
         shader.uniforms.uReach = U.reach;
@@ -277,6 +291,21 @@ export async function makeMaterials(csm) {
             vec2 u = d / size + .5; if (min(u.x, u.y) < 0. || max(u.x, u.y) > 1.) return vec4(0.);
             vec2 k = box.zw / size / 8.; u.y = 1. - u.y;
             return textureGrad(tSheet, (box.xy + u * box.zw) / 8., gx * k, gy * k);
+          }
+          /** How much of it there is in a part of town, thickest round Exarchia. */
+          float sprayed(int part) {
+            return part == 1 ? 2.3 : part == 2 ? .04 : part == 3 ? .16 : part == 4 ? .62 : part == 9 ? .05 : part == 10 ? .34 : part > 4 ? .15 : mix(.28, 1., smoothstep(1300., 350., length(vWP.xz - vec2(250., -950.))));
+          }
+          /** One of the five things a bay of wall may carry, if it does: a piece, two tags, two posters. at: metres from the middle of the bay, h: its own number. */
+          vec4 spray(int i, vec2 at, float wide, float hood, float h, bool narrow, vec2 gx, vec2 gy) {
+            if (h > hood * (i == 0 ? .34 : i == 1 ? .74 : i == 2 ? .6 : i == 3 ? .5 : .42) || narrow && i > 2) return vec4(0.);
+            float a = fract(h * 317.), b = fract(h * 1713.), c = fract(h * 5531.), e = fract(h * 9173.), col4 = floor(a * 3.999), w; vec4 box; vec2 o;
+            if (i == 0) { box = vec4(col4 * 2., 2., 2., 1.); w = min(wide * .92, 2.9); o = vec2((b - .5) * .3, 1.2); }
+            else if (i < 3) { box = vec4(col4 * 2., c < .4 ? 0. : c < .75 ? 1. : 3., 2., 1.); w = i == 1 ? 1. + .9 * b : .5 + .5 * b; o = vec2((e - .5) * max(wide - w, 0.), i == 1 ? .8 + .9 * fract(e * 7.) : .6 + 1.5 * fract(e * 7.)); }
+            else { box = vec4(floor(a * 7.999), c < .5 ? 4. : 5., 1., 1.); w = 1. + .15 * b; o = vec2((e - .5) * max(wide - .8, 0.), 1.45 + .3 * b); }
+            vec4 k = stuck(at - o, i < 3 ? vec2(w, w * .5) : vec2(w), box, gx, gy);
+            k.a *= i < 3 ? .74 + .22 * b : .97;
+            return k;
           }
         #endif
         ${LOOK.folk ? 'int wareAt(float x);\n        ' : ''}int pickLayer(vec2 c, float seed, int style, int flag, float levels, int part) {
@@ -394,7 +423,7 @@ export async function makeMaterials(csm) {
           }
           return vec4(c, p.z);
         }`)
-      .replace('#include <map_fragment>', `
+      .replace('#include <map_fragment>', BRIEF ? wall(SHOP, LOOK.folk?.colour(FOLK)) : `
         fGlow = vec3(0.);
         #ifdef PHOTO
           ambientAt(vWP, vWN);
@@ -564,20 +593,13 @@ export async function makeMaterials(csm) {
           #endif
           #ifdef PHOTO
             // tags, pieces and posters, thickest round Exarchia
-            float hood = part == 1 ? 2.3 : part == 2 ? .04 : part == 3 ? .16 : part == 4 ? .62 : part == 9 ? .05 : part == 10 ? .34 : part > 4 ? .15 : mix(.28, 1., smoothstep(1300., 350., length(vWP.xz - vec2(250., -950.)))), inky = 0.;
+            float hood = sprayed(part), inky = 0.;
             if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || part == 1)) {
               vec2 wx = vec2(dot(dpx, T), dpx.y), wy = vec2(dot(dpy, T), dpy.y);
               float wide = clamp((length(vec2(wx.x, wy.x)) + 1e-6) / (length(vec2(dbx.x, dby.x)) + 1e-6), 1.5, 6.);
               vec2 at = vec2((flat0.x - .5) * wide, vB.y * 4.1);
               for (int i = 0; i < 5; i++) {
-                float h = h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), p = hood * (i == 0 ? .34 : i == 1 ? .74 : i == 2 ? .6 : i == 3 ? .5 : .42);
-                if (h > p) continue;
-                float a = fract(h * 317.), b = fract(h * 1713.), c = fract(h * 5531.), e = fract(h * 9173.), col4 = floor(a * 3.999), w; vec4 box; vec2 o;
-                if (i == 0) { box = vec4(col4 * 2., 2., 2., 1.); w = min(wide * .92, 2.9); o = vec2((b - .5) * .3, 1.2); }
-                else if (i < 3) { box = vec4(col4 * 2., c < .4 ? 0. : c < .75 ? 1. : 3., 2., 1.); w = i == 1 ? 1. + .9 * b : .5 + .5 * b; o = vec2((e - .5) * max(wide - w, 0.), i == 1 ? .8 + .9 * fract(e * 7.) : .6 + 1.5 * fract(e * 7.)); }
-                else { if (layer == 8) continue; box = vec4(floor(a * 7.999), c < .5 ? 4. : 5., 1., 1.); w = 1. + .15 * b; o = vec2((e - .5) * max(wide - .8, 0.), 1.45 + .3 * b); }
-                vec4 k = stuck(at - o, i < 3 ? vec2(w, w * .5) : vec2(w), box, wx, wy);
-                k.a *= i < 3 ? .74 + .22 * b : .97;
+                vec4 k = spray(i, at, wide, hood, h21(vec2(cell.x * 3.1 + float(i) * 17.3, seed + float(i) * 5.7)), layer == 8, wx, wy);
                 col = mix(col, k.rgb * .92, k.a); inky = max(inky, k.a * (i < 3 ? .5 : 1.));
               }
             }
@@ -650,8 +672,9 @@ export async function makeMaterials(csm) {
           fLampK = fCave;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fNormal, 0.)).xyz);')
-      .replace('#include <aomap_fragment>', `
+      .replace('#include <aomap_fragment>', BRIEF ? PANES : `
         reflectedLight.directDiffuse *= mix(1., fLit, uDay);
         reflectedLight.directSpecular *= mix(1., fLit, uDay);
         reflectedLight.indirectDiffuse *= fCave;
@@ -728,7 +751,9 @@ export async function makeMaterials(csm) {
             #ifndef LITE
               if (worn > .01) { vec4 c2 = loose(11, p, gx, gy, m2); c = mix(c, c2.rgb, worn); mm = mix(mm, m2, worn); }
             #endif
-            if (split > .01) { vec4 c2 = loose(10, p, gx, gy, m2); c = mix(c, c2.rgb, split); mm = mix(mm, m2, split); }
+            #ifndef BRIEF
+              if (split > .01) { vec4 c2 = loose(10, p, gx, gy, m2); c = mix(c, c2.rgb, split); mm = mix(mm, m2, split); }
+            #endif
             float age = h21(vec2(rId, 7.)), rough = mix(.74, .95, mm.z);
             c = mix(vec3(dot(c, vec3(.3, .6, .1))), c, .45) * vec3(1.01, 1., .985) * mix(.95, mix(.70, 1.04, age), rOn) * (.56 + .2 * a.r + .18 * b.g);
             #ifndef LITE
@@ -759,15 +784,18 @@ export async function makeMaterials(csm) {
             c *= 1. + rOn * .10 * (1. - track - drip);
             c *= 1. - track * (.17 + .16 * b.r) * (1. - .5 * fresh); rough -= track * (.10 + .20 * stone);
             c *= 1. - drip * (.12 + (.16 + .34 * rStop) * blot) * vec3(.94, 1., 1.06); rough -= drip * blot * (.08 + .2 * rStop);
+            #ifndef BRIEF // drops of oil
             if (px < .05) {
               vec2 g = floor(p / .31), q = (fract(p / .31) - .3 - .4 * vec2(h21(g + 3.), h21(g + 4.))) * .31; float r = .012 + .05 * h21(g + 6.) * h21(g + 7.);
               c *= 1. - .6 * step(h21(g + 5.), drip * (.10 + .55 * rStop)) * smoothstep(r + px, r - px * .5, length(q));
             }
+            #endif
             float stain = smoothstep(.62, .8, b.r); c *= 1. - .16 * stain; rough -= .08 * stain;
             c = mix(c, vec3(.017, .016, .015), tar * .9); rough = mix(rough, .6, tar); mm.xy *= 1. - .7 * tar;
             // dust and grit wash up against the kerb
             float dust = rOn * smoothstep(1.15, .05, rK + (n.r - .5) * .9 + (n.b - .5) * .5) * (.35 + .5 * b.g);
             c = mix(c, vec3(.205, .182, .148) * (.7 + .6 * mm.a), dust * .75); rough = mix(rough, .97, dust);
+            #ifndef BRIEF
             // covers and drains
             i = vec2(floor(rS / 32.), rId + 40.); h = h21(i + 1.); float half_ = rK + abs(rD);
             if (rOn > .5 && px < .2) {
@@ -785,6 +813,7 @@ export async function makeMaterials(csm) {
                 c = mix(c, vec3(.062, .056, .05) * (.7 + .6 * n.g), iron); c *= 1. - iron * .93 * slot; rough = mix(rough, mix(.55, 1., slot), iron); mm.xy *= 1. - iron; aIron = max(aIron, iron);
               }
             }
+            #endif
             mm.z = clamp(rough, .3, 1.); mm.xy *= 1. - .35 * track;
             return c;
           }${LOOK.setts ? LOOK.setts.GLSL : ''}
@@ -953,8 +982,10 @@ export async function makeMaterials(csm) {
         }
         if (vLayer == 1 || vLayer == 2 || vLayer == 8) {
           // chewing gum, drips and dust
+          #ifndef BRIEF
           vec2 gg = floor(vWP.xz * 2.3); vec2 gq = fract(vWP.xz * 2.3) - .2 - .6 * vec2(h21(gg), h21(gg + 4.));
           diffuseColor.rgb *= 1. - .45 * step(h21(gg + 8.), .22) * smoothstep(.055, .035, length(gq));
+          #endif
           diffuseColor.rgb *= 1. - .3 * smoothstep(.58, .78, b.g) - .12 * smoothstep(.5, .3, a.g);
         }
         #ifdef PHOTO
@@ -982,10 +1013,12 @@ export async function makeMaterials(csm) {
           fRough = mix(fRough, vLayer == 0 ? .42 : .46, wet * (hard ? 1. : .4));
           fRough = mix(fRough, .035, pud);
           nn *= 1. - .92 * pud;
+          #ifndef BRIEF
           if (uRain > .01) {
             float close = smoothstep(26., 4., length(vWP - cameraPosition));
             if (close > 0.) nn += (ripple(vWP.xz * 3.1, uTime * 1.5) + ripple(vWP.zx * 4.3 + 7., uTime * 1.9)) * uRain * close * (.12 + .5 * pud);
           }
+          #endif
         }
         fNormal = vLayer == 9 ? vWN : normalize(vWN + vec3(nn.x, 0., -nn.y));
         fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
@@ -1011,6 +1044,7 @@ export async function makeMaterials(csm) {
           reflectedLight.directSpecular *= dull; reflectedLight.indirectSpecular *= dull;
         }`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fRough;')
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = 0.;')
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(fNormal, 0.)).xyz);')
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += fGlow;');
   });
