@@ -749,6 +749,7 @@ function planted(c) {
 const L = { plain: 0, bars: 1, ornate: 2, stripes: 3, canvas: 4, solar: 5, ac: 6, plant: 7, glass: 8, press: 9, fridge: 10, cabinet: 11, poster: 12, slats: 13, globe: 14 };
 const PANES = [0xffffff, 0xba967f, 0xb4c0cc, 0xcad9c6]; // the glass before a balcony: milky, smoked, blue or green. In the colour of an iron rail it is black wherever it does not mirror the sky
 let SQUARES = 1; // along each side of a block, see level.js
+let PAPER = [2048, 4096]; // how wide the picture with the signs of a piece is, and how high at most: as large as the device shows it. Painted large for all, and made small by the page, the middle of Athens took phones half a gigabyte
 let room = null;
 /** Collects boxes and quads. Written out, into arrays that are kept from block to block: much of the time a block takes goes by in here. */
 class Props {
@@ -1197,7 +1198,7 @@ function fronts(c, ox, oz) {
 /** Everything with writing on it, in one picture and one mesh per block. */
 function signsMesh(c, ox, oz, P, shops) {
   const SHEET = -12; // of traffic signs. The names of the streets have theirs in materials.js
-  const W = 2048, RH = 64, jobs = [], cache = new Map(), pos = [], nrm = [], uv = [], glow = [], idx = [];
+  const [W, most] = PAPER, RH = 64, jobs = [], cache = new Map(), pos = [], nrm = [], uv = [], glow = [], idx = [];
   const want = (key, w, h, draw) => {
     if (!cache.has(key)) cache.set(key, { w, h, draw, use: [] }), jobs.push(cache.get(key));
     return cache.get(key);
@@ -1322,7 +1323,8 @@ function signsMesh(c, ox, oz, P, shops) {
   if (!jobs.length) return null;
   // the tallest first, side by side in rows
   jobs.sort((a, b) => b.h - a.h || b.w - a.w);
-  const [tall, small] = sheet(jobs, W), HH = Math.ceil(tall / 64) * 64, cv = new OffscreenCanvas(W, HH), g = cv.getContext('2d');
+  const [tall, small] = sheet(jobs, W, most), HH = Math.ceil(tall / 64) * 64, cv = new OffscreenCanvas(W, HH), g = cv.getContext('2d');
+  if (small < 1) shrink(g, small);
   for (const j of jobs) {
     g.setTransform(small, 0, 0, small, j.u, j.v);
     j.draw(g);
@@ -1333,9 +1335,16 @@ function signsMesh(c, ox, oz, P, shops) {
     glow: Float32Array.from(glow), idx: Uint32Array.from(idx),
   };
 }
-/** Lays the pictures of a piece side by side in rows on a sheet w dots wide, and says how high that gets and how small they are on it: 1, or less where a sheet would be higher than every card can take. The middle of Athens has that many signs. */
-export function sheet(jobs, w, most = 4096) {
-  for (let small = 1; ; small *= 0.96) {
+/** Shadows of what is painted get smaller with it. A canvas leaves them as they are. */
+function shrink(g, small) {
+  for (const k of ['shadowBlur', 'shadowOffsetX', 'shadowOffsetY']) {
+    const own = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(g), k);
+    if (own?.set) Object.defineProperty(g, k, { get: () => own.get.call(g) / small, set: (v) => own.set.call(g, v * small) });
+  }
+}
+/** Lays the pictures of a piece side by side in rows on a sheet w dots wide, and says how high that gets and how small they are on it: 1 on one of 2048, or less where a sheet would be higher than `most`. The middle of Athens has that many signs. */
+export function sheet(jobs, w, most = 2 * w) {
+  for (let small = w / 2048; ; small *= 0.96) {
     let u = 0, v = 0, row = 0;
     for (const j of jobs) {
       const wide = Math.ceil(j.w * small), high = Math.ceil(j.h * small);
@@ -1817,6 +1826,7 @@ export async function work(data, post) {
     POOR = !!data.poor;
     LIST = !!data.list;
     SQUARES = data.squares || 1;
+    if (data.sheet) PAPER = data.sheet;
     SUMMER = !!data.summer;
     if (data.letters) letters = new Promise((ok) => ((written = ok), setTimeout(ok, 6000)));
     return post({ up: true });
