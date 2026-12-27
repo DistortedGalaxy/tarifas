@@ -302,7 +302,7 @@ export async function unhang(f: FormData) {
 
 export async function radioAd(_: Told, f: FormData): Promise<Told> {
   await requireAdmin();
-  const told = await saveRadioAd({ id: text(f, 'id', 20) || undefined, name: text(f, 'name', 60), link: text(f, 'link', 300), gain: +text(f, 'gain', 24), sound: await sent(f, 'sound', HEAVY) });
+  const told = await saveRadioAd({ id: text(f, 'id', 20) || undefined, name: text(f, 'name', 60), link: text(f, 'link', 300), ...(f.has('city') && { city: text(f, 'city', 40) || null }), gain: +text(f, 'gain', 24), sound: await sent(f, 'sound', HEAVY) });
   revalidatePath('/admin/radio');
   return told;
 }

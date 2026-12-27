@@ -427,13 +427,13 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_radio_adverts: tool({
     title: 'Adverts on the radio', reads: true,
-    about: 'The adverts of the cars\' radios: which are on, how often each went out, was heard to the end and had its link opened, what is on the air or when the next break is, the last 20 airings and the last two weeks by day.',
+    about: 'The adverts of the cars\' radios: which are on, how often each went out, was heard to the end and had its link opened, what is on the air or when the next break is, the last 20 airings and the last two weeks by day. only_in: it is for that city alone. Each city has breaks of its own; now is that of Athens.',
     takes: z.strictObject({}),
     async run() {
       const [all, last, days, now, { breaks }] = await Promise.all([radioAdverts(), aired(), daily(), onAir(), settled()]), name = (id: string) => all.find((a) => a.id === id)?.name;
       return {
         now: now ? { radios_on: now.radios, on_the_air: now.air && name(now.air.id), next_break: when(now.next?.at) } : CITY, minutes_between_breaks: breaks,
-        adverts: all.map((a) => ({ id: a.id, name: a.name, on: a.on, ...brief({ link: a.link }), seconds: n1(a.secs), recording: `${HOME}/onair/${a.hash}`, went_out: a.times, heard_to_the_end: a.heard, by_drivers: a.people, link_opened: a.opened, opened_by_drivers: a.openers, last: when(a.last) })),
+        adverts: all.map((a) => ({ id: a.id, name: a.name, on: a.on, ...brief({ link: a.link, only_in: a.city }), seconds: n1(a.secs), recording: `${HOME}/onair/${a.hash}`, went_out: a.times, heard_to_the_end: a.heard, by_drivers: a.people, link_opened: a.opened, opened_by_drivers: a.openers, last: when(a.last) })),
         last: { columns: ['at', 'advert', 'by hand', 'radios', 'heard to the end', 'link opened'], rows: last.map((r) => [when(r.at), r.name, r.byHand, r.radios, r.heard, r.opened]) },
         by_day: { columns: ['day', 'advert', 'went out', 'heard to the end', 'drivers', 'link opened'], rows: days.map((d) => [d.day, d.name, d.times, d.heard, d.people, d.opened]) },
       };
@@ -810,18 +810,18 @@ export const TOOLS: Record<string, Tool> = {
   save_radio_advert: tool({
     title: 'Add or change a radio advert', does: ['radioAd'], ends: true, world: true,
     about: `Adds an advert for the cars' radios, switched off until switch_item turns it on, or with an id changes one that is there; what is left out stays as it is. MP3, up to ${LONGEST} seconds and ${LOUD / 1e6} MB. It is made as loud as the others by itself.`,
-    takes: z.strictObject({ id: Id.optional().describe('Of the one to change. Leave it out for a new one'), name: z.string().max(60).optional().describe('Needed for a new one. With a link drivers see it'), link: z.string().max(300).optional().describe('Drivers can open it while the advert plays. Empty for none'), sound: File.optional() }),
-    async run({ id, name, link: to, sound: s }) {
+    takes: z.strictObject({ id: Id.optional().describe('Of the one to change. Leave it out for a new one'), name: z.string().max(60).optional().describe('Needed for a new one. With a link drivers see it'), link: z.string().max(300).optional().describe('Drivers can open it while the advert plays. Empty for none'), sound: File.optional(), only_in: z.enum(['everywhere', ...IDS]).optional().describe('The only city in which it plays. everywhere, as for a new one that does not say: in all of them') }),
+    async run({ id, name, link: to, sound: s, only_in }) {
       const was = id ? (await radioAdverts()).find((a) => a.id === id) : undefined;
       if (id && !was) return { error: GONE };
       const sound = s && (await file(s, LOUD)), called = clean(name ?? was?.name ?? '');
-      const told = await radioAd({ id, name: called, link: clean(to ?? was?.link ?? ''), sound, ...(sound && { gain: await loudness(sound) }) }), now = told?.ok ? (await radioAdverts()).findLast((a) => (id ? a.id === id : a.name === called)) : undefined;
-      return { ...told, ...(now && { id: now.id, name: now.name, on: now.on, seconds: n1(now.secs), recording: `${HOME}/onair/${now.hash}` }) };
+      const told = await radioAd({ id, name: called, link: clean(to ?? was?.link ?? ''), sound, ...(only_in && { city: only_in === 'everywhere' ? null : only_in }), ...(sound && { gain: await loudness(sound) }) }), now = told?.ok ? (await radioAdverts()).findLast((a) => (id ? a.id === id : a.name === called)) : undefined;
+      return { ...told, ...(now && { id: now.id, name: now.name, on: now.on, ...brief({ only_in: now.city }), seconds: n1(now.secs), recording: `${HOME}/onair/${now.hash}` }) };
     },
   }),
   play_radio_advert: tool({
     title: 'Play a radio advert now', does: ['broadcastAd'],
-    about: 'Plays one advert at once on the radio of everybody who has it on, also one that is switched off.',
+    about: 'Plays one advert at once on the radio of everybody who has it on, also one that is switched off. One that is for a city alone only there.',
     takes: z.strictObject({ id: Id }),
     run: async ({ id }) => (await playNow(id))!,
   }),
