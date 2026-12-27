@@ -5,9 +5,11 @@ import * as THREE from 'three';
 
 /** Drawn once more, by themselves. none: a picture of the street with nothing in it, which has to be taken off all the others. rest: houses, shops, signs, hills and whatever is in none of them. */
 export const APART = ['none', 'ground', 'trees', 'cars', 'people', 'rest'];
-/** What nobody has told us about so far, and so comes first. small: all of the street in a picture so small that only its corners take time. mips: the smaller copies of the street's picture. sent: as many numbers as all cars
+/** What nobody has told us about so far, and so comes first. small: all of the street in a picture so small that only its corners take time. calls: the same, with one triangle for each call. mips: the smaller copies of the street's picture. sent: as many numbers as all cars
     and people need in every picture, sent off for nothing (a card may still be drawing with those of the picture before, and then has to make room or wait). glow: only that of what comes after the cab. */
-export const FIRST = ['small', 'mips', 'sent', 'glow'];
+export const FIRST = ['small', 'calls', 'mips', 'sent', 'glow'];
+/** All that is drawn in a picture of its own. */
+export const ALONE = [...APART, 'small', 'calls', 'sent'];
 /** `shadows` and `mirror` are left out, the others are done twice: the cab, the haze and dark corners of the street, and all that comes after the cab. */
 export const PARTS = [...FIRST, ...APART, 'cab', 'air', 'finish', 'shadows', 'mirror'];
 const TURN = 12, LATE = 3; // pictures: until every shadow and the mirror have had their turn (view.js), and how far the card may be behind
@@ -84,6 +86,16 @@ export function sort(scene, camera, of, always = []) {
     if (o.isLight || always.includes(o)) APART.forEach((part) => o.layers.enable(layerOf(part))); // with other lights every shader would be another one
     else if (o.material && o.layers.test(camera.layers)) o.layers.enable(layer.get([o.material].flat()[0]) ?? layerOf('rest'));
   });
+}
+
+/** Until what it returns is called, everything is drawn with its first triangle alone, once. */
+export function single(gl) {
+  const { drawElements, drawArrays, drawElementsInstanced, drawArraysInstanced } = gl;
+  gl.drawElements = (mode, n, type, at) => drawElements.call(gl, mode, Math.min(n, 3), type, at);
+  gl.drawArrays = (mode, at, n) => drawArrays.call(gl, mode, at, Math.min(n, 3));
+  gl.drawElementsInstanced = (mode, n, type, at) => drawElementsInstanced.call(gl, mode, Math.min(n, 3), type, at, 1);
+  gl.drawArraysInstanced = (mode, at, n) => drawArraysInstanced.call(gl, mode, at, Math.min(n, 3), 1);
+  return () => ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach((k) => delete gl[k]);
 }
 
 const ROWS = 200, SETS = 12, KINDS = 3; // about what eight kinds of cars and two of people come to: 36 lists, 3 KB each

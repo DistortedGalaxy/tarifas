@@ -6,7 +6,7 @@ import { U } from './world/materials.js';
 import { chosen, higher, LEVELS, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { Timer } from './picture/timer.js';
-import { APART, layerOf, sendings, sort } from './picture/costs.js';
+import { ALONE, APART, layerOf, sendings, single, sort } from './picture/costs.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
 import { roads } from './world/roads.js';
@@ -590,11 +590,13 @@ export class View {
     const r = this.renderer, { layers } = this.camera, { mask } = layers, auto = r.shadowMap.autoUpdate, { width, height } = this.current;
     this.apart ??= new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: this.current.samples, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType) });
     r.shadowMap.autoUpdate = false; // those are for the real one
-    if (part === 'small' || part === 'sent') this.apart.viewport.set(0, 0, width >> 4, height >> 4);
+    if (!APART.includes(part)) this.apart.viewport.set(0, 0, width >> 4, height >> 4);
     else layers.set(layerOf(part)), this.apart.viewport.set(0, 0, width, height);
     r.setRenderTarget(this.apart);
     if (part === 'sent') (this.sent ??= sendings()).change();
+    const all = part === 'calls' && single(r.getContext());
     r.render(part === 'sent' ? this.sent.all : this.scene, this.camera);
+    if (all) all();
     layers.mask = mask;
     r.shadowMap.autoUpdate = auto;
     this.send();
@@ -659,7 +661,7 @@ export class View {
     this.current = prev === this.pair[0] ? this.pair[1] : this.pair[0];
     U.prevColor.value = prev.texture;
     U.prevDepth.value = prev.depthTexture;
-    if (APART.includes(part) || part === 'small' || part === 'sent') this.again(part);
+    if (ALONE.includes(part)) this.again(part);
     r.setRenderTarget(this.current);
     const still = VP.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse), grain = this.rebuild ? 5.588238 * (this.frame % 64) : 0;
     this.rebuild?.shake(this.camera, this.current.width, this.current.height);
