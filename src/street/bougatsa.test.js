@@ -57,6 +57,24 @@ test('the one with cheese and the one with mince are one question further, and w
     assert.deepEqual([bought.inside, bought.slices, s.f.money, s.notes, s.heard.at(-1), s.heard.length], [inside, SLICES, 17, [['seller', { ware: 'bougatsa', yes: true, of: inside }]], `Μπουγατσατζής: ${SAY[inside][0]}`, asked + 1], `${given}`);
   }
 });
+test('he comes again at the next stop, whatever was said at the one before', () => {
+  for (const given of [[1], [0, 0], [0, 1, 1], [0], []]) {
+    const s = street(), { car } = s.g, [x, z] = [car.x, car.z];
+    s.go(12);
+    for (const a of given) s.f.answers.give(a, 'key');
+    s.go(40), assert.deepEqual([s.him.who.length, s.him.step], [0, null], `${given}: he is in`);
+    const first = s.notes.length;
+    bought.slice(Infinity), (bought.called = {}), (car.x += 60), s.go(3), Object.assign(car, { x, z }), s.go(14);
+    assert.deepEqual([s.him.step, s.f.answers.now?.says[1]], ['ask', REFUSE], `${given}: nobody comes`);
+    s.f.answers.give(0, 'key'), s.f.answers.give(0, 'key'), s.go(1);
+    assert.deepEqual([bought.slices, s.notes.length], [SLICES, first + 1], `${given}`);
+  }
+});
+test('nothing that one of these keeps has the name of something that they can do', () => {
+  const s = street({ grill: 3 });
+  for (let i = 0; i < 60; i++) { s.go(1); if (s.f.answers.now) s.f.answers.give(i % 2, 'key'); }
+  for (const who of [s.him, s.other]) for (let of = Object.getPrototypeOf(who); of !== Object.prototype; of = Object.getPrototypeOf(of)) for (const [k, { value }] of Object.entries(Object.getOwnPropertyDescriptors(of))) assert.ok(typeof value !== 'function' || !Object.hasOwn(who, k) || k === 'constructor', `${who.constructor.name}: ${k}`);
+});
 test('whoever has said yes and then nothing gets the first of the two, and a no is a no even then', () => {
   const s = street();
   s.go(12), s.f.answers.give(0, 'key'), s.go(30);
