@@ -8,7 +8,7 @@ import { treeKinds, lampGeometry, bracketGeometry, signalGeometry, distantScoote
 import { scooterGeometry } from './scooters.js';
 import { FRESH, U, lamplight } from './materials.js';
 import { LampLight } from './lamplight.js';
-import { Lod, Sight, STRIDE } from './lod.js';
+import { Lod, pooled, Sight, STRIDE } from './lod.js';
 import { Runs } from './runs.js';
 import { NEW } from '../look.js';
 import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
@@ -56,6 +56,8 @@ const OPEN_SEA = 7; // in cover.bin
 const LATE = 30; // metres: so much nearer than the pieces come are the first trees seen. At 30 m/s a piece takes that long to be built
 const ROUND = 45; // metres: up to there one sees on a phone that a trunk is round
 const TRUNKS = LEAN ? 380 : 560; // metres: further away a trunk is thinner than a pixel
+// One call for all chunks instead of one for each. What throws a shadow only on weak cards: with one mesh for each chunk most of them stay out of a ring of shadows, and with one for all only those do that cannot reach the picture (`throws` in lod.js), which others do not ask
+const ONE = (...a) => (SMALL ? [pooled(...a)] : []), CASTING = (...a) => (LIGHT ? [pooled(...a)] : []);
 const COMES = 0.8; // seconds: how long the details of a piece take to appear
 const AFAR = [null, 0x0b0c0e, 0x2b2e32, 0x5f6568, 0x16281f, 0x33503a].map((c) => c && new THREE.Color(c)), WHITE = new THREE.Color(0xffffff); // cars have their own paint; then windows, scooters, posts, traffic lights, big bins
 
@@ -76,24 +78,28 @@ export class City {
     this.signal = signalGeometry(LOOK.bent);
     this.scooter = distantScooter();
     const close = this.q.close || 62 * KEEN;
-    this.treeLods = this.trees.map((t) => new Lod(scene, [[t.near, close, 420]], this.m.leaves[t.leaf], {}, this.m.leafShades[t.leaf]));
+    this.treeLods = this.trees.map((t) => new Lod(scene, [[t.near, close, 420], ...CASTING(t.far, 1200, { rings: t.wood ? MIDDLE | WIDE : 0 })], this.m.leaves[t.leaf], {}, this.m.leafShades[t.leaf]));
     U.crown.value.set(0, 0, close * 0.4, close - STRIDE - 0.5); // whoever changes models has the form from afar already, and nobody sees it
     // one in three is an Italian one, but not on weak cards: they would have to draw twice
     const near = this.q.near || 42 * KEEN, kinds = LEAN ? [['CITY']] : [['CITY', (n) => n % 3], ['ROUND', (n) => n % 3 === 0]];
-    this.scooterLod = new Lod(scene, [false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), this.m.gloss, { color: 3 });
+    this.scooterLod = new Lod(scene, [...[false, true].flatMap((lite) => kinds.map(([kind, fits]) => [scooterGeometry({ kind, lite }), lite ? near * 2.2 : near + 6, lite ? 260 : 160, fits])), ...ONE(this.scooter, 400)], this.m.gloss, { color: 3 });
     this.tombs = [0, 1, 2, 3].map((k) => tombGeometry(k, true));
     this.tombLods = [0, 1].map((k) => new Lod(scene, [[tombGeometry(k), near + 6, 260]], this.m.stone));
-    this.wood = this.trees.map((t) => new Lod(scene, LIGHT && t.wood ? [[t.wood, ROUND, 120]] : [], this.m.bark)); // trunks. A weak card gets round ones only near the cab
-    this.lods = [...this.treeLods, ...this.wood, this.scooterLod, ...this.tombLods];
+    this.wood = this.trees.map((t) => new Lod(scene, LIGHT && t.wood ? [[t.wood, ROUND, 120], ...CASTING(t.pole, 1200, { rings: MIDDLE })] : [], this.m.bark)); // trunks. A weak card gets round ones only near the cab
+    this.box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+    this.box.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.box.attributes.position.count * 3).fill(255), 3, true));
+    this.box.setIndex([...this.box.index.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the bottoms
+    this.lampHead = new THREE.MeshBasicMaterial({ color: 0xffd6a0 });
+    this.afarLod = SMALL && new Lod(scene, ONE(this.box, 3000), this.m.gloss, { color: 3 }, undefined, true);
+    this.lampLods = [[this.lamp, CLOSE | MIDDLE], [this.bracket, 0]].flatMap(([{ metal, head }, rings]) => [[metal, this.m.metal, CASTING, rings], [head, this.lampHead, ONE, 0]])
+      .flatMap(([of, mat, all, rings]) => all(of, 400, { rings, receive: false }).map((step) => Object.assign(new Lod(scene, [step], mat), { of })));
+    this.lods = [...this.treeLods, ...this.wood, this.scooterLod, ...this.tombLods, ...(this.afarLod ? [this.afarLod] : []), ...this.lampLods];
     // which of all these are in the picture. On a weak card the others throw a shadow only if it may fall into it, and in the hills the ground may drop away below it
     this.eyes = new Sight(this.lods, LIGHT ? () => 1.5 * Math.hypot(U.sun.value.x, U.sun.value.z) / U.sun.value.y : undefined);
     beforeRings(() => this.eyes.shadows());
     this.built = 0; // pieces put in their place so far
     this.pieces = 0; // bumped whenever one comes or goes
     this.sight = quality.radius; // how far trees are seen, see EDGE in materials.js
-    this.box = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    this.box.setAttribute('color', new THREE.BufferAttribute(new Uint8Array(this.box.attributes.position.count * 3).fill(255), 3, true));
-    this.box.setIndex([...this.box.index.array].filter((_, i) => i < 18 || i > 23)); // nobody sees the bottoms
     this.version = 0; // bumped whenever street lights come or go
     this.wireMat = new THREE.LineBasicMaterial({ color: 0x17181a, transparent: true, opacity: 0.8 });
     this.wireMat.onBeforeCompile = (s) => {
@@ -106,7 +112,6 @@ export class City {
     this.maskTex = new THREE.DataTexture(this.mask, WHOLE.ni, WHOLE.nj, THREE.RedFormat);
     this.rocks = new Hash(12); // what stops a cab and is not in the map, see `wall`
     this.dressing = { glows: [] }; // what shines without being in a piece, and whatever else its squares have (src/cities/<id>/dress.js)
-    this.lampHead = new THREE.MeshBasicMaterial({ color: 0xffd6a0 });
   }
 
   async init() {
@@ -481,7 +486,6 @@ export class City {
     this.lampHead.color.setRGB(0.55, 0.55, 0.52).lerp(this.hot ??= new THREE.Color().setRGB(11, 7.4, 4), U.night.value);
     this.dressing.bulbs?.color.setRGB(0.8, 0.79, 0.74).lerp(this.warm ??= new THREE.Color().setRGB(4.6, 3.5, 2.2), U.night.value);
     (U.crown.value.x = x), (U.crown.value.y = z);
-    for (const l of this.lods) l.update(x, z);
     Object.assign(Runs.from, { x, z });
     this.coast?.sea.update(x, z);
     this.sight += Math.max(-80 * dt, Math.min(80 * dt, R - this.sight)); // whoever sees further or less far from now on does not see all of it come or go at once
@@ -502,6 +506,7 @@ export class City {
       if (d > Math.max(R, this.sight) + 200 && c.base === 'on' && c.detail !== 'loading') this.unload(k, c);
       else if (c.detail === 'on' && d > D + 130) this.dropDetail(k, c);
     }
+    for (const l of this.lods) l.update(x, z); // last, so that whatever has just come is in its place at once
   }
 
   mount({ i, j, type, r }) {
@@ -680,16 +685,17 @@ export class City {
       if (!at.length) continue;
       const im = new THREE.InstancedBufferAttribute(at, 16);
       for (const [geo, mat, cast] of [[lamp.metal, this.m.metal, shade], [lamp.head, this.lampHead, false]]) {
-        const mesh = new THREE.InstancedMesh(geo, mat, 0);
-        mesh.instanceMatrix = im;
+        const mesh = new THREE.InstancedMesh(geo, mat, 0), lod = this.lampLods.find((l) => l.of === geo);
+        mesh.instanceMatrix = lod ? new THREE.InstancedBufferAttribute(at.slice(), 16) : im; // it may put them in another order
         mesh.count = at.length / 16;
         mesh.computeBoundingSphere();
         if (cast) casts(mesh, CLOSE | MIDDLE);
         d.group.add(mesh);
+        if (lod) d.lod.push(lod.add(mesh, ox, oz));
       }
     }
     if (ox || oz) U.fresh.value.sort((a, b) => b.z - a.z)[0].set(ox, oz, 0); // in place of the one that is there already. At 0, 0 stands whatever has no place of its own
-    if (c.afar) c.afar.visible = false;
+    this.afar(c, false);
     if (r.signals.length) this.signals.set(k, r.signals.map((s) => [s[0] + ox, s[1], s[2] + oz, ...s.slice(3)]));
     d.glows = LampLight.ofChunk(r.lamps, r.glows, ox, oz);
     this.version++;
@@ -721,16 +727,23 @@ export class City {
     const mesh = new THREE.InstancedMesh(this.box, this.m.gloss, 0), tint = new Float32Array(n * 3);
     let q = 0;
     count.forEach((many, kind) => { for (let i = 0; i < many; i++) (AFAR[kind] ?? (ids[i] === COP ? WHITE : parkedPaint(ids[i]))).toArray(tint, q++ * 3); });
-    const once = (a, n) => new THREE.InstancedBufferAttribute(a, n).onUpload(function () { this.array = null; });
+    const once = (a, n) => (this.afarLod ? new THREE.InstancedBufferAttribute(a, n) : new THREE.InstancedBufferAttribute(a, n).onUpload(function () { this.array = null; }));
     mesh.instanceMatrix = once(boxes, 16);
     mesh.instanceColor = once(tint, 3);
     mesh.count = n;
     mesh.computeBoundingSphere();
     c.group.add((c.afar = mesh));
+    if (this.afarLod) c.lod.push(this.afarLod.add(mesh, ox, oz, { color: tint }));
+  }
+  afar(c, on) {
+    if (!c.afar) return;
+    c.afar.visible = on;
+    c.afar.away = !on;
+    if (this.afarLod) this.afarLod.dirty = true;
   }
 
   dropDetail(k, c) {
-    if (c.afar) c.afar.visible = true;
+    this.afar(c, true);
     c.group.remove(c.d.group);
     c.d.group.traverse((o) => o.isInstancedMesh && o.dispose());
     for (const drop of c.d.lod) drop();

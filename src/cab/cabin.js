@@ -573,14 +573,15 @@ export class Cabin {
     eye.position.y = -0.142;
     eye.rotation.y = -Math.PI / 2 - 0.3;
     this.charm.add(eye);
-    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]]; // so few that world/lean.js leaves them alone: its rings lie closer together than what it may move
-    add(puff(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), stuff({ color: 0x0c2a9c, roughness: 0.05, clearcoat: 1 }), 0, 0, 0, eye);
+    const glaze = LIGHT ? smooth : (o) => stuff({ clearcoat: 1, ...o }); // one call for all four of it, or two layers of gloss
+    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]], disc = (...a) => Object.assign(puff(...a), { userData: { whole: LIGHT } }); // world/lean.js is to leave them alone: its rings lie closer together than what it may move
+    add(disc(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), glaze({ color: 0x0c2a9c, roughness: 0.05 }), 0, 0, 0, eye);
     [[0.0108, 0xf4f6f8, 0.0032], [0.0074, 0x58aee6, 0.0038], [0.0038, 0x05060a, 0.0043]].forEach(([r, c0, z]) =>
-      add(puff(r, r, 0.0012, 0.9, 1, ...rough), stuff({ color: c0, roughness: 0.06, clearcoat: 1 }), 0, 0, z, eye));
+      add(disc(r, r, 0.0012, 0.9, 1, ...rough), glaze({ color: c0, roughness: 0.06 }), 0, 0, z, eye));
     this.swing = { a: 0, va: 0, b: 0, vb: 0 };
 
     this.sew(M);
-    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)]);
+    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
     S.traverse((m) => (m.material === M.chrome || m.material === M.thread) && (m.castShadow = false)); // too thin for a shadow anyone sees
     // half of the dashboard's corners were worked out for the mirror, which looks the other way
     const room = new THREE.Box3();

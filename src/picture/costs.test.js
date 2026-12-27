@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { APART, Costs, layerOf, PARTS, sort, VISIT } from './costs.js';
+import { APART, Costs, FIRST, layerOf, PARTS, sendings, single, sort, VISIT } from './costs.js';
 
 /** A phone: how long a picture takes with the part that is tried, and the time that goes by. */
 function phone(costs, takes, pictures, fit = () => true) {
@@ -49,6 +49,26 @@ test('at the next visit it tries what it has not tried yet, and in the end nothi
   for (let visit = 0; visit < Math.ceil(PARTS.length / VISIT); visit++) phone(new Costs({ known: [...known], tell: (o) => known.push(o.part) }), () => 100, 5000);
   assert.deepEqual(known.sort(), [...PARTS].sort());
   assert.ok(new Costs({ known }).over);
+});
+test('what no phone has told us about comes first, and then the rest', () => {
+  const tries = (known) => new Costs({ known }).parts;
+  assert.ok(tries([]).every((p) => FIRST.includes(p)));
+  const next = tries(['mips', 'sent', 'calls', 'cab', 'air']);
+  assert.deepEqual([next.slice(0, 2).sort(), next.length], [['glow', 'small'], VISIT]);
+  assert.ok(next.slice(2).every((p) => PARTS.includes(p) && ![...FIRST, 'cab', 'air'].includes(p)));
+});
+test('the numbers sent for nothing all go again with every picture', () => {
+  const { all, change, dispose } = sendings(), lists = all.children.flatMap((m) => Object.values(m.geometry.attributes).filter((a) => a.isInstancedBufferAttribute));
+  change(), change();
+  assert.equal(lists.length, 36);
+  assert.ok(lists.every((l) => l.version === 2));
+  dispose();
+});
+test('for a while every call draws one triangle, and then all of them again', () => {
+  const said = [], gl = new (class { drawElements(...a) { said.push(a); } drawArrays(...a) { said.push(a); } drawElementsInstanced(...a) { said.push(a); } drawArraysInstanced(...a) { said.push(a); } })(), draw = () => (gl.drawElements(4, 90, 5, 12), gl.drawArrays(4, 6, 90), gl.drawElementsInstanced(4, 90, 5, 12, 7), gl.drawArraysInstanced(4, 6, 90, 7));
+  const back = single(gl);
+  draw(), back(), draw();
+  assert.deepEqual(said, [[4, 3, 5, 12], [4, 6, 3], [4, 3, 5, 12, 1], [4, 6, 3, 1], [4, 90, 5, 12], [4, 6, 90], [4, 90, 5, 12, 7], [4, 6, 90, 7]]);
 });
 test('a camera that looks at one part sees that part and every light, and the others see what they saw', () => {
   const scene = new THREE.Scene(), eyes = new THREE.PerspectiveCamera(), leaves = new THREE.Material(), road = new THREE.Material(), mesh = (m) => new THREE.Mesh(new THREE.BufferGeometry(), m), own = (o, l) => (o.layers.set(l), o);
