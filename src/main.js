@@ -171,14 +171,17 @@ const start = inTown(was?.spot || FIRST), streets = pieces.begin(start, was?.spo
 const sights = load('pieces/landmarks.json', 'json', (all) => new Landmarks(all)).then((l) => (l.ask(start, Q.skyline), l));
 for (const l of [streets, sights]) l.catch(() => {}); // heard further down
 let renderer;
-// A machine that has just taken the graphics back gives the next page none for a while: on 25 Dec 2026 an iPhone gave nothing for 15 seconds, others for up to 75. The rest loads meanwhile, and we ask again
-for (const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 : 0; !renderer; ) {
+// A machine that has just taken the graphics back gives the next page none for a while: on 25 Dec 2026 an iPhone gave nothing for 15 seconds, others for up to 75. The rest loads meanwhile, and we ask again.
+// A phone does the same to whoever goes from one city to the other and back: until 27 Dec 2026 they read at once that there are no graphics, and the next page had them
+for (let tries = 0, since = performance.now(); !renderer; tries++) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   } catch (e) {
-    if (performance.now() > long) hud.waits(), await stuck(SMALL ? 'none' : 'flat', 'picture', e);
-    if (!hud.wt) record.fault('picture', e), hud.waits('spent');
-    await new Promise((ok) => setTimeout(ok, 4000));
+    const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 : SMALL || canvas.getContext('webgl2')?.isContextLost() ? 30e3 : 0; // a computer that gives nothing at all has them switched off
+    if (performance.now() - since > long) hud.waits(), await stuck(SMALL ? 'none' : 'flat', 'picture', e);
+    if (!tries) record.fault('picture', e);
+    else if (!hud.wt) hud.waits('spent'); // not a word if it was only a second
+    await new Promise((ok) => setTimeout(ok, tries ? 4000 : 1000));
     const fresh = canvas.cloneNode(); // the old one keeps what it was refused
     canvas.replaceWith(fresh), (canvas = fresh);
   }
