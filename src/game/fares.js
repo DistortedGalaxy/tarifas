@@ -84,6 +84,7 @@ export const OUCH = [
 const SEATED = 15; // seconds with a passenger after which whoever stands at a taxi rank is told that they wait in vain
 const SHORT = 60, HINT = 260; // metres past the circle round the destination where they still get out; metres from it at which they say how far it is
 const REST = 9, WALLET = 5; // seconds: the longest that a passenger goes on talking in a cab that has arrived, and that they wait for the verdict on a story
+const UNPAID = 'Ο πελάτης κατέβηκε χωρίς να πληρώσει', STARRED = ' και σας έβαλε ένα αστέρι';
 const CLOSE = 150, ORDER = 60, AGAIN = 12; // metres from the destination within which whoever is told to get out pays; seconds until such a word is forgotten, and until a passenger who wants to get out says so again
 const PAPER = 8; // seconds that a receipt stays for whoever goes on standing there, once the next passenger may come
 const SOON = 60, LATER = 200; // seconds: nobody waits in a street that closes that soon, or wants to go to one
@@ -800,7 +801,7 @@ export class Fares {
   bump(R, dt) {
     const { car, hud, record } = this.g, b = feel(R, car.hits, dt, R.first || R.p.guest || this.here);
     if (!b) return;
-    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', 'Ο πελάτης κατέβηκε χωρίς να πληρώσει', STOP);
+    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `${UNPAID}${STARRED}`, STOP, true);
     const { busy } = this.talk;
     let line = null;
     if (R.p.guest) {
@@ -856,11 +857,12 @@ export class Fares {
     this.leaving(R, !this.here);
   }
   /** The passenger wants to get out, whatever the driver says: as soon as the cab stands, wherever that is, and without paying. It is never forgotten.
-      line: what they say as they go, what: its name in the log, toast: what the driver reads then, if anything, halt: what they say while it still moves. */
-  quit(line, what, toast, halt) {
+      line: what they say as they go, what: its name in the log, toast: what the driver reads then, if anything, halt: what they say while it still moves, star: they leave one, as whoever is thrown out does. */
+  quit(line, what, toast, halt, star) {
     const R = this.ride;
     if (!R || this.state !== 'ride' || R.quits) return;
     R.quits = { line, what, toast, halt, again: AGAIN };
+    if (star) R.thrown = true;
     this.leaving(R, !!toast, halt);
   }
   halt(R) {
@@ -881,7 +883,7 @@ export class Fares {
   }
   /** Far from where they wanted to go: they leave, and keep their money. */
   putOut() {
-    const R = this.ride, { hud, record } = this.g, star = R.thrown && (!R.quits || R.quits.what === 'refused'), { line, what, toast } = R.quits || { line: R.p.guest ? this.rare.mum(R) : pick(PUTOUT), what: 'put out', toast: `Ο πελάτης κατέβηκε χωρίς να πληρώσει${star ? ' και σας έβαλε ένα αστέρι' : ''}` };
+    const R = this.ride, { hud, record } = this.g, star = R.thrown, { line, what, toast } = R.quits || { line: R.p.guest ? this.rare.mum(R) : pick(PUTOUT), what: 'put out', toast: `${UNPAID}${star ? STARRED : ''}` };
     if (star) this.stars.push(STAR), this.save();
     record.note(what, { ...this.progress(R), ...(star && { stars: STAR, rating: +this.rating.toFixed(2) }) });
     this.freeAt = this.t;
