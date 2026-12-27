@@ -175,8 +175,10 @@ export class Record {
     const now = this.driven;
     if (force < 1.6 || now - this.hitAt < 3) return;
     this.hitAt = now;
-    const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10;
+    const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10, road = car.nav?.under(car, 12, (e) => e.main);
+    const [, , ex, ez] = road ? car.nav.at(road.e, road.s, 1) : [], off = ex === undefined ? 0 : Math.asin(Math.max(-1, Math.min(1, (ex * Math.sin(car.h) - ez * Math.cos(car.h)) * Math.sign(ex * Math.cos(car.h) + ez * Math.sin(car.h) || 1))));
     this.note('hit', {
+      ...(Number.isFinite(car.x) && { on: [Math.round(car.x), Math.round(car.z), ...(road ? [Math.round((off * 180) / Math.PI)] : [])] }),
       kind, force: +force.toFixed(1), kmh: kmh(car.v),
       ...(way && { was: kmh(was), at: round(Math.atan2(way[1], way[0]) - car.h), foot: input.brake > 0.2 ? 'brake' : input.gas > 0.2 ? 'gas' : '', wheel: Math.round(input.steer * 10) / 10, ...(input.alone && { alone: true }) }),
       ...(them && { them: [kmh(them.v || 0), round((them.h || 0) - car.h), ...(them.kind ? [them.kind] : [])] }),

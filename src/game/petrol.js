@@ -1,5 +1,5 @@
 // Petrol: how long a tank lasts, what it costs, and what happens to whoever has none left. The owner, 27 Dec 2026: a tank for about three hours of play, for about a third of what the average driver earns in three hours;
-// a price that swings more than the real one, from 1.40 to 2.30, round what it is today; a finer sort, a fifth dearer, with which the cab pulls away a little better; and whoever runs dry pays double, or all they have.
+// a price that swings more than the real one, from 1.40 to 2.30, round what it is today; a finer sort, a fifth dearer, with which the cab pulls away a little better; and whoever runs dry pays double, or all they have. That evening they wanted it about 30 % cheaper, by burning less: since then a tank is good for more than four hours.
 import { noise } from '../../tools/grid.mjs';
 import { agrees } from './answers.js';
 import { bought } from './bought.js';
@@ -7,10 +7,10 @@ import { plain } from './out.js';
 import { nearest, plan } from './stations.js';
 
 export const TANK = 15; // litres. Full it costs 28.20 at the average price: a driver keeps 28.25 euros an hour (get_economy, 27 Dec 2026), so three hours are 85, and a third of that is 28
-export const LASTS = 76; // kilometres on one tank: 433 shifts of that day drove 25.7 in an hour of play, with all their red lights. By the road and not by the clock, so that whoever waits at a rank burns nothing
+export const LASTS = 109; // kilometres on one tank: 76 at first, and 30 % less is burnt on each now. 433 shifts of that day drove 25.7 in an hour of play, with all their red lights, so a tank is 4 hours and a quarter, and petrol costs 6.60 euros an hour. By the road and not by the clock, so that whoever waits at a rank burns nothing
 export const AVERAGE = 1.881, LOWEST = 1.4, HIGHEST = 2.3; // euros a litre. The first: unleaded 95 in all of Greece, Ministry of Development, 16 Dec 2026
 export const FINER = 1.2; // the finer sort costs so many times as much
-export const LOW = 1 / 6, LAST = 1 / 25; // of a tank: the lamp comes on, with about half an hour to go; and one last word, with three kilometres
+export const LOW = 1 / 6, LAST = 1 / 25; // of a tank: the lamp comes on, with about 40 minutes to go; and one last word, with four kilometres
 const FULL = 0.95; // whoever has so much is told that it is full
 export const LEAST = 1; // euros. For less nobody lifts the nozzle
 const FILLS = 6.5; // seconds that the needle takes for a whole tank
