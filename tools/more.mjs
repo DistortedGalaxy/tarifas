@@ -835,13 +835,13 @@ export const SOUTHERN = [
 ];
 
 export const number = (id) => Number(id.slice(1)) % 32749; // as the pieces keep it
-/** The houses in a piece of the map as [style, levels, height, number, area, ...rings], in world metres. */
+/** The houses in a piece of the map, in world metres. walls: the sort of each wall of the outer ring, 1 if it looks out on a street. */
 export function* houses(file, i, j) {
   const b = fs.readFileSync(file), n = b.readUInt32LE(0), [, off, len] = JSON.parse(b.subarray(4, 4 + n)).s.bld || [0, 0, 0], at = b.byteOffset + 4 + n + off, B = new Int16Array(b.buffer.slice(at, at + len * 2)), ox = G.X0 + i * G.CHUNK, oz = G.Z0 + j * G.CHUNK;
   for (let p = 0; p < B.length; ) {
-    const h = { style: B[p], levels: B[p + 1], height: B[p + 2] / 10, seed: B[p + 3], area: B[p + 4], rings: [] }, count = B[p + 5];
+    const h = { style: B[p], levels: B[p + 1], height: B[p + 2] / 10, seed: B[p + 3], area: B[p + 4], rings: [], walls: [] }, count = B[p + 5];
     p += 6;
-    for (let r = 0; r < count; r++) { const m = B[p++], ring = []; for (let k = 0; k < m; k++, p += 3) ring.push([ox + B[p] / 50, oz + B[p + 1] / 50]); h.rings.push(ring); }
+    for (let r = 0; r < count; r++) { const m = B[p++], ring = []; for (let k = 0; k < m; k++, p += 3) { ring.push([ox + B[p] / 50, oz + B[p + 1] / 50]); if (!r) h.walls.push(B[p + 2] & 3); } h.rings.push(ring); }
     yield h;
   }
 }

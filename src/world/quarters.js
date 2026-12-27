@@ -88,7 +88,7 @@ export function local(P, b, S) {
       while (z < bays.length && bays[z] === 's' && z - k < 3) z++;
       if (z === k) continue;
       const wide = Math.min((z - k) * bay - 0.3, 5.4), u = ((k + z) / 2) * bay, q = r(k + 1), high = wide / 8 * 1.25;
-      if (q < 0.7 && wide > 2) write(P, fine, Math.floor(r(k + 20) * SPRAYED), ...flat(u, wide, Math.max(ground(u, 0.1), b.y) + 1.25 + 0.75 * r(k + 40), high, 0.03), N3, pick(SPRAY, r(k + 60)));
+      if (q < 0.7 && wide > 2 && ((b.seen >> 5) & 7) !== 1) write(P, fine, Math.floor(r(k + 20) * SPRAYED), ...flat(u, wide, Math.max(ground(u, 0.1), b.y) + 1.25 + 0.75 * r(k + 40), high, 0.03), N3, pick(SPRAY, r(k + 60)));
       k = z;
     }
     return;
