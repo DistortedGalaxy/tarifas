@@ -65,6 +65,32 @@ test('the other cars go where the arrows in their lane point', () => {
   } finally { Math.random = chance; }
 });
 
+test('lanes that go the same way do not come together beyond the junction as long as it has enough of them', () => {
+  const flow = new Flow(nav, 0);
+  let seen = 0;
+  for (const [i, back] of rows) {
+    const e = nav.edges[i], dir = back ? -1 : 1, { ways } = lanesOf(e, dir);
+    for (const { way, on } of exits(nav, e, dir, e.stop[dir].s)) {
+      const lanes = [...ways.keys()].filter((k) => ways[k] & way && !(ways[k] & BUSES)), last = on.at(-1), { lo, hi } = flow.lanes(last.e, last.dir);
+      if (!way || lanes.length < 2 || hi - lo + 1 < lanes.length) continue;
+      const into = lanes.map((k) => {
+        const found = new Set();
+        for (let n = 0; n < 60; n++) {
+          const c = { kind: 0, route: [flow.lane(e, dir, k)] };
+          for (const _ of on) { const next = flow.after(c.route.at(-1), c); if (next) c.route.push(null, next); }
+          const end = c.route.at(-1);
+          if (end?.e === last.e && c.route.length === 1 + 2 * on.length) found.add(end.k);
+        }
+        return found;
+      }).filter((f) => f.size);
+      if (into.length < 2) continue;
+      seen++;
+      assert.equal(new Set(into.flatMap((f) => [...f])).size, into.reduce((sum, f) => sum + f.size, 0), `${nav.names[e.name][0]} to ${nav.names[last.e.name][0]}: ${into.map((f) => [...f])}`);
+    }
+  }
+  assert.ok(seen > 2, `${seen}`);
+});
+
 test('a lane that only buses may take is empty of others', () => {
   const row = rows.find(([, , ways]) => parseInt(ways[0], 16) & BUSES);
   if (row) assert.equal(new Flow(nav, USUAL).lanes(nav.edges[row[0]], row[1] ? -1 : 1).lo, 1);

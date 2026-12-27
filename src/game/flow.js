@@ -460,11 +460,12 @@ export class Flow {
   }
   /** Where a bus goes next: on along its line, in its own lane or by the kerb, and never round a corner that is too tight for it. */
   line(L, c) {
-    const wired = c.kind === TROLLEY, [, , dx, dz] = tip(this.nav, L.e, L.dir, true);
+    const wired = c.kind === TROLLEY, [, , dx, dz] = tip(this.nav, L.e, L.dir, true), marked = this.marked(L, c);
     let best = null, bw = 0;
-    for (const w of wired ? [true, false] : [false]) {
+    // where the arrows of its lane lead, if there is a way for it. A trolley goes against them rather than where it has no wires
+    for (const [w, led] of [[wired, marked], [wired, null], [false, marked], [false, null]]) {
       for (const o of this.onward(L.e, L.dir)) {
-        if (o.e === L.e || !this.reach(o.e, o.dir, w)) continue;
+        if (o.e === L.e || !this.reach(o.e, o.dir, w) || (led && !led.some((x) => x.e === o.e && x.dir === o.dir))) continue;
         const [, , ox, oz] = tip(this.nav, o.e, o.dir), dot = dx * ox + dz * oz, { n, own, lo } = this.lanes(o.e, o.dir);
         if (dot < -0.4) continue;
         let M = this.lane(o.e, o.dir, own < 0 ? n - 1 : own), t = this.turn(L, M);
@@ -493,7 +494,8 @@ export class Flow {
       const m = this.lanes(o.e, o.dir);
       if (!m.n || (!last && !this.leads(o.e, o.dir) && !(inside && this.outs?.has(id(o.e, o.dir))))) continue;
       const turn = dot > 0.75 || bend ? 0 : Math.sign(cross); // 1 right, -1 left
-      if (marked && last < 2 && !marked.some((w) => w.e === o.e && w.dir === o.dir)) continue; // the arrows in its lane lead somewhere else
+      const led = marked?.find((w) => w.e === o.e && w.dir === o.dir);
+      if (marked && last < 2 && !led) continue; // the arrows in its lane lead somewhere else
       let w = [2.4, 2.2, 1.7, 1.1, 0.45, 0.2][o.e.cls] * (o.e.name === L.e.name ? 2.6 : 1) * (turn ? 1 : 2);
       // as many lanes may turn as there are for them on the other side, though half of them stay for those who go on
       const end = c.free ? m.n - 1 : m.hi, deep = !turn ? 9 : Math.max(1, Math.min(m.hi - m.lo + 1, ways.some((q) => q > -2 && q !== turn) ? (hi - lo + 1) >> 1 : 9));
@@ -517,8 +519,10 @@ export class Flow {
         const own = this.heir(L.e, L.dir, L.k, o.e, o.dir);
         k = own >= 0 && own !== null ? own : this.beside(L, o, k, m.lo, end);
       }
-      let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
       const many = m.hi - m.lo + 1, few = hi - lo + 1;
+      // where several lanes lead there, each has one of its own beyond the junction as long as there are enough: or they all wait for each other while it is green
+      if (led?.of > 1) k = led.of > many ? m.lo + Math.floor((led.rank * many) / led.of) : clamp(k, m.lo + led.rank, m.hi - (led.of - 1 - led.rank));
+      let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
       if (!turn && many > few && lanesOf(o.e, o.dir)) {
         // more lanes from here on, for those who turn off: each of these gets its share of them, and whoever comes takes the emptiest of theirs
         const at = clamp(L.k, lo, hi) - lo, from = m.lo + Math.floor((at * many) / few), to = Math.min(end, m.lo + Math.ceil(((at + 1) * many) / few) - 1);
@@ -545,7 +549,12 @@ export class Flow {
       const known = lanesOf(P.e, P.dir);
       if (known) {
         const ways = known.ways[P.k] & 7 || 7, all = this.exits(P.e, P.dir);
-        const on = all.filter((x) => x.way & ways && x.on.length > gone.length && gone.every((g, k) => x.on[k].e === g.e && x.on[k].dir === g.dir)).map((x) => x.on[gone.length]);
+        const on = all.filter((x) => x.way & ways && x.on.length > gone.length && gone.every((g, k) => x.on[k].e === g.e && x.on[k].dir === g.dir)).map((x) => {
+          const o = x.on[gone.length];
+          if (x.on.length > gone.length + 1) return o;
+          const mates = known.ways.flatMap((w, k) => (w & x.way && !(w & KEPT) ? [k] : [])); // all lanes that lead there
+          return { ...o, rank: mates.filter((k) => k < P.k).length, of: mates.length };
+        });
         return on.length ? on : null;
       }
       if (i < 2 || P.e.len >= SHORT) return null;
