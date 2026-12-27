@@ -401,6 +401,13 @@ test('what drivers said on the radio, and what came of it', async () => {
   await good('forgive_strike', { id: one.id });
   await bad('forgive_strike', { id: one.id }, /δεν μετράει/);
   await good('silence_driver', { driver: '11111111', silent: false }); // who does not drive now
+  await bad('bring_progress_back', { driver: '11111111' }, /Δεν υπάρχει τίποτα/);
+  const own = (money: number, done: number) => ({ tarifas: JSON.stringify({ money, done }) }), whose = eq(s.saves.playerId, YOU);
+  await d.insert(s.saves).values({ playerId: YOU, v: YOU, items: own(0, 0), before: own(87.4, 12), beforeAt: new Date() });
+  const { before_a_new_game: { until: ____, ...had } } = await good('get_player', { driver: '11111111' });
+  await good('bring_progress_back', { driver: '11111111' });
+  assert.deepEqual([had, (await d.select().from(s.saves).where(whose))[0].items], [{ euros: 87.4, rides: 12 }, own(87.4, 12)]);
+  await d.delete(s.saves).where(whose);
   assert.deepEqual((await settled()).quiet, {});
   const { tried } = await good('try_moderation', { lines: ['ένα', 'δύο'], before: ['κάτι'] });
   assert.deepEqual([tried.length, tried[0].line, tried[0].doubt.attack, tried[0].claude.verdict, tried[0].last_word.verdict, tried[0].reaches_last_word], [2, 'ένα', 0.8, 'attack', 'attack', true]);

@@ -424,6 +424,18 @@ export const saves = pgTable('saves', {
   savedAt: now('saved_at'),
 }, (t) => [index('saves_v').on(t.v)]);
 
+/** The same on its way from one browser to another: a code, and once somebody has typed it in there, what came of it. See lib/moves.ts. Not tied to `players`: one of these numbers may be gone. */
+export const moves = pgTable('moves', {
+  id: uuid().primaryKey().defaultRandom(),
+  hash: text().notNull().unique(), // of the code, which nobody can read back
+  from: uuid('from_id').notNull(), // whoever had it. That browser keeps the number and has nothing any more
+  to: uuid('to_id'), // the new number of whoever has it now. null: nobody has typed it in
+  gone: uuid('gone_id'), // and the one that browser had until then, which is nobody's any more
+  createdAt: now('created_at'),
+  until: timestamp({ withTimezone: true }).notNull(),
+  usedAt: timestamp('used_at', { withTimezone: true }),
+}, (t) => [index('moves_from').on(t.from), index('moves_to').on(t.to), index('moves_gone').on(t.gone)]);
+
 /** Who may come into /admin with a letter to their address, and what they may do there: see lib/accounts.ts. */
 export const accounts = pgTable('accounts', {
   id: text().primaryKey(),

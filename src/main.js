@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -60,6 +60,7 @@ import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { allowed } from './allow.js';
 import { Record } from './game/record.js';
+import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, steps, warmUp } from './warm.js';
@@ -126,8 +127,9 @@ hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
 // what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
-const save = new Save({ still: () => !!hud.mn, onTake: (moved) => restart(moved ? 'moved' : 'save', onWay()), onMoved: () => restart('moved') });
+const save = new Save({ still: () => !!hud.mn, onTake: (why) => restart(why, onWay()), onMoved: () => restart('moved') });
 void save.begin();
+hud.moves = new Moves(save);
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
 const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
 hud.onGraphics = (to) => {
@@ -187,8 +189,8 @@ for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_
 renderer.capabilities.getMaxAnisotropy();
 // Up to eight looks at a picture for one dot of a road that runs away from the eye. A weak card has better things to do, and with so few dots nobody sees it
 if (LEVEL === 'least' || LEVEL === 'bare') renderer.capabilities.getMaxAnisotropy = () => 2;
-// Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. Half of them try that since 26 Dec 2026 (?late, ?late=0)
-const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE && half('late');
+// Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. So the start does without more than elsewhere (FEW in level.js, SLOWLY in warm.js)
+const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE;
 const made = says && !APPLE && timed(renderer);
 if (made) steps.asked = made.look;
 renderer.toneMapping = THREE.AgXToneMapping;
