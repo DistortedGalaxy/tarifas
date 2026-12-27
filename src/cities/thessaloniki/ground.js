@@ -20,7 +20,7 @@ import { FUEL } from './fuel-map.js';
 
 export default {
   stands: STANDS, stop, fuel: FUEL,
-  gone: {}, known: {}, rim: {},
+  gone: {}, known: {}, rim: {}, seen: {},
   levels: '',
   shut: [...MARKETS, ...MARCHES],
   quarters: false, says: { 'Αθήνα · Μύκονος': 'Θεσσαλονίκη · Χαλκιδική', 'Acropolis view, almost': 'Sea view, almost', 'Πειραιάς · Λονδίνο': 'Θεσσαλονίκη · Λονδίνο' },
