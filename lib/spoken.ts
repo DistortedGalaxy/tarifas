@@ -8,14 +8,11 @@ import THESSALONIKI from '../src/cities/thessaloniki/said.json';
 import GUESTS from '../src/game/guests-said.json';
 import { key as same, voices } from '../src/game/cast.js';
 import { db, rows } from './db';
-import { runs, trial, trying } from './drama';
 import { count } from './guard';
 import { key } from './keys';
 import { late } from './talk/answer';
-import { length } from './radio';
-import { asked, where } from './talk/drama';
 import { services } from './talk/services';
-import { DRAMA, VOICE } from './talk/voices';
+import { VOICE } from './talk/voices';
 
 /** aloud: what the voice is given to read, where the words alone would be misread. */
 export type Line = { el: string; en: string; tourist: boolean; old: boolean; by?: string[]; aloud?: string };
@@ -35,14 +32,11 @@ export const ways = (l: Line) => voices(l).map((who: string) => {
   return { who, text, aloud: l.aloud, english: l.tourist, file: shipped.get(name) ?? (BROUGHT[id] ? `spoken/${id}.mp3` : undefined), id };
 });
 type Way = ReturnType<typeof ways>[number];
-/** The same in our own model (lib/drama.ts), for whoever hears that one: only of what is recorded here, for of what the game came with it has this too (public/voices/b, tools/drama/record.ts). */
-const OURS = new Map(Object.entries(DRAMA).map(([ours, who]) => [who, ours]));
-const twin = (w: Way): Way[] => (OURS.has(w.who) && !w.file ? [{ ...w, who: OURS.get(w.who)!, id: createHash('sha256').update(`drama-3 ${w.who} ${same(w.text)}${w.aloud ? ' ' + w.aloud : ''}`).digest('hex').slice(0, 24) }] : []);
 
 /** What there is of each of these lines that a page does not know by itself: for a voice, the name of the recording and its seconds. */
 export async function recordings(lines: Line[]): Promise<Record<string, [string, number]>[]> {
-  const secs = new Map((await (await db()).select({ id: spoken.id, secs: spoken.secs }).from(spoken)).map((r) => [r.id, r.secs])), more = runs(await trying());
-  return lines.map((l) => Object.fromEntries(ways(l).flatMap((w) => [w, ...(more ? twin(w) : [])]).flatMap((w): [string, [string, number]][] => (BROUGHT[w.id] ? [[w.who, [w.id + '.mp3', BROUGHT[w.id]]]] : secs.has(w.id) ? [[w.who, [w.id, secs.get(w.id)!]]] : []))));
+  const secs = new Map((await (await db()).select({ id: spoken.id, secs: spoken.secs }).from(spoken)).map((r) => [r.id, r.secs]));
+  return lines.map((l) => Object.fromEntries(ways(l).flatMap((w): [string, [string, number]][] => (BROUGHT[w.id] ? [[w.who, [w.id + '.mp3', BROUGHT[w.id]]]] : secs.has(w.id) ? [[w.who, [w.id, secs.get(w.id)!]]] : []))));
 }
 /** Where to listen to them, in every voice that there is. raw: not yet as loud as the others. */
 export async function heard(lines: Line[]) {
@@ -55,11 +49,6 @@ export async function sound(id: string) {
 
 /** One line, as the voice service sends it. */
 async function read({ who, text, aloud, english }: Way): Promise<Buffer> {
-  if (DRAMA[who]) {
-    const { url, headers } = where((await trial()).at), r = await fetch(url + '/v1/audio/speech', { method: 'POST', headers, signal: AbortSignal.timeout(30_000), body: JSON.stringify({ ...asked(aloud ?? text), voice: DRAMA[who], response_format: 'mp3' }) });
-    if (!r.ok) throw new Error(`Drama ${r.status}`);
-    return Buffer.from(await r.arrayBuffer());
-  }
   const parts: Buffer[] = [], voice = services(key, (what, n) => void count({ ['used:' + what]: n }).catch(() => {})).voice(who, english, { format: FORMAT, what: 'recorded' });
   voice.onaudio = (a) => parts.push(Buffer.from(a, 'base64'));
   await voice.write(aloud ?? text);
@@ -75,7 +64,7 @@ const tried = new Map<string, number>();
 async function work(lines: () => Promise<Line[]>, by: typeof read | null, now: number) {
   const d = await db();
   for (let error = ''; ; ) {
-    const usual = (await lines()).flatMap(ways).filter((w) => !w.file), all = [...usual, ...(runs(await trial()) ? usual.flatMap(twin) : [])], had = await d.select({ id: spoken.id, at: spoken.wantedAt }).from(spoken), there = new Set(had.map((r) => r.id));
+    const all = (await lines()).flatMap(ways).filter((w) => !w.file), had = await d.select({ id: spoken.id, at: spoken.wantedAt }).from(spoken), there = new Set(had.map((r) => r.id));
     const missing = all.filter((w) => !there.has(w.id)), next = by && missing.find((w) => !(tried.get(w.id)! > now - AGAIN));
     if (!next) {
       const gone = had.filter((r) => +r.at < now - KEPT && !all.some((w) => w.id === r.id)).map((r) => r.id);
@@ -86,8 +75,7 @@ async function work(lines: () => Promise<Line[]>, by: typeof read | null, now: n
     }
     tried.set(next.id, now);
     try {
-      const sound = await by!(next), secs = Math.round((DRAMA[next.who] ? length(sound) ?? 0 : sound.length / SECOND) * 100) / 100;
-      if (!secs) throw new Error('no sound');
+      const sound = await by!(next), secs = Math.round((sound.length / SECOND) * 100) / 100;
       if (secs > LONGEST(next.text.length)) throw new Error(`${secs} s for «${next.text}»`);
       await d.insert(spoken).values({ id: next.id, sound, secs }).onConflictDoNothing();
     } catch (e) {

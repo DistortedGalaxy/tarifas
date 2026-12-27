@@ -1,10 +1,9 @@
 import { DriverWindow } from './window.js';
 // Engine, rain, wipers and horn are synthesised. The radio plays stations live, and a cassette.
-import { CITY } from '#here';
 import { TALK } from '#talk';
 import { file, load, whole } from '../files.js';
 import { aloud } from './aloud.js';
-import { BOTH, DRAMA, key, levelled } from './cast.js';
+import { key, levelled } from './cast.js';
 import { Relay } from './flash.js';
 import { Rain } from './rain.js';
 const ERT = 'https://radiostreaming.ert.gr/ert-';
@@ -22,7 +21,7 @@ const STATE = [
 /** The dial of this city, from src/cities/<id>/talk.js. One of STATE stands there by its name, or with the frequency that it has there. */
 export const STATIONS = TALK.radio.map((st) => (st.url ? st : { ...STATE.find((s) => s.name === (st.name ?? st)), ...(st.fm && { fm: st.fm }) }));
 /** Decibels, as tools/voice-pack.py measures them: what the recordings are at, and what live voices arrive at. */
-const LEVEL = -17, LIVE = { anna: -37, 'drama-chrysa': -14 }, USUAL = -20;
+const LEVEL = -17, LIVE = { anna: -37 }, USUAL = -20;
 const MASTER = 0.7;
 const SAID = 1.6; // how loud the passenger is
 export const LOUDEST = 10, USUAL_VOLUME = 7; // the radio's own volume: from 0 to LOUDEST, and where it stands until somebody touches it
@@ -82,12 +81,11 @@ export class Sound {
   spots = new Set(); // those of one break, each with its own volume
   volume = kept(); // the radio's, which its knob sets; everything else in the cab stays as loud as it is
   report() {} // (what, more): something for the record
-  list = new Promise((ok) => (this.lists = ok)); // over once the recordings are known, which nobody asks for before there is sound
   start() {
     if (this.ctx) return this.ctx.resume();
     const A = new AudioContext();
     this.build(A);
-    this.lists(this.loadVoices());
+    this.loadVoices();
     // a call or a locked screen stops the sound on phones
     const wake = () => !document.hidden && A.state !== 'running' && A.resume().catch(() => {});
     A.addEventListener('statechange', wake);
@@ -390,29 +388,12 @@ export class Sound {
     const list = await load('voices/voices.json', 'json').catch(() => null);
     if (!list) return this.report('fault', { where: 'sound', why: 'no list of recordings' }); // subtitles alone, then
     const { lines, secs } = list;
-    this.lines = lines;
     for (const [who, sets] of Object.entries(secs)) for (const [set, dur] of Object.entries(sets)) dur.forEach((d, i) => d && this.learn(who, lines[set][i], { url: file(`voices/${who}/${set}${i}.mp3`), secs: d }));
-  }
-  /** The same recordings by our own model (tools/drama/record.ts), under the names of those voices with DRAMA in front. Only whoever hears passengers that way loads their list, and after the other one: what their voice is becomes known before anything makes a sound. After that `second` is true. */
-  loadSecond() {
-    return (this.asking ??= this.list.then(async () => {
-      if (!this.lines) throw new Error('no list of recordings');
-      const { secs, twins } = await load(`voices/b/${CITY.id}.json`, 'json');
-      this.twins = twins;
-      for (const [who, sets] of Object.entries(secs)) for (const [set, dur] of Object.entries(sets)) dur.forEach((d, i) => d && this.learn(DRAMA + who, this.lines[set][i], { url: file(`voices/b/${who}-${set}${i}.mp3`), secs: d }));
-      for (const who of BOTH) for (const [text, clip] of this.cast[who] || []) this.twin(who, text, clip);
-      this.second = true;
-    }).catch((e) => ((this.asking = null), this.report('fault', { where: 'sound', why: `no second voices: ${e.message}` }))));
-  }
-  /** What lies in public/spoken it has as well, under the same name in another folder. */
-  twin(who, text, clip) {
-    const id = /^spoken\/(\w+)\.mp3$/.exec(clip.url)?.[1], secs = id && BOTH.includes(who) && this.twins?.[id];
-    if (secs) this.learn(DRAMA + who, text, { ...clip, url: file(`voices/b/${id}.mp3`), secs, raw: false });
   }
   /** One more recording. raw: straight from the voice service. street: it ends with the name of a street, and this is how the same is called without it. */
   learn(who, text, clip) {
     const all = (this.cast[who] ??= new Map());
-    if (all.get(key(text))?.url !== clip.url) all.set(key(text), clip), this.twin(who, text, clip);
+    if (all.get(key(text))?.url !== clip.url) all.set(key(text), clip);
   }
   /** The recordings that make up a line. Only the streets that come up most are recorded, each together with what to do there. Without that «Εδώ δεξιά στη Σταδίου, και αμέσως αριστερά.» is spoken as «Εδώ δεξιά, και αμέσως αριστερά». left: how many letters at the end nobody hears. */
   clips(text, who) {
