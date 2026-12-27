@@ -9,13 +9,13 @@ import { Seller } from './seller.js';
 import { apron, brisk, PACE, SEEN } from './souvlaki.js';
 
 const AWAY = NEAR + 6; // metres from the door until a driver who has had an answer there may be asked there again
-const HANDS = [0.5, 1.13]; // metres before him and above the ground: what he holds with both, as the tray in seller.js
+const HANDS = [0.47, 1.2, -0.5]; // metres before him and above the ground, and how far it leans over to whoever sits in the cab: what he holds with both, as the tray in seller.js
 
 /** As it goes over the counter: white paper with its edges up, and eight pieces under sugar and cinnamon. It lies at the origin, and he looks towards +x. */
 export function parcel() {
   const k = new Kit(), white = [0xf4f2ec, { rough: 0.85 }], odd = (n) => Math.abs((Math.sin(n * 12.9898) * 43758.5453) % 1);
   k.box(0.17, 0.003, 0.3, 0, 0, 0, ...white);
-  for (const s of [-1, 1]) k.at(s * 0.092, 0.001, 0, 0, 0, s * -0.75).box(0.036, 0.0025, 0.3, 0, 0, 0, ...white), k.at(0, 0.001, s * 0.157, s * 0.75).box(0.17, 0.0025, 0.036, 0, 0, 0, ...white);
+  for (const s of [-1, 1]) k.at(s * 0.098, 0.012, 0, 0, s * 0.75).box(0.036, 0.0025, 0.3, 0, 0, 0, ...white), k.at(0, 0.012, s * 0.163, 0, 0, s * -0.75).box(0.17, 0.0025, 0.036, 0, 0, 0, ...white);
   k.m = null;
   for (let i = 0; i < 8; i++) {
     const x = (i % 2 ? 1 : -1) * 0.034, z = (Math.floor(i / 2) - 1.5) * 0.061;
@@ -24,7 +24,7 @@ export function parcel() {
   }
   return k.done();
 }
-export const bougatsaModels = () => ({ parcel: parcel(), bib: apron(0x6d1f24, 0.18, 0.225) });
+export const bougatsaModels = () => ({ parcel: parcel(), bib: apron(0x6d1f24, 0.212, 0.258) });
 
 /** The same one everywhere, who has eaten his own for forty years. */
 export function baker() {
@@ -99,9 +99,9 @@ export class Bougatsa extends Seller {
     this.go('go');
   }
   dress(k) {
-    const { things } = this.st, c = Math.cos(k.h), s = Math.sin(k.h), z = k.look.size, low = sink(k), [u, y] = HANDS;
+    const { things } = this.st, c = Math.cos(k.h), s = Math.sin(k.h), z = k.look.size, low = sink(k), [u, y, p] = HANDS;
     if (k.bib) things.set(Object.assign(k.bib, { x: k.x, y: k.y + low * z, z: k.z, h: k.h }));
-    if (k.parcel) things.set(Object.assign(k.parcel, { x: k.x + c * u * z, y: k.y + (y + low) * z, z: k.z + s * u * z, h: k.h }));
+    if (k.parcel) things.set(Object.assign(k.parcel, { x: k.x + c * u * z, y: k.y + (y + low) * z, z: k.z + s * u * z, h: k.h, p }));
   }
   clear() {
     for (const k of this.who) this.st.things.drop(k.bib), this.st.things.drop(k.parcel);
