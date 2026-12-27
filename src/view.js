@@ -240,6 +240,7 @@ class Air {
           vec3 glow = air * mix(vec3(1.), vec3(.82, .68, 1.12), dusk * smoothstep(.35, -.5, dot(v, sunV))) + sunCol * (pow(toSun, 5.) * .16 + pow(toSun, 40.) * .22);
           AIR
           float open = SQUINT;
+          SKYWARD
           gl_FragColor = vec4(open * c, ${LIGHT ? 'open' : '1.'}); // where the glow is taken from the picture before this one, it has to know
         }`.replace('AIR', NEW ? /* glsl */ `
           // the air thins out upwards, and takes blue away before red; what it takes comes back as its own colour
@@ -250,7 +251,8 @@ class Air {
           c += sunCol * VEIL;` : /* glsl */ `
           float hazy = d >= 1. ? 0. : 1. - exp(-dist * thick * mix(1., .35, clamp(up * 4., 0., 1.)));
           c = mix(c, glow, hazy);
-          c += sunCol * pow(toSun, 9.) * .035 * (1. - hazy);`).replace('VEIL', steps ? 'beams(z) * (pow(toSun, 7.) * .03 + pow(toSun, 2.) * .0035)' : 'pow(toSun, 9.) * .012 * (1. - hazy)').replace('SQUINT', NEW ? 'squint(t, light)' : '1.'),
+          c += sunCol * pow(toSun, 9.) * .035 * (1. - hazy);`).replace('VEIL', steps ? 'beams(z) * (pow(toSun, 7.) * .03 + pow(toSun, 2.) * .0035)' : 'pow(toSun, 9.) * .012 * (1. - hazy)').replace('SQUINT', NEW ? 'squint(t, light)' : '1.').replace('SKYWARD', NEW ? /* glsl */ `// one street lamp, or a firework, makes its whole part of the view a bright one, and a dark box stood round it in the night sky: that looks at itself alone. Not by day, or the clouds would go flat
+          if (d >= 1.) open = mix(max(open, pow(clamp(.24 / (dot(c, vec3(.212, .716, .072)) * light.x + 1e-4), .3, 9.), light.y)), open, smoothstep(.3, .6, light.y));` : ''),
     }));
   }
   setSize(w, h) {
