@@ -543,19 +543,19 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_referrals: tool({
     title: 'Who brought whom', reads: true,
-    about: `Every player's own code for friends by which at least one has come, 50 at a time, since the first day: who has it (driver, for get_player), how often its link was opened, how many friends came and drove, how many of them count (over ten minutes and a finished ride) or do not because of their network, how many came back on another day, their hours and rides together, how many paid for a pass and how much, and the pass that it earned (${NEED} who count bring one for three days). With a code: only that one, and each of its friends on a line. The sums of all codes day by day are in get_stats, friends.`,
+    about: `Every player's own code for friends by which at least one has come, 50 at a time, since the first day: who has it (driver, for get_player), how often its link was opened, how many friends came and drove, how many of them count (over ten minutes and a finished ride) or do not because of their network, how many came back on a later day, their hours and rides together since they came, how many paid for a pass and how much, and the pass that it earned (${NEED} who count bring one for three days). With a code: only that one, and each of its friends on a line. The sums of all codes day by day are in get_stats, friends.`,
     takes: z.strictObject({ order: z.enum(BROUGHT).default('counted').describe('What puts them in order, the most first. last: whose last friend came last'), code: z.string().max(20).optional().describe('Five signs, as in /f/<code>'), page: Page }),
     async run({ order, code, page }) {
       const one = code === undefined ? null : friendly(code), { list, of } = code !== undefined && !one ? { list: [], of: 0 } : await referrals({ by: order, page: one ? 0 : page, code: one });
       if (code !== undefined && !list.length) throw new Refused('Από αυτόν τον κωδικό δεν έχει έρθει κανείς.');
       return {
-        means: 'opened: times, by anybody. came: friends who began a shift. not_home: they play on the network of the sender. not_network: two friends had counted from their network already. pass: what the owner got. cost_euros: of the answers on it, an estimate. A friend: came_at is when they came by the link or typed the code, days on how many different ones they drove, counts: yes, not yet, home, network',
+        means: 'opened: times, by anybody. came: friends who began a shift. not_home: they play on the network of the sender. not_network: two friends had counted from their network already. pass: what the owner got. cost_euros: of the answers on it, an estimate. A friend: came_at is when they came by the link or typed the code, minutes how long they drove since then, minutes_before how long until then (for the ten minutes that counts as well), later_days on how many later ones they drove, where a night that goes on after midnight is none, counts: yes, not yet, home, network',
         of, ...(!one && of > (page + 1) * 50 && { next_page: page + 1 }),
-        columns: ['code', 'driver', 'opened', 'came', 'counted', 'not_home', 'not_network', 'back_another_day', 'hours', 'paid_rides', 'friends_who_paid', 'they_paid_euros', 'pass', 'cost_euros', 'last_came_at'],
+        columns: ['code', 'driver', 'opened', 'came', 'counted', 'not_home', 'not_network', 'back_later_day', 'hours', 'paid_rides', 'friends_who_paid', 'they_paid_euros', 'pass', 'cost_euros', 'last_came_at'],
         rows: list.map((r) => [r.code, r.player.slice(0, 8), r.opened, r.came, r.counted, r.home, r.network, r.back, n1(r.seconds / 3600), r.rides, r.bought, euro(r.cents), r.pass && { new: 'earned, not started', good: 'in use', over: 'over', gone: 'taken back' }[r.pass], n1(r.cost, 2), when(r.last)]),
         ...(one && { friends: {
-          columns: ['driver', 'came_at', 'by', 'city', 'on', 'minutes', 'paid_rides', 'days', 'last_seen', 'paid_euros', 'counts'],
-          rows: (await broughtBy(one)).map((f) => [f.player && f.player.slice(0, 8), when(f.at), f.how, f.city, f.touch === null ? null : f.touch ? 'a phone or tablet' : 'a computer', Math.floor(f.seconds / 60), f.rides, f.days, when(f.last), euro(f.cents), f.counted ? 'yes' : f.why || 'not yet']),
+          columns: ['driver', 'came_at', 'by', 'city', 'on', 'minutes', 'minutes_before', 'paid_rides', 'later_days', 'last_seen', 'paid_euros', 'counts'],
+          rows: (await broughtBy(one)).map((f) => [f.player && f.player.slice(0, 8), when(f.at), f.how, f.city, f.touch === null ? null : f.touch ? 'a phone or tablet' : 'a computer', Math.floor(f.seconds / 60), Math.floor(f.before / 60), f.rides, f.days, when(f.last), euro(f.cents), f.counted ? 'yes' : f.why || 'not yet']),
         } }),
       };
     },
