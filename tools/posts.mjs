@@ -3,7 +3,7 @@
 // the roof and the mirror. So there is always one that can be seen from there as well, mostly across the junction.
 const DEG = 180 / Math.PI;
 export const HEAD = 2.95; // metres from the pavement to the middle of the lights
-const EYES = { back: 2.54, up: 1.2, left: 0.37 }; // of the driver, from the front bumper: EYE in src/cab/cabin.js
+export const EYES = { back: 2.54, up: 1.2, left: 0.37 }; // of the driver, from the front bumper: EYE in src/cab/cabin.js
 
 /** Is something in sight from the driver's seat, looking straight on? Metres from the eyes: ahead, to the right, up. */
 export function inSight(ahead, right, up) {
