@@ -2,17 +2,17 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import type { Note } from '../db/schema';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'geheim'.repeat(8) });
-const { db } = await import('./db'), { events, players, rides, sessions } = await import('../db/schema'), { keep } = await import('./log'), { named, ranks } = await import('./ranks');
+const { events, players, rides, sessions } = await import('../db/schema'), { keep } = await import('./log'), { named, ranks } = await import('./ranks');
 const { NAMES } = await import('../src/cities/athens/stands-names.js'), [[x, z, first], [x2, z2, second]] = NAMES as [number, number, string][];
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, here = `${x} ${z}`, moved = `${x + 9} ${z - 9}`, there = `${x2} ${z2}`;
 const say = (n: number, ...items: Note[]) => keep({ visit: id(n), items }, new Headers());
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   await d.insert(players).values([1, 2].map((n) => ({ id: id(n) })));
   await d.insert(sessions).values([[11, 1, 'athens'], [12, 2, 'athens'], [13, 2, 'thessaloniki']].map(([v, p, city]) => ({ id: id(+v), visit: id(+v), playerId: id(+p), city: String(city) })));
   await d.insert(rides).values([[21, 11], [22, 11], [23, 12], [24, 13]].map(([r, s]) => ({ id: id(r), sessionId: id(s), playerId: id(1) })));

@@ -172,7 +172,8 @@ export function ends(nav) {
         if (s < 0 || s > e.len) continue;
         const [x, z, u, v] = nav.at(e, s, dir), at = [x - v * (e.hw + 0.9) * side, z + u * (e.hw + 0.9) * side];
         if (!fits(e, dir > 0 ? s : e.len - s, ...at)) continue;
-        out.set(spot(...at), [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000)]);
+        // where the road forks right after it, both ways out lead back to here
+        if (![...out.values()].some(([a, b]) => hypot(a / 10 - at[0], b / 10 - at[1]) < 6)) out.set(spot(...at), [...at.map((q) => round(q * 10)), round(atan2(v, u) * 1000)]);
         break;
       }
       const s = d - left;

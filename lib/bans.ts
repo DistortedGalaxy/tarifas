@@ -9,8 +9,12 @@ export const DAYS = 30;
 const MOST = 12, LAST = 5; // others, and addresses, that a player's card has room for
 export const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
 
-/** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without the cookie, they are somebody else. */
-export const ban = (who: string, until: number) => hold('banned', who, until);
+/** This number, and the one under which they go on if they have gone to another device within the last hour (lib/moves.ts): what is decided about them now may be for what they did before. */
+export const both = async (player: string) => [player, ...(await rows<{ id: string }>(sql`select to_id as id from moves where from_id = ${player} and used_at > now() - interval '1 hour'`)).map((l) => l.id)];
+/** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without its cookie and its memory, they are somebody else. If they have just gone to another device, it is meant for them there as well. */
+export async function ban(who: string, until: number) {
+  for (const one of await both(who)) await hold('banned', one, until);
+}
 /** Until when this player is kept out, or 0. */
 export async function banned(who: string | null, now = Date.now()) {
   const until = (who && (await settled()).banned[who]) || 0;

@@ -175,7 +175,7 @@ const search = new URLSearchParams(globalThis.location?.search), stored = (key) 
     return null;
   }
 };
-const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * 86400e3;
+const LOST = 'tarifas-lost', WITHOUT = 'tarifas-without', MONTH = 30 * DAY;
 /** What a machine can go without, the likeliest to blame first. plates: number plates and badges on the cars (actors/plates.js, makes.js). hands: the driver's new ones, in whose place come those of before (cab/clay).
     Every machine begins with all of it, whatever it is called and however old it is. One that loses its graphics just after the start goes without the first of these that it had, for a month, and when that was not
     enough without the next one as well. So whatever is new and heavy on the graphics belongs in here, with something lighter in its place: we do not have the phones to try it on.
@@ -218,18 +218,26 @@ export function earn() {
   return next;
 }
 /** Whether it draws a ride once more in its streets, for the film of it (src/clip). On 25 and 26 Dec 2026 about 50 such films were begun on iPhones, and three of them ended the game: twice the phone closed the page, once the graphics went. Whoever this
-    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was. */
+    happens to gets the film with only the map and the receipt from then on, for a month, and keeps the rest of the game as it was.
+    Since the film takes no more memory than the game (26 Dec, 17:54) it was one of about 50. That phone had closed the page two hours before as well, with no film, and one of the first three a quarter of an hour before. Only
+    three of those 50 films were begun on such a phone. So one that has just closed the page, over whatever it was, does not try for a day. */
 if (killed?.film) noFilm();
-export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH) : !tried.split(',').includes('film');
+else if (closed) mark('closed');
+export const FILMS = tried === null ? !(Date.now() - gave.film < MONTH || Date.now() - gave.closed < DAY) : !tried.split(',').includes('film');
 if (!FILMS) without.push('film');
 /** The film was too much. Returns what the machine goes without from the next time on, as shed does. */
 export function noFilm() {
-  gave.film = Date.now();
+  mark('film');
   try {
     localStorage.setItem(LOST, Date.now());
-    localStorage.setItem(WITHOUT, JSON.stringify(gave));
   } catch {}
   return 'film';
+}
+function mark(what) {
+  gave[what] = Date.now();
+  try {
+    localStorage.setItem(WITHOUT, JSON.stringify(gave));
+  } catch {}
 }
 /** The start waits only for the shaders of the first picture, and the rest comes while one drives. All of them take an iPhone half a minute on a first
     visit. Half of the iPhones tried it on 24 Dec 2026: ready after 22 s and not 38, and none lost its graphics. */

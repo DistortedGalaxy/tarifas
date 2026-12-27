@@ -9,7 +9,8 @@ import { STAYS } from '../src/game/bought.js';
 import { ITEMS, LONGEST, STREETS, purse, worth } from '../src/game/saved.js';
 import { db, rows } from './db';
 import { count } from './guard';
-import { instead, went } from './moves';
+import { follows, instead, went } from './moves';
+import { settled } from './settings';
 
 /** null: it is gone from there. What is too long to be true is left out, and the rest still counts. */
 const text = (most: number) => z.string().max(most).transform((s) => s.replaceAll('\0', '')).nullable().optional().catch(undefined);
@@ -82,12 +83,14 @@ export async function save(player: string, q: Save): Promise<Kept> {
 async function first(player: string, q: Save): Promise<Kept> {
   const d = await db(), who = await instead(player);
   if (who) return { ...(await save(who, { ...q, v: [] })), who }; // something came here from another device (lib/moves.ts), and the page was closed before it heard of it
-  if (q.v.length && (await d.transaction(async (t) => {
+  const lists = q.v.length ? await settled() : null;
+  if (lists && (await d.transaction(async (t) => {
     const [was] = await t.select({ id: saves.playerId }).from(saves).where(inArray(saves.v, q.v)).limit(1).for('update');
     if (!was) return false;
     await t.insert(players).values({ id: player }).onConflictDoNothing();
     await t.update(saves).set({ playerId: player }).where(eq(saves.playerId, was.id));
     await t.insert(saves).values({ playerId: was.id, v: randomUUID(), moved: true }); // whoever still has that number has nothing any more
+    await follows(t, was.id, player, lists);
     return true;
   }))) return save(player, q);
   const items = there(q.items), streets = there(q.streets);

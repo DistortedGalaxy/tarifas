@@ -9,7 +9,7 @@ import { make, read } from './codes';
 import { db, rows } from './db';
 import { count } from './guard';
 import { type Tx, alone, lay, put, row } from './hours';
-import { hold, settled } from './settings';
+import { type Settings, hold, settled } from './settings';
 
 export const LIFE = 10; // minutes that a code is good for
 export const REST = 24; // hours until it can go on to the next one
@@ -18,8 +18,8 @@ export const moving = (text: string) => read(text, SIGNS);
 const hashed = (code: string) => createHash('sha256').update('move ' + code).digest('base64url');
 export const shownAs = (code: string) => `${code.slice(0, 3)}-${code.slice(3)}`;
 
-/** What stands on both devices before anybody presses: the money, the rides, the good ones among them, the stars on average, and whether there is a pass that is good. */
-export type Has = { money: number; done: number; good: number; stars: number | null; pass?: boolean };
+/** What stands on both devices before anybody presses: the money, the rides, the good ones among them, the stars on average, and whether there is a pass that is good. quiet: they may not speak on the wireless, and that comes along. */
+export type Has = { money: number; done: number; good: number; stars: number | null; pass?: boolean; quiet?: true };
 const has = (s?: { items: Record<string, string>; streets: Record<string, string> }): Has | null => {
   if (!s || !worth({ ...s.items, ...s.streets })) return null;
   const { money, done, good, stars } = purse(s.items.tarifas);
@@ -31,11 +31,15 @@ async function rests(players: string[], now: number, t?: Tx) {
   return at && until > now ? until : 0;
 }
 
-export type Asked = { is: 'ok'; code: string; left: number } | { is: 'wait'; at: number } | { is: 'none' };
-/** A code for all that this player has, and the milliseconds that are left to it. The one before it is good for nothing any more. none: they have nothing yet. */
+/** Whether one of these is kept out of the city. Then nothing goes from there or comes there: whoever took it would be kept out as well, or bring them back in. */
+const out = ({ banned }: Settings, now: number, ...players: string[]) => players.some((p) => banned[p] > now);
+
+export type Asked = { is: 'ok'; code: string; left: number } | { is: 'wait'; at: number } | { is: 'none' | 'out' };
+/** A code for all that this player has, and the milliseconds that are left to it. The one before it is good for nothing any more. none: they have nothing yet. out: they are kept out of the city. */
 export async function ask(player: string): Promise<Asked> {
   const d = await db(), now = Date.now(), [mine] = await d.select().from(saves).where(eq(saves.playerId, player));
   if (!has(mine)) return { is: 'none' };
+  if (out(await settled(), now, player)) return { is: 'out' };
   const at = await rests([player], now);
   if (at) return { is: 'wait', at };
   await d.delete(moves).where(and(eq(moves.from, player), isNull(moves.usedAt)));
@@ -46,9 +50,9 @@ export async function ask(player: string): Promise<Asked> {
   throw new Error('no code');
 }
 
-type No = { is: 'unknown' | 'over' | 'own' } | { is: 'wait'; at: number };
-/** Whether this player can have what the code stands for. again: they have it already, and did not hear of it. */
-async function good(text: string, player: string, now: number, t?: Tx): Promise<No | { is: 'ok' | 'again'; move: typeof moves.$inferSelect }> {
+type No = { is: 'unknown' | 'over' | 'own' | 'out' } | { is: 'wait'; at: number };
+/** Whether this player can have what the code stands for. again: they have it already, and did not hear of it. lists: who is kept out. */
+async function good(text: string, player: string, now: number, lists: Settings, t?: Tx): Promise<No | { is: 'ok' | 'again'; move: typeof moves.$inferSelect }> {
   const code = moving(text), d = t || (await db());
   if (!code) return { is: 'unknown' };
   const q = d.select().from(moves).where(eq(moves.hash, hashed(code))), [move] = await (t ? q.for('update') : q);
@@ -57,17 +61,18 @@ async function good(text: string, player: string, now: number, t?: Tx): Promise<
   if (move.usedAt) return { is: move.to === player ? 'own' : 'over' };
   if (move.from === player) return { is: 'own' };
   if (+move.until <= now) return { is: 'over' };
+  if (out(lists, now, move.from, player)) return { is: 'out' };
   const at = await rests([move.from, player], now, t);
   return at ? { is: 'wait', at } : { is: 'ok', move };
 }
 export type Seen = No | { is: 'ok'; has: Has; mine: Has | null };
 /** What would come here, and what would go for it, except for a pass, which stays. Nothing happens yet. */
 export async function look(text: string, player: string): Promise<Seen> {
-  const now = Date.now(), d = await db(), is = await good(text, player, now);
+  const now = Date.now(), d = await db(), lists = await settled(), { quiet } = lists, is = await good(text, player, now, lists);
   if (!('move' in is)) return is;
   const of = async (id: string) => {
     const [[s], pass] = await Promise.all([d.select().from(saves).where(eq(saves.playerId, id)), rows(sql`select 1 from passes where player_id = ${id} and refunded_at is null and until > now() limit 1`)]), it = has(s);
-    return it && { ...it, pass: pass.length > 0 };
+    return it && { ...it, pass: pass.length > 0, ...(quiet[id] > now && { quiet: true as const }) };
   };
   const [theirs, mine] = await Promise.all([of(is.is === 'again' ? is.move.to! : is.move.from), is.move.to === player ? null : of(player)]);
   return theirs ? { is: 'ok', has: theirs, mine } : { is: 'over' };
@@ -78,9 +83,9 @@ const THEIRS = ['sessions', 'rides', 'answers', 'talks', 'likes', 'hearings', 'o
 export type Taken = No | { is: 'ok'; to: string; v: string; take: Record<string, string> };
 /** It goes to this player's browser, all in one step. Two who type it in at the same moment come one after the other, and the second is too late. Whoever did not hear the answer asks again and gets the same. */
 export async function take(text: string, player: string): Promise<Taken> {
-  const { banned, quiet } = await settled();
+  const lists = await settled(), { quiet } = lists;
   const done = await alone(async (t, now): Promise<Taken & { new?: true }> => {
-    const is = await good(text, player, now, t);
+    const is = await good(text, player, now, lists, t);
     const all = async (id: string): Promise<Taken> => { const [s] = await t.select().from(saves).where(eq(saves.playerId, id)); return s ? { is: 'ok', to: id, v: s.v, take: { ...s.items, ...s.streets } } : { is: 'over' }; };
     if (!('move' in is)) return is;
     if (is.is === 'again') return all(is.move.to!);
@@ -98,10 +103,8 @@ export async function take(text: string, player: string): Promise<Taken> {
     await t.update(saves).set({ playerId: to, v: randomUUID() }).where(eq(saves.playerId, from)); // no page from before knows this one, so nobody writes over it
     await t.insert(saves).values({ playerId: from, v: randomUUID(), moved: true });
     await t.update(moves).set({ to, gone: player, usedAt: new Date(now) }).where(eq(moves.id, is.move.id));
-    for (const [list, on] of [['banned', banned], ['quiet', quiet]] as const) {
-      const until = Math.max(on[from] || 0, on[player] || 0);
-      if (until > now) await hold(list, to, until, t), on[from] > now && (await hold(list, from, on[from], t)); // and where they were it is as before
-    }
+    const until = Math.max(quiet[from] || 0, quiet[player] || 0);
+    if (until > now) await hold('quiet', to, until, t), quiet[from] > now && (await hold('quiet', from, quiet[from], t)); // and where they were it is as before
     return { ...(await all(to)), new: true };
   });
   const { new: first, ...is } = done;
@@ -116,6 +119,14 @@ async function friends(t: Tx, from: string, player: string) {
   if (off) await t.update(invited).set({ code: on.code }).where(eq(invited.code, off.code)), await t.delete(invites).where(eq(invites.code, off.code));
   if (on?.player === player) await t.update(invites).set({ playerId: from }).where(eq(invites.code, on.code)); // from there it goes with the rest
 }
+/** The same player goes on under another number, because their cookie is gone: what they are kept out of, their strikes, and the day until they can move again go along. */
+export async function follows(t: Tx, from: string, to: string, { banned, quiet }: Settings) {
+  for (const [list, on] of [['banned', banned], ['quiet', quiet]] as const) if (on[from] > Date.now()) await hold(list, to, Math.max(on[from], on[to] || 0), t);
+  await rows(sql`update talks set player_id = ${to} where player_id = ${from} and strike is not null`, t);
+  await t.update(moves).set({ to }).where(eq(moves.to, from));
+}
+/** The numbers that were given up when something came here from another device. No browser has them any more, and what stands under them is this player's. */
+export const former = async (player: string) => (await rows<{ id: string }>(sql`with recursive l (id) as (select gone_id from moves where to_id = ${player} and gone_id is not null union select gone_id from moves join l on to_id = l.id where gone_id is not null) select id from l`)).map((l) => l.id);
 /** Whether this number is one whose player has gone on to another. It is not somebody new, and what there is once for each it has had. */
 export const went = async (player: string) => (await rows(sql`select 1 from moves where from_id = ${player} and used_at is not null limit 1`)).length > 0;
 /** The number that has come in the place of this one, if its browser never heard of it. */

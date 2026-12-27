@@ -7,9 +7,10 @@ import { U } from '../world/materials.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { ZEBRA } from '../game/nav.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
-import { KEEN, LEAN } from '../level.js';
+import { KEEN, LEAN, SMALL } from '../level.js';
 import { Passenger } from '../cab/passenger.js';
 import { far, near, posed, SEAT } from './body.js';
+import { together } from './together.js';
 
 const pick = (a, r = Math.random) => a[Math.floor(r() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -129,7 +130,7 @@ export function pool(geo, mat, max, rings = CLOSE | MIDDLE, outside = true) {
   mesh.customDepthMaterial = shade;
   mesh.count = 0;
   if (outside) follow(mesh);
-  return { mesh, a };
+  return { mesh, a, geo: g, send: together(mesh, { instanceMatrix: mesh.instanceMatrix, ...a }, SMALL) };
 }
 const _g = pose({}, []), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _l = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), SIDE = new THREE.Vector3(0, 0, 1);
 /** A colour in one number: a card takes no more than sixteen values for each point, and legs need some of them. */
@@ -152,8 +153,7 @@ export function write(pl, i, p, y) {
 export function flush(pl, n) {
   pl.mesh.count = n;
   pl.mesh.visible = n > 0;
-  pl.mesh.instanceMatrix.needsUpdate = true;
-  for (const k in pl.a) pl.a[k].needsUpdate = true;
+  if (n) pl.send(n);
 }
 
 const DETAILED = LEAN ? 17 : 30 * KEEN; // metres: whoever is further away is a simpler figure
@@ -176,7 +176,7 @@ export class People {
       s.uniforms.uTime = { value: 0 };
       shader(s);
     };
-    this.rider = pool(posed(this.pool.mesh.geometry, [[0.62, 0.95, 0.35], [0.5, 1.15, 0.15]], true), mat, 1, 0, false);
+    this.rider = pool(posed(this.pool.geo, [[0.62, 0.95, 0.35], [0.5, 1.15, 0.15]], true), mat, 1, 0, false);
     casts(this.rider.mesh, 0);
     cabin.add(this.rider.mesh);
     this.passenger = new Passenger(cabin);

@@ -2,14 +2,14 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { before, test } from 'node:test';
 import BOOK from '../public/voices/voices.json';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), { players } = await import('../db/schema'), { address, aired, daily, drop, keep, KEPT, lastBreak, length, radioAdverts, recording, spots, turnOn, wasHeard, wasOpened, wentOut } = await import('./radio');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 /** 128 kbit at 44100: 417 bytes, 26 milliseconds each. */
 const mp3 = (secs: number, fill = 0) => Buffer.concat(Array.from({ length: Math.round((secs * 44100) / 1152) }, () => Buffer.concat([Buffer.from([0xff, 0xfb, 0x90, 0]), Buffer.alloc(413, fill)])));

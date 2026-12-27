@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { before, beforeEach, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40), STRIPE_SECRET_KEY: '', STRIPE_WEBHOOK_SECRET: '' });
-const { db, rows } = await import('./db'), { DAYS, around, ban, banned, forget, played, seen, sharing, shut, tidy } = await import('./bans');
+const { rows } = await import('./db'), { DAYS, around, ban, banned, forget, played, seen, sharing, shut, tidy } = await import('./bans');
 const { claim } = await import('./pay'), { give } = await import('./codes'), { held } = await import('./hours'), { settle } = await import('./settings'), { EVER } = await import('./terms');
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 beforeEach(async () => (await settle({ banned: {} }), void (await rows(sql`delete from addresses returning ip`))));
 const [A, B, C, D] = ['a', 'b', 'c', 'd'].map((x) => `00000000-0000-4000-8000-00000000000${x}`), DAY = 86400e3;

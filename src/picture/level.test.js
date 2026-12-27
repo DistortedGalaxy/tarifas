@@ -124,7 +124,14 @@ test('a phone on which the film of a ride ended the game makes it with the map a
     kept = {};
     dies({});
     p = await opens();
-    assert.deepEqual([p.LEVEL, p.FILMS, p.goesOn], ['light', true, false], 'without a film it was the game');
+    assert.deepEqual([p.LEVEL, p.FILMS, p.goesOn, p.spent], ['light', false, false, false], 'without a film it was the game, which leaves little room for one');
+    once = {};
+    assert.equal((await opens()).FILMS, false);
+    kept['tarifas-without'] = JSON.stringify({ closed: Date.now() - 25 * 3600e3 });
+    assert.equal((await opens()).FILMS, true, 'the day after it may try');
+    kept = {};
+    dies({}, 9000);
+    assert.equal((await opens()).FILMS, true, 'a page from hours ago was in the background');
 
     kept = {}, once = {};
     assert.equal((await opens()).noFilm(), 'film', 'the graphics are gone in the middle of one');

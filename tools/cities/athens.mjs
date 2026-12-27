@@ -77,12 +77,15 @@ export default {
   ],
   /** Streets known for their tall trees. */
   tall: /^(Αθηνάς|Σταδίου|Πανεπιστημίου|Ακαδημίας|Πατησίων|Βασιλίσσης (Σοφίας|Αμαλίας|Όλγας)|Βασιλέως Κωνσταντίνου|Αλεξάνδρας)$/,
+  /** Roads whose two ways go up on the same bridge, with room between them on the map (tools/bridges.mjs). */
+  joined: ['Περιφερειακή Δραπετσώνας'],
   /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), or a hedge (16), where OpenStreetMap has one nearly all the way. */
   divided: [
     { name: /^Ανδρέα Συγγρού$/, kind: 1 },
     { name: /^(Λεωφόρος |Ακτή |Παλαιά |Παλαιά Λεωφόρος )?Ποσειδώνος$/, kind: 0 },
     { name: /^Βουλιαγμένης$/, kind: 0 },
     { name: /^Πειραιώς$/, kind: 0 },
+    { name: /^Περιφερειακή Δραπετσώνας$/, kind: 0 },
     { name: /^Αλίμου$/, kind: 16 },
     { name: /^Αμφιθέας$/, kind: 16 },
     { name: /^Ελευθερίας$/, kind: 16 },

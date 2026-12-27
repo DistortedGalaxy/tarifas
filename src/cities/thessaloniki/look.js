@@ -11,6 +11,7 @@ const month = new Date().getMonth(), WINTER = month > 9 || month < 5; // from No
 
 export default {
   lean: [-0.06, 0],
+  seen: ['terrain-near', 'terrain', 'skyline'], // the coast across the gulf, from the start: in Athens houses hide what is far away there. See BEHIND in src/warm.js
   kerb: 5.7, // people walk behind the bicycle path of Νίκης
   life, march, metro, posters,
   folk, setts,

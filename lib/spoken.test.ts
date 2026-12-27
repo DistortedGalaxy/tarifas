@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { ABROAD, ASK, OPENERS, OPENERS_EN, REACT } from '../src/game/tales.js';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', ELEVENLABS_API_KEY: '' });
 const { db, rows } = await import('./db'), { LATER, aloud, own, playing, voiced } = await import('./prompts'), { heard, sound, trouble } = await import('./spoken'), { prompts } = await import('../db/schema'), { eq, sql } = await import('drizzle-orm');
@@ -15,8 +16,7 @@ const paid = async (now = start) => (await voiced({ by, now }, []), asked.splice
 const [first, second] = OPENERS as { id: string; el: string; en: string }[], [abroad] = OPENERS_EN as { id: string; el: string; en: string }[];
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
   const row = (p: { id: string; el: string; en: string }, tourist = false) => ({ id: p.id, el: p.el, en: p.en, tourist, source: 'game' as const, status: 'on' as const });
   await (await db()).insert(prompts).values([row(first), row(second), row(abroad, true)]);
 });

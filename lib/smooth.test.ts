@@ -2,15 +2,15 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import type { Note } from '../db/schema';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { logs, players, sessions } = await import('../db/schema'), { smooth } = await import('./smooth');
+const { logs, players, sessions } = await import('../db/schema'), { smooth } = await import('./smooth');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, ago = (minutes: number) => new Date(Date.now() - minutes * 6e4);
 const speed = (...ms: unknown[]): Note[] => ms.map((v, i) => [30 * (i + 1), 'speed', { ms: v }] as Note);
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   await d.insert(players).values([1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => ({ id: id(n) })));
   let n = 100;
   const visit = async (player: number, minutes: number, system: string, build: string, seconds: number, ...notes: Note[][]) => {
