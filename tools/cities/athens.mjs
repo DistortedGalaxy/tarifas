@@ -178,6 +178,7 @@ export default {
     [854, 5337, 'Βουλιαγμένης'], [-6455, 3490, 'Τζαβέλλα'], [-1467, 2865, 'Εφέσου'], [-1448, 2880, 'Ελευθερίου Βενιζέλου'], [-1434, 2880, 'Εφέσου'], [-1443, 2856, 'Ελευθερίου Βενιζέλου'],
     [4542, -2768, 'Μεσογείων'], [-8438, 1201, 'Τζαβέλλα'], [-327, -5608, ''], // six more junctions of 40, checked in the same way: 1086 -> 477, and waits of over two minutes 188 -> 3
     [-312, -1743, 'Πατησίων'], [-288, -1767, ''], [-7380, 3012, 'Δημοσθένους Ομηρίδου Σκυλίτση'], [-708, -1533, 'Αχαρνών'], [1088, 1092, 'Αλκέτου'], // where drivers of the game stood for minutes on 27 Dec 2026: 1259 -> 508, over two minutes 243 -> 51, and 13 % more cars
+    [867, 6685, 'Ανεξαρτησίας'], // the junction of Βουλιαγμένης that was still the worst of all: 431 -> 303, over two minutes 68 -> 40, 8 % more cars
   ],
   wild: {
     suburbs: -4800, // west of this are Piraeus and its workshops, where a small empty place is a yard

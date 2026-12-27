@@ -842,7 +842,7 @@ export class PaperMap {
     };
     if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', one, PEN);
     // many wait for themselves to show up on it, because the others do. Whoever looks at the one in /admin is not on it
-    if (this.car && !this.guide && !this.here) say('Ο χάρτης δεν δείχνει πού είστε', one, '#16150f');
+    if (this.car && !this.guide && !this.here) say('Χωρίς GPS ο χάρτης δεν δείχνει πού είστε', one, '#16150f');
     if (this.known.on.size && this.known.ready) {
       const { n, of } = this.known;
       const many = n === 1 ? 'ένας δρόμος' : `${n} δρόμοι`;

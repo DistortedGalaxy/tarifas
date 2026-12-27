@@ -37,14 +37,17 @@ export function ready(get, i, j) {
   return asked.get(of);
 }
 const own = (ox, oz) => rows.get(piece(ox + 1, oz + 1).join('_')) || [];
-export const polesIn = (ox, oz) => own(ox, oz).filter((p) => p.r);
+export const polesIn = (ox, oz) => own(ox, oz).filter((p) => p.r && !p.gone);
+/** Takes away the poles that gone(x, z) says. The cables of their row stay: they come from the street next to it and go on into the one after. */
+export const fell = (ox, oz, gone) => { for (const p of own(ox, oz)) if (gone(p.x, p.z)) p.gone = true; };
+const NOTHING = { thin() {}, box() {}, quad() {} };
 
 /** No pole is quite straight: how far off its top is, in x and z. */
 const lean = (x, z) => [LEAN * (rnd(Math.round(x * 10), Math.round(z * 10), 5) * 2 - 1), LEAN * (rnd(Math.round(x * 10), Math.round(z * 10), 6) * 2 - 1)];
 const armed = (row) => row < ARMED;
 
 /** Draws those of the piece whose corner is ox, oz, houses: those of the piece, already laid out. fine: a machine with room for more shapes. few: one with room for hardly any. Gives the cables: from x, y, z to x, y, z, and so on. */
-export function poles(P, houses, ox, oz, ground, fine, few) {
+export function poles(props, houses, ox, oz, ground, fine, few) {
   const W = [], low = few ? [LOW[0], LOW[2]] : fine ? LOW : LOW.slice(0, 3), phone = few ? PHONE.slice(0, 1) : fine ? PHONE : PHONE.slice(0, 2), steps = few ? 3 : 5;
   const hang = (a, b, sag, n) => {
     for (let k = 0, p = a; k < n; k++) {
@@ -54,7 +57,8 @@ export function poles(P, houses, ox, oz, ground, fine, few) {
   };
   /** Where a cable hangs: h metres up the pole at x, z, and o from it along r. */
   const hook = (x, z, r, h, o) => { const [lx, lz] = lean(x, z), t = h / TALL; return [x - ox + lx * t + r[0] * o, ground(x, z) + h, z - oz + lz * t + r[1] * o]; };
-  for (const { x, z, r, out, next, row } of own(ox, oz)) {
+  for (const { x, z, r, out, next, row, gone } of own(ox, oz)) {
+    const P = gone ? NOTHING : props;
     if (!r) { // over a junction: what both have
       for (const h of few ? [LOW[0]] : [LOW[0], LOW[2], PHONE[0]]) hang(hook(x, z, [0, 0], h, 0), hook(...next, [0, 0], h, 0), SAG, steps);
       continue;
@@ -77,7 +81,7 @@ export function poles(P, houses, ox, oz, ground, fine, few) {
       }
     }
     if (next) for (const h of [...low, ...phone]) hang(hook(x, z, r, h, out), hook(...next, r, h, out), h < 6.5 ? SAG * 1.5 : SAG, steps);
-    if (few) continue;
+    if (few || gone) continue;
     const near = [];
     for (const b of houses) {
       if (b.style > 1 || b.top === undefined || rnd(b.seed, 920) < 0.35) continue;

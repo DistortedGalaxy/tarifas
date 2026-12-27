@@ -31,3 +31,9 @@ test('the short wall is whole, and has the colours of the houses of its city in 
   whole(wall(24)); whole(PANES);
   assert.ok(wall(24, 't.rgb *= .5;').includes('t.rgb *= .5;') && !wall(24).includes('undefined'));
 });
+
+test('the short wall takes the doors that were seen of a house apart as the long one does, and leaves the paint on its shutters and walls to chance', () => {
+  assert.ok(!/int\(vInfo\.[yz]/.test(wall(24)), 'more than the style and the sort of wall is in there: seen.js');
+  for (const what of ['styleOf(vInfo)', 'flagOf(vInfo)', 'fitting(pickLayer(']) assert.ok(wall(24).includes(what), what);
+  for (const what of ['slats(', 'sprayed(known', 'measured']) assert.ok(!wall(24).includes(what), `${what}: too much for the smaller phones, count it first (g52.sh)`);
+});

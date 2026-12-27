@@ -66,7 +66,7 @@ export function flats(b, i, w) {
 
 /** One floor's balcony, flat by flat; at an office or a hotel there are only plants. S: the wall, see facadeProps. */
 export function lived(P, S, f, y, homes) {
-  const { b, i, bay, at, N3, R3, D, awnings, awnLayer, awnCol, fine } = S, home = b.style < 2, yr = y + 0.17, top = y + b.fh - 0.06;
+  const { b, i, bay, at, N3, R3, D, awnings, awnLayer, awnCol, sure, fine } = S, home = b.style < 2, yr = y + 0.17, top = y + b.fh - 0.06;
   for (const [k0, k1] of homes) {
     const u0 = Math.max(k0 * bay, S.u0) + 0.02, u1 = Math.min(k1 * bay, S.u1) - 0.02, l = u1 - u0, h = (q) => rnd(b.seed + i * 131, f * 64 + k0, 400 + q);
     /** Something flat and upright: its middle, how far out, how high, and which part of its picture. */
@@ -92,7 +92,7 @@ export function lived(P, S, f, y, homes) {
     }
     if (awnings && !lamp) {
       // rolled up, half out, all the way, or let down to the rail against the low sun
-      const a = h(1), col = h(2) < 0.8 ? awnCol : CLOTHS[Math.floor(h(3) * CLOTHS.length)], r = l / 2.4, full = a < 0.3, half = a < 0.44, down = a < 0.62;
+      const a = h(1), col = h(2) < 0.8 || sure ? awnCol : CLOTHS[Math.floor(h(3) * CLOTHS.length)], r = l / 2.4, full = a < 0.3, half = a < 0.44, down = a < 0.62;
       if (full || half) {
         const out = (full ? D + 0.12 : D * 0.6) + 0.2 * h(4), drop = (full ? 0.6 : 0.3) + 0.5 * h(5), s = Math.hypot(out, drop), an = [(N3[0] * drop) / s, out / s, (N3[2] * drop) / s];
         P.quad(at(u0, out, top - drop), at(u1, out, top - drop), at(u1, 0.02, top), at(u0, 0.02, top), an, awnLayer, col, r, 1);
