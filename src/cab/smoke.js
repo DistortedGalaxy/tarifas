@@ -226,7 +226,13 @@ export class Smoke extends Loose {
     this.breath = { secs, after, of: secs, n: 0 };
   }
   slide(open) {
-    this.want = open ? this.wide() : 0;
+    if (!this.manualWindow) this.want = open ? this.wide() : 0;
+  }
+  toggleWindow() {
+    // A window lowered by the player stays down after the cigarette.
+    this.manualWindow = !this.want;
+    this.want = this.manualWindow ? 1 : 0;
+    return this.manualWindow;
   }
   throwAway() {
     const F = this.fumes, tip = this.tipOf(this.cig.matrixWorld);
@@ -269,11 +275,11 @@ export class Smoke extends Loose {
   }
   /** The window: glass, motor, and the street that comes in through the gap. */
   pane(dt) {
-    const { cabin, sound, street } = this.g, want = this.want ?? 0, d = want - this.open;
-    if (Math.abs(d) > 1e-4) {
-      this.open += Math.sign(d) * Math.min(Math.abs(d), dt * 0.24);
+    const { cabin, sound } = this.g, want = this.want ?? 0, d = want - this.open;
+    if (d) {
+      this.open = Math.abs(d) <= dt * 0.24 + 1e-4 ? want : this.open + Math.sign(d) * dt * 0.24;
       cabin.window.value = this.open;
-      sound.open = this.open * 2;
+      sound.open = this.open;
     }
     const moving = Math.abs(want - this.open) > 1e-4;
     if (!want && !moving && !this.motor) this.want = undefined; // shut: nothing more to do until the next one
@@ -286,11 +292,10 @@ export class Smoke extends Loose {
     }
     if (this.motor) {
       const { o, g } = this.motor, t = sound.ctx.currentTime;
+      if (moving) o.frequency.setTargetAtTime(d > 0 ? 104 : 88, t, .03);
       g.gain.setTargetAtTime(moving && !sound.listening ? 0.05 : 0, t, 0.03);
       if (!moving) o.stop(t + 0.2), (this.motor = null), sound.listening || sound.burst(170, 0.8, 0.09, 0.16, 'lowpass', 70);
     }
-    const glass = street?.sounds?.glass;
-    if (glass && moving) glass.frequency.setTargetAtTime(5200 + this.open * 7000, sound.ctx.currentTime, 0.1);
   }
 
   // ---------------------------------------------------------------- one tick
@@ -310,7 +315,7 @@ export class Smoke extends Loose {
       this.still = 0;
       return this.start();
     }
-    if (this.want) this.want = this.wide(); // it may have begun to rain
+    if (this.want && !this.manualWindow) this.want = this.wide(); // it may have begun to rain
     if (this.enough && this.steps[this.step].to === 'rest' && !this.g.cabin.rightBusy) this.skip('out');
     const S = this.steps, next = S[this.step + 1];
     // no hands off the wheel for a drag while the driver is busy: the cigarette can wait
