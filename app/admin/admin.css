@@ -449,6 +449,22 @@ b.say { color: var(--ink); }
 .flow .col > u { position: absolute; left: 81%; width: 38%; height: 0; border-top: 1px dashed var(--soft); pointer-events: none; }
 .flow .ends { font-size: 12px; }
 @container (max-width: 480px) { .flow .ends span:nth-child(even) { padding-top: 14px; } .flow .ends { font-size: 11px; } }
+/* streams of money, each as wide as its sum, with their names at both ends */
+.afloat { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 44px; align-items: center; } .afloat .tile { padding: 0; border: 0; } .afloat .tile > b { font-size: 38px; }
+.streams { display: grid; grid-template: var(--deep) / max-content minmax(0, 1fr) max-content; gap: 0 12px; margin-top: 26px; font-variant-numeric: tabular-nums; }
+.streams ul { display: flex; flex-direction: column; justify-content: center; gap: 5px; list-style: none; font-size: 13.5px; }
+.streams li { display: flex; align-items: center; gap: 7px; white-space: nowrap; } .streams ul:first-child li { justify-content: flex-end; }
+.streams small { font-size: 12px; color: var(--soft); }
+.streams > div { position: relative; }
+.streams svg { position: absolute; width: 100%; height: 100%; }
+.streams path { opacity: .3; transition: opacity .15s; } .streams path:hover { opacity: .6; }
+.streams i { position: absolute; width: 7px; border-radius: 2px; } .streams i.mid { translate: -50% 0; width: 9px; background: var(--ink); }
+.streams p { position: absolute; translate: -50% 0; font-size: 12.5px; line-height: 1.2; text-align: center; color: var(--soft); white-space: nowrap; } .streams p b { display: block; font-size: 19px; color: var(--ink); }
+@media (max-width: 760px) { /* names over their numbers */
+  .afloat { grid-template-columns: minmax(0, 1fr); } .afloat .tile > b { font-size: 32px; }
+  .streams { gap: 0 7px; } .streams ul { font-size: 12px; }
+  .streams li { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-content: center; gap: 0 5px; line-height: 1.15; } .streams li span { grid-column: 1 / -1; } .streams small { font-size: 11px; } .streams p b { font-size: 16px; }
+}
 /* every payment at its time of day */
 .chart.strip { padding-left: 0; }
 .strip .row { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; height: 42px; }
@@ -528,7 +544,7 @@ td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; white-space:
 .form .take input[type=number] { width: 90px; }
 .form label { display: grid; gap: 5px; font-weight: 600; font-size: 14px; }
 .form label > span { font-weight: 400; color: var(--soft); font-size: 13px; }
-.form input:not([type]), .form input[type=text], .form input[type=password], .form input[type=search], .form input[type=number], .form input[type=datetime-local], .form textarea, select { width: 100%; border: 1px solid #a5a29a; border-radius: 3px; padding: 9px 11px; background: #fff; font-weight: 400; font-size: 15px; }
+.form input:not([type]), .form input[type=text], .form input[type=email], .form input[type=password], .form input[type=search], .form input[type=number], .form input[type=datetime-local], .form textarea, select { width: 100%; border: 1px solid #a5a29a; border-radius: 3px; padding: 9px 11px; background: #fff; font-weight: 400; font-size: 15px; }
 .form textarea { resize: vertical; min-height: 66px; }
 .form .row { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: end; }
 .form .row label { flex: 1 1 130px; }
@@ -607,6 +623,15 @@ a.plate { text-decoration: none; }
 .line .role button { border: 0; padding: 0; background: none; text-decoration: underline; cursor: pointer; }
 @media (hover: hover) { .line:not(:hover, :focus-within) .role:not(.all) form { opacity: 0; } } /* its place is kept: nothing moves under the mouse */
 .line .score { margin-right: 10px; }
+/* plays how it sounded */
+.play { display: inline-grid; place-content: center; width: 28px; height: 28px; margin: -5px 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--soft); cursor: pointer; vertical-align: middle; }
+.play:hover { background: var(--wash); color: var(--ink); } .line:hover .play:hover { background: var(--rule); }
+.play svg { width: 18px; height: 18px; fill: currentColor; }
+.play[data-now=on], .line:hover .play[data-now=on]:hover { background: var(--ok); color: #fff; }
+.play[data-now=wait] { opacity: .5; }
+.play[data-now=bad] { color: var(--bad); }
+.item .play { width: 36px; height: 36px; margin: 0; }
+.item .act a.plain { text-decoration: none; }
 .line .score.yes { color: #1c7a3d; font-weight: 700; }
 .line mark { background: #ffe08a; color: inherit; border-radius: 2px; }
 .line.apart { margin-top: 12px; }
@@ -712,6 +737,9 @@ a.plate { text-decoration: none; }
 .login { min-height: 100dvh; display: grid; place-content: center; padding: 24px; }
 .login form { width: min(340px, 86vw); }
 .login h1 { font-size: 58px; margin-bottom: 8px; }
+.login details { margin-top: 22px; }
+.login summary { font-size: 14px; color: var(--soft); width: max-content; }
+.login details form { margin-top: 12px; }
 
 /* a program asks to be let in */
 .ask { grid-template-columns: min(520px, 100%); gap: 18px; }

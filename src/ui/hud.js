@@ -52,7 +52,7 @@ export class Hud {
     this.jb = el('div', 'job'); // the passenger's note: where to, the way out for them, and the button for the lost
     this.ar = el('div', 'arrow', '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 2 86 44H63V98H37V44H14Z"/></svg><b></b>');
     this.note = el('button', 'note');
-    this.new = el('button', 'new', `${cap('up', 'T')}<span><b>Βέλος ως εκεί</b><i>μισή κούρσα</i></span>`);
+    this.new = el('button', 'new', `${cap('up', 'T')}<span><b>Βέλος προς τα εκεί</b><i>μισή κούρσα</i></span>`);
     this.ch = el('div', 'choices');
     this.plate = el('div', 'plate');
     this.fl = el('div', 'flag', '<i>Ταξί!</i>');
@@ -723,8 +723,9 @@ export class PaperMap {
     g.fillText(t, a, b + 1);
   }
   /** What a colleague has told of on the wireless, where it is: see server/reports.ts. */
-  tells({ what, licence }, a, b) {
+  tells({ what, licence, n }, a, b) {
     const { g } = this;
+    if (what === 'rank') return rank(g, a, b, this.view.k), this.label(g, `${n > 1 ? `Περιμένουν ${n}` : 'Περιμένει ένας'} · ταξί ${licence}`, a, b - 27, TOLD);
     (g.fillStyle = TOLD), (g.strokeStyle = '#fff'), (g.lineWidth = 3);
     g.beginPath(), g.arc(a, b, 8, 0, 7), g.fill(), g.stroke();
     this.label(g, `${what === 'check' ? 'Μπλόκο' : 'Κίνηση'} · ταξί ${licence}`, a, b - 27, TOLD);

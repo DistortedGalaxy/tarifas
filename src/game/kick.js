@@ -9,7 +9,10 @@ const yes = means(/(^| )(κατεβ\S*|εξω|βγε\S*|βγαιν\S*|out)( |$)/
 const shown = (n) => n.toFixed(1).replace('.', ',');
 
 /** What the stars of the driver would come to with one more of these. */
-export const after = (stars) => (stars.reduce((a, b) => a + b, 0) + STAR) / (stars.length + 1);
+export const after = (stars) => {
+  const kept = stars.slice(-29); // and this one: see `rating` in fares.js
+  return (kept.reduce((a, b) => a + b, 0) + STAR) / (kept.length + 1);
+};
 /** The same for a button of the driver f (fares.js). */
 export const price = (f) => `★ ${shown(f.rating)} → ${shown(after(f.stars))}`;
 

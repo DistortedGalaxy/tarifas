@@ -45,9 +45,9 @@ export class Kiosk extends Seller {
     super.update(dt, playing);
   }
   may() {
-    const { fares, clock } = this.g;
+    const { fares, clock } = this.g, { ride: R } = fares;
     this.wait = 0.4; // that is soon enough
-    if (this.served || !this.meant) return false;
+    if (this.served || R?.repair || R?.quits || !(this.meant || fares.red())) return false; // with a passenger hardly anybody stops at a kiosk, but they do wait at a light beside one
     this.stalls = this.doors('kiosks', NEAR);
     return !!this.stalls.length && !may({ ...this.here, money: fares.money, red: fares.red(), long: fares.red(LONG), met: bought.since('kiosk', clock.now), since: bought.since('kiosked', clock.now) });
   }

@@ -2,6 +2,7 @@
 // Here each gets a row of its own as the notes come in, so that /admin can say how many met them without reading any notes again.
 import { sql } from 'drizzle-orm';
 import { events, type Note } from '../db/schema';
+import { PRICES } from '../src/game/bought.js';
 import { db, rows } from './db';
 import { period } from './period';
 
@@ -22,8 +23,8 @@ export const KINDS = {
   }],
   air: ['Ασύρματος', 'wireless', { spoke: 'μίλησαν', heard: 'άκουσαν' }],
   thanks: ['Ευχαριστώ για τον ασύρματο', 'thanked_on_wireless', { star: 'πήραν μισό αστέρι', full: 'είχαν παντού πέντε' }],
-  nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση' }],
-  told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση' }],
+  nudge: ['Το κουμπί του ασυρμάτου ζήτησε νέα του δρόμου', 'asked_for_news', { check: 'για μπλόκο', closed: 'για κλειστό δρόμο', jam: 'για κίνηση', rank: 'για κόσμο σε πιάτσα' }],
+  told: ['Είπαν πρώτοι νέα του δρόμου', 'told_the_news', { asked: 'αφού το ζήτησε το κουμπί', check: 'μπλόκο', closed: 'κλειστό δρόμο', jam: 'κίνηση', rank: 'κόσμο σε πιάτσα' }],
   stand: ['Πιάτσα ταξί', 'taxi_rank', { found: 'βρήκαν κάποιον εκεί', got: 'πήραν πελάτη', left: 'έφυγαν χωρίς κανέναν' }],
   refuse: ['«Δεν πάω»', 'ride_refused', { left: 'ο πελάτης κατέβηκε', star: 'δεύτερος στη σειρά, άφησε ένα αστέρι', deal: 'έδωσε παραπάνω και πήγαν' }],
   putout: ['Κατέβασαν τον πελάτη στη μέση', 'put_out', { star: 'πήραν ένα αστέρι' }],
@@ -44,27 +45,35 @@ export const DID = {
   ride_refused: 'left: the driver would not go there and the passenger got out. star: of those, everyone after the first in a row, who left one star, since the evening of 26 Dec 2026. deal: they promised more and the driver took them',
   put_out: 'told a passenger to get out far from where they wanted to go, with the key, the button or in words, and they did. star: and got one star for it, which is always so since the evening of 26 Dec 2026, except on the first ride of all',
   thanked_on_wireless: 'saw the message because they had talked like real cabbies. star: and got half a star on the worst of their last 30 rides. full: all of these had five already',
-  asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed or jam. told_the_news of these with asked: told it',
-  told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed or jam as well',
+  asked_for_news: 'the button of the wireless lit up after they had come by something that others would want to know, at most once in 20 minutes: check, closed, jam, or rank, passengers at a taxi rank who find no cab (since 27 Dec 2026, and only 40 minutes after the last time). told_the_news of these with asked: told it',
+  told_the_news: 'were the first to tell of it on the wireless, it was true, and it brought them a star. asked: within two minutes of the button lighting up; those are under check, closed, jam or rank as well',
   taxi_rank: 'the queue of one. came: got into it, found: the same, and a passenger stood there already. Then got: a passenger, or left: drove off without one. Whoever closed the page meanwhile has neither, and times counts all of these. More of it, city by city, in get_city',
   street_market: 'near: came by. in: and drove into it', march: 'near: came by. in: and drove into it', strange_sights: 'players and times of the whole are of all twelve kinds together. By the theme of the story that they prove; only aliens are flying saucers, or three lights at night',
 };
 const MOST = 40; // rows from one report. Half a minute of driving has two or three
+const COIN = 1, DEAR = 100; // euros of the game: for carols and for a clean windscreen, and more than anything there costs
+/** What the driver paid, in euros of the game, by what they did. */
+const COST: Partial<Record<Kind, Record<string, number>>> = { kalanta: { coin: COIN }, washer: { paid: COIN }, gps: { yes: PRICES.gps }, repair: PRICES, seller: PRICES };
+/** What a passenger kept of the money for a ride: its name in the note `paid`, and in the rows. Those are of the kind `cut`, which nobody meets on the road: only lib/economy.ts reads them. */
+const CUTS = { cut: 'asked', bumps: 'crash', half: 'arrow', swap: 'swap' };
 const word = (v: unknown) => (typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ? v : 'other');
 
-type Row = { t: number; what: Kind; how: string; secs?: number; place?: string };
-/** What a report tells of them. 0023_events.sql did the same for the notes from before. */
+const money = (v: unknown) => (typeof v === 'number' ? Math.min(Math.max(v, 0), DEAR) : 0);
+
+type Row = { t: number; what: Kind | 'cut'; how: string; secs?: number; place?: string; euros?: number };
+/** What a report tells of them. 0023_events.sql did the same for the notes from before, and 0045_euros.sql for what they cost. */
 export function found(items: Note[]): Row[] {
   const out: Row[] = [];
   for (const [t, what, more] of items) {
-    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind, how: string, secs?: number, place?: string) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }), ...(place && { place }) });
+    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind | 'cut', how: string, secs?: number, place?: string, euros = kind === 'cut' ? 0 : money(COST[kind]?.[how])) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }), ...(place && { place }), ...(euros > 0 && { euros }) });
     const took = (v: unknown) => (typeof v === 'number' ? Math.round(Math.min(Math.max(v, 0), 3600)) : undefined), at = typeof m.at === 'string' && /^-?\d{1,5} -?\d{1,5}$/.test(m.at) ? m.at : '';
     if (what === 'kalanta') add('kalanta', m.left ? (m.yes ? 'left' : 'gone') : !m.yes ? 'no' : Number(m.coin) > 0 ? 'coin' : 'free');
-    else if (what === 'seller') add('seller', m.left ? 'left' : m.yes ? word(m.ware) : 'no');
+    else if (what === 'seller') add('seller', m.left ? 'left' : m.yes ? word(m.ware) : 'no', undefined, undefined, (!!m.yes && !m.left && money(m.euros)) || undefined); // coffee says what it was: each is dearer than the one before
     else if (what === 'washer') m.missed || add('washer', m.left ? 'left' : m.yes ? 'paid' : 'no');
     else if (what === 'mechanic') add('repair', m.yes ? 'yes' : 'no');
     else if (what === 'repaired') add('repair', word(m.part));
     else if (what === 'dealer') add('gps', m.soon ? 'soon' : m.yes ? 'yes' : 'no');
+    else if (what === 'paid') typeof m.fare === 'number' && Object.entries(CUTS).forEach(([of, how]) => money(m[of]) && add('cut', how, undefined, undefined, money(m[of]))); // the till where a pass is paid has a note of that name as well
     else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : 'blew', took(m.secs));
     else if (what === 'closed') add(m.kind === 'march' ? 'march' : 'market', m.in ? 'in' : 'near');
     else if (what === 'omen') add('omen', word(m.theme));
@@ -99,7 +108,7 @@ export async function met(days: number): Promise<Met[]> {
   const { of, name, start } = period(days), list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; wait: number | null; since: number }>(sql`
     with e as (
       select what, how, secs, at, who, ${name('slot')} as day from (
-        select e.what, e.how, e.secs, e.at, s.player_id as who, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start}) m)
+        select e.what, e.how, e.secs, e.at, s.player_id as who, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start} and e.what <> 'cut') m)
     select what, how, day, count(distinct who)::int as players, count(*)::int as times, (percentile_cont(0.5) within group (order by secs))::float as wait, (extract(epoch from min(at)) * 1000)::float8 as since
     from e group by grouping sets ((what), (what, how), (what, day)) order by day desc, players desc`);
   return (Object.keys(KINDS) as Kind[]).flatMap((what) => {

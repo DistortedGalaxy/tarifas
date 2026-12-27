@@ -27,8 +27,8 @@ test('a day has those who came, who got somebody and who left, and its ranks the
   await say(12, [1, 'stand', { at: there, place: 1, there: 0 }], [60, 'rank', { at: there, secs: 59, place: 1 }], [70, 'stand', { at: '<b>', there: 1 }], [71, 'rank', { secs: 3 }]);
   await say(13, [1, 'stand', { at: here, place: 1, there: 0 }]);
   const { days, places } = await ranks('athens', 7);
-  assert.deepEqual(days.map(({ day: _, ...d }) => d), [{ came: 3, found: 1, got: 2, left: 1, wait: 17, all: 3 }]);
-  assert.deepEqual(places, [{ name: first, came: 2, found: 1, got: 2, left: 0, wait: 17 }, { name: second, came: 1, found: 0, got: 0, left: 1, wait: null }]);
+  assert.deepEqual(days.map(({ day: _, ...d }) => d), [{ came: 3, found: 1, got: 2, left: 1, wait: 17, bare: 30, all: 3 }]);
+  assert.deepEqual(places, [{ name: first, came: 2, found: 1, got: 2, left: 0, wait: 17, bare: 30 }, { name: second, came: 1, found: 0, got: 0, left: 1, wait: null, bare: null }]);
   assert.equal((await ranks('thessaloniki', 1)).days[0].came, 1);
 });
 test('a rank has a name, one that is gone only its place', () => assert.deepEqual([named('athens', moved), named('athens', '19000 19000')], [first, '19000 19000']));
