@@ -122,6 +122,8 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .listen button:disabled { opacity: .5; background: none; cursor: default; }
 .listen .hold { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .listen[data-now=mine] .hold { background: #fff; color: var(--bad); }
+.listen .ways { display: flex; gap: 2px; padding: 3px; }
+.listen .ways b { padding: 2px 9px; border-radius: 2px; opacity: .6; } .listen .ways b[data-on] { background: rgb(128 128 128 / .45); opacity: 1; }
 .listen kbd { margin-right: 8px; padding: 0 6px; border-radius: 3px; background: rgb(128 128 128 / .4); font: inherit; }
 .listen select { width: auto; padding: 5px 8px; border: 1px solid currentColor; border-radius: 3px; background: none; font-size: inherit; font-weight: inherit; cursor: pointer; }
 .listen option { background: #fff; color: var(--ink); }
@@ -661,6 +663,7 @@ a.plate { text-decoration: none; }
 .talk .long { display: inline-block; min-width: 26px; }
 .line .sign { justify-self: start; padding: 2px 7px; border: 0; border-radius: 3px; box-shadow: none; font-size: 11px; line-height: 1.3; }
 [data-city=thessaloniki] .plate.free { background: #0b2f78; color: #fff; } /* the cabs there are dark blue */
+.way { margin-right: 8px; padding: 1px 6px; border-radius: 3px; background: #e9e5db; color: var(--soft); font-size: 12px; font-weight: 600; white-space: nowrap; }
 .plate.base, .airs .plate.base { width: auto; padding: 0 6px; background: var(--bad); color: #fff; }
 .line.now { align-items: center; background: #fdf0c4; box-shadow: inset 3px 0 var(--cab); animation: now .32s cubic-bezier(.2, .8, .2, 1); }
 .line.now .time { font-weight: 700; color: var(--bad); }

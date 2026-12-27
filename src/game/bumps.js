@@ -12,8 +12,9 @@ const ENDS = 1.5; // they leave
 const WARNS = 1.1, WARNED = 1.2; // they say so, and how angry they are from then on: one more hard crash is the end, a scratch is not
 const FORGETS = 0.45; // below this, the warning is forgotten
 
+export const EASILY = ['Σιγά σιγά, δεν βιάζομαι.', "Easy, I'm in no hurry."]; // not from whoever wanted to be there as fast as possible
 export const LIGHT = [
-  ['Σιγά σιγά, δεν βιάζομαι.', "Easy, I'm in no hurry."],
+  EASILY,
   ['Κάτι ακουμπήσαμε.', 'We touched something.'],
   ['Αυτό ήταν δικό μας ή δικό τους;', 'Was that ours or theirs?'],
 ];

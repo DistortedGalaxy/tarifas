@@ -9,6 +9,7 @@ import { SPAWNS, spawn } from './spawns';
 import { FLAG as PALM } from '../src/actors/others.js';
 import { BASE, TAPED } from '../src/game/wire.js';
 import { STANDS, T as AT } from '../src/game/stands.js';
+import { TURN } from './turns';
 
 /** A city with a clock we turn by hand. got: everything it told each player. */
 function open(licences = 2, from = 0, ready = true, more: Partial<ConstructorParameters<typeof City>[0]> = {}) {
@@ -732,11 +733,11 @@ test('who drives is told how many others would hear them, once a second at most 
 });
 test('those who only listen, from the menu, hear all of it, and are not in the city', () => {
   const c = radio(), n = c.city.people.size;
-  assert.equal(c.city.speaker, null);
+  assert.equal(c.city.speaks(), null);
   c.city.talk('a');
-  assert.deepEqual(c.city.speaker, { t: 'air', licence: 1 });
+  assert.deepEqual(c.city.speaks(), { t: 'air', licence: 1 });
   c.city.sound('a', SOME), c.city.over('a');
-  assert.deepEqual([c.out, c.city.speaker, c.city.people.size], [[{ t: 'air', licence: 1 }, SOME, { t: 'air', licence: null }], null, n]);
+  assert.deepEqual([c.out, c.city.speaks(), c.city.people.size], [[{ t: 'air', licence: 1 }, SOME, { t: 'air', licence: null }], null, n]);
   c.city.change({ licences: 3, radio: 0, moderate: false, quiet: {} });
   c.city.talk('a'), c.city.sound('a', SOME);
   assert.equal(c.out.length, 3);
@@ -862,7 +863,7 @@ test('and when the same one speaks again it says so before the first word, also 
   c.wait(3), c.city.talk('b');
   assert.deepEqual(c.last('a', 'air'), { t: 'air', licence: 2 }); // nobody else pays for it
   c.city.over('b'), c.wait(3), c.city.talk('a'), c.city.radio('b', false), c.city.radio('b', true);
-  assert.deepEqual([c.last('b', 'air'), c.city.speaker], [{ t: 'air', licence: 1, late: 632 }, { t: 'air', licence: 1, late: 632 }]); // to whoever begins to listen in the middle as well
+  assert.deepEqual([c.last('b', 'air'), c.city.speaks()], [{ t: 'air', licence: 1, late: 632 }, { t: 'air', licence: 1, late: 632 }]); // to whoever begins to listen in the middle as well
   c.city.over('a');
   const next = open(3, c.skip(1000), false);
   next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} });
@@ -981,6 +982,204 @@ test('an admin takes one driver off the air, or all of them, at once', () => {
   c.city.radio('a', true), c.city.talk('a'), c.city.sound('a', SOME), c.city.mute('a', 2, true), c.city.over('a');
   assert.equal(JSON.stringify(c.got), before); // as if there had never been one
 });
+/** Drivers with the radio on, whose pages know that there may be two channels, and that a turn may take a moment. */
+function talkers(ids: string, old = '') {
+  const c = open(ids.length);
+  c.city.change({ licences: ids.length, radio: 5, moderate: true, quiet: {} });
+  c.drive(...ids);
+  for (const id of ids) c.city.radio(id, true, 2, !old.includes(id));
+  const step = (ms: number) => { for (let i = 0; i < ms; i += 100) c.skip(100), c.city.turns(); }, speaks = (id: string) => c.city.speaks(c.city.people.get(id)!.channel)?.licence === c.city.people.get(id)!.licence;
+  /** Holds the key for so long, and says whether anybody heard it. */
+  const say = (id: string, secs = 5) => {
+    c.city.talk(id);
+    if (!speaks(id)) return false;
+    for (let i = 0; i < secs; i++) c.city.sound(id, SOME), c.wait(1);
+    return c.city.over(id), true;
+  };
+  /** Everybody says something in turn, until so many seconds have passed. gap: between two of them. */
+  const chat = (who: string, secs: number, gap: number) => { for (let i = 0, t = 0; t < secs; i++, t += 5 + gap) say(who[i % who.length]), c.wait(gap); };
+  return { ...c, get t() { return c.t; }, step, speaks, say, chat, on: (id: string) => c.city.people.get(id)?.channel };
+}
+test('who speaks a lot lets somebody go first who has tried in vain, for a moment and only then', () => {
+  const c = talkers('abcd');
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.step(500);
+  c.city.talk('a');
+  assert.ok(c.speaks('a'), 'nobody else has wanted to: not a moment is lost');
+  c.wait(1), c.city.sound('a', SOME), c.city.want('c'), c.city.over('a'), c.wait(3), c.say('b', 5), c.step(500);
+  const told = c.got.a.length;
+  c.city.talk('a');
+  assert.deepEqual([c.city.voice, c.got.a.length], [null, told], 'c wants to: a waits, and reads nothing about it');
+  c.step(400), c.city.talk('c');
+  assert.deepEqual([c.speaks('c'), c.got.a.slice(told)], [true, [{ t: 'air', licence: 3, fine: true }, { t: 'busy' }]], 'c gets it at once');
+  c.city.over('c'), c.step(500), c.city.talk('a');
+  assert.ok(c.speaks('a'), 'c has had a turn');
+});
+test('whoever has let somebody go first is not asked to do so again before they have spoken', () => {
+  const c = talkers('abcd'), late = (who: string) => (c.say('b', 1), c.city.want(who), c.step(300), c.city.talk('a'), !c.speaks('a'));
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  assert.ok(late('c')), assert.ok(c.say('c', 2)), c.wait(1);
+  assert.equal(late('d'), false, 'd wants to as well, but it is their turn');
+  c.wait(1), c.city.over('a'), c.wait(3), assert.ok(late('d'), 'and after that it begins anew');
+});
+test('whoever got their turn after a wait is heard for longer than they hold the key, and nobody else can press before that: they do not get the next one as well', () => {
+  const c = talkers('abcd');
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  c.city.talk('a'); // the page had kept 1.6 seconds of it, and all of that comes now
+  for (let i = 0; i < 16; i++) c.city.sound('a', SOME);
+  for (let i = 0; i < 20; i++) c.skip(100), c.city.sound('a', SOME);
+  c.city.want('c'), c.city.over('a'), c.step(2100), c.city.talk('a');
+  assert.deepEqual([c.city.voice, c.got.a.at(-1)], [null, { t: 'busy' }], 'two seconds after they let go is half a second after they were heard');
+  c.city.talk('c'), assert.ok(c.speaks('c'));
+});
+test('nobody is heard for longer than a turn lasts, however much their page sends', () => {
+  const c = talkers('ab'), n = c.heard.length;
+  c.city.talk('a');
+  for (let i = 0; i < 900; i++) c.city.sound('a', SOME);
+  assert.equal(c.heard.length - n, 180);
+});
+test('and if nobody comes they speak all the same, a moment later, and nobody waits for more than that', () => {
+  const c = talkers('abcd'), much = () => { c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'); };
+  much(), c.step(600), c.city.talk('a');
+  c.step(1000), assert.equal(c.city.voice, null);
+  c.step(300), assert.ok(c.speaks('a'), 'at most 1.8 seconds after the last one');
+  c.city.over('a'), c.wait(3), c.say('b', 1), c.wait(2), c.city.talk('a');
+  assert.ok(c.speaks('a'), 'it has been free for longer than that: they are not kept');
+  c.city.over('a'), c.wait(21), c.say('b', 1), c.step(300), c.city.talk('a');
+  assert.ok(c.speaks('a'), 'c tried long ago');
+  c.city.over('a'), c.wait(300), c.say('b', 1), c.city.want('c'), c.step(300), c.city.talk('a');
+  assert.ok(c.speaks('a'), 'and what they said five minutes ago counts no more');
+});
+test('whoever cannot speak, or speaks nearly as much, keeps nobody waiting', () => {
+  const c = talkers('abcd'), late = (id: string) => { c.say('b', 1), c.city.want(id), c.step(300), c.city.talk('a'); const at_once = c.speaks('a'); c.step(2000), c.city.over('a'), c.wait(3); return !at_once; };
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  assert.equal(late('c'), true);
+  c.city.radio('c', false), assert.equal(late('c'), false), c.city.radio('c', true, 2, true);
+  c.city.change({ ...c.city.settings, quiet: { c: c.t + 1e6 } }), assert.equal(late('c'), false), c.city.change({ ...c.city.settings, quiet: {} });
+  c.city.want('c'), c.city.lost('c'), c.say('b', 1), c.step(300), c.city.talk('a'), assert.ok(c.speaks('a')), c.city.over('a'), c.wait(3), c.city.join('c'), c.city.radio('c', true, 2, true);
+  c.say('d', 14), c.wait(3), c.say('d', 3), c.wait(3), assert.equal(late('d'), false, 'd has spoken for more than half of it');
+});
+test('a page from before is never kept waiting: it would not know why nobody answers', () => {
+  const c = talkers('abc', 'a');
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'), c.step(300), c.city.talk('a');
+  assert.ok(c.speaks('a'));
+});
+test('of two who let others go first it is the one who has spoken less, and the other hears that they were too late', () => {
+  const c = talkers('abcd');
+  for (const [id, n] of [['a', 3], ['b', 2]] as const) for (let i = 0; i < n; i++) c.say(id, 14), c.wait(3);
+  c.say('d', 2), c.city.want('c'), c.step(300), c.city.talk('a'), c.city.talk('b'), c.city.talk('a');
+  assert.equal(c.city.voice, null);
+  c.step(1600);
+  assert.deepEqual([c.city.voice, c.got.a.at(-1), c.got.a.filter((m) => m.t === 'busy').length], [2, { t: 'busy' }, 1]);
+});
+test('whoever waits for their turn and is gone, cut off or on the other channel by then does not get it', () => {
+  const gone = { lost: (c) => c.city.lost('a'), leave: (c) => c.city.leave('a'), over: (c) => c.city.over('a'), off: (c) => c.city.radio('a', false), page: (c) => c.city.join('a'), base: (c) => c.city.base(), mutes: (c) => c.city.struck('a', 300, 'attack'), quiet: (c) => c.city.change({ ...c.city.settings, quiet: { a: c.t + 60_000 } }) } satisfies Record<string, (c: ReturnType<typeof talkers>) => unknown>;
+  for (const [how, f] of Object.entries(gone)) {
+    const c = talkers('abcd');
+    c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3), c.say('b', 5), c.city.want('c'), c.step(300), c.city.talk('a');
+    f(c), c.step(2000);
+    assert.equal(c.city.voice, how === 'base' ? BASE : null, how);
+    if (how === 'base') assert.deepEqual(c.got.a.slice(-2), [{ t: 'air', licence: BASE }, { t: 'busy' }]);
+    if (how === 'quiet') assert.equal(c.got.a.filter((m) => m.t === 'quiet').length, 1, 'and hears why');
+  }
+});
+test('the second channel opens when the first is full, and closes when one is enough, but not at once and not while somebody is there', () => {
+  const c = talkers('abcdefgh'), channels = () => [...'ah'].map((id) => c.last(id, 'set')?.channel);
+  c.chat('abcdef', 290, 5);
+  assert.deepEqual([!!c.city.two, channels()], [false, [undefined, undefined]], 'half of the time is an ordinary evening');
+  c.wait(60), c.chat('abc', 360, 1);
+  assert.equal(!!c.city.two, false, 'three who talk a lot are not a crowd');
+  c.chat('abcdef', 290, 1);
+  assert.deepEqual([!!c.city.two, channels(), c.on('a')], [true, [1, 1], 1], 'and everybody stays where they are');
+  c.city.channel('h', 2);
+  assert.deepEqual([c.on('h'), c.got.h.at(-1)], [2, { t: 'set', licences: 8, radio: 5, channel: 2, ears: 0 }]);
+  c.wait(Math.floor((c.city.save().second + TURN.least - c.t) / 1000) - 5);
+  assert.equal(!!c.city.two, true, 'silent for minutes, but it has only just opened');
+  c.city.talk('h'), c.city.sound('h', SOME);
+  for (let i = 0; i < 14; i++) c.wait(1), c.city.sound('h', SOME);
+  assert.ok(c.city.two && c.speaks('h'), 'nobody is cut off');
+  c.city.over('h'), c.wait(50), assert.equal(!!c.city.two, true, 'and somebody may answer');
+  c.wait(15);
+  assert.deepEqual([!!c.city.two, c.on('h'), channels()], [false, 1, [undefined, undefined]]);
+});
+test('on two channels two speak at a time, and each hears their own', () => {
+  const c = talkers('abcd');
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1);
+  c.city.channel('c', 2), c.city.channel('d', 2), c.wait(1);
+  assert.deepEqual([...'abcd'].map((id) => c.last(id, 'set')?.ears), [1, 1, 1, 1]);
+  c.heard.length = c.out.length = 0;
+  c.city.talk('a'), c.city.talk('c'), c.city.talk('b'), c.city.talk('d'), c.city.sound('a', SOME), c.city.sound('c', SOME);
+  assert.deepEqual([c.heard, c.last('b', 'air')?.licence, c.last('d', 'air')?.licence, c.got.b.at(-1), c.got.d.at(-1)], [['b', 'd'], 1, 3, { t: 'busy' }, { t: 'busy' }]);
+  c.city.over('c'), c.wait(1);
+  assert.deepEqual([c.last('b', 'air')?.licence, c.last('d', 'air')?.licence, c.spoken.map((s) => [s.licence, s.channel])], [1, null, [[3, 2]]]);
+  c.city.sound('a', SOME), c.city.channel('d', 1);
+  assert.deepEqual(c.got.d.slice(-2), [{ t: 'set', licences: 4, radio: 5, channel: 1, ears: 2 }, { t: 'air', licence: 1 }], 'whoever goes over hears who speaks there');
+  c.city.channel('a', 2);
+  assert.deepEqual([c.city.voice, c.last('b', 'air'), c.spoken.at(-1)?.channel, c.on('a')], [null, { t: 'air', licence: null, late: 1000 }, 1, 2], 'and whoever does so while they speak has finished');
+  c.city.channel('a', 3), c.city.channel('a', '1'), c.city.channel('a', null);
+  assert.equal(c.on('a'), 2);
+});
+test('whoever is cut off, muted or silent is so on both channels', () => {
+  const c = talkers('abcd'), quiet = () => c.got.a.at(-1)?.t === 'quiet';
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1);
+  c.city.channel('b', 2), c.city.mute('b', 1, true), c.city.channel('a', 2), c.city.channel('c', 2), c.heard.length = 0;
+  c.city.talk('a'), c.city.sound('a', SOME);
+  assert.deepEqual(c.heard, ['c'], 'b has muted a on the first');
+  c.city.change({ ...c.city.settings, quiet: { a: c.t + 300_000 } });
+  assert.equal(c.city.speaks(2), null, 'cut off in the middle of it');
+  c.wait(3), c.city.talk('a'), assert.ok(quiet());
+  c.city.channel('a', 1), c.city.talk('a'), assert.ok(quiet() && !c.city.voice);
+  c.city.change({ ...c.city.settings, quiet: {} }), c.city.channel('b', 1), c.city.channel('b', 2), c.city.channel('c', 1);
+  for (let i = 0; i < 2; i++) c.city.held('a', true, 9);
+  c.city.people.get('a')!.spoke = c.t, c.city.channel('a', 2), c.city.talk('a');
+  assert.equal(c.last('a', 'busy')?.mum, 30, 'also for holding the key for nothing');
+  c.got.b = [], c.got.c = [], c.city.struck('a', 300, 'attack');
+  assert.deepEqual([c.got.b.length, c.got.c.length], [1, 0], 'and of a cut only those read who have heard it');
+  c.wait(601), c.got.b = [], c.got.c = [], c.city.channel('a', 1), c.city.struck('a', 300, 'attack', 2);
+  assert.deepEqual([c.got.b.filter((m) => m.t === 'set' && m.cut).length, c.got.c.filter((m) => m.t === 'set' && m.cut).length], [1, 0], 'also if whoever was cut has gone over to the other one since');
+});
+test('an admin speaks on both channels at once', () => {
+  const c = talkers('abcd');
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('c', 2), c.city.channel('d', 2);
+  c.city.talk('a'), c.city.talk('c'), c.city.sound('a', SOME), c.city.sound('c', SOME), c.heard.length = 0;
+  assert.equal(c.city.base(), 4);
+  c.city.sound(BASE, SOME), c.city.talk('d'), c.city.talk('b');
+  assert.deepEqual([[...'abcd'].map((id) => c.last(id, 'air')?.licence), c.heard, c.got.d.at(-1), c.spoken.map((s) => s.channel)], [[BASE, BASE, BASE, BASE], ['abcd'], { t: 'busy' }, [1, 2]]);
+  c.city.over(BASE), assert.deepEqual([c.city.speaks(1), c.city.speaks(2), c.spoken.at(-1)?.channel], [null, null, 0]);
+});
+test('an admin closes the second channel at once, or the whole of it', () => {
+  const c = talkers('abc');
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('c', 2), c.city.talk('a'), c.city.sound('a', SOME), c.city.talk('c'), c.city.sound('c', SOME);
+  c.city.change({ ...c.city.settings, second: 'off' });
+  assert.deepEqual([!!c.city.two, c.on('c'), c.city.voice, c.got.c.slice(-4, -1)], [false, 1, 1, [{ t: 'air', licence: null }, { t: 'set', licences: 3, radio: 5 }, { t: 'air', licence: 1 }]]);
+  c.city.channel('c', 2), c.wait(1), assert.equal(c.on('c'), 1);
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('c', 2), c.city.change({ ...c.city.settings, radio: 0 });
+  assert.deepEqual([!!c.city.two, c.on('c'), c.got.c.at(-1)], [false, 1, { t: 'set', licences: 3 }]);
+});
+test('a line that is cut, a new version and a page from before: everybody is where their page can show it', () => {
+  const c = talkers('abcd');
+  c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('b', 2), c.city.channel('c', 2);
+  c.city.lost('b'), c.wait(2), c.city.join('b'), c.city.radio('b', true, 2, true);
+  assert.deepEqual([c.on('b'), c.last('b', 'set')?.channel], [2, 2]);
+  const next = open(4, c.t);
+  next.city.load(JSON.parse(JSON.stringify(c.city.save()))), next.city.change(c.city.settings);
+  for (const id of 'abcd') next.city.join(id), next.city.radio(id, true, 2, id !== 'c');
+  assert.deepEqual([!!next.city.two, [...'abcd'].map((id) => [next.city.people.get(id)?.channel, next.last(id, 'set')?.channel])], [true, [[1, 1], [2, 2], [1, 1], [1, 1]]], 'c has an old page, with no way back from the second');
+  const { second, airtime, ...rest } = JSON.parse(JSON.stringify(c.city.save())), old = open(4, c.t);
+  old.city.load({ ...rest, people: rest.people.map(({ channel, two, vain, ...p }: Record<string, unknown>) => p) }), old.city.change({ ...c.city.settings, second: 'auto' }), old.city.join('b'), old.city.radio('b', true, 2, true), old.city.talk('b');
+  assert.deepEqual([!!old.city.two, old.city.voice, second > 0, airtime], [false, 2, true, []], 'from a version that knew nothing of all this');
+  const back = open(4, c.t); // to that version and forward again: it hands on every word about a person, also those that it does not know
+  back.city.load(rest), back.city.change({ ...c.city.settings, second: 'auto' }), back.city.join('b'), back.city.radio('b', true, 2, true);
+  assert.deepEqual([c.on('b'), !!back.city.two, back.city.people.get('b')?.channel], [2, false, 1], 'nobody is alone on a channel that is not there');
+});
+test('those who only listen from outside hear the channel they are on', () => {
+  const heard: unknown[] = [], c = open(2, 0, true, { outside: (m, channel) => void heard.push([m instanceof Uint8Array ? 'sound' : m.t, channel]), ears: (channel) => channel * 10 });
+  c.city.change({ licences: 2, radio: 5, moderate: false, quiet: {}, second: 'on' }), c.drive('a', 'b');
+  for (const id of 'ab') c.city.radio(id, true, 2, true);
+  c.wait(1), c.city.channel('b', 2), c.wait(1);
+  assert.deepEqual([c.last('a', 'set')?.ears, c.last('b', 'set')?.ears], [10, 20]);
+  c.city.talk('b'), c.city.sound('b', SOME), c.city.base(), c.city.sound(BASE, SOME);
+  assert.deepEqual([heard, c.city.set(undefined, 2).channel, c.city.set().channel], [[['air', 2], ['sound', 2], ['air', 2], ['air', 0], ['sound', 0]], 2, 1]);
+});
 test('an admin speaks before everybody else, a minute at most, and nobody can mute it', () => {
   const c = radio(), air = (id: string) => c.got[id].flatMap((m) => (m.t === 'air' ? [m.licence] : []));
   c.city.change({ licences: 3, radio: 5, moderate: true, quiet: {} });
@@ -998,7 +1197,7 @@ test('an admin speaks before everybody else, a minute at most, and nobody can mu
   assert.equal(c.city.base(), 3); // at once again
   for (let i = 0; i < 700; i++) c.city.sound(BASE, SOME);
   c.city.over(BASE);
-  assert.equal(c.spoken.at(-1)!.pieces.length, 610); // all of a minute
+  assert.equal(c.spoken.at(-1)!.pieces.length, 630); // all of a minute
   c.city.change({ licences: 3, radio: 5, moderate: false, quiet: {} }), c.city.base(), c.city.sound(BASE, SOME), c.city.over(BASE);
   assert.equal(c.spoken.length, 3); // but only while the drivers' words are
   c.city.base();
@@ -1031,7 +1230,7 @@ test('while it is checked, all that somebody says goes on to be written down, an
   c.wait(3), say('a', 3), c.city.over('a');
   say('b', 1000), c.wait(T.speech / 1000 + 1); // and whoever does not let go is cut off
   c.wait(3), c.city.talk('a'), c.city.over('a'); // not a sound
-  assert.deepEqual(c.spoken.map((s) => [s.id, s.licence, s.pieces.length, [...s.pieces.at(-1)!]]), [['a', 1, 3, [2]], ['b', 2, 160, [159]]]);
+  assert.deepEqual(c.spoken.map((s) => [s.id, s.licence, s.pieces.length, [...s.pieces.at(-1)!]]), [['a', 1, 3, [2]], ['b', 2, 180, [179]]]);
   c.wait(3), say('a', 3), c.city.change({ ...set, moderate: false }), c.city.over('a'); // or off
   assert.equal(c.spoken.length, 2);
 });
