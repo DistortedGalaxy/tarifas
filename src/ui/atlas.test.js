@@ -21,15 +21,20 @@ test('whatever is sold has a sign and a word', () => {
 });
 test('no sign lies on another or on a name, and nothing in sight gets lost', () => {
   for (const k of [0.1, 0.5, 1, 1.6]) {
-    const name = [0, 0, 40, 7, 0.4], { signs, dots } = laid(row(60), at(k, 200), screen, [name], 25), seen = row(60).filter((p) => Math.abs(p.x - 200) * k <= 210);
+    const name = [0, 0, 40, 7, 0.4], { signs, dots } = laid(row(60), at(k, 200), screen, { words: [name] }, 25), seen = row(60).filter((p) => Math.abs(p.x - 200) * k <= 210);
     assert.equal(signs.length + dots.length, seen.length);
-    signs.forEach(([, a], i) => signs.slice(i + 1).forEach(([, b]) => assert.ok(Math.abs(a - b) >= 25)));
+    signs.forEach(([, a, u], i) => signs.slice(i + 1).forEach(([, b, v]) => assert.ok(Math.hypot(a - b, u - v) >= 25)));
   }
-  assert.equal(laid(row(1), at(1), screen, [[200, 150, 30, 7]], 25).signs.length, 0, 'there is a word');
-  assert.equal(laid(row(1), at(1), screen, [[200, 180, 30, 7]], 25).signs.length, 1);
+  assert.equal(laid(row(1), at(1), screen, { words: [[200, 150, 30, 7]] }, 25).signs[0][2], 167, 'beside the word');
+  assert.deepEqual(laid(row(1), at(1), screen, { words: [[200, 150, 30, 7], [200, 170, 30, 7]] }, 25).signs, [], 'and where another one is, only a dot');
+});
+test('a petrol station has its sign on a street name too, but not on that of a taxi rank', () => {
+  const words = [[200, 150, 30, 7], [200, 167, 30, 7]], [pump] = row(1, 'fuel').map((p) => ({ ...p, few: true }));
+  assert.equal(laid([pump], at(1), screen, { words }, 25).signs.length, 1);
+  assert.equal(laid([pump], at(1), screen, { posts: words }, 25).signs.length, 0);
 });
 test('the first of them keep their signs while the map grows', () => {
-  const small = laid(row(40), at(0.5, 100), screen, [], 25).signs.map(([p]) => p.x), large = laid(row(40), at(1, 100), screen, [], 25).signs.map(([p]) => p.x);
+  const small = laid(row(40), at(0.5, 100), screen, {}, 25).signs.map(([p]) => p.x), large = laid(row(40), at(1, 100), screen, {}, 25).signs.map(([p]) => p.x);
   assert.ok(small.filter((x) => Math.abs(x - 100) < 200).every((x) => large.includes(x)));
 });
 test('a dot on a word goes to its own side of it', () => {

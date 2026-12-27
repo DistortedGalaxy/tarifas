@@ -441,7 +441,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .legend { display: flex; background: #fbf6e8; box-shadow: 0 0 0 1.5px #a58e63, 0 6px 22px rgba(60,45,15,.25); }
 .legend button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: #2b2417; font: 700 15px var(--text); cursor: pointer; }
 .legend svg { width: 24px; height: 24px; flex: none; }
-.legend button:hover { background: #efe4c8; }
+@media (hover: hover) { .legend button:not([aria-pressed=true]):hover { background: #efe4c8; } }
 .legend button[aria-pressed=true] { background: #16150f; color: #fff; }
 .legend button:focus-visible, .atlas:focus-visible { outline: 3px solid #ffc400; outline-offset: 2px; }
 .atlas { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 18px; max-width: 400px; padding: 12px 0 12px 18px; border: 0; background: #16150f; color: #f3eee0; text-align: left; font: 500 14px/1.35 var(--text); cursor: pointer; box-shadow: 0 8px 28px rgba(0,0,0,.35); }

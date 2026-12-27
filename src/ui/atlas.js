@@ -11,10 +11,10 @@ export const KINDS = {
   souvlaki: { word: 'Σουβλάκι', ink: '#b8371a', sign: 'M11.4 3.6h1.2v2.3h3.9a.9.9 0 0 1 .9 1.1l-.4 1.6H7l-.4-1.6a.9.9 0 0 1 .9-1.1h3.9zM7.4 9.7h9.2l-.7 2.8H8.1zM8.4 13.6h7.2l-.5 2a1.6 1.6 0 0 1-1.5 1.2h-1v3.6h-1.2v-3.6h-1a1.6 1.6 0 0 1-1.5-1.2z' },
   coffee: { word: 'Καφές', ink: '#6b4226', sign: 'M7.9 9.6h8.2l-.9 9.1H8.8zM7.2 7.4h9.6v1.3H7.2zM11.5 6.6V5.1l4-1.7.6 1.2-3.1 1.3v.7z' },
 };
-const RARE = 400; // so many of a kind in a city, or fewer: their signs come before the others
+const FEW = 100, SOME = 400; // so many of a kind in a city, or fewer. Few: each has its sign at every zoom, also on a street name. Some: their signs come before the rest
 const R = 10; // pixels from the middle of a sign to its edge
 const PAPER = '#fbf6e8';
-const DOTS = 0.6, NAMED = 0.9; // pixels to a metre: from where on a place without room for its sign is a dot, and a shop has its name
+const DOTS = 0.6, MANY = 0.25, NAMED = 0.9; // pixels to a metre: from where on a place without room for its sign is a dot, the same when only one kind is on the map, and a shop has its name
 
 /** The sign of a kind on a map. Also for whoever only wants the petrol stations on theirs. */
 export function sign(g, kind, a, b, r = R) {
@@ -37,9 +37,9 @@ export function unpack(file) {
   const all = [];
   for (const [kind, [steps, zs, names]] of Object.entries(file)) {
     if (!KINDS[kind]) continue; // the page is older than the map
-    const says = names.split('\n'), first = zs.length <= RARE ? 0 : 1;
+    const says = names.split('\n'), few = zs.length <= FEW, some = zs.length <= SOME, first = few ? 0 : some ? 1 : 2;
     let x = 0;
-    zs.forEach((z, i) => ((x += steps[i]), all.push({ kind, x, z, name: says[i], turn: first + ((i * 0.618034) % 1) })));
+    zs.forEach((z, i) => ((x += steps[i]), all.push({ kind, x, z, name: says[i], few, some, turn: first + ((i * 0.618034) % 1) })));
   }
   return all.sort((a, b) => a.turn - b.turn);
 }
@@ -49,7 +49,7 @@ const clear = (boxes, a, b, w, h) => boxes.every(([x, y, hw, hh, r = 0]) => {
   const c = Math.cos(r), s = Math.sin(r), C = Math.abs(c), S = Math.abs(s), dx = a - x, dy = b - y;
   return Math.abs(dx) > w + hw * C + hh * S || Math.abs(dy) > h + hw * S + hh * C || Math.abs(dx * c + dy * s) > hw + w * C + h * S || Math.abs(dy * c - dx * s) > hh + w * S + h * C;
 });
-/** Where a dot goes that would stand on a word: beside it, on its own side of the street. */
+/** Where something goes that would stand on a word: beside it, on its own side of the street. */
 export function aside(boxes, a, b, r) {
   for (const [x, y, hw, hh, turn = 0] of boxes) {
     const c = Math.cos(turn), s = Math.sin(turn), u = (a - x) * c + (b - y) * s, v = (b - y) * c - (a - x) * s;
@@ -60,16 +60,16 @@ export function aside(boxes, a, b, r) {
   return [a, b];
 }
 
-/** Which of them get a sign, and which only a dot, at this zoom. gap: pixels from one sign to the next. */
-export function laid(places, { x, z, k }, [W, H], boxes, gap) {
-  const signs = [], dots = [], near = new Map(), key = (i, j) => i * 4096 + j;
+/** Which of them get a sign, and which only a dot, at this zoom. gap: pixels from one sign to the next. words, posts: what is on the paper already. Nothing covers a post, which is a sign as well. */
+export function laid(places, { x, z, k }, [W, H], { words = [], posts = [] }, gap) {
+  const boxes = [...posts, ...words], signs = [], dots = [], near = new Map(), key = (i, j) => i * 4096 + j;
   for (const p of places) {
-    const a = (p.x - x) * k + W / 2, b = (p.z - z) * k + H / 2;
-    if (a < -R || a > W + R || b < -R || b > H + R) continue;
-    const i = Math.floor(a / gap) + 2, j = Math.floor(b / gap) + 2;
-    let room = clear(boxes, a, b, R, R - 2);
+    const x0 = (p.x - x) * k + W / 2, y0 = (p.z - z) * k + H / 2;
+    if (x0 < -R || x0 > W + R || y0 < -R || y0 > H + R) continue;
+    const [a, b] = aside(boxes, x0, y0, R), i = Math.floor(a / gap) + 2, j = Math.floor(b / gap) + 2;
+    let room = clear(p.few ? posts : boxes, a, b, R - 1, R - 2);
     for (let u = i - 1; room && u <= i + 1; u++) for (let v = j - 1; room && v <= j + 1; v++) room = !near.get(key(u, v))?.some(([c, d]) => Math.hypot(c - a, d - b) < gap);
-    if (!room) { dots.push([p, a, b]); continue; }
+    if (!room) { dots.push([p, x0, y0]); continue; }
     signs.push([p, a, b]);
     near.set(key(i, j), [...(near.get(key(i, j)) || []), [a, b]]);
   }
@@ -128,17 +128,16 @@ export class Atlas {
     const k = this.places.reduce((most, p) => (p.kind === only ? Math.max(most, Math.min(w / Math.abs(p.x - view.x), h / Math.abs(p.z - view.z))) : most), 0);
     if (k < view.k) this.map.zoom(k / view.k);
   }
-  /** boxes: the names that are on the paper already. */
-  draw(g, view, [W, H], boxes) {
+  /** on: what is on the paper already, see `laid`. */
+  draw(g, view, [W, H], on) {
     if (!this.shop.has || !this.places) return;
     const { only } = this, { k } = view, gap = only ? 24 : k < 0.2 ? 44 : k < DOTS ? 36 : 25;
-    const { signs, dots } = laid(only ? this.places.filter((p) => p.kind === only) : this.places, view, [W, H], boxes, gap);
-    if (only || k > DOTS) {
-      const r = Math.min(3.2, 1.6 + k * 1.8);
-      for (const [p, u, v] of dots) {
-        const [a, b] = aside(boxes, u, v, r + 1);
-        (g.fillStyle = PAPER), g.beginPath(), g.arc(a, b, r + 1, 0, 7), g.fill(), (g.fillStyle = KINDS[p.kind].ink), g.beginPath(), g.arc(a, b, r, 0, 7), g.fill();
-      }
+    const { signs, dots } = laid(only ? this.places.filter((p) => p.kind === only) : this.places, view, [W, H], on, gap), boxes = [...on.posts, ...on.words];
+    const r = Math.min(3.2, 2.2 + k);
+    for (const [p, u, v] of dots) {
+      if (k < DOTS && !p.few && !(only && (k > MANY || p.some) && clear(boxes, u, v, r, r))) continue; // it comes when one goes nearer
+      const [a, b] = aside(boxes, u, v, r + 1);
+      (g.fillStyle = PAPER), g.beginPath(), g.arc(a, b, r + 1, 0, 7), g.fill(), (g.fillStyle = KINDS[p.kind].ink), g.beginPath(), g.arc(a, b, r, 0, 7), g.fill();
     }
     for (const [p, a, b] of [...signs].reverse()) sign(g, p.kind, a, b);
     if (k < NAMED) return;
