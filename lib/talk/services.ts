@@ -11,13 +11,14 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, type Local, type Person, type Question, type Said } from './ask';
+import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
 /** Forty times cheaper, and good enough to give marks. */
 const SMALL = 'claude-haiku-5-5';
-/** Who can write a passenger's line, and under which name what they use is counted: each has its own price in lib/money.ts. Players hear MODEL. The others can be tried with try_passenger (lib/mcp.ts). */
+/** Who can write a passenger's line, and under which name what they use is counted: each has its own price in lib/talk/prices.ts. Players hear MODEL. The others can be tried with try_passenger (lib/mcp.ts). */
 export const WRITERS = { [MODEL]: 'claude', 'claude-sonnet-5-6': 'sonnet', [SMALL]: 'haiku' } as const;
 export type Writer = keyof typeof WRITERS;
 /** What can be tried with a writer. rules: in place of `passenger`. add: said once more at the very end. thinks: whether it may think first, which only the small one can leave out.
@@ -33,7 +34,6 @@ export type Verdict = { absurd: number; real: number; taxi: number; funny: numbe
 export type Quick = { theme?: string | null; way?: string | null; mood?: string | null; firm?: boolean; follow?: string | null; sure?: boolean; reply?: boolean; marks?: { absurd: number; real: number; taxi: number; mean: boolean }; error?: string };
 export type Voice = ReturnType<Services['voice']>;
 export type Services = ReturnType<typeof services>;
-type Used = Pick<Anthropic.Beta.BetaUsage, 'input_tokens' | 'output_tokens' | 'cache_creation_input_tokens' | 'cache_read_input_tokens'> & { cache_creation?: { ephemeral_1h_input_tokens: number } | null };
 type Jev = Record<string, { choice: string; confidence: number; score: number; noul: number }>;
 
 /** key: where the keys are. spent: told how much was used, for the statistics. */
@@ -50,15 +50,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     }
     return claude;
   };
-  /** What was read again from the cache, and what was put there for five minutes (write) or for an hour (keep), has its own price: see PRICE in lib/money.ts. */
-  const bill = (u: Used, who: (typeof WRITERS)[Writer] = 'claude') => {
-    const keep = u.cache_creation?.ephemeral_1h_input_tokens || 0;
-    spent(who + '-in', u.input_tokens);
-    spent(who + '-write', (u.cache_creation_input_tokens || 0) - keep);
-    spent(who + '-keep', keep);
-    spent(who + '-read', u.cache_read_input_tokens || 0);
-    spent(who + '-out', u.output_tokens);
-  };
+  const bill = (u: Used, who: Who, what: string) => { for (const [k, n] of Object.entries(billed(u, who, what))) spent(k, n); };
   const jev = async (state: object, questions: object, ms: number): Promise<Jev> => {
     const r = await fetch('https://api.typesafe.ai/v1/systemone', {
       method: 'POST', signal: AbortSignal.timeout(ms), headers: { authorization: 'Bearer ' + key('TYPESAFE_API_KEY'), 'content-type': 'application/json' }, body: JSON.stringify({ model: 'jev-latest', state, questions }),
@@ -66,25 +58,26 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     if (!r.ok) throw new Error('Jev ' + r.status + ' ' + (await r.text()).slice(0, 300));
     return (await r.json()).answers;
   };
+  /** what: what is asked for, also for the counts. */
   type Form = { rules: string; content: string; schema: object; what: string };
-  const form = ({ rules, content, schema }: Form) => ({
-    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: rules, cache_control: { type: 'ephemeral' as const } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
+  const form = ({ rules, content, schema }: Form, ttl: '5m' | '1h') => ({
+    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: rules, cache_control: { type: 'ephemeral' as const, ttl } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
     format: { type: 'json_schema' as const, schema: schema as Record<string, unknown> },
   });
   const read = <T>(r: Anthropic.Message | Anthropic.Beta.BetaMessage, what: string): T => {
     if (r.stop_reason !== 'end_turn') throw new Error(`no ${what}: ${r.stop_reason}`);
     return JSON.parse(r.content.map((b) => (b.type === 'text' ? b.text : '')).join('')) as T;
   };
-  /** Answers in JSON: the large one. */
+  /** Answers in JSON: the large one. Its rules stay in the cache for an hour, as the passengers' do. That costs more at first, and less from two questions in two hours on. */
   const large = async <T>(f: Form): Promise<T> => {
-    const { ask, format } = form(f), r = await (await client()).beta.messages.create({ ...ask, ...ONCE, output_config: { effort: 'low', format } });
-    bill(r.usage);
+    const { ask, format } = form(f, '1h'), r = await (await client()).beta.messages.create({ ...ask, ...ONCE, output_config: { effort: 'low', format } });
+    bill(r.usage, 'claude', f.what);
     return read(r, f.what);
   };
   /** And the small one. Agents, plots and curses can sound worse than they are, and it has nobody to pass them on to: what it declines the large one gets. */
   const small = async <T>(f: Form): Promise<T> => {
-    const { ask, format } = form(f), r = await (await client()).messages.create({ ...ask, model: SMALL, output_config: { effort: 'medium', format } });
-    bill(r.usage, 'haiku');
+    const { ask, format } = form(f, '5m'), r = await (await client()).messages.create({ ...ask, model: SMALL, output_config: { effort: 'medium', format } });
+    bill(r.usage, 'haiku', f.what);
     return r.stop_reason === 'refusal' ? large(f) : read(r, f.what);
   };
   return {
@@ -130,12 +123,13 @@ export function services(key: (name: string) => string, spent: (what: string, n:
         messages: [{ role: 'user', content: [...kept.map((t, i) => ({ ...text(t), ...(i === kept.length - 1 && { cache_control }) })), text(now)] }],
       }, { signal });
       // dropped half way it costs what was read and written until then; before the first word of it arrives, that is a guess
-      let said = '', notes = '', u: Used = { input_tokens: Math.round((now.length + kept.at(-1)!.length) / 3), cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round((rules.length + kept.join('').length) / 3), output_tokens: 0 };
+      let said = '', notes = '', whole = false, u: Used = { input_tokens: Math.round((now.length + kept.at(-1)!.length) / 3), cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round((rules.length + kept.join('').length) / 3), output_tokens: 0 };
       try {
         for await (const e of s) {
           if (e.type === 'message_start') (u = { ...e.message.usage, output_tokens: 0 }), begun();
           if (e.type === 'message_delta') {
             u.output_tokens = e.usage.output_tokens;
+            whole = true;
             if (e.delta.stop_reason === 'refusal') throw new Error('declined');
           }
           if (e.type === 'content_block_delta' && e.delta.type === 'text_delta') {
@@ -158,7 +152,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
         }
       } finally {
         if (mark) aside?.(notes.trim());
-        bill(u, WRITERS[model]);
+        bill(u, WRITERS[model], whole ? 'line' : 'dropped');
       }
     },
     async judge(talk: Said[], at: Local, person?: Person): Promise<Verdict> {
@@ -186,7 +180,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     referee: (said: Heard, before: Heard[]) => small<Ruling>({ rules: sieve(there()), content: asked(said, before), schema: RULING, what: 'ruling' }),
     /** Whether it is one: the large one has the last word. again: the same recording, written down once more. If the large one does not answer the small one has to do. */
     appeal(said: Heard, again: string, before: Heard[], hunted = false) {
-      const f = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'ruling' };
+      const f = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'appeal' };
       return large<Ruling>(f).catch(() => small<Ruling>(f));
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
@@ -196,7 +190,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     /** Whether several go for one: whom, and in which of these lines. */
     pack: (talk: Heard[]) => (spent('guard-pack', 1), large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' })),
     /** A live voice. It connects at once, while the words are still being written. */
-    voice(who: string, english: boolean, format = `pcm_${RATE}`) {
+    voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=eleven_v4_turbo&output_format=${format}&language_code=${english ? 'en' : 'el'}`);
       const send = (m: object) => void (ws.readyState === 1 && ws.send(JSON.stringify(m)));
       const open = new Promise<void>((ok) => {
@@ -218,7 +212,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
           ws.onerror = () => ok();
           ws.onclose = (e) => ((v.error ??= e.reason || undefined), ok());
         }),
-        write: async (text: string) => (await open, spent('voice-letters', text.length), send({ inputs: [{ text, voice_id: id }] })),
+        write: async (text: string) => (await open, spent('voice-letters', text.length), spent('letters:' + what, text.length), send({ inputs: [{ text, voice_id: id }] })),
         end: async () => (await open, send({ flush: true }), send({ close_socket: true })),
         close: () => ws.close(),
       };
