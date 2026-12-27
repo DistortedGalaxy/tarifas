@@ -19,7 +19,7 @@ export type Trip = { from: Place; to: Place; street: string; name: string };
 export const EDGE = 20_000;
 /** A taxi rank where a cab or a passenger waits. key: which one (lib/ranks.ts). cabs: their numbers, the first in line first. folk: how many passengers stand there. */
 export type AtRank = { key: string; cabs: number[]; folk: number };
-/** ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). */
+/** licences: how many drive there at the same time, all together. ranks: not from a city server of before 26 Dec 2026, 18:00. traffic: the other cars, and thin: which part of the usual number the city can keep up with, 1 unless it has too much to do (server/traffic.ts). */
 export type State = { licences: number; offered: number; waiting: number; drivers: Driver[]; ranks?: AtRank[]; traffic?: { cars: number; thin: number }; handover?: Handover | null };
 /** The last time that a new version of the city took over: how many drove, and after how many milliseconds each of them was back, the quickest first. */
 export type Handover = { at: number; took: number; drove: number; back: number[] };
@@ -96,6 +96,8 @@ export function count({ drivers, licences, waiting, offered }: State): Headcount
   const paid = drivers.filter((d) => d.paid).length, gone = (d: Driver) => d.idle || d.away, places = (l: Driver[]) => l.flatMap((d) => (d.at ? [d.at] : []));
   return { free: drivers.length - paid, paid, licences, waiting, offered, left: drivers.filter(gone).length, cabs: places(drivers.filter((d) => !gone(d))), parked: places(drivers.filter(gone)) };
 }
+/** How many more would get in at once without a pass: whoever waits already comes first. */
+export const room = (c: Pick<Headcount, 'free' | 'paid' | 'licences' | 'waiting' | 'offered'>) => Math.max(0, c.licences - c.free - c.paid - c.offered - c.waiting);
 /** How many are in the city right now, and where their cabs are. Null when it does not answer. */
 export async function headcount(city: string = FIRST): Promise<Headcount | null> {
   const s = await state(city);

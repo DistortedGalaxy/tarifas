@@ -12,7 +12,7 @@ before(async () => {
   await fresh();
 });
 
-test('free licences are for each city, and everything else for all of them', async () => {
+test('licences are for each city, and everything else for all of them', async () => {
   await settle({ licences: 50, radio: 7 }), await settle({ licences: 30 }, THERE);
   assert.deepEqual([(await settled()).licences, (await settled(THERE)).licences], [50, 30]);
   await settle({ radio: 9, banned: { [id(1)]: 5 } }, THERE);
