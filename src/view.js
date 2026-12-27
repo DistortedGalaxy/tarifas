@@ -18,11 +18,25 @@ import { cover } from './picture/cover.js';
 import { Glow } from './picture/glow.js';
 import { Beams } from './picture/beams.js';
 import { Round } from './world/round.js';
+import { dense } from './world/lean.js';
 
 /** The still parts of the cabin, drawn first into the street picture and at no distance: what they hide is then never worked out,
     which is about half the picture. In their place stands a smear of the last picture, for whatever looks past their edges. */
 class Hole {
   constructor(view) {
+    this.eye = view.cabinCamera.getWorldPosition(new THREE.Vector3()).toArray();
+    this.mesh = new THREE.Mesh(this.shape(view), new THREE.ShaderMaterial({
+      uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
+      vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
+      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
+    }));
+    this.mesh.frustumCulled = false;
+    this.mesh.renderOrder = -1000;
+    this.mesh.layers.set(HOLE);
+    view.scene.add(this.mesh);
+    view.camera.layers.enable(HOLE);
+  }
+  shape(view) {
     const box = new THREE.Vector3(), tri = new THREE.Triangle(), spots = [];
     for (const m of view.cabin.children) {
       if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.visible || m.userData.loose || m.material.isShaderMaterial || m.material.transparent || m.material.alphaTest) continue;
@@ -43,16 +57,11 @@ class Hole {
       for (const k of i) index[e++] = k + n / 3;
       n += p.length;
     }
-    this.mesh = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, view.cabinCamera.getWorldPosition(box).toArray(), 0.995), 1)), new THREE.ShaderMaterial({
-      uniforms: { P: { value: view.cabinCamera.projectionMatrix }, V: { value: view.cabinCamera.matrixWorldInverse }, t: U.prevColor }, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'uniform mat4 P, V; varying vec4 c; void main(){ c = P * V * vec4(position, 1.); gl_Position = vec4(c.xy, -c.w * .99999, c.w); }',
-      fragmentShader: `uniform sampler2D t; varying vec4 c; ${SANE} void main(){ gl_FragColor = vec4(min(sane(textureLod(t, c.xy / c.w * .5 + .5, 6.).rgb), vec3(6.)), 1.); }`,
-    }));
-    this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = -1000;
-    this.mesh.layers.set(HOLE);
-    view.scene.add(this.mesh);
-    view.camera.layers.enable(HOLE);
+    return dense(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(all, 3)).setIndex(new THREE.BufferAttribute(cover(all, index, this.eye, 0.995), 1)));
+  }
+  /** The parts of the cabin have other triangles now. */
+  again(view) {
+    this.mesh.geometry.dispose(), (this.mesh.geometry = this.shape(view));
   }
   update(view) {
     this.mesh.visible = view.cabin.visible;
