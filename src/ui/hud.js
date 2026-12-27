@@ -1,5 +1,5 @@
 import { CITY } from '#here';
-import { SIDES, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
+import { FONT, SIDES, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
 import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { Options } from './options.js';
@@ -12,7 +12,7 @@ import { SWAP } from '../game/remarks.js';
 import { pageOf } from '../game/updates.js';
 import { APPLE } from '../level.js';
 
-export const FONT = 'Commissioner, "Helvetica Neue", Arial, sans-serif'; // --text of style.css
+export { FONT };
 const BROKEN = {
   much: 'Η συσκευή σας δεν τα βγάζει πέρα με τα γραφικά. Κλείστε άλλες καρτέλες και εφαρμογές και ξαναδοκιμάστε, ή παίξτε από υπολογιστή.',
   flat: 'Ο browser σας δεν δείχνει τρισδιάστατα γραφικά. Ανοίξτε την «επιτάχυνση υλικού» (hardware acceleration) στις ρυθμίσεις του και ξαναδοκιμάστε, ή παίξτε από άλλον browser.',
@@ -403,7 +403,7 @@ export class Hud {
 
 export const SMALL = 0.17, TINY = 0.05; // pixels to a metre: with fewer the map has no side streets, and with fewer than that only the avenues and the main streets
 /** The streets of a part of the city on paper, with the names that have room there. view: { x, z, k } its middle and how many pixels a metre gets. known: streets in red. shut: closed ones. taken: where
-    no name should stand, [x, y, how far around it] in pixels, for a place that is given as { X, Z }. Returns where a place is on it: { X(x), Z(z) }. Also at the end of a film of a ride (src/clip/paint.js). */
+    no name should stand, [x, y, how far around it] in pixels, for a place that is given as { X, Z }. Returns where a place is on it, and the words on it: { X(x), Z(z), words }, each [x, y, half as wide, half as high, how far it is turned] in pixels. Also at the end of a film of a ride (src/clip/paint.js). */
 export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [], taken = () => [] }) {
   g.fillStyle = '#efe6cf';
   g.fillRect(0, 0, W, H);
@@ -467,7 +467,7 @@ export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [],
     const b = best.get(e.name);
     if (!b || e.len > b.len) best.set(e.name, e);
   }
-  const boxes = taken({ X, Z });
+  const boxes = taken({ X, Z }), words = [];
   for (const { mid, title } of shut) boxes.push([X(mid.x), Z(mid.z) - 24, title.length * 4.5]); // see below
   const free = (cx, cy, r) => boxes.every((b) => Math.hypot(b[0] - cx, b[1] - cy) > b[2] + r) && boxes.push([cx, cy, r]);
   g.textAlign = 'center';
@@ -484,6 +484,7 @@ export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [],
     g.strokeStyle = '#f7f1e1';
     g.strokeText(t, a, b - 11);
     g.fillText(t, a, b - 11);
+    words.push([a, b - 7, w / 2, 12]);
   }
   g.font = `600 11.5px ${FONT}`;
   for (const e of [...best.values()].sort((a, b) => a.cls - b.cls || b.len - a.len)) {
@@ -500,8 +501,9 @@ export function chart(g, nav, { x, z, k }, [W, H], { sea, known = [], shut = [],
     g.fillStyle = '#3d3423';
     g.fillText(t, 0, 0);
     g.restore();
+    words.push([a, b, w / 2, 7, r]);
   }
-  return { X, Z };
+  return { X, Z, words };
 }
 /** The cab, larger than life, the way it is standing. */
 function cab(g, a, b, h, size = 1) {
@@ -788,8 +790,10 @@ export class PaperMap {
     g.scale(pr, pr);
     if (!this.sea) void this.shore();
     this.turned = this.nav.shut.turn;
-    const { X, Z } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
-    for (const s of this.ranks?.() || []) rank(g, X(s.x), Z(s.z), k);
+    const { X, Z, words } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
+    const ranks = this.ranks?.() || [], touch = document.body.classList.contains('touch'), [one, two] = touch ? [108, 84] : [H - 59, H - 37]; // where the map says something, twice at most: on a touch screen the pedals stand over the lower edge, so what the map says is under the button that closes it
+    this.atlas?.draw(g, this.view, [W, H], [...words, [170, (one + two) / 2, 170, 22], ...ranks.map((s) => [X(s.x), Z(s.z), k > 0.3 ? 19 : 7, 8])]);
+    for (const s of ranks) rank(g, X(s.x), Z(s.z), k);
     for (const { mid, title } of this.nav.shut.on) this.label(g, title, X(mid.x), Z(mid.z) - 24, '#b3261e');
     this.led = this.guide?.routes;
     if (this.guide) this.way(g, X, Z);
@@ -827,8 +831,7 @@ export class PaperMap {
     g.textAlign = 'left';
     g.font = `500 12px ${FONT}`;
     g.fillText('© OpenStreetMap contributors', 16, H - 16);
-    // on a touch screen the pedals stand over the lower edge, so it is said under the button that closes the map
-    const touch = document.body.classList.contains('touch'), say = (t, low, colour) => {
+    const say = (t, low, colour) => {
       g.font = `700 14px ${FONT}`;
       g.lineWidth = 6;
       g.strokeStyle = '#f7f1e1';
@@ -836,14 +839,14 @@ export class PaperMap {
       g.fillStyle = colour;
       g.fillText(t, 16, low);
     };
-    if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', touch ? 108 : H - 59, PEN);
+    if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', one, PEN);
     // many wait for themselves to show up on it, because the others do. Whoever looks at the one in /admin is not on it
-    if (this.car && !this.guide && !this.here) say('Ο χάρτης δεν δείχνει πού είστε', touch ? 108 : H - 59, '#16150f');
+    if (this.car && !this.guide && !this.here) say('Ο χάρτης δεν δείχνει πού είστε', one, '#16150f');
     if (this.known.on.size && this.known.ready) {
       const { n, of } = this.known;
       const many = n === 1 ? 'ένας δρόμος' : `${n} δρόμοι`;
       const says = touch ? `Με κόκκινο, όσα ξέρετε: ${many}` : `Με κόκκινο, όπου έχετε οδηγήσει: ${many} από τους ${of.toLocaleString('el')}`;
-      say(says, touch ? 84 : H - 37, '#b3261e');
+      say(says, two, '#b3261e');
     }
     // the map stays as it is until it is moved; the cabs on top of it do not
     const { paper } = (this.paper ??= document.createElement('canvas'), this);

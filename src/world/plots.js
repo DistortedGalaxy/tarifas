@@ -70,6 +70,13 @@ export function depths(houses) {
   }));
 }
 
+/** Whether there may be any such block among these houses. */
+export function settled(houses) {
+  if (!houses.some(settles)) return false;
+  const least = depths(houses);
+  return houses.some((b) => settles(b) && least.get(b) === LEAST);
+}
+
 /**
  * The yards of a piece. s: the ground of the piece as it came in; houses: those in it; door(b, len): how far along a front of that length the door is; level(a, z): whether the ground is straight between two places; others: [ax, az, bx, bz] of walls and
  * fences that stand there already, blocks: [x, z, r] of what needs room. All in metres from the corner of the piece.
