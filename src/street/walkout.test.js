@@ -7,7 +7,7 @@ globalThis.matchMedia = () => ({ matches: false, addEventListener() {} });
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 const { Walkout } = await import('./walkout.js');
 
-const NOON = Date.parse('2026-12-30T12:30:00+02:00');
+const NOON = Date.parse('2026-12-29T12:30:00+02:00');
 /** A street along x, and entrances to the right of it, at so many metres. */
 // three wait at each: ?q=light is a phone
 function town(...at) {
