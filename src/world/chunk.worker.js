@@ -32,6 +32,7 @@ import { cinemasIn, marquee, stretch } from './cinema.js';
 import { shopIn } from './inside.js';
 import { arcades } from './arcades.js';
 import { paving, turns } from './paving.js';
+import * as streets from './streets.js';
 import { bin, free, own } from './bins.js';
 import * as kerbs from './kerbs.js';
 import { lifted } from './free.js';
@@ -82,6 +83,7 @@ async function load(i, j, from = 'map') {
     greens.tend(c, i, j, FINE);
     portrait.tend(c, CHUNK, fell);
     arrows(c, c.ox, c.oz);
+    if (!LIST) streets.lines(c, c.ox, c.oz);
     last(c, c.ox, c.oz);
     front(c, i, j);
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
@@ -235,7 +237,7 @@ function markings(c, ox, oz) {
       pos[v * 3] = x;
       pos[v * 3 + 1] = H(ox + x, oz + z) + 0.018 + up(k, i);
       pos[v * 3 + 2] = z;
-      typ[v] = M[o + 5] & 1;
+      typ[v] = M[o + 5] & ~POINT;
     });
     idx.set([k * 4, k * 4 + 2, k * 4 + 1, k * 4, k * 4 + 3, k * 4 + 2], k * 6);
   }

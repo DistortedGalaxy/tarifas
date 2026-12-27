@@ -16,6 +16,7 @@ import { SEEN } from './street-facts.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
+import { STREETS } from './lines-map.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
 
@@ -34,8 +35,8 @@ export default {
   under: [[-4691, 2236, 15], [-5372, 2308, 41], [-2600, -2902, 34], [4854, -5345, 8]],
   /** Streets that are closed at times: no bins stand down on the road there (src/world/kerbs.js). */
   shut: [...MARKETS, ...MARCHES],
-  /** Guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
-  rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
+  /** How streets are marked and paved (tools/lines.mjs, src/world/streets.js), guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
+  streets: STREETS, rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   works: {
     ...works,
     /** What is printed on the hoardings: a promise, and what is left of it. The first only where there was a square. */
