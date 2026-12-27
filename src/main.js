@@ -297,7 +297,7 @@ view.onThin = () => {
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
 /** A slow phone finds out what its time goes into and tells us, each thing once: picture/costs.js. */
-const costs = SMALL && (view.costs = new Costs({
+const costs = !SMALL ? null : (view.costs = new Costs({
   known: told(),
   begins(part) {
     const { ground, paint, leaves, bark } = mats, { material, steel, coat, blobMat } = vehicles;
