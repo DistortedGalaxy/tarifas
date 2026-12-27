@@ -154,7 +154,7 @@ export class Grills {
 }
 
 /** How fast one goes who has all this way to the cab. */
-export const brisk = ({ x, z, way }) => Math.min(RUN, Math.max(PACE, [[x, z], ...way].reduce((sum, [a, b], i, all) => sum + (i && Math.hypot(a - all[i - 1][0], b - all[i - 1][1])), 0) / SOON));
+export const brisk = ({ x, z, way }, pace = PACE, run = RUN, soon = SOON) => Math.min(run, Math.max(pace, [[x, z], ...way].reduce((sum, [a, b], i, all) => sum + (i && Math.hypot(a - all[i - 1][0], b - all[i - 1][1])), 0) / soon));
 
 export class Souvlaki extends Seller {
   constructor(street) {

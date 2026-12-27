@@ -10,8 +10,11 @@ import { euro } from '../ui/bits.js';
 import { DIGIT, ROWS, STROKES, TOTEM } from '../world/totem.js';
 import { Kit } from './kit.js';
 import { Seller } from './seller.js';
+import { brisk } from './souvlaki.js';
 
-const PACE = 2.3, AGAIN = 90; // m/s; seconds until somebody who still stands there and has not answered is asked again
+const PACE = 2.3, RUNS = 3.2, SOON = 4, AGAIN = 90; // m/s, how fast he comes and how fast at most, for he wants to be there within so many seconds; seconds until somebody who still stands there and has not answered is asked again
+const ROLLS = 0.35, OFF = 4, SLIP = 1.5, STANDS = 0.4, LOOKS = 0.5; // m/s from which a cab moves, and from which it is not pulling up to the next pump any more but leaving; metres by which it may move while he asks; seconds that it has to stand until he sets out again, and until he looks for a way once more
+const BUSY = 30, GONE = 120; // seconds that he waits until the driver has time, and until he goes back in when the game has been left alone, in the menu for instance
 const DOOR = [0.75, 0.5, 0.33], INSIDE = 0.45; // metres before the wall of the shop to where he turns, the first where there is room, and behind it to where he begins
 const PATIENCE = 30; // seconds that he waits for an answer
 const LEFT = [[1.1, -1.45], [1.9, -1.5], [0.3, -1.5], [1.1, -1.35]], RIGHT = [[1.9, 1.55], [2.5, 1.65], [0.9, 1.55], [1.9, 1.35]]; // where he stands to be seen from the wheel: metres ahead of the middle of the cab and to its right
@@ -129,11 +132,14 @@ export class Attendant extends Hand {
   }
   /** Out of the shop, round the pumps and to a window. If there is no way, he calls out from there: nobody drives off without petrol because of a badly parked van. */
   come() {
+    this.halt = this.put = false;
     const s = this.pump, [u0, u1, v0] = s.shop, d = (u0 + u1) / 2, from = s.at(d, v0 + INSIDE), outs = DOOR.map((o) => s.at(d, v0 - o)), out = outs.find((p) => this.free(...p) && !this.under(...p)), found = out && this.route(s, out);
     if (!found && this.stands < ALONE) return void (this.wait = 0.5);
     if (found) {
       const [x, z] = from, him = Object.assign(this.make(BRAND.paint), { x, z, h: s.a - Math.PI / 2, way: [out, ...found], home: [...found.slice(0, -1).reverse(), out, from] });
+      (this.door = out), (this.pace = brisk(him, PACE, RUNS, SOON));
       this.who.push(him), this.g.people.actors.push(him);
+      this.st.sounds.once(x, z, 0.16, (A, t, o) => { for (const [k, f] of [[0, 1318], [0.32, 1046]]) this.st.sounds.note(A, t + k, o, f, 0.9, 0.5), this.st.sounds.note(A, t + k, o, f * 2.76, 0.3, 0.12); }, 14); // the bell over the door of the shop: somebody is coming
     } else this.make(BRAND.paint);
     this.go('come');
   }
@@ -156,22 +162,48 @@ export class Attendant extends Hand {
     return way;
   }
   play(dt, v, playing) {
-    const { car, fares, hud, map, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing || !beside(this.pump, car.x, car.z);
+    const { car, fares, hud, map, petrol } = this.g, S = this.step, here = beside(this.pump, car.x, car.z);
     this.t += dt;
-    if (drove && S !== 'go') {
-      if (S === 'ask') this.note({ left: true });
-      return this.leave();
-    }
-    if (S === 'come' && (!this.who[0]?.way.length || this.t > 16)) {
-      if (fares.hush > 0.6 || fares.asking || fares.talk.busy || hud.full || map.open) return void (this.t > 30 && this.leave()); // not into the words of the passenger, nor behind the map
-      this.serve();
+    if (S === 'go') return;
+    if (!playing) return void (this.t > GONE && this.leave()); // the menu is open: he goes on to the window and waits there
+    if (S === 'come' || S === 'ask') {
+      if (!here || v > OFF) return this.note(this.put ? { left: true } : { missed: 'drove', secs: Math.round(this.t) }), this.leave();
+      if (S === 'ask' ? Math.hypot(car.x - this.stood.x, car.z - this.stood.z) > SLIP : v > ROLLS) return this.waits();
+    } else if (!here || v > 0.9) return this.leave();
+    if (S === 'come' && this.halt) return this.goesOn(dt);
+    if (S === 'come' && this.still > STANDS && (!this.who[0]?.way.length || this.t > 16)) {
+      const talks = fares.hush > 0.6 || fares.asking || fares.talk.busy;
+      if (!talks && !hud.full && !map.open) return this.serve(); // not into the words of the passenger, nor behind the map
+      if (this.t > BUSY) this.note({ missed: talks ? 'talk' : 'reads' }), this.leave();
     } else if (S === 'ask') fares.hush = Math.max(fares.hush, 0.6);
     else if (S === 'fill' && petrol.shown >= bought.fuel - 0.004) this.say(this.last), this.rider('stop', 0), this.go('bye');
     else if (S === 'bye' && this.t > 3) this.leave();
   }
+  /** The cab rolls on, closer to the pumps or up to the next one. He stops where he is and does not go back in: whoever had stood there for some seconds and then moved by two or three metres had to wait for him
+   *  from the start, and one who did that three times drove off without petrol (28 Dec 2026). */
+  waits() {
+    const [him] = this.who;
+    if (this.step === 'ask') this.g.fares.answers.drop(this.asked), this.go('come');
+    if (!him) return (this.served = null), this.clear(), void (this.wait = STANDS);
+    if (!this.halt) this.stops(him), (this.halt = true), (this.look = 0);
+  }
+  /** It stands again: from here to the window. */
+  goesOn(dt) {
+    if (this.still < STANDS || (this.look -= dt) > 0) return;
+    this.look = LOOKS;
+    const [him] = this.who, at = him.way[0] || [him.x, him.z], found = this.route(this.pump, at);
+    if (!found && this.stands < ALONE) return;
+    (this.halt = false), (this.t = 0);
+    if (found) him.way.push(...found), (him.home = [...found.slice(0, -1).reverse(), at, ...him.home]), (this.pace = brisk(him, PACE, RUNS, SOON));
+  }
+  /** No further than here, or than the door if he is still inside: from there his way home begins. */
+  stops(him) {
+    him.home = him.home.slice(Math.max(0, him.way.length - 1));
+    him.way = him.way[0] === this.door ? [this.door] : [];
+  }
   serve() {
     const { fares, petrol } = this.g, no = full(bought.fuel) ? 'full' : fares.money < LEAST && 'broke';
-    (this.served = this.pump), (this.since = 0), (this.unheard = false);
+    (this.served = this.pump), (this.since = 0), (this.unheard = false), (this.put = true);
     if (no) return this.say(no), this.note({ no }), this.go('bye');
     this.offers = [false, true].map((finer) => fill(bought.fuel, fares.money, petrol.price(finer)));
     this.g.sound.preload(['cheap', 'plain', 'dear', 'finer', 'short'].flatMap((k) => SAY[k]), this.voice);
@@ -198,7 +230,8 @@ export class Attendant extends Hand {
     this.g.fares.answers.drop(this.asked);
     const [him] = this.who;
     if (!him) return this.clear();
-    (him.way = [...him.home]), (him.off = true);
+    if (this.step === 'come' && !this.halt) this.stops(him);
+    (him.way = [...him.home]), (him.off = true), (this.pace = PACE);
     this.go('go');
   }
 }

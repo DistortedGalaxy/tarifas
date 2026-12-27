@@ -75,7 +75,7 @@ export function found(items: Note[]): Row[] {
     if (what === 'kalanta') add('kalanta', m.left ? (m.yes ? 'left' : 'gone') : !m.yes ? 'no' : Number(m.coin) > 0 ? 'coin' : 'free');
     else if (what === 'seller') add('seller', m.left ? 'left' : m.yes ? word(m.ware) : 'no', undefined, undefined, (!!m.yes && !m.left && money(m.euros)) || undefined); // coffee says what it was: each is dearer than the one before
     else if (what === 'washer') m.missed || add('washer', m.left ? 'left' : m.yes ? 'paid' : 'no');
-    else if (what === 'petrol') 'low' in m || add('petrol', m.dry ? 'can' : m.filled ? (m.finer ? 'premium' : 'petrol') : m.left ? 'left' : 'no', undefined, undefined, money(m.euros) || undefined);
+    else if (what === 'petrol') 'low' in m || m.missed || add('petrol', m.dry ? 'can' : m.filled ? (m.finer ? 'premium' : 'petrol') : m.left ? 'left' : 'no', undefined, undefined, money(m.euros) || undefined);
     else if (what === 'mechanic') add('repair', m.yes ? 'yes' : 'no');
     else if (what === 'repaired') add('repair', word(m.part));
     else if (what === 'dealer') add('gps', m.soon ? 'soon' : m.yes ? 'yes' : 'no');
