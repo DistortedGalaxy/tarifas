@@ -242,7 +242,7 @@ export class Police {
   }
   /** They have not stopped, or have not waited for the machine: somebody has written down their number. */
   flee(p, how) {
-    const more = this.charge('Δεν σταματήσατε');
+    const more = this.charge('Πρόστιμο, δεν σταματήσατε');
     this.done.add(p.o.id), this.st.sounds.whistle(p.o.x, p.o.z);
     if (more.fine) this.say(p, 'gone', 0.9);
     this.g.record.note('check', { ...how, ...more });
