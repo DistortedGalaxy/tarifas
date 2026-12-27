@@ -81,6 +81,21 @@ jobs:
       - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
       - run: node tools/opens.mjs ${{ matrix.drives }} # in Chrome, in every city: does the cab drive?
+  # Somebody who knows no fear plays the built game, half an hour of it in half a minute: rides, small talk, the dispatcher, every key. What takes that long to go wrong, `opens.mjs` never sees.
+  # What they do is left to chance, so for now this only says so and holds nobody up: it is not among what `passed` needs. Whoever puts several changes together looks at it
+  plays:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *before
+      - *code
+      - *again
+      - *node
+      - *packages
+      - run: npm run build
+        env: { NEXT_PUBLIC_DEBUG: 1 } # window.dbg, which players do not have
+      - run: node tools/plays.mjs both 30
   # The same image that the droplet would build. It fetches this one instead (deploy/up.sh), because building takes both its processors for minutes, and whoever is loading the game then waits.
   image:
     if: github.event_name == 'push'
