@@ -12,6 +12,7 @@ import { circle } from './referrals';
 import { trail } from './moves';
 import { before, things } from './saves';
 import { settled } from './settings';
+import { shifts as whole } from './shifts';
 
 export type Player = {
   id: string;
@@ -92,6 +93,17 @@ export async function top(by: Order = 'hours', most = 20): Promise<Top[]> {
   if (now !== was) counted.set(key, now), now.is.catch(() => counted.get(key) === now && counted.delete(key));
   const list = await now.is, has = await holders(list.map((p) => p.id));
   return list.map((p) => { const h = has.get(p.id); return { ...p, pass: h?.now || null, bought: h?.bought || 0, free: h?.free || [] }; });
+}
+/** One who was at the wheel lately. turns: all their shifts since the first day, the oldest first: when each began, and for how many seconds they drove in it. seconds: of those that began in the hours that were asked for. */
+export type Lately = { id: string; seconds: number; ever: number; days: number; rides: number; touch: boolean; turns: [at: number, seconds: number][]; bought: number; free: Kind[] };
+/** Everybody who began a shift in the last so many hours, in all cities together, who drove the longest in them first. A shift is what it is in lib/shifts.ts. */
+export async function droveIn(hours: number): Promise<Lately[]> {
+  const from = Date.now() - hours * 3600e3, list = await rows<{ id: string; at: number; day: string; seconds: number; touch: boolean; rides: number }>(sql`
+    with w as (${whole(sql`player_id in (select player_id from sessions where started_at >= ${new Date(from).toISOString()}::timestamptz)`)}), r as (select player_id, count(*)::int as n from rides where outcome = 'paid' group by player_id)
+    select w.player_id as id, (extract(epoch from w.started_at) * 1000)::float8 as at, ${DATE} as day, w.seconds, w.touch, coalesce(r.n, 0)::int as rides from w left join r using (player_id) order by w.started_at, w.id`);
+  const by = Map.groupBy(list, (s) => s.id), has = await holders([...by.keys()]), sum = (l: typeof list) => l.reduce((n, s) => n + s.seconds, 0);
+  return [...by].map(([id, l]) => ({ id, seconds: sum(l.filter((s) => s.at >= from)), ever: sum(l), days: new Set(l.map((s) => s.day)).size, rides: l[0].rides, touch: l.at(-1)!.touch, turns: l.map((s) => [s.at, s.seconds] as [number, number]), bought: has.get(id)?.bought || 0, free: has.get(id)?.free || [] }))
+    .filter((p) => p.turns.at(-1)![0] >= from).sort((a, b) => b.seconds - a.seconds || (a.id < b.id ? -1 : 1));
 }
 /** Who is kept out of the city now, whoever comes back last at the end. */
 export async function barred() {
