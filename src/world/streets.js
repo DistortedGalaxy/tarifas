@@ -18,9 +18,10 @@ const THIN = 13, BROAD = 22, BAR = 50; // cm: lines between lanes, the line of a
 let cells, of;
 /** The street beside or under a place: { f: what it has, hw: half its width, mid: `between` in tools/lines.mjs, u, v: which way it goes, off: how far to the right of its middle the place is }. reach: metres from its edge. Of those that go along (p, q), if given. */
 export function street(x, z, reach, p, q) {
+  if (!GROUND.streets) return null;
   if (of !== GROUND.streets) {
     (of = GROUND.streets), (cells = new Map());
-    for (const [f, hw, mid, ...d] of of || NONE) for (let k = 2, ax = d[0], az = d[1]; k < d.length; k += 2) {
+    for (const [f, hw, mid, ...d] of of) for (let k = 2, ax = d[0], az = d[1]; k < d.length; k += 2) {
       const bx = ax + d[k], bz = az + d[k + 1], l = hypot(d[k], d[k + 1]) / 10 || 1, s = { f, hw: hw / 10, mid: mid / 10, x: ax / 10, z: az / 10, l, u: d[k] / 10 / l, v: d[k + 1] / 10 / l }, R = s.hw + SIDE;
       for (let i = Math.floor((min(ax, bx) / 10 - R) / CELL); i <= (max(ax, bx) / 10 + R) / CELL; i++) for (let j = Math.floor((min(az, bz) / 10 - R) / CELL); j <= (max(az, bz) / 10 + R) / CELL; j++) { const at = i * 65536 + j; cells.has(at) ? cells.get(at).push(s) : cells.set(at, [s]); }
       (ax = bx), (az = bz);

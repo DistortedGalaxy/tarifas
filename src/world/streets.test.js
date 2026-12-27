@@ -5,6 +5,7 @@ import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { everything } from '../../tools/dividers.mjs';
 import { open, Town } from '../../tools/halfup.mjs';
 import { streets as made } from '../../tools/lines.mjs';
+import { GROUND } from '#ground';
 import { STREETS } from '../cities/athens/lines-map.js';
 import { stones, yellow } from './kerbs.js';
 import { paving, turns } from './paving.js';
@@ -72,4 +73,18 @@ test('pavements keep every triangle where it was, and only get corners of their 
     assert.ok(from.length < P.length / 2 * 2.2);
     paving(c, c.ox, c.oz, turns(P, I));
   }
+});
+
+test('a city that says nothing about its streets keeps them as the map has them', async () => {
+  const said = GROUND.streets;
+  GROUND.streets = undefined;
+  try {
+    const { was, now, c } = both(-650, -3000);
+    assert.deepEqual(now, was);
+    assert.equal(sorted(c.s.walkP, c.s.walkI, c.ox, c.oz).from.length, c.s.walkP.length / 2);
+    assert.equal(guided(-650, -3000), undefined);
+    const { street } = await import('./streets.js?new'); // as in Thessaloniki, where no city with streets has been there before
+    assert.equal(street(-650, -3000, 5), null);
+    assert.ok(!yellow(c, painted(c)).some((v, k) => v !== yellow(c)[k]));
+  } finally { GROUND.streets = said; }
 });
