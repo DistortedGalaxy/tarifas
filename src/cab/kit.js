@@ -307,6 +307,12 @@ const FIGURE = `
           diffuseColor.rgb *= mix(vec3(.42, .36, .32), vec3(1.7, 1.45, 1.2), ring * .7 + k * .35) * (.8 + .5 * w);
         }`;
 const FINEST = 0.01; // metres: no grain repeats sooner
+/** Where the parts are that are drawn together though each moves on its own (joined.js), from 1 on. on: whether it is done here at all. */
+export const PARTS = { on: false, value: Array.from({ length: 16 }, () => new THREE.Matrix4()) };
+export const MOVED = {
+  has: `attribute float aPart; uniform mat4 uParts[${PARTS.value.length}];\nmat4 placed(){ return aPart < .5 ? mat4(1.) : uParts[int(aPart + .5)]; }`,
+  at: 'transformed = (placed() * vec4(transformed, 1.)).xyz;',
+};
 /** The grain of the materials whose parts may be joined with those of others. */
 export const GRAIN = new WeakMap();
 /** Adds real-scale grain, smudges and a little dust to a cabin material. figure: that of wood, in what is lacquered.
@@ -314,6 +320,7 @@ export const GRAIN = new WeakMap();
 export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dust = 0, figure = 0, joins = false }) {
   m.side = THREE.DoubleSide;
   if (joins) GRAIN.set(m, { tex, size, amount, smudge, dust });
+  if (PARTS.on) m.userData.moves = true;
   m.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, { tGrain: { value: tex }, gScale: { value: 1 / size }, gAmt: { value: amount }, tNoise: U.noise, gMix: { value: new THREE.Vector3(smudge, dust, figure) } });
     // a part without these corners reads 1 at the end of the first: then the material says it
@@ -323,6 +330,11 @@ export function textured(m, { tex, size = 0.05, amount = 0.4, smudge = 0.25, dus
         vOP = position; vON = objectNormal;
         if (aTone.w > .999) vTone = vec4(diffuse, gScale), vFeel = vec4(roughness, metalness, gAmt, gMix.x);
         else vTone = vec4(aTone.rgb, aTone.w * ${(1 / FINEST).toFixed(1)}), vFeel = aFeel;`);
+    if (PARTS.on) {
+      if (m.userData.joined) s.uniforms.uParts = PARTS;
+      s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\n${MOVED.has}`).replace('#include <project_vertex>', `${MOVED.at}\n#include <project_vertex>`)
+        .replace('#include <defaultnormal_vertex>', 'vec3 nOwn = objectNormal; objectNormal = mat3(placed()) * nOwn;\n#include <defaultnormal_vertex>\nobjectNormal = nOwn;');
+    }
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nuniform sampler2D tGrain, tNoise; uniform vec3 gMix; varying vec3 vOP, vON; varying vec4 vTone, vFeel;\n#ifndef USE_NORMALMAP_OBJECTSPACE\nuniform mat3 normalMatrix;\n#endif')
       .replace('#include <color_fragment>', `diffuseColor.rgb = vTone.rgb;
