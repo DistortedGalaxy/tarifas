@@ -16,9 +16,10 @@ import * as works from './works-map.js';
 import yannis from './yannis.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { STANDS } from './stands-map.js';
+import { FUEL } from './fuel-map.js';
 
 export default {
-  stands: STANDS, stop,
+  stands: STANDS, stop, fuel: FUEL,
   gone: {}, known: {}, rim: {},
   levels: '',
   shut: [...MARKETS, ...MARCHES],

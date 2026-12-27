@@ -16,6 +16,7 @@ import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
 import { bars, clear, draw, hedges, palms } from './median.js';
 import { spans } from './spans.js';
+import { stations } from './station.js';
 import { streetLight, WALL_LIGHT } from './lights.js';
 import { periptero } from './kiosk.js';
 import { aged, AWNINGS, CLOTH, dishes, EXARCHIA, HOMELY, KOLONAKI, KOUKAKI, local, OLD, paint, paintDishes, paintSheet, PASALIMANI, plant, quarter, rack, RIVIERA, roller, SHEETS, theirs } from './quarters.js';
@@ -48,7 +49,7 @@ const PARISH = [0xf0ebe0, 0xf0ebe0, 0xf0e6cd, 0xe9d8b4, 0xe6cfae, 0xe4c9b4]; // 
 const Q = 1 / 50;
 let H, NEW = false, FINE = false, FEW = false, POOR = false, LIST = false; // LIST: nobody draws anything, a tool only asks who sells what (stock.js). FINE: a machine with room for more shapes, FEW: one with room for hardly any, POOR: one that could not even draw those in time
 let SUMMER = false; // whether the open-air cinemas play
-const { sites } = GROUND, MAST = 24; // metres
+const sites = [...GROUND.sites, stations(GROUND.fuel)], MAST = 24; // metres
 const files = new Map(), levels = new Set(GROUND.levels.split(' ')); // those with bridges or underpasses have been made once more
 
 /** What the parts drawn by hand have of a kind: see `sites` in src/cities/<id>/ground.js. */
@@ -114,9 +115,9 @@ function groundNormal(x, z) {
 }
 
 // ------------------------------------------------------------------ base
-const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
-/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. */
-const AIRFIELD = { site: [4, 128], track: [4, 150], tar: [YARD, 0], run: [5, 255] };
+const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run', 'lot'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
+/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. And the asphalt round the pumps of a petrol station (station.js), as high as the pavement. */
+const AIRFIELD = { site: [4, 128], track: [4, 150], tar: [YARD, 0], run: [5, 255], lot: [0, 0] };
 const BED = -1.6; // metres: a wall in the sea goes down to here
 
 function surfaces(c, ox, oz, road) {

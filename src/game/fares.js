@@ -168,6 +168,13 @@ export class Fares {
     hud.toast(`${name}: −${euros} €`, 4);
     return true;
   }
+  /** Pays for something that is no thing: petrol. Never more than there is. */
+  spend(euros, text) {
+    this.money = Math.max(0, Math.round((this.money - euros) * 100) / 100);
+    this.save();
+    this.g.hud.stats(this);
+    this.g.hud.toast(text, 5);
+  }
   /** Whether any of the rides that are kept has less than five stars. */
   get lacks() {
     return Math.min(...this.stars.slice(-30)) < 5;

@@ -110,3 +110,22 @@ test('what does not arrive is asked for again later, and the cab drives well mea
   g.clock.now = 9e10, (better.later = 0), better.update(0.016), await soon();
   assert.equal(g.car.tune, TUNES.plain, 'and it ends like any other');
 });
+
+test('with the finer petrol every cab pulls away a little better, and is no faster in the end', () => {
+  const run = (tune, finer) => { const c = Object.assign(road(tune), { finer }), at = {}; c.place(0, 0, 0); for (let t = 1; t < 60 * 90; t++) { c.update(1 / 60, { ...NONE, gas: 1 }, 0, []); for (const v of [30, 50, 100]) if (c.v > v / 3.6) at[v] ??= t / 60; } return { ...at, top: c.v }; };
+  for (const tune of ['plain', 'fine']) {
+    const a = run(tune, false), b = run(tune, true), tell = `${tune}: 50 km/h in ${a[50].toFixed(2)} s, with it in ${b[50].toFixed(2)}; 100 in ${a[100].toFixed(2)} and ${b[100].toFixed(2)}`;
+    assert.ok(a[50] / b[50] > 1.15 && a[50] / b[50] < 1.25, tell);
+    assert.ok(a[100] / b[100] < 1.15, tell), assert.ok(Math.abs(a.top - b.top) < 0.05, tell);
+  }
+});
+test('without any petrol it rolls to a stop, and the pedal does nothing', () => {
+  const c = Object.assign(road('plain'), { dry: true });
+  c.place(0, 0, 0), (c.v = 14);
+  for (let t = 0; t < 60 * 40; t++) c.update(1 / 60, { ...NONE, gas: 1 }, 0, []);
+  assert.ok(Math.abs(c.v) < 0.1 && c.x > 60 && c.x < 110, `${c.v} m/s after ${c.x} m`);
+  const back = Object.assign(road('plain'), { dry: true });
+  back.place(0, 0, 0);
+  for (let t = 0; t < 60 * 3; t++) back.update(1 / 60, { ...NONE, brake: 1 }, 0, []);
+  assert.ok(Math.abs(back.v) < 0.1, 'nor does it go backwards');
+});

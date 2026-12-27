@@ -1,5 +1,5 @@
 // Somebody who comes to the driver's window while the cab stands still and nobody has anything important to say, and goes again: children with carols in kalanta.js,
-// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, in bougatsa.js whoever sells that, in coffee.js whoever makes the coffee, and in kiosk.js whoever sits in the kiosk. They belong to this cab alone, like the people who hail it.
+// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, in bougatsa.js whoever sells that, in coffee.js whoever makes the coffee, in kiosk.js whoever sits in the kiosk, and in petrol.js whoever works at a petrol station. They belong to this cab alone, like the people who hail it.
 import { walk } from '../actors/gait.js';
 import { means } from '../game/answers.js';
 import { ALONE, beware } from '../game/carols.js';
@@ -28,13 +28,13 @@ export class Caller {
   }
   /** What else the driver has to do, or '': a question to answer, something to read or in the hand, somebody else at the window. Not that the passenger talks, that a turn is near or that there is a hint in the corner. */
   get engaged() {
-    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer, police } = this.st;
+    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer, police, pumps } = this.st;
     if (hud.full || map.open) return 'reads';
     if (fares.talk.busy) return 'talks';
     if (fares.asking || fares.ride?.waiting) return 'is asked';
     if (cabin.smoker?.on || cabin.rightBusy) return 'hand';
     if (police?.holds) return 'police';
-    if ([kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer].some((c) => c && c !== this && c.step)) return 'somebody there';
+    if ([kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer, pumps?.attendant, pumps?.rescue].some((c) => c && c !== this && c.step)) return 'somebody there';
     return nav.shut.on.length && nav.shut.has(nav.nearest(car.x, car.z, 20)?.e) ? 'march' : ''; // nor against its drum
   }
   /** What has to do with whether anybody may come now. */
