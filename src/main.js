@@ -656,7 +656,7 @@ hud.options.switches = () => {
   ];
 };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), slid: () => record.use('slid'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));

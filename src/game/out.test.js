@@ -39,7 +39,7 @@ function ride({ x = 0, radius = 34, turns = 0, talk = 'idle', verdict = Promise.
     detour: { update: none }, tape: new Tape(), refusal: { update: none, end: none, settle: none }, workshop: { update: none, waits: none, arrive: none, end: none }, treat: { update: none }, admire: { update: none }, sugar: { update: none }, smell: { update: none, board: none }, guide: none, save: none, converse(dt) { this.hush -= dt; },
     say(...l) { said.push(l[0]); this.hush = 1; },
     g: {
-      car, people, touch: false, nav: { nearest: () => null }, map: { ride: none }, clock: { hour: 12 }, weather: { rain: 0 }, cabin: { drawMeter: none }, sound: { meter: none, cash: none, door: none, hushNow: none, say: none, left: 0 },
+      car, people, touch: false, nav: { nearest: () => null, under: () => null, offRoad: () => false }, map: { ride: none }, clock: { hour: 12 }, weather: { rain: 0 }, cabin: { drawMeter: none }, sound: { meter: none, cash: none, door: none, hushNow: none, say: none, left: 0 },
       hud: { prompt: (t) => t && signs.push(t), toast: (t) => toasts.push(t), receipt: none, job: none, stats: none, choices: none, runs: none, subtitle: none },
       record: { note: (n, m) => notes.push([n, m]), end: (R, how, paid) => ends.push([how, paid]) },
     },
@@ -234,11 +234,28 @@ test('crashes come off the tip and the story, as a line of their own', async () 
     r.f.g.hud.receipt = (p) => p && papers.push(p);
     for (const v of crashes) await crash(r, v, 10);
     await r.go(20, { until: r.left });
-    const p = papers.at(-1), all = p.fare + p.tip + p.story.sum;
+    const p = papers.at(-1), all = p.fare + p.tip + p.proper + p.story.sum;
     assert.ok(p.story.sum > 0 && Math.abs(r.f.money - 10 - (all - p.bumps)) < 1e-9);
   }
   const share = papers.map((p) => Math.round((p.bumps / (p.tip + p.story.sum)) * 20) / 20);
   assert.deepEqual(share, [0, 0.05, 0.4, 1]);
+});
+test('a ride on the road brings a quarter of the fare more, whatever they have run into, and one over the pavements brings nothing', async () => {
+  const papers = [];
+  for (const [over, crashes] of [[0.04, []], [0.04, [14, 14, 14]], [0.06, []]]) {
+    const r = ride({ x: 700 }), { car } = r;
+    Object.assign(r.f.ride, { first: true, moan: 1e3, km: 0, most: 0 });
+    r.f.g.hud.receipt = (p) => p && papers.push(p);
+    r.f.g.nav.offRoad = () => car.travel > 1000 && car.travel <= 1000 + over * 2000;
+    for (const v of crashes) await crash(r, v, 10);
+    while (car.travel < 2000) (car.travel += 5), await r.go(0.1, { v: 10 });
+    (car.x = 10), await r.go(5, { until: r.left });
+    const p = papers.at(-1), [, paid] = r.notes.find(([n]) => n === 'paid');
+    assert.ok(Math.abs(r.f.money - 10 - (p.fare + p.tip + p.proper - p.bumps)) < 1e-9 && Math.abs(r.ends[0][1].tip - p.tip - p.proper) < 1e-9, 'in the purse, and on the server with the tip');
+    assert.deepEqual([paid.proper || 0, Math.abs(paid.kerb - over * 2000) <= 5], [p.proper, true], `${paid.kerb} metres`);
+  }
+  assert.deepEqual(papers.map((p) => p.proper / (Math.round(p.fare * 2.5) / 10)), [1, 1, 0]);
+  assert.ok(papers[1].bumps >= papers[1].tip * 0.99);
 });
 test('after one crash too many they get out where the cab stands, and pay nothing', async () => {
   const r = ride({ x: 700 });
@@ -267,8 +284,8 @@ test('what they promised to a driver who refused is not cut by crashes, but goes
   (r.car.x = 0), await r.go(5, { until: r.left });
   const [p] = papers;
   assert.ok(p.bumps > 0 && p.bumps <= p.tip && p.extra === extra);
-  assert.ok(Math.abs(r.f.money - 10 - (p.fare + p.tip + extra - p.bumps)) < 1e-9);
-  assert.ok(Math.abs(r.ends[0][1].tip - r.ends[0][1].cut - (p.tip + extra - p.bumps)) < 1e-9, 'and the same goes to the server');
+  assert.ok(Math.abs(r.f.money - 10 - (p.fare + p.tip + p.proper + extra - p.bumps)) < 1e-9);
+  assert.ok(Math.abs(r.ends[0][1].tip - r.ends[0][1].cut - (p.tip + p.proper + extra - p.bumps)) < 1e-9, 'and the same goes to the server');
 
   const late = (await haggle(8)).r;
   for (const v of [14, 14, 14, 14]) await crash(late, v, 10);

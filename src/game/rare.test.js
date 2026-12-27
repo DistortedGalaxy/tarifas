@@ -14,7 +14,7 @@ function cab({ done = 5, met = [], plain = true } = {}) {
   localStorage.kept = { 'tarifas-guests': JSON.stringify(met) };
   const said = [], notes = [], ends = [], seen = [], signs = [], none = () => {}, f = Object.create(Fares.prototype), car = { x: 0, z: 0, h: 0, v: 0, travel: 0, hits: [], lateral: 0 };
   const row = (to, x, z) => [to, to, x * 10, z * 10, 0, x * 10, z * 10], famous = [row('στη Βουλή', 1500, 0), row('στο Θησείο', 1500, 300), row('στην Πλάκα', 1500, -300), row('στο Νιάρχος', 9000, 0)];
-  const nav = { places: { famous }, edges: [{ i: 0, len: 100, a: 0, b: 0 }], shut: { off: () => false }, nearest: (x, z) => ({ e: nav.edges[0], s: 50, x, z, d: 0 }), at: () => [0, 0, 1, 0] };
+  const nav = { places: { famous }, edges: [{ i: 0, len: 100, a: 0, b: 0 }], shut: { off: () => false }, nearest: (x, z) => ({ e: nav.edges[0], s: 50, x, z, d: 0 }), under: () => null, offRoad: () => false, at: () => [0, 0, 1, 0] };
   Object.assign(f, {
     t: 100, state: 'free', stopFor: 0, freeAt: 90, hush: 0, queue: [], heard: [], stars: [], money: 10, done, good: 0, shift: 1, empty: 0, signFor: 0, outside: 0, lately: [], asking: null, hail: [], known: [['στο Σύνταγμα', 'Syntagma', 0, 0]], stuck: () => false,
     ways: { plan: () => null }, detour: { update: none }, tape: new Tape(), save: none, guide: none, startTalk: () => said.push('small talk'),
@@ -127,7 +127,7 @@ test('she asks how to pay: in money, or with a story, and then there is none', (
   for (const how of [(r) => r.f.answers.give(1, 'button'), (r) => r.f.answers.hears('Βάλτε με σε ένα στόρι.')]) {
     const r = pay(how), [[, paid]] = r.ends, { paper: p } = r.f;
     assert.ok(r.said.includes(story) && !r.said.includes(cash) && !r.said.includes('cash'));
-    assert.deepEqual([r.f.money, p.swap, p.tip, p.remark, p.stars, r.f.stars], [10, p.fare, 0, words('influencer1'), 5, [5]]);
+    assert.deepEqual([r.f.money, p.swap, p.tip + p.proper, p.remark, p.stars, r.f.stars], [10, p.fare, 0, words('influencer1'), 5, [5]]);
     assert.ok(Math.abs(paid.fare + paid.tip + paid.story - paid.cut) < 0.01, 'nor on the server');
   }
 });

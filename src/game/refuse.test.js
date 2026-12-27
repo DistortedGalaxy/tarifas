@@ -19,7 +19,7 @@ function ride(t, { luck = [0.99], rain = 0, hour = 12, dist = 2000, tourist = fa
     detour: { update: none }, tape: new Tape(), guide: none, save: none, startTalk: () => said.push('small talk'),
     say(line, en, who) { said.push(line); this.hush = 1; who === 'me' && (this.mine = line); },
     g: {
-      car, people, touch: false, nav: { nearest: () => null }, map: { ride: none }, clock: { hour }, weather: { rain }, cabin: { drawMeter: none }, first: {}, sound: { meter: none, cash: none, door: none, hushNow: none, left: 0 },
+      car, people, touch: false, nav: { nearest: () => null, under: () => null, offRoad: () => false }, map: { ride: none }, clock: { hour }, weather: { rain }, cabin: { drawMeter: none }, first: {}, sound: { meter: none, cash: none, door: none, hushNow: none, left: 0 },
       hud: { prompt: none, toast: (m) => toasts.push(m), receipt: (r) => (f.paper = r), job: none, stats: none, choices: (says) => seen.push(says), runs: (gone) => seen.push(gone), subtitle: none, promise: (n) => promises.push(n) },
       record: { note: (n, m) => notes.push([n, m]), end: (R, how, paid) => ends.push([how, paid]) },
     },
@@ -67,9 +67,9 @@ test('one who stays promises more, and pays it at the end, beside the tip', (t) 
   assert.ok(el(DEAL).includes(r.said.at(-1)));
   assert.deepEqual([r.f.ride.extra, r.f.refusal.on, r.last('deal'), r.f.state], [3, false, { extra: 3 }, 'ride']);
   Object.assign(r.car, { x: 900 }), r.go(2);
-  const { fare, tip, extra } = r.f.paper, [how, paid] = r.ends[0];
-  assert.deepEqual([how, extra, paid.tip], ['paid', 3, tip + 3]);
-  assert.ok(Math.abs(r.f.money - 10 - fare - tip - 3) < 1e-9);
+  const { fare, tip, proper, extra } = r.f.paper, [how, paid] = r.ends[0];
+  assert.deepEqual([how, extra, paid.tip], ['paid', 3, tip + proper + 3]);
+  assert.ok(Math.abs(r.f.money - 10 - fare - tip - proper - 3) < 1e-9);
 });
 test('a second no is the end of it, or they go up once more. After that it is the end', (t) => {
   const r = ride(t, { luck: [0.1, 0, 0.99] });
