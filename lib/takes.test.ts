@@ -1,6 +1,7 @@
 // A line that a live voice has read is kept and said again for nothing.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db, rows } = await import('./db'), { keep, named, take } = await import('./takes'), { sql } = await import('drizzle-orm');
@@ -11,8 +12,7 @@ const bytes = (pieces: string[] | null) => pieces && Buffer.concat(pieces.map((p
 const there = async () => (await rows<{ id: string }>(sql`select id from takes order by id`)).map((r) => r.id);
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('the same words in the same voice are read once', async () => {
