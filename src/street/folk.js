@@ -10,11 +10,11 @@ class Pool {
     this.who = new Set();
     scene.add(this.p.mesh);
   }
-  /** Rewrites the ones near enough to matter; people here move so little that this runs a few times a second. */
+  /** Rewrites the ones near enough to matter; people here move so little that this runs a few times a second. away: they have left their place, and walk about as somebody else (chestnuts.js, souvlaki.js). */
   lay(x, z, far) {
     let n = 0;
     for (const w of this.who) {
-      if (n >= this.max || w.off || (w.x - x) ** 2 + (w.z - z) ** 2 > far * far) continue;
+      if (n >= this.max || w.away || (w.x - x) ** 2 + (w.z - z) ** 2 > far * far) continue;
       write(this.p, n++, w, w.y - this.drop * w.look.size);
     }
     flush(this.p, n);
