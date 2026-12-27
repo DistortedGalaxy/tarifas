@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
@@ -21,8 +22,7 @@ async function came(code: string, hours: number, { secs = [700], rode = 1, paid 
   return who;
 }
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 
 test('a code says how many came by it and what they did, and each friend has a line', async () => {

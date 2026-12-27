@@ -1,10 +1,11 @@
 // The private messages at Instagram. Instagram is played by a function, with answers of the shape that its own have.
 import assert from 'node:assert/strict';
 import { beforeEach, before, test } from 'node:test';
+import { fresh as database } from './fresh';
 
 const FIRST = 'IGAAfirst', DAY = 86400e3, now = Date.UTC(2026, 11, 27, 10);
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'geheim'.repeat(8), INSTAGRAM_TOKEN: FIRST });
-const { db, rows } = await import('./db'), { conversations, messages } = await import('./insta'), { seal, unseal } = await import('./seal'), { sql } = await import('drizzle-orm');
+const { rows } = await import('./db'), { conversations, messages } = await import('./insta'), { seal, unseal } = await import('./seal'), { sql } = await import('drizzle-orm');
 
 const us = { id: '777', username: 'tarifas.cab' }, them = { id: '42', username: 'maria' };
 const THREAD = { id: 'aWdfZAG06', updated_time: '2026-12-27T08:15:00+0000', participants: { data: [us, them] } };
@@ -23,8 +24,7 @@ const keys = () => [...new Set(asked.filter((u) => u.pathname !== '/refresh_acce
 const list: Says = (u) => (u.pathname.endsWith('/me/conversations') ? { data: [THREAD] } : undefined);
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await database();
 });
 beforeEach(async () => {
   (asked = []), (says = list), (process.env.INSTAGRAM_TOKEN = FIRST);
