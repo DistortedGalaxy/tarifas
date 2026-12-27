@@ -573,9 +573,10 @@ export class Cabin {
     eye.position.y = -0.142;
     eye.rotation.y = -Math.PI / 2 - 0.3;
     this.charm.add(eye);
-    add(puff(0.0165, 0.0165, 0.0042, 0.9, 1), stuff({ color: 0x0c2a9c, roughness: 0.05, clearcoat: 1 }), 0, 0, 0, eye);
+    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]]; // so few that world/lean.js leaves them alone: its rings lie closer together than what it may move
+    add(puff(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), stuff({ color: 0x0c2a9c, roughness: 0.05, clearcoat: 1 }), 0, 0, 0, eye);
     [[0.0108, 0xf4f6f8, 0.0032], [0.0074, 0x58aee6, 0.0038], [0.0038, 0x05060a, 0.0043]].forEach(([r, c0, z]) =>
-      add(puff(r, r, 0.0012, 0.9, 1, 32, 12), stuff({ color: c0, roughness: 0.06, clearcoat: 1 }), 0, 0, z, eye));
+      add(puff(r, r, 0.0012, 0.9, 1, ...rough), stuff({ color: c0, roughness: 0.06, clearcoat: 1 }), 0, 0, z, eye));
     this.swing = { a: 0, va: 0, b: 0, vb: 0 };
 
     this.sew(M);
