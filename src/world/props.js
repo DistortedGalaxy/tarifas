@@ -314,6 +314,7 @@ export function signalGeometry(bent = false) {
       ...[2.52, 3.38].map((y) => coloured(box(X, 0.05, 0.06, X / 2, y, 0), 0x5f6568)), ...Y.flatMap(hood),
     ]),
     lens: new THREE.CircleGeometry(0.125, 16).rotateY(Math.PI / 2).translate(X + 0.108, 0, 0), lensAt: Y,
+    arrow: new THREE.ShapeGeometry(new THREE.Shape([[-0.028, -0.115], [0.028, -0.115], [0.028, 0.01], [0.098, 0.01], [0, 0.12], [-0.098, 0.01], [-0.028, 0.01]].map(([x, y]) => new THREE.Vector2(x, y)))).rotateY(Math.PI / 2).translate(X + 0.108, 0, 0), // straight on
     lift: 5.72 - 3.38,
   };
 }

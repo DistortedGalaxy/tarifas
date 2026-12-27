@@ -74,7 +74,7 @@ export function lanes(nav, hash, bans) {
   return { list: out, lost };
 }
 
-const KERB = 0.7, WIDE = 90; // metres from the edge of the lanes to a new post, and round a junction where its posts are
+const KERB = 0.7, WIDE = 90, ISLAND = 11, TRAM = 1.75; // metres from the edge of the lanes to a new post, and round a junction where its posts are. ISLAND: from the front of the first car to the end of the one between the two sides of an avenue. TRAM: from the middle of a track
 /** The junctions of PLACE.turns: what turns.js calls plans, greens and walks, and all their posts. known: from lanes(), and gets the light of each lane. */
 export function lights(nav, known, pieces) {
   const plans = [], greens = [], walks = [], posts = [];
@@ -107,11 +107,12 @@ export function lights(nav, known, pieces) {
     for (const [x, z, a, , two, bare, arm] of hung) {
       const whose = mine.filter((m) => m.stop.two === two).map((m) => [((([, , u, v]) => -u * cos(a) - v * sin(a))(nav.at(m.stop.e, m.stop.s, m.stop.dir))), m]).sort((p, q) => q[0] - p[0])[0];
       if (!whose) { posts.push([x, z, a, cl, two, bare, arm, 0]); continue; }
-      posts.push([x, z, a, cl, whose[1].on, bare, arm, whose[1].off ? whose[1].ways[0] : 0]);
+      const { on, off, ways } = whose[1];
+      posts.push([x, z, a, cl, on, bare, arm, ...(off ? [ways[0], ...(arm ? [off, LEFT] : [])] : [0])]); // the one at the end of an arm hangs nearest to them
     }
-    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop)) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
+    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop, !posts.some((p) => p[4] === m.on && p[6]))) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
   }
-  return { plans, greens, walks, posts: posts.map(([x, z, a, cl, c, bare, arm, way]) => [round(x * 50), round(z * 50), round(a * 1000), cl, c, +!!bare, arm, way]) };
+  return { plans, greens, walks, posts: posts.map(([x, z, a, cl, light, bare, ...more]) => [round(x * 50), round(z * 50), round(a * 1000), cl, light, +!!bare, ...more]) };
 }
 /** The posts of a junction as the map has them: x, z, where it looks, junction, light, bare, metres of its arm. */
 function postsOf(pieces, x, z, cl) {
@@ -124,10 +125,12 @@ function postsOf(pieces, x, z, cl) {
   }
   return [...out.values()];
 }
-/** Where a light for those who turn left can stand: at the left kerb beside the first car, and across the junction, where that one sees it. */
-function beside(nav, pieces, stop) {
+/** Where a light for those who turn left can stand: at the left kerb beside the first car, if they need one there, and across the junction, where that one sees it. */
+function beside(nav, pieces, stop, here) {
   const { e, dir, s } = stop, [x, z, u, v] = nav.at(e, s, dir), side = dir > 0 ? e.fwd : e.bwd, w = side[0] - (side[1] - side[0]) / 2 - KERB, lights = standing(x, z, pieces);
-  const near = place(nav, pieces, { ...stop, s: s - 3 }, x + 2 * u - v * w, z + 2 * v + u * w, 0, lights, (p, q) => (p - x) * u + (q - z) * v > 7 || -(p - x) * v + (q - z) * u > side[0]), far = place(nav, pieces, stop, x + 26 * u - v * w, z + 26 * v + u * w, 0, lights, (p, q) => (p - x) * u + (q - z) * v < 12);
+  const railed = (p, q) => nav.trams?.lines.some(({ rail: { pts } }) => pts.some(([bx, bz], k) => { const [ax, az] = pts[k - 1] || [bx, bz], l = (bx - ax) ** 2 + (bz - az) ** 2 || 1, t = max(0, min(1, ((p - ax) * (bx - ax) + (q - az) * (bz - az)) / l)); return hypot(ax + (bx - ax) * t - p, az + (bz - az) * t - q) < TRAM; }));
+  const at = (d, by, no) => place(nav, pieces, stop, x + d * u - v * w, z + d * v + u * w, 0, lights, (p, q) => no((p - x) * u + (q - z) * v) || -(p - x) * v + (q - z) * u > by || railed(p, q));
+  const near = here && at(3, side[0], (d) => d > ISLAND), far = at(26, side[0] / 2, (d) => d < ISLAND + 5);
   if (process.env.V) console.log(nav.names[e.name][0], 'left kerb', near, 'across', far);
   return [near && [near.x, near.z, atan2(-v, -u)], far && [far.x, far.z, atan2(z - far.z, x - far.x)]].filter(Boolean);
 }
@@ -139,6 +142,6 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   if (only) list = list.filter(({ stop: { e, s, dir } }) => { const [x, z] = nav.at(e, s, dir); return only.some(([u, v, r]) => hypot(x - u, z - v) < r); });
   const { plans, greens, walks, posts } = lights(nav, list, new Pieces()), says = (name, what, all) => `/** ${what} */\nexport const ${name} = ${JSON.stringify(all)};\n`;
   const rows = list.map(({ stop: { e, dir, s }, ways, lights: own }) => [e.i, +(dir < 0), ways.map((w) => w.toString(16)).join(''), nav.at(e, s, dir).slice(0, 2).map(round), ...(own ? [own] : [])]).sort((a, b) => a[0] - b[0]);
-  fs.writeFileSync(new URL(`../src/cities/${CITY.id}/lanes-map.js`, import.meta.url), `// Written by tools/lanes.mjs. The lanes are those of OpenStreetMap (ODbL)\n${says('LANES', 'Which way each lane before the lights leads: [number of the street, 1 against the way it is drawn, one figure per lane as in src/game/turns.js, where that is, which light each has if not all the usual one]', rows)}${says('PLANS', 'Junctions with more than the two usual greens: [their number, which light stands for the first and the second of those]', plans)}${says('GREENS', 'Their greens: seconds of a whole round, from, to', greens)}${says('WALKS', 'Which lights have to be red there before people walk over the end of a street: [street, 1 for its beginning, lights]', walks)}${says('POSTS', 'All their posts, in place of those in the pieces of the map: x, z in 1/50 m, where it looks in 1/1000, junction, light, 1 without a post of its own, metres of its arm, which arrow it shows', posts)}`);
+  fs.writeFileSync(new URL(`../src/cities/${CITY.id}/lanes-map.js`, import.meta.url), `// Written by tools/lanes.mjs. The lanes are those of OpenStreetMap (ODbL)\n${says('LANES', 'Which way each lane before the lights leads: [number of the street, 1 against the way it is drawn, one figure per lane as in src/game/turns.js, where that is, which light each has if not all the usual one]', rows)}${says('PLANS', 'Junctions with more than the two usual greens: [their number, which light stands for the first and the second of those]', plans)}${says('GREENS', 'Their greens: seconds of a whole round, from, to', greens)}${says('WALKS', 'Which lights have to be red there before people walk over the end of a street: [street, 1 for its beginning, lights]', walks)}${says('POSTS', 'All their posts, in place of those in the pieces of the map: x, z in 1/50 m, where it looks in 1/1000, junction, light, 1 without a post of its own, metres of its arm, which arrow it shows, and the light and the arrow at the end of the arm if those are others', posts)}`);
   console.log(rows.length, 'rows of lanes are known;', JSON.stringify(lost), 'plans', plans.length, 'posts', posts.length);
 }

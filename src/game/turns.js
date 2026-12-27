@@ -36,3 +36,6 @@ export const lightOf = (cl, ph) => (ph < 2 && plans.get(cl)?.[ph]) || ph;
 export const walkOf = (e, dir) => (e.real ? feet.get(key(e.i, dir < 0)) : undefined);
 /** Seconds of its whole round, and when it is green: from and to. */
 export const greenOf = (light) => greens[light - OWN];
+/** A light and its junction as one number, and back. */
+export const lightKey = (cl, light) => cl * 1024 + light;
+export const ofKey = (key) => [Math.floor(key / 1024), key % 1024];

@@ -8,6 +8,7 @@ import * as garden from './garden.js';
 import { GONE } from './gone.js';
 import { GREENS } from './greens-map.js';
 import { KNOWN } from './known.js';
+import { POSTS } from './lanes-map.js';
 import { PIECES } from './lifts.js';
 import { masts, pave } from './quay.js';
 import { RIM } from './rim-map.js';
@@ -34,6 +35,8 @@ export default {
   under: [[-4691, 2236, 15], [-5372, 2308, 41], [-2600, -2902, 34], [4854, -5345, 8]],
   /** Streets that are closed at times: no bins stand down on the road there (src/world/kerbs.js). */
   shut: [...MARKETS, ...MARCHES],
+  /** Junctions where a light has a direction: all their posts (tools/lanes.mjs). */
+  posts: POSTS,
   /** Guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
   rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   works: {
