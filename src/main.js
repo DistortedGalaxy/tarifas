@@ -282,7 +282,7 @@ if (REAL_CARS) await vehicles.load();
 await inSteps(vehicles.build());
 city.parked = (...a) => vehicles.parked(...a);
 city.lods.push(...vehicles.parkedLods(scene, Q.near));
-const bikes = vehicles.standing(scene, Q.near);
+const bikes = vehicles.standing(scene, Q.near, city.scooter, city.m.gloss);
 if (bikes) city.lods.push(bikes), (city.parkedBikes = (...a) => vehicles.parkedBikes(...a));
 await breathe();
 shaders();
