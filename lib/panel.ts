@@ -21,6 +21,7 @@ import { FIRST, SIGNS } from '../src/cities/signs.js';
 import { MOST, hold, settle, settled, type Mode, type Settings } from './settings';
 import { heard, trouble } from './spoken';
 import { questions } from './stats';
+import { bill } from './talk/prices';
 
 export type Told = { ok?: string; error?: string } | null;
 export const GONE = 'Δεν υπάρχει πια.';
@@ -49,7 +50,7 @@ export async function invent({ n, theme, tourist, city = FIRST }: { n: number; t
   const d = await db();
   const existing = (await d.select({ el: prompts.el, en: prompts.en, tourist: prompts.tourist, source: prompts.source }).from(prompts).where(heardIn(city))).filter((p) => p.tourist === tourist && p.source !== 'news').map((p) => (tourist ? p.en : p.el));
   try {
-    const found = await by({ count: Math.min(15, Math.max(1, Math.round(n) || 6)), theme, tourist, city, existing, spent: (u) => count({ 'used:claude-in': u.input_tokens, 'used:claude-out': u.output_tokens }) });
+    const found = await by({ count: Math.min(15, Math.max(1, Math.round(n) || 6)), theme, tourist, city, existing, spent: (u) => count(Object.fromEntries(Object.entries(bill(u, 'claude', 'questions')).map(([k, n]) => ['used:' + k, n]))) });
     if (!found.length) return { error: 'Δεν ήρθε καμία ερώτηση. Δοκιμάστε με άλλο θέμα.' };
     const made = found.map((q) => ({ id: id(), el: q.el.trim(), en: q.en.trim(), startEl: q.start_el.trim(), startEn: q.start_en.trim(), moment: q.moment, old: q.old, tourist, city, status: 'draft' as const, source: 'ai' as const }));
     await d.insert(prompts).values(made);

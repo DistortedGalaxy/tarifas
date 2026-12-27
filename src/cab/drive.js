@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { apart, liftAt, onStreet, ROOM } from '../game/decks.js';
 import { HALF, Springs } from './springs.js';
 
-const G = 9.81;
-const WHEELBASE = 2.7;
+export const G = 9.81;
+export const WHEELBASE = 2.7;
 const TALL = 1.6; // metres
 const KERB = 0.14;
 const LEVEL = 1.6; // metres: a road further above or below us is another one
@@ -18,8 +18,8 @@ const OWN = 0.8; // metres from the edge of a street within which a cab is still
 const AROUND = [0, 4, -4, 8, -8, 12, -12, 18, -18, 25, -25]; // metres along a street, to find room on it
 const END = 5; // metres: closer to a junction there is somebody else's way
 /** How far the front wheels turn at full lock, in radians: less and less with speed. */
-const lockAt = (v) => 0.6 / (1 + v * v * 0.011);
-const clamp = THREE.MathUtils.clamp;
+export const lockAt = (v) => 0.6 / (1 + v * v * 0.011);
+export const clamp = THREE.MathUtils.clamp;
 /** What a cab can do: how hard it pulls, how much the air holds it back, how it brakes and holds the road, where it stops pulling (metres a second), how fast its engine turns and how loud it is.
     fine: the one that comes with the finer pass, about a tenth better at everything, and quieter. */
 export const TUNES = {
@@ -30,7 +30,9 @@ export const TUNES = {
 /** What a workshop does to any cab (game/workshop.js): brakes that one feels, at 50 km/h they stop it in 8.6 m and not in 10.7, on the finer one too, whose own need 9.6 (the owner, 26 Dec 2026),
     and tyres that lose only half as much on a wet road. */
 export const PARTS = { brakes: 1.25, tyres: 0.5 };
-const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
+export const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
+
+const BODY = { pitch: [90, 9, 0.62], roll: [80, 8, 0.62] }; // how the body leans when it brakes and turns: spring, damper, and how much of the push it gets
 
 export class Car {
   constructor(city, nav) {
@@ -61,6 +63,8 @@ export class Car {
     this.accel = this.lateral = 0;
     this.sunlit = 1;
   }
+
+  get body() { return BODY; }
 
   place(x, z, h) {
     Object.assign(this, { x, z, h, v: 0, side: 0, yaw: 0, steer: 0, drift: 0, deck: undefined });
@@ -149,6 +153,20 @@ export class Car {
     const slip = Math.abs(latAcc) > grip * 0.92 ? clamp((Math.abs(latAcc) - grip * 0.92) * 0.18, 0, 2.6) : 0;
     this.side += (-Math.sign(this.steer * this.v) * slip - this.side) * Math.min(1, dt * (5 - 3.4 * this.drift));
     this.slip = Math.abs(this.side) + (brake > 7.5 * mu * bite && speed > 7 ? 1 : 0);
+    this.go(dt, a, brake, speed, c, s, movers);
+
+    // automatic gearbox, for the engine note and rev counter
+    const kmh = speed * 3.6;
+    const ups = [18, 36, 58, 84, 999], g = this.gear - 1;
+    if (kmh > ups[g] && this.gear < 5) this.gear++;
+    else if (g > 0 && kmh < ups[g - 1] - 9) this.gear--;
+    const top = [30, 52, 78, 108, 170][this.gear - 1];
+    const target = Math.max(0.82, (kmh / top) * 5 * T.revs + (input.gas ? 0.5 : 0) + (speed < 1.5 ? input.gas * 1.1 : 0));
+    this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
+  }
+
+  /** Moves it, once it is settled how fast it is and how it turns. */
+  go(dt, a, brake, speed, c, s, movers) {
     this.h += this.yaw * dt;
     // and while it slides it keeps going where it was going
     const turn = this.yaw * dt * this.drift, ct = Math.cos(turn), st = Math.sin(turn);
@@ -162,15 +180,6 @@ export class Car {
 
     this.collide(movers);
     this.stay();
-
-    // automatic gearbox, for the engine note and rev counter
-    const kmh = speed * 3.6;
-    const ups = [18, 36, 58, 84, 999], g = this.gear - 1;
-    if (kmh > ups[g] && this.gear < 5) this.gear++;
-    else if (g > 0 && kmh < ups[g - 1] - 9) this.gear--;
-    const top = [30, 52, 78, 108, 170][this.gear - 1];
-    const target = Math.max(0.82, (kmh / top) * 5 * T.revs + (input.gas ? 0.5 : 0) + (speed < 1.5 ? input.gas * 1.1 : 0));
-    this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
   }
 
   /** by: whoever we hit, if somebody drives it. Then each of the two takes half of the blow, on their own page. Who did not run into anybody only makes room here, and hears of the blow from the other page (`bumped`): or a cab that brushes past would drag this one along. */
@@ -325,9 +334,9 @@ export class Car {
       const t = this.travel;
       L.vy += (Math.sin(t * 2.7) * 0.5 + Math.sin(t * 6.1 + 1) * 0.3 + Math.sin(t * 0.9) * 0.7) * 0.016 * Math.min(v, 16) * dt * 6;
     }
-    const d = Math.min(dt, 0.033);
-    L.vp += (-L.p * 90 - L.vp * 9 + this.accel * 0.62) * d;
-    L.vr += (-L.r * 80 - L.vr * 8 - this.lateral * 0.62) * d;
+    const d = Math.min(dt, 0.033), { pitch: [kp, dp, ap], roll: [kr, dr, ar] } = this.body;
+    L.vp += (-L.p * kp - L.vp * dp + this.accel * ap) * d;
+    L.vr += (-L.r * kr - L.vr * dr - this.lateral * ar) * d;
     L.vy += (-L.y * 150 - L.vy * 12) * d;
     L.p += L.vp * d;
     L.r += L.vr * d;

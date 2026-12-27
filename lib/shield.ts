@@ -25,13 +25,20 @@ export function childish(text: string, at: number, before: { text: string; at: n
   return ONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text)));
 }
 
-export const HARD = 0.25; // of Jev's for an attack: what may be a word against somebody. On 26 Dec 2026 made-up lines of the mild kind («κανείς δεν θέλει να σε ακούει») lay between 0.27 and 0.69, friendly swearing below 0.2
+export const HARD = 0.1; // of Jev's for an attack: what may be a word against somebody. A strike begins far above
+const TOGETHER = 0.75; // and the hardest of three of them together. When three go for one, one of them often only laughs along: made-up talks of 26 Dec 2026 had 0.10, 0.32 and 0.43 when they mocked a young voice, and three who wanted somebody to let go of the key 0.20 at most
 export const PACK = 3; // so many different drivers ...
 export const WITHIN = 300_000; // ... in so many milliseconds may be going for one
-export const APART = 120_000; // between two questions about it in one city, so that an evening on which everybody shouts does not cost more than a coffee
+export const APART = 120_000; // between two questions about it in one city, so that an evening on which everybody shouts does not cost more than a coffee ...
+export const JOINS = 15_000; // ... but when somebody has said a hard word who had said none then. The one whom two go for may shout back, and that makes three: it is none yet, and becomes one when a third joins in
 export const READ = 60; // lines of theirs that Claude gets at most
-/** Whether it is worth asking. lines: of the last minutes. */
-export const crowded = (lines: { id: string | null; hard: boolean }[]) => new Set(lines.filter((l) => l.hard && l.id).map((l) => l.id)).size >= PACK;
+/** Whether it is worth asking. lines: of the last minutes. hard: Jev's for an attack. */
+export function crowded(lines: { id: string | null; hard: number }[]) {
+  const most = new Map<string, number>();
+  for (const l of lines) if (l.id && l.hard >= HARD) most.set(l.id, Math.max(l.hard, most.get(l.id) ?? 0));
+  const worst = [...most.values()].sort((a, b) => b - a).slice(0, PACK);
+  return worst.length === PACK && worst.reduce((sum, h) => sum + h, 0) >= TOGETHER;
+}
 /** Who goes for whom, by what Claude has said: the last line of each that it named, or null if it is not several against one. target: their taxi. */
 export function hunters<L extends { id: string | null; licence: number | string }>(lines: L[], r: { target: number; lines: number[] }): { target: L | undefined; by: L[] } | null {
   const target = lines.findLast((l) => l.licence === r.target && l.id), by = new Map<string, L>();

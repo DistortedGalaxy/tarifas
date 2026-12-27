@@ -13,6 +13,9 @@ jobs:
     name: ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # On main only the newest commit is worth testing. On 27 December 2026 twelve merges in a minute were sixty jobs, GitHub does twenty at a time, and the last one, with everything in it, had to wait for all the others.
+    # Of the others `passed` says failure then, so the droplet leaves them and takes the newest
+    concurrency: { group: "${{ github.event_name == 'push' && 'main' || github.run_id }} ${{ matrix.part }}", cancel-in-progress: true }
     strategy:
       fail-fast: false
       matrix:
@@ -37,6 +40,7 @@ jobs:
     name: types, build, scripts
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    concurrency: { group: "${{ github.event_name == 'push' && 'main' || github.run_id }} build", cancel-in-progress: true }
     steps:
       - *code
       - *again

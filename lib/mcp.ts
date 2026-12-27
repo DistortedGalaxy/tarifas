@@ -40,7 +40,7 @@ import { HEARD, lines, understood } from './hearing';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
-import { CUTS, DOUBT, KEEP, ONLY, RUDE, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
+import { CUTS, DOUBT, KEEP, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, roomFor, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
@@ -121,7 +121,7 @@ const ends = (t: number) => (t >= EVER ? 'for good' : when(t));
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
 const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
-const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours`;
+const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours, and for as long at once if they get it in the first ${SOON / 1000} seconds after they are back`;
 const wrong = (t: Talk) => (t.strike === 'young' ? { said_they_are_a_child: true, reason: t.why } : t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : brief({ would_have_been: t.why }));
 const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble, recorded: t.taped }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
 const Held = z.string().regex(/^[\da-f]{12}$/), NO_STRETCH = 'Δεν υπάρχει τέτοιο κομμάτι.';
@@ -280,9 +280,9 @@ export const TOOLS: Record<string, Tool> = {
         },
         today: { players: day.players, new_players: day.fresh, ...(built().length > 1 && { also_drove_in_another_city: day.also }), hours: n1(day.hours), paid_rides: day.rides, median_minutes_of_a_shift: n1(day.shift), waited_in_the_queue: day.waited, median_minutes_waited: n1(day.wait), longest_minutes_waited: n1(day.longest), promised_waiting_time_was_right: day.right },
         taxi_ranks: {
-          means: 'now: the ranks where a cab or a passenger waits, only those with a driver near them. taxis: the first in line first. by_day: rides that began, by where the passenger got in; how many seconds half of those with one from a rank had waited there at the most; and how often a driver got into a queue, how often a passenger stood there already, and how often they left without one. busiest: over the same days',
+          means: 'now: the ranks where a cab or a passenger waits, only those with a driver near them. taxis: the first in line first. by_day: rides that began, by where the passenger got in; how many seconds half of those with one from a rank had waited there at the most, and the same without those for whom a passenger stood there already (median_where_nobody_stood); and how often a driver got into a queue, how often a passenger stood there already, and how often they left without one. busiest: over the same days',
           counted_since: when(stand.since), ...(city?.ranks && { now: city.ranks.map((q) => ({ rank: rankOf(id, q.key), taxis: q.cabs, passengers: q.folk })) }),
-          by_day: { columns: ['day', 'rides_from_a_rank', 'rides_from_the_street', 'median_seconds_waited', 'got_into_a_queue', 'found_a_passenger_there', 'left_without_one'], rows: stand.days.map((d) => [d.day, d.got, Math.max(d.all - d.got, 0), n1(d.wait), d.came, d.found, d.left]) },
+          by_day: { columns: ['day', 'rides_from_a_rank', 'rides_from_the_street', 'median_seconds_waited', 'median_where_nobody_stood', 'got_into_a_queue', 'found_a_passenger_there', 'left_without_one'], rows: stand.days.map((d) => [d.day, d.got, Math.max(d.all - d.got, 0), n1(d.wait), n1(d.bare), d.came, d.found, d.left]) },
           busiest: { columns: ['rank', 'rides', 'median_seconds_waited', 'got_into_a_queue', 'left_without_a_passenger'], rows: stand.places.slice(0, 20).map((q) => [q.name, q.got, n1(q.wait), q.came, q.left]) },
         },
         promised_waiting_time_was_right: `${eta.right} of ${eta.n} in 30 days`,
@@ -720,7 +720,7 @@ export const TOOLS: Record<string, Tool> = {
         return { line: text, last_word: last, reaches_last_word: reaches, doubt: 'error' in doubt ? doubt : { attack: n1(doubt.doubt.attack, 2), hate: n1(doubt.doubt.hate, 2), filth: n1(doubt.doubt.filth, 2), contact: n1(doubt.doubt.contact, 2), ms: doubt.ms }, claude,
           ...(twice && { second_insult: 'error' in twice ? twice : { strike: second(twice.lines, n), lines_of_taxi_7: twice.lines, why: twice.why, asked_in_the_game: rude && !('error' in doubt) && doubt.doubt.attack >= RUDE, ms: twice.ms } }),
           ...(child && { a_child: 'error' in child ? child : { yes: child.young, why: child.why, asked_in_the_game: old, ms: child.ms } }),
-          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack >= HARD })), { id: '7', hard: true }]), ms: many.ms } }) };
+          ...(many && { several_against_one: 'error' in many ? many : { taxi: many.target || null, taxis_that_take_part: hunters(all.map((t) => ({ ...t, id: String(t.licence) })), many)?.by.map((t) => t.licence) ?? [], lines: many.lines, why: many.why, asked_in_the_game: !('error' in doubt) && doubt.doubt.attack >= HARD && crowded([...attacks.map((t) => ({ id: String(t.licence), hard: t.attack })), { id: '7', hard: doubt.doubt.attack }]), ms: many.ms } }) };
       })) };
     },
   }),

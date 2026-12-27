@@ -1,5 +1,5 @@
 {
-  "id": "c06a5ead-3837-422f-b761-7cd20f813719",
+  "id": "0848b528-10f2-4b5e-a1c6-4aeb28ee75dd",
   "prevId": "bf1df25c-64d6-4b68-9efb-d897a92f858e",
   "version": "7",
   "dialect": "postgresql",
@@ -2229,108 +2229,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.saves": {
-      "name": "saves",
-      "schema": "",
-      "columns": {
-        "player_id": {
-          "name": "player_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "v": {
-          "name": "v",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "items": {
-          "name": "items",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "streets": {
-          "name": "streets",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'{}'::jsonb"
-        },
-        "moved": {
-          "name": "moved",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "before": {
-          "name": "before",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "before_at": {
-          "name": "before_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "saved_at": {
-          "name": "saved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "saves_v": {
-          "name": "saves_v",
-          "columns": [
-            {
-              "expression": "v",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "saves_player_id_players_id_fk": {
-          "name": "saves_player_id_players_id_fk",
-          "tableFrom": "saves",
-          "tableTo": "players",
-          "columnsFrom": [
-            "player_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.sessions": {
       "name": "sessions",
       "schema": "",
@@ -2741,6 +2639,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": true
+        },
+        "back": {
+          "name": "back",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         },
         "carried": {
           "name": "carried",

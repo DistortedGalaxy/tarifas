@@ -3,10 +3,12 @@
 // How long a day is there, and since when: [from this moment on, milliseconds that an hour takes]. Nothing else says so, and whatever has to do with the hour follows from here.
 // For another length add a line, with a moment that is still to come, and never change one that has begun: at that moment it is as late as it was, on the same day, and only goes on slower or faster.
 // Hours lie between the release and that moment, because a page that was opened before it does not know the line. When it is seven in the morning in the city nothing is under way that would have to begin anew: the police
-// have gone home, and no street is closed yet. Which seven o'clock it is decides what time it is there when a real day begins: a day of forty minutes fits 36 times into one of ours, so it is the same every time.
+// have gone home, and no street is closed yet. At another hour the checks or closed streets of that night or day are not the same with the new line as they were without it. The moment also decides what time it is there when a
+// real day begins: a day of an hour fits 24 times into one of ours, so it is the same every time.
 const PACES = [
   [0, 50_000], // a day in twenty minutes
-  [Date.UTC(2026, 11, 27, 4, 11, 40), 100_000], // in forty: twenty of light and twenty of night. From then on it is midnight there whenever an even hour begins outside, so a new year begins in the dark
+  [Date.UTC(2026, 11, 27, 4, 11, 40), 100_000], // in forty
+  [Date.UTC(2026, 11, 27, 10), 150_000], // in an hour. It is midnight there whenever an hour begins outside, so a new year begins in the dark
 ];
 const FIRST = 17; // the hour in the city at the moment 0
 
@@ -25,6 +27,13 @@ export const momentOf = (day, hour) => when(day * 24 + hour);
 export const nightAt = (ms) => Math.floor(passed(ms) / 24 - 0.5);
 /** How many real minutes a day of the city takes. */
 export const minutesOf = (ms) => (lineAt(ms).hour * 24) / 60_000;
+
+const NORTH = 0.6628, TILT = 0.2, NOON = 13.2; // how far north we are and how high the sun climbs, in radians, and when it is highest: clocks run ahead of it in summer time
+/** Where the sun is: how high, and the direction from north towards east, in radians. It is up from 6:36 to 19:48 all the year round, and an hour of the city lasts two and a half minutes: with the dusk and the dawn some 35 minutes of light, and 25 of night. */
+export function sunAt(hour) {
+  const h = ((hour - NOON) / 24) * Math.PI * 2, up = Math.asin(Math.sin(NORTH) * Math.sin(TILT) + Math.cos(NORTH) * Math.cos(TILT) * Math.cos(h));
+  return { up, way: Math.atan2(-Math.cos(TILT) * Math.sin(h), Math.cos(NORTH) * Math.sin(TILT) - Math.sin(NORTH) * Math.cos(TILT) * Math.cos(h)) };
+}
 
 const ROUND = 1020, WAVE = 437; // seconds: 17 and 7.3 minutes
 
