@@ -19,10 +19,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: # together they are what `npm test` runs
+        include: # together they are what `npm test` runs, each file once: tools/parts.mjs. Divided so that they take about as long, and none longer than the driving in `build`
           - { part: driving, files: "src/game/*.test.js" }
-          - { part: city and picture, files: "{src/!(game),src/cities/*}/*.test.js" }
-          - { part: server, files: "{server,lib}/*.test.ts" }
+          - { part: picture, files: "{src,src/!(game|cities)}/*.test.js" }
+          - { part: server and cities, files: "{server/*.test.ts,lib/*.test.ts,src/cities/**/*.test.js}" }
     steps:
       # The repository as main had it a while ago, put there by `image`: git then fetches only what has changed, and not 480 MB. If it is not there or does not come, it fetches everything
       - &before { uses: actions/cache/restore@v6, with: { path: .git, key: code-, restore-keys: code- }, timeout-minutes: 1, continue-on-error: true }
@@ -53,6 +53,7 @@ jobs:
       - run: shellcheck deploy/*.sh
       - *node
       - *packages
+      - run: node tools/parts.mjs
       - run: npm run names
       - run: npm run build # with the types, and with the database from nothing to today
       - run: node tools/opens.mjs ${{ matrix.drives }} # in Chrome, in every city: does the cab drive?
