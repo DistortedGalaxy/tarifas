@@ -505,6 +505,10 @@ test('an advert for the radio', async () => {
   const [ad] = (await good('list_radio_adverts')).adverts;
   assert.deepEqual([ad.name, ad.link, ad.on, ad.recording], ['Κουλούρια Θεσσαλονίκης', 'https://althyna.com', true, `${HOME}/onair/${row.hash}`]);
   assert.match((await good('play_radio_advert', { id })).ok, /3 ραδιόφωνα/);
+  assert.equal((await good('save_radio_advert', { id, only_in: 'thessaloniki' })).only_in, 'thessaloniki');
+  await good('save_radio_advert', { id, link: '' });
+  assert.equal((await good('list_radio_adverts')).adverts[0].only_in, 'thessaloniki');
+  assert.equal((await good('save_radio_advert', { id, only_in: 'everywhere' })).only_in, undefined);
   await bad('save_radio_advert', { name: 'x', sound: { base64: 'AAAA' } }, /MP3/);
   await bad('save_radio_advert', { name: 'x', sound: { base64: 'A'.repeat(2_800_000) } }, /βαρύ/);
   await bad('save_radio_advert', { id: 'nothing', name: 'x' }, /Δεν υπάρχει/);
