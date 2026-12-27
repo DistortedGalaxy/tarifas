@@ -4,7 +4,8 @@ import { sql } from 'drizzle-orm';
 import { events, type Note } from '../db/schema';
 import { PRICES } from '../src/game/bought.js';
 import { db, rows } from './db';
-import { period } from './period';
+import { today } from './guard';
+import { TODAY, period } from './period';
 
 /** What there is to meet. Each: what /admin calls it, what get_stats calls it, and what people made of it, as far as that is worth telling. */
 export const KINDS = {
@@ -102,29 +103,31 @@ export async function note(visit: string, items: Note[]) {
   if (list.length) await (await db()).insert(events).values(list.map((e) => ({ visit, ...e }))).onConflictDoNothing(); // the same report may come twice
 }
 
-export type Met = { what: Kind; players: number; times: number; wait: number | null; since: number; how: { how: string; players: number; times: number }[]; days: { day: string; players: number; times: number }[] };
-/** How many met each of them in the last days, today included, or in the last 24 hours (lib/period.ts). since: the first time in those days. wait: seconds, for half of them it was less. */
+export type Met = { what: Kind; players: number; times: number; yesterday: number; wait: number | null; since: number; how: { how: string; players: number; times: number }[]; days: { day: string; players: number; times: number }[] };
+/** How many met each of them in the last days, today included, or in the last 24 hours (lib/period.ts). since: the first time in those days. yesterday: how many players until this time of day, 0 for the last 24 hours. wait: seconds, for half of them it was less. */
 export async function met(days: number): Promise<Met[]> {
-  const { of, name, start } = period(days), list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; wait: number | null; since: number }>(sql`
+  const { of, name, start } = period(days), list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; yesterday: number; wait: number | null; since: number }>(sql`
     with e as (
-      select what, how, secs, at, who, ${name('slot')} as day from (
-        select e.what, e.how, e.secs, e.at, s.player_id as who, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start} and e.what <> 'cut') m)
-    select what, how, day, count(distinct who)::int as players, count(*)::int as times, (percentile_cont(0.5) within group (order by secs))::float as wait, (extract(epoch from min(at)) * 1000)::float8 as since
+      select what, how, secs, at, who, early, ${name('slot')} as day from (
+        select e.what, e.how, e.secs, e.at, s.player_id as who, ${period(TODAY).inside('e.at', 1)} as early, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start} and e.what <> 'cut') m)
+    select what, how, day, count(distinct who)::int as players, count(*)::int as times, count(distinct who) filter (where early)::int as yesterday, (percentile_cont(0.5) within group (order by secs))::float as wait, (extract(epoch from min(at)) * 1000)::float8 as since
     from e group by grouping sets ((what), (what, how), (what, day)) order by day desc, players desc`);
   return (Object.keys(KINDS) as Kind[]).flatMap((what) => {
     const mine = list.filter((r) => r.what === what), all = mine.find((r) => r.how === null && r.day === null);
     if (!all) return [];
-    const { players, times, wait, since } = all, few = (r: { players: number; times: number }) => ({ players: r.players, times: r.times });
-    return [{ what, players, times, wait, since, how: mine.flatMap((r) => (r.how === null ? [] : [{ how: r.how, ...few(r) }])), days: mine.flatMap((r) => (r.day === null ? [] : [{ day: r.day, ...few(r) }])) }];
+    const { players, times, yesterday, wait, since } = all, few = (r: { players: number; times: number }) => ({ players: r.players, times: r.times });
+    return [{ what, players, times, yesterday, wait, since, how: mine.flatMap((r) => (r.how === null ? [] : [{ how: r.how, ...few(r) }])), days: mine.flatMap((r) => (r.day === null ? [] : [{ day: r.day, ...few(r) }])) }];
   });
 }
 
 /** Who speaks on the wireless. people: different ones, times: how often somebody pressed the key, minutes: of the five-minute stretches in which two or more spoke, so that somebody was answered. back: of the people of a day, those who had spoken on a day before it. since: when the first of all was noted. again: how many of `people` spoke on more than one of these days, or for the last 24 hours on more than one ever. */
-export type Talk = { since: number | null; people: number; heard: number; again: number; days: { day: string; people: number; back: number; times: number; minutes: number }[]; hours: { at: number; people: number; times: number }[] };
+export type Talk = { since: number | null; yesterday: Until | null; week: Until | null; people: number; heard: number; again: number; days: { day: string; people: number; back: number; times: number; minutes: number }[]; hours: { at: number; people: number; times: number }[] };
+/** Yesterday, or this day a week ago, until this time of day: only that may stand beside a day that is not over. Null for the last 24 hours, and where nobody has counted the whole of that day. */
+export type Until = { people: number; back: number; minutes: number };
 /** The last days, today included, and the last 24 hours one by one; for 1 those are in `days` too, up to this minute (lib/period.ts). A report brings what was said in the half minute before it, so the times are that exact. */
 export async function talk(days: number): Promise<Talk> {
   const said = sql`select e.how, e.at, e.at at time zone 'Europe/Athens' as t, s.who from events e join lateral (select player_id as who from sessions where visit = e.visit limit 1) s on true where e.what = 'air'`, { each, hourly, name, of, start } = period(days);
-  const [byDay, hours, [all], [first]] = await Promise.all([
+  const { inside } = period(TODAY), [byDay, hours, [all], [first], then] = await Promise.all([
     rows<Talk['days'][number]>(sql`
       with e as (${said} and e.how = 'spoke' and e.at >= ${start}), five as (select ${of('at')} as d, floor(extract(epoch from at) / 300) as n from e group by 1, 2 having count(distinct who) > 1),
            f as (select who, min(${of('at')}) as d from (${said} and e.how = 'spoke') a group by 1)
@@ -139,6 +142,13 @@ export async function talk(days: number): Promise<Talk> {
            d as (select who, count(distinct t::date) as days from ${hourly ? sql`(${said})` : sql`e`} a where how = 'spoke' group by who)
       select count(*) filter (where spoke)::int as people, count(*) filter (where heard)::int as heard, count(*) filter (where spoke and days > 1)::int as again from p left join d using (who)`),
     rows<{ since: number | null }>(sql`select (extract(epoch from min(at)) * 1000)::float8 as since from events where what = 'air'`),
+    hourly ? [] : rows<Until & { ago: number }>(sql`
+      with s as (${said} and e.how = 'spoke'), f as (select who, min(t::date) as d from s group by 1), e as (select 1 as ago, * from s where ${inside('at', 1)} union all select 7, * from s where ${inside('at', 7)}),
+           five as (select ago, floor(extract(epoch from at) / 300) as n from e group by 1, 2 having count(distinct who) > 1)
+      select a.ago, count(distinct e.who)::int as people, count(distinct e.who) filter (where f.d < e.t::date)::int as back, (select count(*) * 5 from five where five.ago = a.ago)::int as minutes
+      from (values (1), (7)) a(ago) left join e using (ago) left join f using (who)
+      where (select min(at) from events where what = 'air') < (${today} - a.ago)::timestamp at time zone 'Europe/Athens' group by 1`),
   ]);
-  return { ...first, ...all, days: byDay, hours };
+  const until = (ago: number) => { const r = then.find((d) => d.ago === ago); return r ? { people: r.people, back: r.back, minutes: r.minutes } : null; };
+  return { ...first, ...all, days: byDay, hours, yesterday: until(1), week: until(7) };
 }
