@@ -6,7 +6,7 @@ import { U } from './world/materials.js';
 import { chosen, higher, LEVELS, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { Timer } from './picture/timer.js';
-import { APART, layerOf, sort } from './picture/costs.js';
+import { APART, layerOf, sendings, sort } from './picture/costs.js';
 import { NEW } from './look.js';
 import { ambient } from './world/ambient.js';
 import { roads } from './world/roads.js';
@@ -582,19 +582,29 @@ export class View {
   tried() {
     this.apart?.depthTexture.dispose(), this.apart?.dispose();
     this.apart = null;
+    this.sent?.dispose();
+    this.sent = null;
   }
   /** One part of the street once more, where nobody sees it. In a picture of its own: whatever is drawn over before anybody has looked at it, a card may leave out. */
   again(part) {
     const r = this.renderer, { layers } = this.camera, { mask } = layers, auto = r.shadowMap.autoUpdate, { width, height } = this.current;
     this.apart ??= new THREE.WebGLRenderTarget(width, height, { type: THREE.HalfFloatType, samples: this.current.samples, depthTexture: new THREE.DepthTexture(width, height, THREE.UnsignedIntType) });
     r.shadowMap.autoUpdate = false; // those are for the real one
-    if (part === 'small') this.apart.viewport.set(0, 0, width >> 4, height >> 4);
+    if (part === 'small' || part === 'sent') this.apart.viewport.set(0, 0, width >> 4, height >> 4);
     else layers.set(layerOf(part)), this.apart.viewport.set(0, 0, width, height);
     r.setRenderTarget(this.apart);
-    r.render(this.scene, this.camera);
+    if (part === 'sent') (this.sent ??= sendings()).change();
+    r.render(part === 'sent' ? this.sent.all : this.scene, this.camera);
     layers.mask = mask;
     r.shadowMap.autoUpdate = auto;
     this.send();
+  }
+  /** The smaller copies of the street's picture once more. */
+  mips() {
+    const r = this.renderer, gl = r.getContext();
+    r.state.bindTexture(gl.TEXTURE_2D, r.properties.get(this.current.texture).__webglTexture);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    r.state.unbindTexture();
   }
   /** whole: false leaves out all that is worked out on the finished picture (warm.js): what there is to draw has been drawn once, and that is enough there. */
   render(dt, hooks, whole = true) {
@@ -649,7 +659,7 @@ export class View {
     this.current = prev === this.pair[0] ? this.pair[1] : this.pair[0];
     U.prevColor.value = prev.texture;
     U.prevDepth.value = prev.depthTexture;
-    if (APART.includes(part) || part === 'small') this.again(part);
+    if (APART.includes(part) || part === 'small' || part === 'sent') this.again(part);
     r.setRenderTarget(this.current);
     const still = VP.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse), grain = this.rebuild ? 5.588238 * (this.frame % 64) : 0;
     this.rebuild?.shake(this.camera, this.current.width, this.current.height);
@@ -663,6 +673,7 @@ export class View {
       U.turn.value = 0;
       return this.compose.cabin(r, this.current);
     }
+    if (part === 'mips') this.mips();
     if (timer) timer.from('dots');
     this.motion?.render(r, this.current, this.camera, still);
     this.rebuild?.still(this.camera);
@@ -682,7 +693,7 @@ export class View {
     this.grade.material.uniforms.toneMappingExposure.value = r.toneMappingExposure;
     this.sharpen.material.uniforms.film.value.y = this.frame % 1024;
     twice('finish', () => {
-      this.glow.render(r, this.whole);
+      twice('glow', () => this.glow.render(r, this.whole));
       show(this.grade, this.whole, this.flat);
       if (!this.exact) show(this.enlarge, this.flat, this.big);
       show(this.sharpen, this.exact ? this.flat : this.big, null);
