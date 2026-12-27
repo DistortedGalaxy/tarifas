@@ -112,7 +112,7 @@ export class Petrol {
     if (step === this.told || this.dry || hud.busy || fares.hush > 0.6 || fares.talk.busy || /boarding|paying/.test(fares.state)) return;
     this.told = step;
     const { s, metres: far } = this.next, street = nav.called(s.x, s.z);
-    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Πρατήριο: ${street ? `${street}, ` : ''}${metres(far * 1.2)}`, 8);
+    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Πρατήριο: ${street ? `${street}, ` : ''}${metres(far * 1.2)}${step > 1 ? '' : ' Σταματήστε στις αντλίες και έρχεται ο βενζινάς.'}`, 8);
     record.note('petrol', { low: step, away: Math.round(far) });
   }
   /** What is said when it is done. */
