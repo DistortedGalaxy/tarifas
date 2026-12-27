@@ -1,18 +1,17 @@
 // What a driver has done on the road, and how often: «Η καριέρα σας» in the menu (ui/career.js) tells them. It hears what the game notes about a shift anyway (record.js), also from whoever has the notes switched off:
 // this is theirs, and goes where the rest of what they have goes (saved.js). What they did before 27 Dec 2026 our server knows from those notes (lib/career.ts), and it comes in here once, the first time that they look.
-import { PRICES } from './bought.js';
 
 const STORE = 'tarifas-deeds';
 /** What it is called, and which notes are one, by the names that lib/events.ts has for them. rare: it is not there for everybody, or not all year. It shows once somebody has done it, and is not missing before. */
 export const DEEDS = {
   coffee: ['Φρέντο από καφέ', ['seller coffee']],
   souvlaki: ['Πιτόγυρο', ['seller souvlaki']],
-  ...(PRICES.bougatsa && { bougatsa: ['Μπουγάτσα', ['seller bougatsa']] }),
+  bougatsa: ['Μπουγάτσα', ['seller bougatsa']],
   nuts: ['Κάστανα', ['seller nuts']],
   cigar: ['Πούρα', ['seller cigar']],
   smoke: ['Τσιγάρο', ['smoke lit']],
   washer: ['Καθάρισμα παρμπρίζ', ['washer paid']],
-  petrol: ['Βενζίνη', ['petrol petrol', 'petrol premium'], 'rare'],
+  petrol: ['Βενζίνη', ['petrol petrol', 'petrol premium']],
   can: ['Μείνατε από βενζίνη', ['petrol can'], 'rare'],
   stand: ['Πελάτης από πιάτσα', ['stand got']],
   refuse: ['«Δεν πάω»', ['refuse left']],

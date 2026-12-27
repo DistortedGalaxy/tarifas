@@ -19,11 +19,10 @@ const ours = new Set([...Object.values(DEEDS).flatMap(([, of]) => of), ...ODD.ma
 
 test('a note is the same thing here and on the server', () => {
   for (const [what, more] of all) {
-    if (what === 'petrol' && !('petrol' in KINDS)) continue; // the stations are not there yet
     const theirs = found([[1, what, more]]).map((e) => `${e.what} ${e.how}`).filter((id) => ours.has(id));
     assert.deepEqual([deed(what, more)].filter(Boolean), theirs, `${what} ${JSON.stringify(more)}`);
   }
-  assert.deepEqual([...ours].filter((id) => !(id.split(' ')[0] in KINDS) && !id.startsWith('petrol')), []);
+  assert.deepEqual([...ours].filter((id) => !(id.split(' ')[0] in KINDS)), []);
   assert.deepEqual([...ODD].sort(), Object.keys(KINDS.omen[2]).sort());
 });
 test('it is counted, joined once with what is known from before, and gone with a new game', () => {
