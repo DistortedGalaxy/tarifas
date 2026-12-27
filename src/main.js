@@ -37,7 +37,7 @@ import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -189,8 +189,8 @@ for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_
 renderer.capabilities.getMaxAnisotropy();
 // Up to eight looks at a picture for one dot of a road that runs away from the eye. A weak card has better things to do, and with so few dots nobody sees it
 if (LEVEL === 'least' || LEVEL === 'bare') renderer.capabilities.getMaxAnisotropy = () => 2;
-// Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. Half of them try that since 26 Dec 2026 (?late, ?late=0)
-const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE && half('late');
+// Android and Firefox do not have it: there the picture stops for each shader, and what comes later has to wait until the cab stands. So the start does without more than elsewhere (FEW in level.js, SLOWLY in warm.js)
+const says = renderer.extensions.has('KHR_parallel_shader_compile'), few = says ? FEW : !APPLE;
 const made = says && !APPLE && timed(renderer);
 if (made) steps.asked = made.look;
 renderer.toneMapping = THREE.AgXToneMapping;

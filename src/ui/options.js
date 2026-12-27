@@ -71,6 +71,6 @@ export class Options {
     }
     const b = el('button', 'home', 'Αρχική σελίδα');
     b.onclick = home;
-    page.append(b, el('p', 'small', 'Η βάρδια σας μένει. Αν αργήσετε, ίσως βρείτε ουρά.'));
+    page.append(b, el('p', 'small', 'Η βάρδια, τα λεφτά και τα αστέρια σας μένουν. Αν αργήσετε, ίσως βρείτε ουρά.'));
   }
 }
