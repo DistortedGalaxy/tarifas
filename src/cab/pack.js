@@ -18,6 +18,10 @@ const places = new Map();
 /** Its colour or its gloss is another one now. */
 export const again = (m) => places.get(m)?.forEach(([g, from, count]) => wear(g, m, from, count));
 
+/** The corners of g are also in another shape, from there on (joined.js). And that is gone again. */
+export const also = (g, to, at) => { for (const all of places.values()) for (const [h, from, count] of [...all]) if (h === g) all.push([to, from + at, count]); };
+export const gone = (to) => { for (const [m, all] of places) places.set(m, all.filter(([h]) => h !== to)); };
+
 /** roots: groups that move on their own; parts are joined inside each of them, never across. one: also front and back of the car, for a card to which a call costs more than what it draws. */
 export const pack = (roots, one) => atOnce(packing(roots, one));
 export function* packing(roots, one = false) {
