@@ -1006,7 +1006,9 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    text(gear, 86, 54, '600 76px', '#e9f1f5');
+    const n = /^\d/.test(gear) ? gear[0] : gear, up = gear.at(-1) === '▲'; // changed by hand: larger, and with an arrow when it is time to
+    text(n, n === gear ? 86 : 66, 54, `600 ${n.length < 2 ? 92 : 76}px`, '#e9f1f5');
+    if (n !== gear) (g.fillStyle = '#ffb000'), g.beginPath(), g.moveTo(108, up ? 66 : 42), g.lineTo(148, up ? 66 : 42), g.lineTo(128, up ? 34 : 74), g.fill();
     text(clock, 86, 120, '500 44px', '#e9f1f5');
     text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
     const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';

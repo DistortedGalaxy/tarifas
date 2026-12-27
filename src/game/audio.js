@@ -206,6 +206,11 @@ export class Sound {
     this.burst(190, 0.7, 0.32, v, 'lowpass', 60);
     this.burst(2600, 0.8, 0.22, v * 0.35, 'bandpass', 900);
   }
+  /** Another gear. went: it is in. Otherwise the teeth say no. */
+  gear(went) {
+    if (went) return this.burst(150, 0.8, 0.09, 0.2, 'lowpass', 60), this.burst(1500, 2, 0.03, 0.03);
+    for (let k = 0; k < 5; k++) setTimeout(() => this.burst(700 + Math.random() * 500, 3, 0.05, 0.13), k * 38);
+  }
   door() {
     this.burst(260, 1, 0.13, 0.5, 'lowpass', 80);
     setTimeout(() => this.burst(1900, 3, 0.04, 0.16), 60);

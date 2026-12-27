@@ -299,6 +299,21 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 @media (max-height: 800px) and (min-width: 721px) { .graphics { padding: 11px 0; } .graphics .chips { margin-top: 8px; } .options .chips button { min-height: 38px; } .switch { min-height: 48px; } .who { padding: 5px 0; } .options .all { padding-top: 16px; } }
 @media (hover: hover) { .chips button:not([aria-pressed=true]):hover { background: rgba(243,238,224,.28); } .switch:hover i { box-shadow: 0 0 0 2px #f3eee0; } .switch:hover svg { transform: translateX(3px); } }
 .who + .all { margin-top: 0; border-top: 0; }
+.options .page > .gears-part { border-top: 2px solid rgba(243,238,224,.3); }
+.gearing { margin: -4px 0 0; padding-bottom: 13px; font-size: 14px; line-height: 1.6; font-weight: 500; text-wrap: pretty; }
+/* which pedal and which button of a steering wheel is which (wheel.js). --down: how far it is pressed now */
+.helm .says { min-height: 1.42em; margin-bottom: 10px; color: var(--cab); font-weight: 800; }
+.helm .switch { border-top: 2px solid rgba(243,238,224,.3); }
+.helm .switch small { margin-left: 10px; font-size: 13.5px; font-weight: 500; opacity: .75; }
+.helm .switch i { width: 110px; height: 14px; }
+.helm .switch i::before { left: 0; top: 0; width: 100%; height: 100%; background: var(--cab); transform: scaleX(var(--down, 0)); transform-origin: left; transition: none; }
+.helm [aria-pressed=true] { color: var(--cab); }
+.helm .places { padding: 15px 0 14px; border-block: 2px solid rgba(243,238,224,.3); }
+.helm h3 { margin: 0 0 11px; font-size: 18px; line-height: 1.2; font-weight: 800; }
+.helm .chips button[aria-pressed=true] { color: var(--ink); }
+.helm .chips .on { box-shadow: inset 0 0 0 3px var(--cab); }
+.helm .home { margin-top: 16px; }
+
 .options .tickets { max-width: 430px; margin-top: 24px; }
 .sheet .home { margin-top: 26px; min-height: 32px; font-size: 16px; }
 .sheet .page > .home + .small { margin-top: 5px; }
@@ -635,6 +650,17 @@ body:not(.gps) .with-gps { display: none !important; }
 .pedal.down { background: rgba(242,176,8,.8); }
 .pedal.gas { right: 18px; width: 82px; height: 124px; }
 .pedal.brake { right: 114px; width: 96px; height: 92px; }
+/* whoever changes gears by hand has them beside the brake (cab/gears.js), and all three no wider than the two before */
+.gears { display: none; }
+.geared .pads .gears { display: grid; grid-template-rows: 1fr 30px 1fr; right: 184px; bottom: 18px; width: 48px; height: 124px; }
+.gears button { padding: 0; border: 0; border-radius: 10px; background: rgba(10,14,22,.62); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); }
+.gears button.down { background: rgba(242,176,8,.8); }
+.gears button.need { background: rgba(242,176,8,.55); animation: need .9s ease-in-out infinite alternate; }
+.gears svg { display: block; width: 20px; margin: auto; fill: #fff; }
+.gears output { display: grid; place-items: center; color: #fff; font: 800 21px/1 var(--text); text-shadow: 0 1px 4px #000; }
+.geared .pedal.gas { width: 72px; }
+.geared .pedal.brake { right: 98px; width: 78px; }
+body:not(.geared) .with-gears { display: none !important; }
 .extras { right: 14px; top: 12px; display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; } /* the menu in the corner, and below it what else does not fit in one row. What comes up there keeps clear of it */
 .extras [data-do="menu"] { grid-area: 1 / 5; }
 .extras [data-do="window"] { display: none; } /* one presses the glass itself. Upright it is out of sight */
@@ -778,6 +804,9 @@ body:not(.gps) .with-gps { display: none !important; }
   .touch .wheel b { left: 14px; width: min(190px, 100% - 22px); }
   .touch .pedal.gas { right: 12px; width: 78px; }
   .touch .pedal.brake { right: 100px; width: 84px; }
+  .geared.touch .pedal.gas { width: 62px; }
+  .geared.touch .pedal.brake { right: 80px; width: 62px; }
+  .geared .pads .gears { right: 148px; width: 42px; }
 }
 
 /* narrow and upright: the picture above, the poster below it, cut at a slant, and the name across the cut */

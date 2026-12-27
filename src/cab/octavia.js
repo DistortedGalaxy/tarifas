@@ -74,7 +74,7 @@ export class Octavia extends Car {
     this.go(dt, a, brake, speed, c, s, movers);
 
     // automatic gearbox, only heard and seen here: with a light foot it changes up early, at full gas it lets the engine pull to 4,100 turns and goes back down for more
-    if (speed < 1) this.gear = 1;
+    if (speed < 1 || this.gear < 1) this.gear = 1;
     else if ((this.changing -= dt) < -0.25) {
       const now = (speed * 18) / GEARS[this.gear - 1], to = now > 2.6 + 1.5 * input.gas && this.gear < 7 ? 1 : now < 1.2 + 0.8 * input.gas && this.gear > 1 ? -1 : 0;
       if (to) (this.gear += to), (this.changing = 0.2);

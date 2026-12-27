@@ -1,8 +1,10 @@
 // The menu of the game. In the street one button opens it, and Esc, and the cab stands meanwhile. On the first page it is behind «Ρυθμίσεις», with less in it.
 // Whatever one sets once and then forgets belongs here and not over the street: there stands only what one needs while driving.
+import { hand } from '../cab/gears.js';
 import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
 import { plainOne, ticket } from './pay.js';
+import { HOW, wheel } from './wheel.js';
 import { CAN, turn, whole } from './whole.js';
 
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
@@ -35,6 +37,14 @@ function who(hud) {
   return e;
 }
 
+/** Whether they change gears by hand (cab/gears.js), with a line that says how, as soon as it is on. */
+function gears(hud, tell) {
+  const e = el('div', 'gears-part'), b = toggle({ name: 'Χειροκίνητες ταχύτητες', now: () => hand.on, turn: () => hud.onGears?.((hand.on = !hand.on)) }, tell), how = el('div', '', HOW), was = b.tell;
+  b.tell = () => (was(), (how.hidden = !hand.on));
+  e.append(b, how);
+  return [e, b];
+}
+
 export class Options {
   constructor(hud) {
     this.hud = hud;
@@ -48,14 +58,21 @@ export class Options {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
-    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell));
-    page.append(graphics, ...all, ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
+    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
+    page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
     if (street) this.road(e, page, street);
+    all.push(by);
     tell();
     const beat = setInterval(tell, BEAT), stop = new AbortController();
     document.addEventListener('fullscreenchange', tell, { signal: stop.signal });
     sheets.gone = () => (clearInterval(beat), stop.abort());
     return e;
+  }
+  /** Which pedal and which button is which, for whoever has a steering wheel, or wants something else on a controller. */
+  wheel(sheets, from, pad, street) {
+    const e = wheel(sheets, from, pad, (is) => this.hud.onWheel?.(is));
+    if (street) e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    e.tabIndex = -1, (e.style.outline = 'none'), e.focus({ preventScroll: true }); // as in game/shop.js: the space bar is not for «Πίσω»
   }
   /** One line for what is new in the game, with a mark as long as they have not read it. */
   news({ news, unread }) {
