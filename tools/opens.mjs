@@ -14,7 +14,7 @@ const LONG = 600e3; // ms until the cab drives. Without a graphics card it takes
 const FAR = 0.1; // metres. A picture takes a second here and moves the cab for 60 ms, so it does not get far
 const LOOKS = [
   { name: 'phone', width: 195, height: 422, mobile: true, q: 'least' },
-  { name: 'computer', width: 320, height: 180, mobile: false, q: 'medium' }, // the lowest that has nothing of what is made for phones and weak cards (SMALL and LEAN in src/level.js)
+  { name: 'computer', width: 320, height: 180, mobile: false, q: 'medium', pad: true }, // the lowest that has nothing of what is made for phones and weak cards (SMALL and LEAN in src/level.js)
 ]; // small, as every dot is worked out by the processor
 const [, , only, where] = process.argv, CITIES = Object.keys(SIGNS).filter((id) => !where || id === where);
 // src/apace.js steps in where the bundler's own code asks for a file inside a worker. If that code is another one some day, the workers wait again for one file after another, or for good
@@ -35,6 +35,9 @@ const all = [
   runs(CHROME, ['--headless=new', '--no-sandbox', '--no-first-run', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', `--user-data-dir=${join(home, 'chrome')}`, `--remote-debugging-port=${TALKS}`, 'about:blank']),
 ];
 
+/** A controller with a button that is down all the time, as some keyboards say they are one: from the start, and so before the page is through. On 28 December those who had one pressed it while the game loaded, and it was dead from then on. */
+const PAD = `navigator.getGamepads = () => [{ id: 'tried by opens.mjs', index: 0, connected: true, mapping: '', timestamp: 1, axes: [0, 0, 0, 0], buttons: Array.from({ length: 24 }, (_, i) => ({ pressed: i > 22, value: +(i > 22) })) }];
+  const go = () => dispatchEvent(new Event('gamepadconnected')); for (const ms of [100, 400, 900, 1500]) setTimeout(go, ms); addEventListener('DOMContentLoaded', go);`;
 /** Until it answers, for a minute. */
 async function up(url) {
   for (let n = 0; n < 120; n++, await wait(500)) {
@@ -44,7 +47,7 @@ async function up(url) {
   throw new Error(`${url} does not answer`);
 }
 /** What went wrong in a city, or nothing. */
-async function drives(path, { width, height, mobile, q }) {
+async function drives(path, { width, height, mobile, q, pad }) {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${TALKS}/json/new?about:blank`, { method: 'PUT' })).json();
   const socket = new WebSocket(webSocketDebuggerUrl), asked = new Map(), faults = [];
   await new Promise((ok, no) => ((socket.onopen = ok), (socket.onerror = no)));
@@ -54,7 +57,7 @@ async function drives(path, { width, height, mobile, q }) {
     const { id, method, params: p, result } = JSON.parse(data);
     if (id) return asked.get(id)?.(result), void asked.delete(id);
     if (method === 'Runtime.exceptionThrown') faults.push(p.exceptionDetails.exception?.description || p.exceptionDetails.text);
-    if (method === 'Runtime.consoleAPICalled' && (p.type === 'error' || /^\[(loading|stuck|start)\]/.test(p.args[0]?.value) || /^shader: /.test(p.args[1]?.value))) faults.push(p.args.map((a) => a.value ?? a.description).join(' '));
+    if (method === 'Runtime.consoleAPICalled' && (p.type === 'error' || /^\[(loading|stuck|start|fares|street)\]/.test(p.args[0]?.value) || /^shader: /.test(p.args[1]?.value))) faults.push(p.args.map((a) => a.value ?? a.description).join(' '));
     // ten times a second the page tells the city where the cab is, from inside of the picture: if that ends in an error, nothing is told (src/game/licence.js)
     if (method === 'Network.webSocketFrameSent' && /^\[-?\d/.test(p.response.payloadData)) {
       const [x, z] = JSON.parse(p.response.payloadData);
@@ -72,6 +75,7 @@ async function drives(path, { width, height, mobile, q }) {
   await ask('Emulation.setFocusEmulationEnabled', { enabled: true }); // a page that nobody looks at draws nothing
   await ask('Emulation.setDeviceMetricsOverride', { width, height, mobile, deviceScaleFactor: 1 });
   if (mobile) await ask('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+  if (pad) await ask('Page.enable'), await ask('Page.addScriptToEvaluateOnNewDocument', { source: PAD });
   await ask('Page.navigate', { url: `http://localhost:${PORT}${path}?q=${q}` });
   // `still` is the picture of a street that lies over the game until it is ready (main.js)
   const street = await until(() => is(`location.pathname === '${path}' && document.readyState === 'complete' && !document.querySelector('#still:not(.off)')`));
