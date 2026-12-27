@@ -640,11 +640,12 @@ hud.onMenu = menu;
 hud.options.switches = () => {
   const { extra } = licence;
   return [
-    { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    { id: 'voices', name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
     ...(extra?.switches || []),
   ];
 };
+hud.options.voices = () => fares.talk.side && { now: () => fares.talk.side, choose: (to) => fares.talk.wants(to) };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
 const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));

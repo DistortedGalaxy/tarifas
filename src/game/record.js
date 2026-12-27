@@ -257,7 +257,7 @@ export class Record {
     this.ride = R;
     R.key = uuid();
     R.from = { t: R.t, km: R.km, lines: R.talk.length }; // a ride that goes on after a break: what came before has been sent
-    this.ready.then((on) => on && quiet(send('board', { session: this.session, ride: R.key, passenger: R.person?.name || '', voice: R.p.voice || '', tourist: !!R.tourist, destination: R.dest.el })));
+    this.ready.then((on) => on && quiet(send('board', { session: this.session, ride: R.key, passenger: R.person?.name || '', voice: [R.p.model, R.p.voice].filter(Boolean).join(' '), tourist: !!R.tourist, destination: R.dest.el })));
   }
   end(R, outcome, paid, last) {
     this.ride = null;

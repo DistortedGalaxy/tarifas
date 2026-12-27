@@ -29,12 +29,13 @@ const PLAYED = [
 const played = new Map(PLAYED.map((l) => [l.replace(/\[[a-z ]+\] /g, ''), l]));
 const tone = new Map(Object.entries(TONES).flatMap(([how, lines]) => lines.map((l) => [l, how])));
 const SLOW = 'frapes'; // left alone, his voice is faster than any other in the game
-const read = (text: string, who?: string) => (who === SLOW ? '[slowly] ' : '') + (played.get(text) ?? plain(text));
+export const read = (text: string, who?: string) => (who === SLOW ? '[slowly] ' : '') + (played.get(text) ?? plain(text));
 const plain = (text: string) => (tone.has(text) ? `[${tone.get(text)}] ` : '') + READ.reduce((t, [from, to]) => t.replace(from, to), text[0].toUpperCase() + text.slice(1));
 
-const [id, from] = process.argv.slice(2) as [Id | 'guests', string?], path = (p: string) => fileURLToPath(new URL('../' + p, import.meta.url)), list = path(id === 'guests' ? 'src/game/guests-said.json' : `src/cities/${id}/said.json`);
+const mine = process.argv[1] === fileURLToPath(import.meta.url); // and not somebody who only wants to know what is said (tools/drama/record.ts)
+const [id, from] = (mine ? process.argv.slice(2) : ['guests']) as [Id | 'guests', string?], path = (p: string) => fileURLToPath(new URL('../' + p, import.meta.url)), list = path(id === 'guests' ? 'src/game/guests-said.json' : `src/cities/${id}/said.json`);
 const made: Record<string, number> = existsSync(list) ? JSON.parse(readFileSync(list, 'utf8')) : {}, line = (o: { el: string; en: string; old?: boolean }, tourist: boolean): Line => ({ el: o.el, en: o.en, tourist, old: !!o.old });
-const said = (city: Id) => { const { talk } = CITIES[city]; return [...own(city), ...talk.openers.map((o) => line(o, false)), ...talk.openersEn.map((o) => line(o, true))]; };
+export const said = (city: Id) => { const { talk } = CITIES[city]; return [...own(city), ...talk.openers.map((o) => line(o, false)), ...talk.openersEn.map((o) => line(o, true))]; };
 const lines = (id === 'guests' ? rare() : said(id)).flatMap(ways);
 const theirs = new Set([...LATER, ...own(FIRST)].flatMap(ways).map((w) => w.id)), wanted = new Map(lines.filter((w) => (!w.file || made[w.id]) && !theirs.has(w.id)).map((w) => [w.id, w]));
 if (from) {
@@ -42,5 +43,5 @@ if (from) {
   writeFileSync(list, JSON.stringify(Object.fromEntries(Object.entries(made).sort()), null, 1) + '\n');
 }
 const missing = [...wanted.values()].filter((w) => !made[w.id]), over = Object.keys(made).filter((w) => !wanted.has(w));
-if (!from) console.log(JSON.stringify(missing.map(({ id, who, text }) => ({ id, who, text: read(text, who) })), null, 1));
-console.error(`${missing.length} of ${wanted.size} recordings are missing, ${missing.reduce((s, w) => s + read(w.text, w.who).length, 0)} letters. Not said any more: ${over.length}`);
+if (mine && !from) console.log(JSON.stringify(missing.map(({ id, who, text }) => ({ id, who, text: read(text, who) })), null, 1));
+if (mine) console.error(`${missing.length} of ${wanted.size} recordings are missing, ${missing.reduce((s, w) => s + read(w.text, w.who).length, 0)} letters. Not said any more: ${over.length}`);
