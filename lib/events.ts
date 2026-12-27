@@ -14,7 +14,7 @@ export const KINDS = {
   washer: ['Τζαμάς στο φανάρι', 'windscreen_washer', { paid: 'έδωσαν το ευρώ', no: 'είπαν όχι ή τίποτα', left: 'έφυγαν με τους αφρούς' }],
   repair: ['Πελάτης με συνεργείο', 'mechanic', { brakes: 'έφτιαξαν φρένα', tyres: 'έβαλαν λάστιχα', yes: 'είπαν ναι', no: 'είπαν όχι ή τίποτα' }],
   gps: ['Πελάτης που πουλάει GPS', 'gps_dealer', { yes: 'το αγόρασαν', no: 'είπαν όχι ή τίποτα', soon: 'δεν είχαν αρκετά, το άκουσαν μόνο' }],
-  check: ['Αλκοτέστ', 'alcohol_test', { blew: 'φύσηξαν', again: 'πέρασαν με ένα νεύμα', left: 'έφυγαν στη μέση', ran: 'δεν σταμάτησαν' }],
+  check: ['Αλκοτέστ', 'alcohol_test', { blew: 'φύσηξαν', fined: 'φύσηξαν και πήραν πρόστιμο', again: 'πέρασαν με ένα νεύμα', left: 'έφυγαν στη μέση', ran: 'δεν σταμάτησαν' }],
   market: ['Λαϊκή', 'street_market', { in: 'μπήκαν μέσα' }],
   march: ['Πορεία', 'march', { in: 'μπήκαν μέσα' }],
   // all of them by name: with one alone under it, the number of the row was read as the number of that one
@@ -38,7 +38,7 @@ export const KINDS = {
 export type Kind = keyof typeof KINDS;
 /** The same for whoever reads get_stats. */
 export const DID = {
-  carols: 'coin: let them sing and paid. free: let them sing and had no money yet. no: said no, or nothing. left: let them sing and drove off in the middle. gone: drove off while they asked; until 24 Dec 2026, 20:30 a few of these are under left', alcohol_test: 'blew: took it. again: waved through, they had just been at another one. left: drove off in the middle. ran: did not stop',
+  carols: 'coin: let them sing and paid. free: let them sing and had no money yet. no: said no, or nothing. left: let them sing and drove off in the middle. gone: drove off while they asked; until 24 Dec 2026, 20:30 a few of these are under left', alcohol_test: 'blew: took it, and paid nothing. fined: took it, and got a fine for something else, about 3 in 10 since 27 Dec 2026. again: waved through, they had just been at another one. left: drove off in the middle. ran: did not stop. Since then these two are fined for certain. A fine is 10 € of the game, or half of what they have if that is less',
   street_seller: 'comes at a red light once the driver can pay for something they do not have. tree, magnet, dog, and since 25 Dec 2026 fringe, leopard (a cover for the wheel), lights and doily (over the dashboard): bought it, with the money of the game. nuts: chestnuts, from somebody with a fire on the pavement beside whom they stopped. souvlaki: from a grill with its spit outside, beside which they stopped. coffee: a new freddo, brought out of a café before which they stopped. cigar: a box of three cigars, since 26 Dec 2026, from him or out of a kiosk beside which they stopped, and until the last one is lit the driver smokes those. no: said no, or nothing. left: drove off while he asked',
   windscreen_washer: 'comes at a red light and washes in any case. paid: gave him a euro of the game. no: said no, or nothing. left: drove off before he was done, with foam on the glass',
   mechanic: 'a passenger who owns a workshop. yes, no: what the driver said to the offer; no is also nothing. brakes, tyres: paid for at the end of that ride, so each of these is one of the yes',
@@ -75,7 +75,7 @@ export function found(items: Note[]): Row[] {
     else if (what === 'repaired') add('repair', word(m.part));
     else if (what === 'dealer') add('gps', m.soon ? 'soon' : m.yes ? 'yes' : 'no');
     else if (what === 'paid') typeof m.fare === 'number' && Object.entries(CUTS).forEach(([of, how]) => money(m[of]) && add('cut', how, undefined, undefined, money(m[of]))); // the till where a pass is paid has a note of that name as well
-    else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : 'blew', took(m.secs));
+    else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : m.fine ? 'fined' : 'blew', took(m.secs), undefined, money(m.fine) || undefined);
     else if (what === 'closed') add(m.kind === 'march' ? 'march' : 'market', m.in ? 'in' : 'near');
     else if (what === 'omen') add('omen', word(m.theme));
     else if (what === 'fireworks') add('fireworks', 'saw');
