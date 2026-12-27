@@ -49,7 +49,8 @@ import { DEAL, DEAR, DRIVEN, PLAIN } from './passes';
 import { sales, sells, testing } from './pay';
 import { LAST24 } from './period';
 import { BACK } from './kept';
-import { restore } from './saves';
+import { UNGIVEN, give, restore } from './saves';
+import { STAYS, called } from '../src/game/bought.js';
 import { DAYS, ORDERS, barred, named, player, top as ranked } from './player';
 import { voiced } from './prompts';
 import { aired, daily, drop as dropAd, radioAdverts, turnOn } from './radio';
@@ -323,6 +324,7 @@ export const TOOLS: Record<string, Tool> = {
         ...(p.friends.brought && { brought_friends: p.friends.brought }), ...(p.friends.by && { sent_by: { driver: p.friends.by.player.slice(0, 8), code: p.friends.by.code } }),
         ...(p.moves.length && { moved: { means: 'Everything they have went to another device by a code from the menu, and there they got a new short name (lib/moves.ts)', times: p.moves.map((m) => ({ at: when(m.at), ...brief({ came_from: m.from?.slice(0, 8), went_to: m.gone ? undefined : m.to?.slice(0, 8), wiped_for: m.gone ? m.to?.slice(0, 8) : undefined }) })) } }),
         ...(p.before && { before_a_new_game: { euros: n1(p.before.money, 2), rides: p.before.done, until: when(p.before.at) } }),
+        ...(p.cab && { in_the_cab: p.cab }),
         strikes: p.strikes, said_in_48_hours: p.lines, from_players: p.said.map((t) => ({ at: when(t.at, 19), ...brief({ said: t.text, trouble: t.trouble, strike: t.strike }) })),
       };
     },
@@ -659,6 +661,16 @@ export const TOOLS: Record<string, Tool> = {
     async run({ driver: name }) {
       if (!(await restore(await anybody(name)))) throw new Refused('Δεν υπάρχει τίποτα από πριν γι’ αυτόν τον παίκτη.');
       return { ok: 'Τα έχει μόλις ανοίξει ξανά τη σελίδα.' };
+    },
+  }),
+  give_things: tool({
+    title: 'Put something into a cab', does: ['giveThings'], ends: true,
+    about: 'Gives a player one or more of the things that drivers buy for the cab, for nothing, for instance the GPS that somebody lost through a fault. They cannot be taken away again. All else that they have stays as it is, also in the middle of a shift: a page that is open puts them into the cab within two minutes, any other as soon as it opens. in_the_cab in get_player says what they have.',
+    takes: z.strictObject({ driver: Driver.describe('The short name from get_city, get_player or read_wireless'), things: z.array(z.enum(STAYS as [string, ...string[]])).min(1).max(STAYS.length).describe(STAYS.map((id) => `${id}: ${called(id)}`).join(', ')) }),
+    async run({ driver: name, things }) {
+      const is = await give(await anybody(name), things);
+      if (typeof is === 'string') throw new Refused(UNGIVEN[is]);
+      return { ok: `${is.map(called).join(', ')}: μπαίνουν στο ταξί σε δύο λεπτά το πολύ, ή μόλις ανοίξει ξανά η σελίδα.` };
     },
   }),
   read_wireless: tool({
