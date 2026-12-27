@@ -12,7 +12,7 @@ import { Change, Columns, Key } from '../charts';
 import { Fresh } from '../fresh';
 import { Back, Head } from '../head';
 import { arrived, spoke, struck } from '../kept';
-import { CLOCK, SPANS, along, at, n1, pick } from '../say';
+import { CLOCK, SPANS, along, at, n1, pick, upTo } from '../say';
 import { Line, Quiet } from './lines';
 import { Speaking } from './modes';
 
@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless'
   await requireReader();
   const p = await searchParams, days = pick(p.days, SPANS, 14), ids = built(), city = ids.includes(cityOf(p.city)) ? cityOf(p.city) : ids[0];
   const [t, g, came, w, log, modes, ...airs] = await Promise.all([spoke(days), struck(days), arrived(days), wireless(), transcript({ city }), Promise.all(ids.map(async (id) => (await settled(id)).speak)), ...ids.map((id) => state(id))]), free = modes.every((m) => m === 'open'), on = airs.map((s) => s && s.drivers.filter((d) => d.radio).length); // how many drivers hear it
-  const first = t.since && day(t.since), counted = (d: string) => !!first && d >= first, today = t.days.at(-1)!, before = t.days.at(-2), week = t.days.at(-8), players = came.now.players;
+  const first = t.since && day(t.since), counted = (d: string) => !!first && d >= first, today = t.days.at(-1)!, { yesterday, week } = t, players = came.now.players;
   const hourly = days === 1, names = along(t.days), minutes = hourly ? t.days.reduce((n, d) => n + d.minutes, 0) : today.minutes, struckNow = hourly ? together(g.days) : g.days.at(-1)!;
   const strikes = hourly ? g.days.map((h, i) => ({ ...h, name: names.at[i], known: !!g.since && h.day >= g.since })) : g.hours.map((h) => ({ ...h, name: hour(h.at), known: !!g.since && day(h.at) >= g.since }));
   const to = (o: { days?: number; city?: string }) => `/admin/wireless?${new URLSearchParams({ days: String(o.days || days), ...(ids.length > 1 && { city: o.city || city }) })}`;
@@ -54,12 +54,12 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless'
           <div className="tile"><span>Μίλησαν</span><b>{n1(t.people)}</b><small>{part(t.people, players)} των παικτών</small></div>
           <div className="tile"><span>Ξαναμίλησαν άλλη μέρα</span><b>{n1(t.again)}</b><small>{part(t.again, t.people)} όσων μίλησαν</small></div>
           <div className="tile"><span>Άκουσαν άλλους οδηγούς</span><b>{n1(t.heard)}</b><small>{part(t.heard, players)} των παικτών</small></div>
-          <div className="tile"><span>Λεπτά με διάλογο{!hourly && ' σήμερα'}</span><b>{n1(minutes)}</b><small>{!hourly && before && counted(before.day) ? <><Change now={today.minutes} was={before.minutes} />χθες {n1(before.minutes)}</> : 'πεντάλεπτα με δύο ή περισσότερους'}</small></div>
+          <div className="tile"><span>Λεπτά με διάλογο{!hourly && ' σήμερα'}</span><b>{n1(minutes)}</b><small>{yesterday ? <><Change now={today.minutes} was={yesterday.minutes} />χθες {n1(yesterday.minutes)}, {upTo()}</> : 'πεντάλεπτα με δύο ή περισσότερους'}</small></div>
           <Link className="tile" href="/admin/wireless/strikes"><span>Προειδοποιήσεις{!hourly && ' σήμερα'}</span><b>{n1(struckNow.n)}</b><small>{struckNow.n ? what(struckNow) : `${n1(w.off.length)} δεν μιλάνε τώρα`}</small></Link>
         </div>
         <section className="c7">
           <header><h2>Οδηγοί που μίλησαν, ανά {hourly ? 'ώρα' : 'ημέρα'}</h2></header>
-          {!hourly && <p className="lead">Σήμερα <b>{n1(today.back)} από τους {n1(today.people)}</b> είχαν ξαναμιλήσει άλλη μέρα.{week && counted(week.day) && ` Πριν από μία εβδομάδα ήταν ${n1(week.back)} από τους ${n1(week.people)}.`}</p>}
+          {!hourly && <p className="lead">Σήμερα <b>{n1(today.back)} από τους {n1(today.people)}</b> είχαν ξαναμιλήσει άλλη μέρα.{week && ` Πριν από μία εβδομάδα, ${upTo()}, ήταν ${n1(week.back)} από τους ${n1(week.people)}.`}</p>}
           <Key of={[['Πρώτη φορά', 'var(--data)'], ['Είχαν ξαναμιλήσει', 'var(--ink)']]} />
           <Columns tall={250} colors={['var(--data)', 'var(--ink)']} tops={[t.days.length - 1]} unit={['οδηγός', 'οδηγοί']} ends={names.ends}
             data={t.days.map((d, i) => ({ at: names.at[i], n: counted(d.day) ? [d.people - d.back, d.back] : null, more: d.times ? `${n1(d.back)} είχαν ξαναμιλήσει, ${n1(d.times)} φορές, ${n1(d.minutes)} λεπτά με διάλογο` : undefined }))} />
