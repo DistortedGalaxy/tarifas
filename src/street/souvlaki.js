@@ -201,7 +201,7 @@ export class Souvlaki extends Seller {
   }
   /** Out of the nearest shop from which there is a way. */
   fromShop() {
-    const found = this.through(this.shops);
+    const found = this.through(this.shops.slice(0, 3)); // to look for a way from more of them would take too long for one picture
     if (!found) return null;
     const { shop, from: [x, z], way, home } = found, h = Math.atan2(shop.nz, shop.nx), who = cook(look());
     (this.grill = null), (this.place = shop);

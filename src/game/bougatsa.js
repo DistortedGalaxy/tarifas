@@ -5,7 +5,7 @@ import { bought, PRICES } from './bought.js';
 import { quiet, THERE } from './carols.js';
 import { choose, lines, Smell } from './souvlaki.js';
 
-export const NEAR = 24; // metres from the middle of the cab to the door of the shop: across a wide pavement, or from the lane beside whoever has parked there
+export const NEAR = 25; // metres from the middle of the cab to the door of the shop, as in souvlaki.js: whoever stops for one stops where there is room
 const AGAIN = 3 * 60; // seconds that whoever has just refused one is left alone, by all of them
 
 /** What the one from the shop says. again: to a driver who has had one before, though it was somewhere else. */

@@ -60,7 +60,7 @@ export class Bougatsa extends Seller {
     return !!this.shops.length && !may({ ...this.here, money: fares.money, since: bought.since('pie', clock.now) });
   }
   come() {
-    const found = this.through(this.shops);
+    const found = this.through(this.shops.slice(0, 3)); // as in souvlaki.js
     if (!found) return void (this.wait = 1.2);
     this.shop = found.shop;
     const { things } = this.st, { from: [x, z], way, home } = found, h = Math.atan2(this.shop.nz, this.shop.nx);

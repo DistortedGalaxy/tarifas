@@ -86,6 +86,20 @@ test('he comes as well when the cab has stopped a few houses further along, and 
     s.go(30), assert.deepEqual([s.him.who, s.notes.length], [[], 1], 'nor comes again');
   }
 });
+test('he finds a way round what stands on the pavement, and comes out where there is no pavement at all', () => {
+  // a tree before the door, next to where he turns: from there he cannot go along the pavement, but straight over he can
+  const tree = street({ door: 14, room: (x, z) => { const [u, v] = tree.where({ x, z }); return Math.hypot(u - 11, v - 5) > 1.2; } });
+  tree.go(16), assert.equal(tree.him.step, 'ask');
+  const narrow = street({ door: 8, wall: 3.5 });
+  narrow.g.nav.offRoad = () => false;
+  narrow.go(14), assert.equal(narrow.him.step, 'ask');
+  narrow.f.answers.give(0, 'key'), narrow.go(20), assert.deepEqual([narrow.f.money, narrow.him.who], [16, []]);
+  const busy = street({ door: 8, wall: 3.5 });
+  busy.g.nav.offRoad = () => false;
+  const [x, z] = [busy.car.x + 20 * Math.cos(0.7) - 2.8 * Math.sin(0.7), busy.car.z + 20 * Math.sin(0.7) + 2.8 * Math.cos(0.7)];
+  busy.g.traffic.cars.push({ x, z, h: 0.7 + Math.PI, v: 8, len: 4.4, hw: 0.9 });
+  busy.go(10), assert.equal(busy.him.who.length, 0, 'not under a car that comes');
+});
 test('when the cab stands right at the glass he hands it out of the window, and never stands in the cab', () => {
   for (const wall of [1.2, 1.4, 1.7]) {
     const s = street({ door: -0.5, wall, room: (x, z) => s.where({ x, z })[1] < wall - 0.3 });
