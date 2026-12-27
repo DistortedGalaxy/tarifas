@@ -225,6 +225,17 @@ test('an admin sees which strike it was, and who may not speak because of it', a
   await quieten(A, t + 7 * DAY);
   assert.equal((await wireless()).off.find((o) => o.player === A)!.ai, false, 'an admin made it longer');
 });
+test('a strike counts for two days, and an admin sees it for a week', async () => {
+  const t = Date.now(), r = radio(), put = (hours: number) => rows(sql`insert into talks (player_id, licence, at, secs, text, strike) values (${A}, 7, now() - make_interval(hours => ${hours}), 2, 'bad', 'hate') returning id`);
+  await put(120), await put(90), await put(49);
+  await r.say(A, 7, t - 2000, 'bad again');
+  assert.deepEqual([r.told, await off(A)], [[[A, 5, 60, 'attack']], 5], 'the first one again');
+  const w = await wireless();
+  assert.deepEqual([w.strikes.map((s) => [s.nth, s.off]), w.off.map((o) => [o.player, o.strikes, o.ai]), w.drivers[0].at.length], [[[1, '5 λεπτά'], [2, '1 ώρα'], [2, '1 ώρα'], [1, '5 λεπτά']], [[A, 1, true]], 4], 'each beside those of the two days before it');
+  await quieten(A, 0), await put(47);
+  await r.say(A, 7, t - 1000, 'bad again');
+  assert.deepEqual(r.told.at(-1), [A, 1440, 1440, 'attack'], 'with one of 47 hours ago and the one of just now');
+});
 test('two who are cut off in the same moment are both off the air', async () => {
   await settle({ quiet: { [GONE]: Date.now() - 1 } });
   await Promise.all([quieten(A, Date.now() + DAY), quieten(B, Date.now() + DAY)]);

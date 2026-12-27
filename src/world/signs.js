@@ -66,6 +66,9 @@ const TRADES = trades([
   ['ΦΡΟΝΤΙΣΤΗΡΙΟ|ΞΕΝΕΣ ΓΛΩΣΣΕΣ|ΣΧΟΛΗ ΟΔΗΓΩΝ', '', 'blue yellow orange sky', 'b', 5, '', 'slab comic tight'],
   ['ΑΚΙΝΗΤΑ|ΑΣΦΑΛΕΙΕΣ|ΛΟΓΙΣΤΙΚΟ ΓΡΑΦΕΙΟ|ΤΑΞΙΔΙΑ', '', 'blue teal white', 'wb', 4, '', 'plain thin tech'],
 ]);
+/** And what is common in this city only: GROUND.trades, in the same words. Asked as late as `here`. */
+let mine;
+const city = () => (mine ??= trades(GROUND.trades || []));
 /** What people keep shop with in the parts of town of quarters.js, on top of all that. The last word: what stands outside (see signsMesh in chunk.worker.js). */
 const LOCAL = [
   null,
@@ -171,7 +174,7 @@ export const pick = (a, q) => a[Math.min(a.length - 1, Math.floor(q * a.length))
 
 /** Somebody to keep shop behind a front of sort `on`; r(k) gives its own random numbers, `not` are the trades next door, part: of town. */
 export function trade(on, r, not, part) {
-  const own = LOCAL[part]?.filter((t) => t.on.includes(on) && !not.includes(t)), fit = own?.length && r(16) < 0.78 ? own : TRADES.filter((t) => t.on.includes(on) && !not.includes(t));
+  const fits = (t) => t.on.includes(on) && !not.includes(t), own = LOCAL[part]?.filter(fits), fit = own?.length && r(16) < 0.78 ? own : [...TRADES, ...city()].filter(fits);
   let q = r(1) * fit.reduce((s, t) => s + t.often, 0);
   const t = fit.find((t) => (q -= t.often) < 0) || fit[0], who = pick(FAMILIES, r(2)), a = pick(LETTERS, r(3));
   const word = pick(t.words, r(4)), firm = r(5) < 0.3 ? `Αφοί ${who.slice(0, -1)}` : r(5) < 0.45 ? `${a}. ${who} & Υιοί` : `${a}. ${who}`;

@@ -706,6 +706,7 @@ export class City {
     d.grills = r.grills;
     d.cafes = r.cafes;
     d.hatches = r.hatches;
+    d.pies = r.pies;
     d.kiosks = r.kiosks;
     still(d.group);
     c.detail = 'on';

@@ -15,10 +15,13 @@ import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { STANDS } from './stands-map.js';
+import { FUEL } from './fuel-map.js';
 
 export default {
   /** Taxi ranks, where nobody parks (tools/stands.mjs). */
   stands: STANDS,
+  /** Petrol stations (tools/fuel.mjs, src/world/station.js). */
+  fuel: FUEL,
   /** By piece of the map: houses that a famous building stands in for (tools/more.mjs), houses whose sort the map does not have right (tools/known.mjs), and houses at its rim that it was made without (tools/rim.mjs). */
   gone: GONE, known: KNOWN, rim: RIM,
   /** Are the quarters with an advert of their own (src/world/posters.js) in this city? And second lines on shop signs that say something else here than in signs.js. */

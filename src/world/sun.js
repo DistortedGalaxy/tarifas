@@ -89,3 +89,15 @@ export const FIRST = `
       sunThrough = through;
     }
   #endif`;
+const LONE = '( directLight.visible && receiveShadow ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowIntensity, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0';
+/** The same for what has a sun of its own without rings: the cab, 173 of those before and 63 after. text: of a whole fragment shader, begin: ShaderChunk.lights_fragment_begin. */
+export function shadeFirst(text, begin) {
+  const at = begin.lastIndexOf(LONE);
+  if (at < 0) throw new Error('three.js: its light has changed');
+  return swap(swap(text, '#include <lights_fragment_begin>', `${begin.slice(0, at)}sunThrough${begin.slice(at + LONE.length)}`), 'vec4 diffuseColor = vec4( diffuse, opacity );', `
+  float sunThrough = 1.;
+  #if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+    if (receiveShadow) { DirectionalLightShadow s = directionalLightShadows[ 0 ]; sunThrough = getShadow( directionalShadowMap[ 0 ], s.shadowMapSize, s.shadowIntensity, s.shadowBias, s.shadowRadius, vDirectionalShadowCoord[ 0 ] ); }
+  #endif
+  vec4 diffuseColor = vec4( diffuse, opacity );`);
+}

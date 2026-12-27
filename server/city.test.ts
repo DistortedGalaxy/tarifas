@@ -88,6 +88,28 @@ test('with nobody waiting an idle driver stays, and a warning is taken back when
   c.city.leave('b'), c.wait(1);
   assert.equal(c.last('a', 'warn')?.secs, null);
 });
+test('whoever has parked to see the fireworks of New Year keeps the licence without touching anything, unless their page is hidden', () => {
+  const c = open(2, Date.parse('2026-12-31T23:48:00+02:00')), idle = () => c.city.cabs().map((cab) => !!(cab[5] & FLAG.idle));
+  const parked = (secs: number, ...ids: string[]) => { for (let i = 0; i < secs; i++) ids.forEach((id, k) => c.city.at(id, [80 + k * 9, 45, 0, 0, FLAG.left | FLAG.right, c.t])), c.wait(1); };
+  c.drive('a', 'b'), c.city.join('x'), c.city.join('y');
+  parked(20 * 60, 'a', 'b'); // until 00:08
+  assert.deepEqual([c.state('a'), c.state('b'), c.last('a', 'warn'), idle(), c.city.playing.length], ['drive', 'drive', undefined, [false, false], 2]);
+  c.wait(5); // b looks at something else
+  for (let i = 0; i < 30; i++) parked(1, 'a');
+  assert.deepEqual([c.last('a', 'warn')?.secs ?? null, c.last('b', 'out')?.why, c.state('x')], [null, 'idle', 'offer']);
+  c.city.take('x'); // from here on x drives, and only y waits
+  parked(60, 'a'), c.city.alive('x'); // it is over at 00:10, and from then on the three minutes count
+  parked(170, 'a'), c.city.alive('x');
+  assert.equal(c.state('a'), 'drive');
+  parked(60, 'a');
+  assert.deepEqual([c.last('a', 'warn')?.secs, c.last('a', 'out')?.why, c.state('y')], [30, 'idle', 'offer']);
+});
+test('a warning from before that is taken back when it begins', () => {
+  const c = open(1, Date.parse('2026-12-31T23:46:10+02:00'));
+  c.drive('a'), c.city.join('b');
+  for (let i = 0; i < 300; i++) c.city.at('a', [80, 45, 0, 0, 0, c.t]), c.wait(1);
+  assert.deepEqual([c.got.a.filter((m) => m.t === 'warn').map((m) => m.secs), c.state('a')], [[30, null], 'drive']);
+});
 test('a lost connection keeps its place for a minute', () => {
   const c = open(1);
   c.drive('a');
