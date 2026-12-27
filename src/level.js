@@ -234,7 +234,7 @@ export function noFilm() {
 /** The start waits only for the shaders of the first picture, and the rest comes while one drives. All of them take an iPhone half a minute on a first
     visit. Half of the iPhones tried it on 24 Dec 2026: ready after 22 s and not 38, and none lost its graphics. */
 // Macs with Chrome wait for them longest of all computers: 9 s and not 14. Half of those with Windows tried it that night, too, and were ready after 14 s with it and without (21 first visits each).
-// Android phones and Firefox do not say when a shader is ready (KHR_parallel_shader_compile). Half of them try it since 26 Dec 2026 with fewer things left for later, each of them made while the cab stands: `late` in main.js, SLOWLY in warm.js
+// Android phones and Firefox do not say when a shader is ready (KHR_parallel_shader_compile). They start without about ten of them, each made while the cab stands: SLOWLY in warm.js. Half of them tried it on 26 Dec 2026: Androids were ready after 19 s on a first visit and not 25 (52 and 64 of them), and 2 lost their graphics and not 6
 // To have an iPhone make the shaders of the cab while the map is on its way, two at a time, gained nothing either: 18.2 s and not 18.8 (96 and 92 first visits), and three lost their graphics later on, none without
 export const FEW = APPLE || /Mac/.test(globalThis.navigator?.platform);
 /** Which half of a trial somebody is in: the same every time, so that nobody's game is now this way and now the other. Each trial draws for itself, also where the browser keeps nothing. ?name and ?name=0 choose. */
