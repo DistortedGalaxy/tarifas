@@ -1,6 +1,6 @@
 // The map builder makes every block of a street as wide as the gap between the houses on both sides of its middle, the same to the left and to the right. Where the houses of one side stand closer to that line, an avenue with three lanes got five metres
 // for a block, though there was a pavement of five more on the other side: three cars beside each other were inside each other there. This gives such blocks the room that there is: their middle moves over, and the kerb goes back.
-// It works on the map as it is, and changes nothing where it has already been.  node tools/widen.mjs   (CITY_ID=thessaloniki for the other city)
+// It works on the map as it is, and finds little to do where it has already been.  node tools/widen.mjs   (CITY_ID=thessaloniki for the other city)
 //   graph.json, stops.json   where the street and its junctions are, how wide it is, where people walk beside it
 //   c/*.bin                  asphalt, pavement and kerb, the lines, and whatever stood where the road is now
 // Run it after tools/build-map.mjs and tools/levels.mjs, and all tools that look for the kerb after it: dividers, aside, measured, poles, halfup, straight, avenues, small-map, pieces.
@@ -21,7 +21,7 @@ const WALK = 1, LEDGE = 0.3, STRIP = 1.4, LEAST = 0.3; // metres: of pavement th
 const FAR = 16, STEP = 3; // metres: how far to each side we look for a wall, and from one place that we look at to the next
 const RUN = 40; // metres in which a street beside such a block comes back to where it was
 const NOTCH = 0.5; // metres: half of a gap in the new asphalt that is filled
-const CLEAR = { trees: 0.5, stuff: 0.45, lamps: 0.3, signals: 0.35, signs: 0.3, traffic: 0.4, kiosks: 1.2, cars: 9 }; // metres from the kerb to the middle of what has to move back. Cars go: tools/halfup.mjs puts others there
+const CLEAR = { trees: 0.5, stuff: 0.45, lamps: 0.3, signals: 0.35, signs: 0.3, traffic: 0.4, kiosks: 1.2 }; // metres from the kerb to the middle of what has to move back. Parked cars just go: tools/halfup.mjs puts others there
 const RAILED = new Map(ROADS.narrow);
 const hyp = Math.hypot, sum = (l) => l.reduce((a, b) => a + b, 0);
 const seg = (x, z, [ax, az], [bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return hyp(ax + dx * t - x, az + dz * t - z); };
@@ -156,10 +156,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   };
 
   // ---------------------------------------------------------------- the pieces
-  const boxes = new Hash(CHUNK), changed = new Set();
+  const changed = new Set();
   const paved = [...touched].filter((e) => e.cls < 6 && (by.has(e) || old.get(e).pts.length !== e.pts.length || e.pts.some((p, k) => hyp(p[0] - old.get(e).pts[k][0], p[1] - old.get(e).pts[k][1]) > 0.05)));
   for (const e of paved) { const xs = e.pts.map((p) => p[0]), zs = e.pts.map((p) => p[1]), m = e.hw + 8; for (let i = Math.floor((Math.min(...xs) - m - X0) / CHUNK); i <= Math.floor((Math.max(...xs) + m - X0) / CHUNK); i++) for (let j = Math.floor((Math.min(...zs) - m - Z0) / CHUNK); j <= Math.floor((Math.max(...zs) + m - Z0) / CHUNK); j++) changed.add(`${i}_${j}`); }
-  const t0 = Date.now();
   let m2 = 0, moved = 0, away = 0, painted = 0;
   for (const key of changed) for (const file of town.files.get(key) || []) {
     const c = open(file), { s } = c, [i, j] = key.split('_').map(Number), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, S = CHUNK * SC, square = [[{ X: 0, Y: 0 }, { X: S, Y: 0 }, { X: S, Y: S }, { X: 0, Y: S }]];

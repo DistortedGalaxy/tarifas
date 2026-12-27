@@ -11,6 +11,6 @@ test('lanes go straight on: they do not jump aside from one block of an avenue t
   assert.ok(n > 15000 && far.length < n * 0.1, `at ${far.length} of ${n} places they do: run node tools/straight.mjs`);
 });
 test('no lane is squeezed where there is room beside the street, and none is outside of it', () => {
-  assert.deepEqual(narrow(nav, town, 0.6).map((w) => w.e.i), [], 'run node tools/widen.mjs');
+  assert.deepEqual(narrow(nav, town, 1).map((w) => w.e.i), [], 'run node tools/widen.mjs');
   for (const e of nav.edges) if (e.laid) for (const o of [...e.fwd, ...e.bwd]) assert.ok(o < e.hw - 0.9 && o > 0.9 - e.hw, `${nav.names[e.name]?.[0]}, street ${e.i}: a lane ${o.toFixed(2)} m from its middle, ${e.hw} m to the kerb`);
 });
