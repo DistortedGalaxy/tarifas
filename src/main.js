@@ -248,7 +248,9 @@ await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   const asked = performance.now(), first = ['ground', 'building', 'prop', 'paint', 'litter'].filter((n) => !(later || []).includes(n));
   void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
-const lean = LEAN && lighter(cabin.scene, 0.0007); // less than a pixel, at arm's length
+/** How far the corners of the cab may move for fewer triangles, in metres: less than a pixel at arm's length, and those of the lower levels are larger. */
+const COARSE = { light: 0.001, least: 0.001, bare: 0.0015 }; // from 0.0025 on there are gaps in the bonnet and round the dials
+const lean = LEAN && lighter(cabin.scene, COARSE[LEVEL] ?? 0.0007);
 hud.onDriver = (woman) => cabin.dress(woman);
 view.glass = cabin.glass;
 view.resize();
@@ -285,16 +287,18 @@ people.traffic = traffic; // they look before they cross ...
 traffic.people = people; // ... and drivers stop for them
 people.seat(cabin.scene);
 // Who cannot keep up in the middle of a shift gets less round them from now on, a level at a time: what was built for this one stays, but there are fewer to draw and nothing new so far away
-let about = LEVEL;
+let about = LEVEL, coarser;
 view.onThin = () => {
   if (!(about = BELOW[about])) return;
   const { radius, detail, skyline, cars, people: walkers, share, nearby, bits, rarely } = LEVELS[about];
   Object.assign(Q, { radius, detail, skyline, share, nearby, bits, rarely });
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   record.thin(about, view.scale);
+  clearTimeout(coarser);
+  if (COARSE[about]) coarser = setTimeout(() => lighter(cabin.scene, COARSE[about]).then(() => view.hole?.again(view)), 500); // it may be on its way further down
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
-/** A slow phone finds out what its time goes into and tells us, each thing once: picture/costs.js. */
+/** A phone that is slow on the lowest level finds out what its time goes into and tells us, each thing once: picture/costs.js. */
 const costs = !SMALL ? null : (view.costs = new Costs({
   known: told(),
   begins(part) {
@@ -907,7 +911,7 @@ function frame(now) {
   if (view.timer) (stats.card = view.timer.ms.all), (stats.dots = view.timer.ms.dots);
   if (wasReady) view.adapt(now - then, stats.page, !!licence.started);
   const { info } = renderer;
-  costs?.next(now - then, mine, info.render.calls, info.render.triangles, wasReady && allowed() && licence.started && !door.open && !covered() && stats.ms > SLOW);
+  costs?.next(now - then, mine, info.render.calls, info.render.triangles, about === 'bare' && wasReady && allowed() && licence.started && !door.open && !covered() && stats.ms > SLOW); // on its way down it has no time for that
   tech?.frame(now, now - then);
   if (Q.radius > NEAR && view.scale < 0.8) sees(false);
   then = now;
