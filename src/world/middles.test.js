@@ -1,8 +1,9 @@
-// In the middle of a crossing of two divided avenues there is asphalt, and whoever stops before it still sees a light.
+// In the middle of a crossing of two divided avenues there is asphalt. And whoever stops first at a line sees a light from the seat.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { whole } from '../../tools/halfup.mjs';
-import { islands, Pieces, sees, squares, standing } from '../../tools/middles.mjs';
+import { islands, Pieces, squares } from '../../tools/middles.mjs';
+import { blind } from '../../tools/rehang.mjs';
 
 const nav = whole(), pieces = new Pieces();
 
@@ -11,12 +12,7 @@ test('no island with a kerb lies in the middle of a crossing', () => {
   assert.deepEqual(islands(nav, pieces).map((ring) => ring[0].map(Math.round)), [], 'after a change of the streets: node tools/middles.mjs');
 });
 
-test('a light that stood on one hangs elsewhere, where the first at the line can see it', () => {
-  const corners = new Set(squares(nav).map((ring) => nav.nodes[nav.nearest(...ring[0], 5).e.a].cl)), blind = [];
-  for (const stop of nav.stops.filter((s) => corners.has(s.cl))) {
-    const [x, z, dx, dz] = nav.at(stop.e, stop.s, stop.dir), own = standing(x, z, pieces).filter(([, , a, cl, ph]) => cl === stop.cl && ph === stop.ph && Math.cos(a) * -dx + Math.sin(a) * -dz > 0.8), at = `${Math.round(x)} ${Math.round(z)}`;
-    assert.ok(own.length, `${at} has no light`);
-    if (!own.some(([u, v]) => sees(nav, stop, u, v).length)) blind.push(at);
-  }
-  assert.ok(blind.length <= 23, `${blind}`); // so many do not see theirs with the islands either, mostly because the street bends before the line
+test('whoever stands first at a stop line sees a light', () => {
+  const none = blind(nav, pieces).map((s) => nav.at(s.e, s.s, s.dir).slice(0, 2).map(Math.round));
+  assert.ok(none.length <= 6, `after a change of the lanes or lights: node tools/rehang.mjs, ${none.join(' ; ')}`); // at so many there is no place for one
 });

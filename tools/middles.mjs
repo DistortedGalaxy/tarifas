@@ -75,32 +75,44 @@ function pave({ c: { s }, ox, oz }, ring) {
   return n;
 }
 
-/** The lanes from which the first at a stop line sees a light at x, z, as in posts.mjs on level ground. */
-export function sees(nav, stop, x, z) {
+/** The lanes from which the first at a stop line sees a light at x, z, as in posts.mjs on level ground. slack: see inSight. */
+export function sees(nav, stop, x, z, slack) {
   const [sx, sz, dx, dz] = nav.at(stop.e, stop.s, stop.dir), rx = x - sx, rz = z - sz, ahead = rx * dx + rz * dz + EYES.back, right = -rx * dz + rz * dx;
-  return (stop.dir > 0 ? stop.e.fwd : stop.e.bwd).filter((l) => inSight(ahead, right - l + EYES.left, HEAD + 0.55 - EYES.up));
+  return (stop.dir > 0 ? stop.e.fwd : stop.e.bwd).filter((l) => inSight(ahead, right - l + EYES.left, HEAD + 0.55 - EYES.up, slack));
 }
-/** Where a light goes that stood on an island: on the nearest pavement or island where as many lanes see it. null: the others show them all they need, or there is no such place. */
-function moved(nav, pieces, gone, [x, z, a, cl, ph], lights) {
-  const facing = (s) => { const [, , dx, dz] = nav.at(s.e, s.s, s.dir); return Math.cos(a) * -dx + Math.sin(a) * -dz > 0.8; };
-  const stops = nav.stops.filter((s) => s.cl === cl && s.ph === ph && facing(s) && sees(nav, s, x, z).length);
-  const lacks = (s) => { const seen = new Set(lights.filter((l) => l[3] === cl && l[4] === ph && Math.cos(l[2] - a) > 0.8).flatMap((l) => sees(nav, s, l[0], l[1]))); return sees(nav, s, x, z).some((l) => !seen.has(l)); };
-  const stop = stops.find(lacks);
-  if (!stop) return null;
+/** The best place on a pavement or island for a light that the first at this stop should see: as near to x, z as can be, and seen from as many lanes. no: the places where it may not go. lights: those that are there. */
+export function place(nav, pieces, stop, x, z, a, lights, no) {
   let best = null;
   const near = pieces.within(x - FAR, z - FAR, x + FAR, z + FAR), [sx, sz] = nav.at(stop.e, stop.s, stop.dir);
   for (const p of near) for (const [ax, az, bx, bz] of stones(p)) {
     const l = Math.hypot(bx - ax, bz - az), px = (ax + bx) / 2 + ((bz - az) / l) * BEHIND, pz = (az + bz) / 2 - ((bx - ax) / l) * BEHIND;
-    if (l < 0.3 || Math.hypot(px - sx, pz - sz) > FAR || gone.some((r) => pointInRing(px, pz, r))) continue;
-    const cost = Math.hypot(px - x, pz - z) - 12 * sees(nav, stop, px, pz).length;
-    if (!sees(nav, stop, px, pz).length || (best && cost >= best.cost) || lights.some((o) => Math.hypot(o[0] - px, o[1] - pz) < (o.moved ? 0.1 : CLEAR) && !(o.moved && Math.cos(o[2] - a) < 0.6))) continue;
+    if (l < 0.3 || Math.hypot(px - sx, pz - sz) > FAR) continue;
+    const n = sees(nav, stop, px, pz).length, cost = Math.hypot(px - x, pz - z) - 12 * n;
+    if (!n || (best && cost >= best.cost) || no(px, pz) || lights.some((o) => Math.hypot(o[0] - px, o[1] - pz) < (o.moved ? 0.1 : CLEAR) && !(o.moved && Math.cos(o[2] - a) < 0.6))) continue;
     const t = pieces.town.piece(Math.floor((px - X0) / CHUNK), Math.floor((pz - Z0) / CHUNK)), street = nav.nearest(px, pz, 30, (e) => e.cls < 6 && !e.up);
     if (!t || (street && street.d < street.e.hw + 0.2)) continue;
-    if ([...t.near.query(px - 2, pz - 2, px + 2, pz + 2)].some(([u, v, r]) => Math.hypot(u - px, v - pz) < r + CLEAR && !gone.some((q) => pointInRing(u, v, q)))) continue;
+    if ([...t.near.query(px - 2, pz - 2, px + 2, pz + 2)].some(([u, v, r]) => Math.hypot(u - px, v - pz) < r + CLEAR && !no(u, v))) continue;
     if ([...t.walls.query(px - 1, pz - 1, px + 1, pz + 1)].some(([u, v, w, q]) => { const dx = w - u, dz = q - v, f = Math.max(0, Math.min(1, ((px - u) * dx + (pz - v) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(u + dx * f - px, v + dz * f - pz) < CLEAR; })) continue;
     best = { cost, x: px, z: pz };
   }
   return best;
+}
+/** Does a light that looks this way look at those who wait there? */
+export const facing = (nav, s, a) => { const [, , dx, dz] = nav.at(s.e, s.s, s.dir); return Math.cos(a) * -dx + Math.sin(a) * -dz > 0.8; };
+/** Where a light goes that stood on an island. null: the others show them all they need, or there is no such place. */
+function moved(nav, pieces, gone, [x, z, a, cl, ph], lights) {
+  const stops = nav.stops.filter((s) => s.cl === cl && s.ph === ph && facing(nav, s, a) && sees(nav, s, x, z).length);
+  const lacks = (s) => { const seen = new Set(lights.filter((l) => l[3] === cl && l[4] === ph && Math.cos(l[2] - a) > 0.8).flatMap((l) => sees(nav, s, l[0], l[1]))); return sees(nav, s, x, z).some((l) => !seen.has(l)); };
+  const stop = stops.find(lacks);
+  return stop ? place(nav, pieces, stop, x, z, a, lights, (u, v) => gone.some((r) => pointInRing(u, v, r))) : null;
+}
+/** Hangs a light there. post: on one that carries another already. */
+export function hang(pieces, x, z, a, cl, ph, post) {
+  for (const p of pieces.within(x, z, x, z)) {
+    const S = p.c.s, low = (S.signals?.length || 0) - (S.signalUp?.length || 0) * 5, G = [...(S.signals || [])];
+    G.splice(low, 0, Math.round((x - p.ox) * Q), Math.round((z - p.oz) * Q), Math.round(a * 1000), cl, ph + (post ? 4 : 0));
+    (S.signals = Int16Array.from(G)), pieces.changed.add(p);
+  }
 }
 
 /** The lights round a place: where each hangs, which way it looks, its group and its turn there. */
@@ -127,11 +139,7 @@ export function clear(nav = whole(), pieces = new Pieces()) {
     count.lights++;
     if (!to) continue;
     const post = put.some((p) => Math.hypot(p.x - to.x, p.z - to.z) < 0.1); // it hangs with the one that came here before
-    for (const p of pieces.within(to.x, to.z, to.x, to.z)) {
-      const S = p.c.s, low = (S.signals?.length || 0) - (S.signalUp?.length || 0) * 5, G = [...(S.signals || [])];
-      G.splice(low, 0, Math.round((to.x - p.ox) * Q), Math.round((to.z - p.oz) * Q), Math.round(a * 1000), cl, ph + (post ? 4 : 0));
-      (S.signals = Int16Array.from(G)), pieces.changed.add(p);
-    }
+    hang(pieces, to.x, to.z, a, cl, ph, post);
     put.push(to), count.moved++;
     console.log('  a light moves', Math.hypot(to.x - x, to.z - z).toFixed(1), 'm, from', x.toFixed(1), z.toFixed(1), 'to', to.x.toFixed(1), to.z.toFixed(1), post ? 'on the same post' : '');
   }
