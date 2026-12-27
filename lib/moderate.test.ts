@@ -413,6 +413,15 @@ test('how much was said, by the quarter of an hour and in each city', async () =
   assert.deepEqual([at(await quarters({ player: B })), at(await quarters({ city: 'thessaloniki' })), at(await quarters({ text: 'ΕΝΑ' }))], [[[10, 1]], [[2, 1]], [[10, 1]]]);
   assert.deepEqual((await chatter()).sort((a, b) => a.city.localeCompare(b.city)).map((c) => [c.city, c.lines, c.hour, Math.round((c.last - now) / 1000)]), [['athens', 3, 1, 2], ['thessaloniki', 1, 1, 2 - (2 * QUARTER) / 1000]]);
 });
+test('a channel is what whoever is on it has heard: its own lines and those of an admin', async () => {
+  const now = Date.now(), put = (ago: number, text: string, channel: number, city = 'athens') => rows(sql`insert into talks (player_id, licence, at, secs, text, city, channel) values (${channel ? A : null}, ${channel ? 7 : null}, ${new Date(now - ago).toISOString()}::timestamptz, 2, ${text}, ${city}, ${channel}) returning id`);
+  await put(0, 'δουλειά', 1), await put(4 * QUARTER, 'κουβέντα', 2), await put(5 * QUARTER, 'κέντρο', 0), await put(QUARTER, 'εκεί', 1, 'thessaloniki');
+  const texts = async (look: Parameters<typeof transcript>[0]) => (await transcript(look)).talks.map((t) => t.text), count = ({ lines, two }: Awaited<ReturnType<typeof quarters>>) => [lines, two].map((l) => l.reduce((a, b) => a + b));
+  assert.deepEqual([await texts({ city: 'athens' }), await texts({ city: 'athens', channel: 1 }), await texts({ channel: 2 })], [['δουλειά', 'κουβέντα', 'κέντρο'], ['δουλειά', 'κέντρο'], ['κουβέντα', 'κέντρο']]);
+  assert.deepEqual([count(await quarters()), count(await quarters({ channel: 1 })), count(await quarters({ channel: 2 }))], [[4, 1], [3, 0], [2, 1]]);
+  const on = Object.fromEntries((await chatter()).map((c) => [c.city, c.on.map(({ hour, last }) => [hour, last && Math.round((now - last + 2000) / 60e3)])]));
+  assert.deepEqual(on, { athens: [[1, 0], [0, 60]], thessaloniki: [[1, 15], [0, 0]] });
+});
 test('a time of Athens is a moment, in winter and in summer', () => {
   assert.deepEqual(['2026-12-25 01:20', '2026-07-01T10:00', '2026-12-25T01:20:30', '2026-10-25 02:30', '25/12', ''].map((t) => { const m = moment(t); return m && new Date(m).toISOString(); }), ['2026-12-24T23:20:00.000Z', '2026-07-01T07:00:00.000Z', '2026-12-24T23:20:30.000Z', '2026-10-24T23:30:00.000Z', null, null]);
 });

@@ -1,6 +1,6 @@
 // The city: who holds a licence, who waits for one, and where the cabs are. All in memory, and with no sockets or clocks of its own, so that
 // a test can run a whole evening in a moment. server/index.ts connects it to the world.
-import { type Driver, EDGE, type Handover, type Place, type Trip } from '../lib/city';
+import { type Driver, EDGE, type Fill, type Handover, type Place, type Trip } from '../lib/city';
 import { DEFAULTS, FREE, LAST, type Mode, type Settings } from '../lib/settings';
 import type { Kind, Spoken } from '../lib/moderate';
 import { MINOR } from '../lib/terms';
@@ -804,6 +804,11 @@ export class City {
   /** Whether there are two channels at the moment. */
   get two() {
     return this.second;
+  }
+  /** How full each of them is, for /admin. */
+  get fill(): Fill {
+    const now = this.io.now();
+    return { of: CHANNELS.map((c) => ({ full: Math.round(this.airtime.share(now, c) * 100) / 100, voices: this.airtime.voices(now, c) })), opens: { full: TURN.full, voices: TURN.voices } };
   }
 
   private calm(p: Person) {

@@ -325,10 +325,6 @@ export class Listener {
   show() {}
   /** There is no radio any more. */
   gone() {}
-  /** Over to the other channel, while there are two. The city says who speaks there. */
-  over() {
-    if (this.channel) this.line.say({ t: 'channel', n: (this.line.n = 3 - this.channel) });
-  }
   turn(on, why) {
     if (on === this.on) return;
     this.on = on;

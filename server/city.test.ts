@@ -1103,10 +1103,13 @@ test('the second channel opens when the first is full, and closes when one is en
   const c = talkers('abcdefgh'), channels = () => [...'ah'].map((id) => c.last(id, 'set')?.channel);
   c.chat('abcdef', 290, 5);
   assert.deepEqual([!!c.city.two, channels()], [false, [undefined, undefined]], 'half of the time is an ordinary evening');
+  const { of: [one, two], opens } = c.city.fill; // what /admin shows of it
+  assert.deepEqual([one.full > 0.4 && one.full < opens.full, one.voices, two, opens], [true, 6, { full: 0, voices: 0 }, { full: TURN.full, voices: TURN.voices }]);
   c.wait(60), c.chat('abc', 360, 1);
   assert.equal(!!c.city.two, false, 'three who talk a lot are not a crowd');
   c.chat('abcdef', 290, 1);
   assert.deepEqual([!!c.city.two, channels(), c.on('a')], [true, [1, 1], 1], 'and everybody stays where they are');
+  assert.ok(c.city.fill.of[0].full >= TURN.full);
   c.city.channel('h', 2);
   assert.deepEqual([c.on('h'), c.got.h.at(-1)], [2, { t: 'set', licences: 8, radio: 5, channel: 2, ears: 0 }]);
   c.wait(Math.floor((c.city.save().second + TURN.least - c.t) / 1000) - 5);

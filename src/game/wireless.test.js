@@ -311,13 +311,6 @@ test('whoever keeps singing on the first channel reads once where there is room 
   w.roomy(), (w.channel = 2), w.learn(), (w.channel = 1), w.learn(), assert.deepEqual(w.took(), [], 'they have found it themselves');
   w.roomy(), (w.channel = undefined), w.learn(), assert.deepEqual(w.took(), [], 'it has closed');
 });
-test('who only listens, in /admin, goes over to the other channel and is there again after the line was cut', () => {
-  const said = [], w = Object.setPrototypeOf({ on: true, theirs: null, channel: 0, line: { n: 1, say: (m) => said.push(m) }, show() {} }, Listener.prototype);
-  w.over(), w.hear({ t: 'set', radio: 1, channel: 1 }), w.over();
-  assert.deepEqual([said, w.line.n], [[{ t: 'channel', n: 2 }], 2]);
-  w.hear({ t: 'set', radio: 1, channel: 2 }), assert.deepEqual([w.channel, w.line.n], [2, 2]);
-  w.hear({ t: 'set', radio: 1 }), assert.deepEqual([w.channel, w.line.n], [0, 1], 'it has closed');
-});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);

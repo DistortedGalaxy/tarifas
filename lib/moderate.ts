@@ -278,12 +278,12 @@ export type Talk = { id: string; city: string; channel: Channel | 0; player: str
 /** guarded: a child, several against one, and what would have been one while that only watches. in_role: also those that brought nothing, because the driver had been thanked shortly before, or often enough. */
 export const ONLY = ['strikes', 'guarded', 'unchecked', 'thanked', 'in_role', 'not_in_role', 'marked_wrong'] as const;
 const THOSE = { strikes: sql`t.strike is not null`, guarded: sql`(t.strike = 'young' or t.strike is null and t.why <> '' or t.why like ${`${PACKED}%`})`, unchecked: sql`t.trouble is not null`, thanked: sql`t.thanks = 'sent'`, in_role: sql`t.thanks is not null`, not_in_role: sql`t.role is not null and t.thanks is null`, marked_wrong: sql`t.amiss` };
-/** What an admin looks for in what was said. at: around that moment. minutes: only the last so many. page: further back, from the last thing said. */
-export type Look = { city?: string; player?: string; text?: string; only?: (typeof ONLY)[number]; at?: number; minutes?: number; page?: number };
+/** What an admin looks for in what was said. channel: what whoever is on it has heard, so also an admin. at: around that moment. minutes: only the last so many. page: further back, from the last thing said. */
+export type Look = { city?: string; channel?: Channel; player?: string; text?: string; only?: (typeof ONLY)[number]; at?: number; minutes?: number; page?: number };
 const PAGE = 100, AROUND = 40; // before that moment, and as many after it
 const talk = sql`t.id, t.city, t.channel, t.player_id as player, t.licence, (extract(epoch from t.at) * 1000)::float8 as at, t.secs, t.strike, t.counts, t.role, t.thanks, t.amiss, exists (select from tapes where talk_id = t.id and ${young(sql`tapes.at`)}) as taped`, fresh = young(sql`t.at`);
 
-const from = ({ city, player, text = '', only, minutes }: Look) => sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`;
+const from = ({ city, channel, player, text = '', only, minutes }: Look) => sql`from talks t where ${fresh} and ${holds(sql`t.text`, text)} ${city ? sql`and t.city = ${city}` : sql``} ${channel ? sql`and t.channel in (0, ${channel}::int)` : sql``} ${player ? sql`and t.player_id = ${player}` : sql``} ${only ? sql`and ${THOSE[only]}` : sql``} ${minutes ? sql`and t.at > now() - make_interval(mins => ${minutes})` : sql``}`;
 
 /** What was said in the last 48 hours. The latest first, or around a moment in the order in which it was said. sooner, later: there is more on that side. of: how much there is, not known around a moment. */
 export async function transcript({ at, page = 0, ...look }: Look = {}) {
@@ -298,14 +298,19 @@ export async function transcript({ at, page = 0, ...look }: Look = {}) {
 }
 
 export const QUARTER = 15 * 60e3;
-/** When it was said: how many lines there are in each quarter of an hour that is kept, the last one being the one that has just begun. since: when the first of them began. */
+/** When it was said: how many lines there are in each quarter of an hour that is kept, the last one being the one that has just begun. two: how many of those were said on the second channel. since: when the first of them began. */
 export async function quarters(look: Look = {}) {
-  const now = Math.floor(Date.now() / QUARTER), n = (KEEP * 3600e3) / QUARTER, lines = Array<number>(n).fill(0);
-  for (const r of await rows<{ q: number; n: number }>(sql`select floor(extract(epoch from t.at) * 1000 / ${QUARTER}::int)::int as q, count(*)::int as n ${from(look)} group by 1`)) if (r.q > now - n && r.q <= now) lines[n - 1 - (now - r.q)] = r.n;
-  return { since: (now - n + 1) * QUARTER, lines };
+  const now = Math.floor(Date.now() / QUARTER), n = (KEEP * 3600e3) / QUARTER, lines = Array<number>(n).fill(0), two = [...lines];
+  for (const r of await rows<{ q: number; n: number; two: number }>(sql`select floor(extract(epoch from t.at) * 1000 / ${QUARTER}::int)::int as q, count(*)::int as n, (count(*) filter (where t.channel = 2))::int as two ${from(look)} group by 1`)) if (r.q > now - n && r.q <= now) (lines[n - 1 - (now - r.q)] = r.n), (two[n - 1 - (now - r.q)] = r.two);
+  return { since: (now - n + 1) * QUARTER, lines, two };
 }
-/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard. */
-export const chatter = () => rows<{ city: string; lines: number; hour: number; last: number }>(sql`select t.city, count(*)::int as lines, (count(*) filter (where t.at > now() - interval '1 hour'))::int as hour, (extract(epoch from max(t.at + make_interval(secs => t.secs))) * 1000)::float8 as last from talks t where ${fresh} group by t.city`);
+const hour = sql`t.at > now() - interval '1 hour'`, end = sql`(extract(epoch from t.at + make_interval(secs => t.secs)) * 1000)::float8`;
+/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard, or 0. on: the same for each channel, the first one first. An admin is on both. */
+export const chatter = async () => (await rows<{ city: string; lines: number; hour: number; last: number; hours: number[]; lasts: number[] }>(sql`
+  select t.city, count(*)::int as lines, (count(*) filter (where ${hour}))::int as hour, max(${end}) as last,
+    json_build_array(count(*) filter (where ${hour} and t.channel <> 2), count(*) filter (where ${hour} and t.channel <> 1)) as hours,
+    json_build_array(coalesce(max(${end}) filter (where t.channel <> 2), 0), coalesce(max(${end}) filter (where t.channel <> 1), 0)) as lasts
+  from talks t where ${fresh} group by t.city`)).map(({ hours, lasts, ...c }) => ({ ...c, on: hours.map((n, i) => ({ hour: n, last: lasts[i] })) }));
 
 /** One of the drivers with strikes. at: of those that count, the first one first. since: what they have said after the first one that was no strike, as far as it is still kept. */
 export type Struck = { player: string; licence: number; at: number[]; kinds: Kind[]; since: number };
