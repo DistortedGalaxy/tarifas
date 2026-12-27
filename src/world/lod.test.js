@@ -129,3 +129,14 @@ test('who stands where is in userData.src, whatever order they are drawn in', ()
   }
   assert.ok(moved > 100, 'the order of drawing never changed');
 });
+test('a colour that only the light ones have goes with them', () => {
+  const scene = new THREE.Scene(), lod = new Lod(scene, [[near, 40, 60]], mat, { paint: 1 }), n = 90, mesh = new THREE.InstancedMesh(afar, mat, n), sight = new Sight([lod]), paint = new Float32Array(n);
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3);
+  for (let k = 0; k < n; k++) mesh.setMatrixAt(k, m.makeTranslation((k * 97) % 250, 1, (k * 61) % 250)), mesh.instanceColor.setX(k, k), (paint[k] = k);
+  mesh.computeBoundingSphere(), scene.add(mesh), lod.add(mesh, 0, 0, { paint });
+  lod.update(60, 60), sight.look(eye(60, 60, 0), eye(60, 60, Math.PI));
+  const [{ mesh: better }] = lod.steps, is = (o, k, id) => assert.ok(Math.abs(o.instanceMatrix.array[k * 16 + 12] - ((id * 97) % 250)) + Math.abs(o.instanceMatrix.array[k * 16 + 14] - ((id * 61) % 250)) < 1e-3);
+  assert.ok(better.upTo[2] > 3 && !better.instanceColor && !afar.attributes.paint);
+  for (let k = 0; k < better.upTo[2]; k++) is(better, k, better.geometry.attributes.paint.getX(k));
+  for (let k = 0; k < n; k++) is(mesh, k, mesh.instanceColor.getX(k));
+});

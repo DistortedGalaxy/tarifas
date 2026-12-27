@@ -12,7 +12,7 @@ const { Places } = await import('./places.js'), { Stage } = await import('./stag
 function square(walled) {
   const walls = [], nav = streets(), i = Math.floor(-CITY.x0 / 250), j = Math.floor(-CITY.z0 / 250), d = { spots: new Float32Array(), solid: [], group: { children: [] } };
   const chunk = { i, j, d, solid: [], walls: { query: () => walls }, group: { position: { x: CITY.x0 + i * 250, y: 0, z: CITY.z0 + j * 250 } } }, city = { H: () => 0, around: () => [chunk], chunks: new Map(), version: 0 };
-  const things = { shown: new Set(), ids: {}, mesh: { setGeometryIdAt() {} }, set() {}, drop() {}, show: (t, on) => (t.on = on), spare: (name, x, y, z, h, o) => ({ name, x, y, z, h, on: true, ...o }) };
+  const things = { shown: new Set(), ids: {}, mesh: { setGeometryIdAt() {} }, set() {}, drop() {}, show: (t, on) => (t.on = on), put: (name, x, y, z, h, o) => ({ name, x, y, z, h, on: true, ...o }), spare: (...a) => things.put(...a) };
   const g = { city, nav, vehicles: { material: [] }, car: Object.assign(new Car(city, nav), { len: 4.6 }) }, P = new Places({ g, things, k: 1 });
   Object.assign(P, { stage: new Stage(g, P), paved: () => true, version: 0 });
   for (let seed = 1; P.cats.size < 12; seed++) for (const _ of P.sleepers(chunk, { things: [], cats: [] }, () => (seed = (seed * 48271) % 2147483647) / 2147483647));

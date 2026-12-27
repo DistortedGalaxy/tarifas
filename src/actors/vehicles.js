@@ -6,6 +6,8 @@ import { PEEL } from '../world/grain.js';
 import { follow } from '../picture/motion.js';
 import { BMW, MAKE_OF, MAKES_GLSL, MERCEDES, PLAIN, REAL, ROWS, SKODA, badges, file, rangeOf, realOf } from './makes.js';
 import { coat, first, improve, tops } from './models.js';
+import { Bikes } from './bikes.js';
+import { MOTOS } from './motos.js';
 import { PLATE_GLSL, POLICE as FORCED, PRIVATE, UNMOUNT, letters, mount, plate } from './plates.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { KEEN, LEAN, PLATES, REAL_CARS, SMALL } from '../level.js';
@@ -163,9 +165,10 @@ export const paintOf = (v) => PAINTS[Math.floor(((v * 7919) % 1000) / 1000 * PAI
 export const KINDS = ['sedan', 'hatch', 'van'];
 const some = REAL.filter((m) => REAL_CARS.split(',').includes(m.id)), REALS = !REAL_CARS ? [] : some.length ? some : REAL;
 /** What there has to be of them before anything is drawn. */
-export const FIRST_CARS = REALS.map((m) => file(m.id, PLAIN));
+export const FIRST_CARS = [...REALS, ...(REAL_CARS ? MOTOS : [])].map((m) => file(m.id, PLAIN));
 let loaded = []; // as in REALS, with a gap for each one that did not come
-const FIRST = 16; // the pools of the real cars come after those of all kinds in flow.js
+let bikes = null;
+const FIRST = 16, BIKES = FIRST + REAL.length; // the pools of the real cars come after those of all kinds in flow.js, and then the motorbikes
 /** Which of them stands parked here. By its id and not by its number, which follows from where exactly it stands: city.js, that draws it as a box from afar, must come to the same colour. */
 const standing = (kind, id) => { const i = realOf(REALS, kind, Math.floor(id / 10)); return loaded[i] ? i : -1; };
 export const parkedPaint = (id) => { const i = standing([0, 0, 0, 0, 0, 0, 1, 1, 1, 2][id % 10], id); return i < 0 ? paintOf(id) : loaded[i].paintOf(id); };
@@ -177,19 +180,23 @@ export class Vehicles {
   }
   /** The real cars. Without them everybody drives what there was before. */
   async load() {
-    (await first(REALS)).forEach((m, i) => { if (m) loaded[i] = m; });
+    const [cars, motos] = await Promise.all([first(REALS), first(MOTOS)]);
+    cars.forEach((m, i) => { if (m) loaded[i] = m; });
+    if (motos.some(Boolean)) bikes = new Bikes(motos);
   }
   /** From now on they get better. */
   improve(driving) {
-    if (loaded.length) improve(loaded, driving, LEAN);
+    if (loaded.length || bikes) improve([...loaded, ...(bikes?.all || [])], driving, LEAN);
   }
   /** Where in the pools a car of the traffic is drawn. The police have no real one yet. */
   poolOf(c) {
+    if (c.kind === MOTO) { const i = bikes ? bikes.of(c.plate || 0, c.look % 2) : -1; return i < 0 ? MOTO : BIKES + i; }
     const i = c.kind >= KINDS.length || c.look === POLICE ? -1 : realOf(REALS, c.kind, c.plate || 0, c);
     return !loaded[i] ? c.kind : FIRST + i;
   }
   /** The colour of a car whose pool is known. */
   paintOf(c) {
+    if (c.pool >= BIKES) return bikes.dress(c.pool - BIKES, c.plate || 0);
     return c.pool < FIRST || c.taxi ? c.paint : loaded[c.pool - FIRST].paintOf(c.look);
   }
   /** Their shapes and what they wear, in steps. */
@@ -234,6 +241,7 @@ export class Vehicles {
     sign.anisotropy = 8;
     this.material = [...this.geo, this.goods[0]].map((g, k) => this.paint(k, g.userData.info, sign));
     if (loaded.length) this.coat = coat(mats, sign, SIGNS);
+    if (bikes) this.bikeCoat = bikes.coat(mats, sign, SIGNS);
     this.tops = this.geo.map(tops);
     // soft contact shadow under every car
     this.blobGeo = new THREE.PlaneGeometry(5.1, 2.5).rotateX(-Math.PI / 2).translate(0, 0.035, 0);
@@ -439,6 +447,24 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
     }, { relief: [PEEL, 0.3, 0.05, 0.25], moves: true });
   }
 
+  /** The motorbikes on the pavements, or nothing if there are only the old ones. */
+  standing(scene, near = 42 * KEEN) {
+    if (!bikes) return null;
+    const steps = bikes.all.flatMap((m, of) => (m ? [[m.wear(LEAN ? 2 : 1), LEAN ? near * 0.6 : near, 24], [m.wear(PLAIN), near * 1.5, 40]].map((s) => [...s, , { of, mat: this.bikeCoat }]) : []));
+    this.stand = new Lod(scene, steps, null, { iPaint: 3, iState: 4 });
+    for (const { mesh, of } of this.stand.steps) bikes.all[of].on(mesh);
+    return this.stand;
+  }
+  /** Those of one chunk: mesh is what they look like from afar, and gets their colours. */
+  parkedBikes(mesh, ox, oz) {
+    const m = mesh.instanceMatrix.array, n = m.length / 16, paint = new Float32Array(n * 3), which = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const no = plate((ox + m[i * 16 + 12]) * 50 + (oz + m[i * 16 + 14]) * 7919), k = bikes.parked(no);
+      (which[i] = k), bikes.dress(k, no).toArray(paint, i * 3), bikes.tint(k, no).toArray(mesh.instanceColor.array, i * 3);
+    }
+    return this.stand.add(mesh, ox, oz, { iPaint: paint, iState: new Float32Array(n * 4) }, which);
+  }
+
   /** Static cars of one chunk; returns things to dispose. */
   parkedLods(scene, near = 42 * KEEN) {
     const extras = { iPaint: 3, iState: 4 }, one = (k) => (SMALL ? [pooled(this.still[2][k].clone(), 800, { mat: this.material[k] })] : []);
@@ -499,7 +525,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       return mesh;
     };
     const make = (base, mat, rings, most, more) => {
-      const g = mat === this.coat ? base : base.clone(), own = (n) => {
+      const g = mat === this.coat || mat === this.bikeCoat ? base : base.clone(), own = (n) => {
         const a = new THREE.InstancedBufferAttribute(new Float32Array(most * n), n);
         a.setUsage(THREE.DynamicDrawUsage);
         return a;
@@ -533,8 +559,21 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       return { mesh, paint: mesh.instanceColor, most: max };
     };
     pools[MOTO] = { to: [30 * KEEN], list: [moto(scooterGeometry({ rider: true }), CLOSE | MIDDLE), moto(scooterGeometry({ rider: true, lite: true }), MIDDLE)], box: [moto(scooterGeometry({ rider: true, box: true }), CLOSE | MIDDLE), moto(scooterGeometry({ rider: true, box: true, lite: true }), MIDDLE)] };
+    bikes?.all.forEach((m, i) => {
+      if (!m) return;
+      const list = (LEAN ? [1, 2] : [0, 1, 2]).map((v, n) => make(m.wear(v), this.bikeCoat, n ? MIDDLE : CLOSE | MIDDLE, 40));
+      for (const { mesh } of list) m.on(mesh);
+      // further away all of them are one shape with somebody on it, each in its own colour: 33 models would be drawn 33 times for a few pixels
+      pools[BIKES + i] = { bike: i, list, to: LEAN ? [9, 32] : [9 * KEEN, 26 * KEEN, 60 * KEEN], far: pools[MOTO] };
+    });
+    if (bikes) pools[MOTO].crew = bikes.crew(moto, CLOSE | MIDDLE, MIDDLE);
     return pools;
   }
+
+  /** Whoever rides the bike of c, that stands at m, so many metres away. */
+  ride(c, m, d) { bikes.seat(c.pool - BIKES, c, m, d > 26 * KEEN); }
+  /** Its colour, where nobody can tell the model any more. */
+  tintOf(c) { return bikes.tint(c.pool - BIKES, c.plate || 0); }
 
   /** The soft shadow under every moving car, all in one. */
   shade(scene, max) {

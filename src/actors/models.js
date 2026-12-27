@@ -26,7 +26,7 @@ export const tops = (g) => BACK.map((x) => {
 
 const UNIT = 8192; // so many steps to a metre in the files
 /** What comes before anything else in the shader: a share of the largest number there is, back to metres; the kind of a part is a number and no share. */
-const READ = `vec3 hub = hubs * ${32767 / UNIT}, surf = vec3(surfs.xy, floor(surfs.z * 255. + .5)); vec2 lines = rows * ${32767 / UNIT};`;
+export const READ = `vec3 hub = hubs * ${32767 / UNIT}, surf = vec3(surfs.xy, floor(surfs.z * 255. + .5)); vec2 lines = rows * ${32767 / UNIT};`;
 const GAP = 0.006, SIDE = 0.25; // metres: how wide the gaps between doors and lids are drawn, and how long an arrow is that says which way is across
 /** Those gaps are strips that lie on the body, mostly thinner than a pixel, and would be seen as dashes. So each corner of them is told which way is across, for the shader to make them wider and fainter instead: where wheels have their hub. dark: whether a corner lies on black, where nobody sees the gap. */
 function across(hubs, n, index, at, surf, color, dark) {
@@ -64,13 +64,15 @@ function open(buf) {
   // once the card has it nobody reads it again, but for how large it is
   g.computeBoundingBox(), g.computeBoundingSphere();
   for (const a of [g.index, ...Object.values(g.attributes)]) (a.data ?? a).onUpload(function () { this.array = null; });
-  return { g, colours: v.colours };
+  return { g, colours: v.colours, schemes: v.schemes, fit: v.fit };
 }
 
-/** A real car as far as it has come. Every mesh of it wears the plainest shape until the one that it is meant to have is here. */
+/** A real car or motorbike as far as it has come. Every mesh of it wears the plainest shape until the one that it is meant to have is here. */
 export class Model {
-  constructor(what, { g, colours }) {
-    Object.assign(this, what, { plain: g, tops: tops(g).map(([x, y]) => [x, y + 0.025]) /* close to it the finer shapes are a little higher */, paintOf: painter(colours), worn: [], asked: new Set([PLAIN]) });
+  /** colours: those of a car. A motorbike has schemes of several, and where one sits on it (bikes.js). */
+  constructor(what, { g, colours, schemes, fit }) {
+    Object.assign(this, what, { plain: g, schemes, fit, worn: [], asked: new Set([PLAIN]) });
+    if (colours) Object.assign(this, { tops: tops(g).map(([x, y]) => [x, y + 0.025]) /* close to it the finer shapes are a little higher */, paintOf: painter(colours) });
   }
   /** The shape for a mesh that is to show this version. */
   wear(version) {
