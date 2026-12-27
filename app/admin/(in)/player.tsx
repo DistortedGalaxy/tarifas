@@ -50,11 +50,12 @@ export function Find({ city }: { city?: string }) {
   );
 }
 
-/** What can be done to a player, in a row or on a card. licence: the taxi that they drive now, if they do. quiet, banned: until when they may not speak or come in, or 0. only: one thing alone, for a list of those to whom it has been done. done: is called afterwards; the page is asked for anew in any case. */
-type Done = { id: string; licence?: number | null; quiet?: number; banned?: number; only?: 'quiet' | 'banned'; done?: () => void };
+const failed = (e: unknown) => (gone(e) ? 'Δεν έγινε: βγήκε νέα έκδοση. Ανανεώστε τη σελίδα.' : 'Δεν έγινε. Δοκιμάστε ξανά.');
+/** What can be done to a player, in a row or on a card. licence: the taxi that they drive now, if they do. quiet, banned: until when they may not speak or come in, or 0. cab: what is in it for good, for a card that can also give them the rest; null: we do not know. only: one thing alone, for a list of those to whom it has been done. done: is called afterwards; the page is asked for anew in any case. */
+type Done = { id: string; licence?: number | null; quiet?: number; banned?: number; cab?: string[] | null; only?: 'quiet' | 'banned'; done?: () => void };
 export const Acts = (p: Done) => <Buttons key={p.id} {...p} />;
-function Buttons({ id, licence, only, done, ...said }: Done) {
-  const edits = useEdits(), router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState('');
+function Buttons({ id, licence, cab, only, done, ...said }: Done) {
+  const edits = useEdits(), router = useRouter(), [asks, ask] = useState<Task | null>(null), [over, set] = useState<{ quiet?: number; banned?: number; out?: boolean }>({}), [wrong, tell] = useState(''), [gives, pick] = useState<string[] | null>(null), [gave, thank] = useState(false);
   const server = `${said.quiet || 0} ${said.banned || 0} ${licence}`, [was, see] = useState(server);
   if (was !== server) see(server), set({}); // it knows by now, and better
   const quiet = over.quiet ?? said.quiet ?? 0, banned = over.banned ?? said.banned ?? 0, drives = !!licence && !over.out && !banned;
@@ -62,9 +63,15 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
   async function act(task: Task, term: Term | null) {
     const before = over;
     ask(null), tell(''), set({ ...over, ...(task === 'out' ? { out: true } : { [task]: term ? until(term) : 0 }) });
-    const r = await (task === 'quiet' ? silence(id, term) : task === 'banned' ? ban(id, term) : expel(id)).catch((e) => ({ error: gone(e) ? 'Δεν έγινε: βγήκε νέα έκδοση. Ανανεώστε τη σελίδα.' : 'Δεν έγινε. Δοκιμάστε ξανά.' }));
+    const r = await (task === 'quiet' ? silence(id, term) : task === 'banned' ? ban(id, term) : expel(id)).catch((e) => ({ error: failed(e) }));
     if (r?.error) return set(before), tell(r.error);
     router.refresh();
+    done?.();
+  }
+  async function give(things: string[]) {
+    pick(null), tell(''), thank(true);
+    const r = await giveThings(id, things).catch((e) => ({ error: failed(e) }));
+    if (r?.error) return thank(false), tell(r.error);
     done?.();
   }
   return (
@@ -78,11 +85,17 @@ function Buttons({ id, licence, only, done, ...said }: Done) {
             : (Object.keys(TERMS) as Term[]).map((t, i) => <button key={t} type="button" className="plain danger" autoFocus={!i} onClick={() => act(asks, t)}>{TERMS[t]}</button>)}
           <button type="button" className="plain" autoFocus={asks === 'out'} onClick={() => ask(null)}>Άκυρο</button>
         </fieldset>
+      ) : gives ? (
+        <fieldset className="act gives" aria-label="Τι να μπει στο ταξί">
+          {STAYS.map((t) => { const has = !!cab?.includes(t); return <label key={t}><input type="checkbox" checked={has || gives.includes(t)} disabled={has} onChange={() => pick(gives.includes(t) ? gives.filter((g) => g !== t) : [...gives, t])} /> {called(t)}</label>; })}
+          <div className="act"><button type="button" className="plain" disabled={!gives.length} onClick={() => give(gives)}>Δώστε</button><button type="button" className="plain" onClick={() => pick(null)}>Άκυρο</button></div>
+        </fieldset>
       ) : (
         <div className="act">
           {only !== 'banned' && (quiet ? <button type="button" className="plain" onClick={() => act('quiet', null)}>Να ξαναμιλάει</button> : <button type="button" className="plain" onClick={() => ask('quiet')}>Κόψτε τον ασύρματο</button>)}
           {only !== 'quiet' && (banned ? <button type="button" className="plain" onClick={() => act('banned', null)}>Να ξαναμπαίνει</button> : <button type="button" className="plain danger" onClick={() => ask('banned')}>Αποκλείστε</button>)}
           {!only && drives && <button type="button" className="plain" onClick={() => ask('out')}>Πάρτε την άδεια</button>}
+          {!only && cab !== undefined && <button type="button" className="plain" onClick={() => (thank(false), pick([]))}>{gave ? 'Δόθηκαν ✓' : 'Δώστε…'}</button>}
         </div>
       ))}
       <p className="note bad" role="status">{wrong}</p>
@@ -185,7 +198,6 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         {p.friends.brought && <><dt>Έφερε</dt><dd><Link href={`/admin/players/friends?open=${p.friends.brought.code}`} onClick={small}>{many(p.friends.brought.came, 'φίλο', 'φίλους')}</Link>, {p.friends.brought.counted === 1 ? 'μετράει ο ένας' : `μετράνε ${n1(p.friends.brought.counted)}`}</dd></>}
         {p.friends.by && <><dt>Τον έφερε</dt><dd><Who id={p.friends.by.player}>{p.friends.by.player.slice(0, 8)}</Who></dd></>}
         {p.moves.map((m) => <Fragment key={m.at}><dt>{m.from ? 'Ήρθε από' : m.gone ? 'Σβήστηκε' : 'Πήγε σε'}</dt><dd>{m.gone ? 'για όσα έφερε ο ' : 'άλλη συσκευή, '}<Who id={(m.from || m.to)!}>{(m.from || m.to)!.slice(0, 8)}</Who>, {when(m.at)}</dd></Fragment>)}
-        {p.cab && <><dt>Στο ταξί</dt><dd>{p.cab.map(called).join(', ') || 'τίποτα ακόμα'} <Give key={p.id} id={p.id} has={p.cab} done={again} /></dd></>}
         {p.before && <><dt>Πριν το νέο παιχνίδι</dt><dd>{cents(p.before.money)}, {many(p.before.done, 'κούρσα', 'κούρσες')}, ως {when(p.before.at)} <Before id={p.id} done={again} /></dd></>}
         <dt>Κωδικός παίκτη</dt><dd>{p.id.slice(0, 8)}</dd>
         {p.known.addresses.length > 0 && <><dt>Διεύθυνση IP</dt><dd>{p.known.addresses.map((a) => a.ip).join(', ')}</dd></>}
@@ -195,7 +207,7 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
         {p.rides > 0 && <Link href={`/admin/stories?player=${p.id}`} onClick={small}>Κουβέντες με πελάτες</Link>}
         {p.here && <Link href={`/admin/city/${p.here.city}#taxi-${p.taxi}`} onClick={small}>Στον χάρτη</Link>}
       </p>
-      <Acts id={p.id} licence={p.here && p.taxi} quiet={p.quiet} banned={p.banned} done={again} />
+      <Acts id={p.id} licence={p.here && p.taxi} quiet={p.quiet} banned={p.banned} cab={p.cab} done={again} />
     </>
   );
 }
@@ -210,24 +222,6 @@ function Before({ id, done }: { id: string; done: () => void }) {
     done();
   };
   return is ? <span role="status">{is}</span> : <button type="button" className="plain" onClick={go}>Δώστε τα πίσω</button>;
-}
-/** Gives them some of the things for the cab that they do not have, for nothing. */
-function Give({ id, has, done }: { id: string; has: string[]; done: () => void }) {
-  const edits = useEdits(), [on, pick] = useState<string[]>([]), [is, set] = useState(''), left = STAYS.filter((t) => !has.includes(t)), some = on.filter((t) => left.includes(t));
-  if (!edits || !left.length) return is ? <span role="status">{is}</span> : null;
-  const go = async () => {
-    pick([]), set('Μια στιγμή…');
-    const r = await giveThings(id, some).catch(() => ({ error: 'Δεν έγινε. Δοκιμάστε ξανά.' }));
-    set(r?.error || `${some.map(called).join(', ')}: μπαίνουν στο ταξί σε δύο λεπτά το πολύ, ή μόλις ανοίξει ξανά η σελίδα.`);
-    done();
-  };
-  return (
-    <details className="give">
-      <summary>Δώστε του κάτι</summary>
-      <fieldset aria-label="Τι να μπει στο ταξί">{left.map((t) => <label key={t}><input type="checkbox" checked={some.includes(t)} onChange={(e) => (pick(e.target.checked ? [...some, t] : some.filter((x) => x !== t)), set(''))} /> {called(t)}</label>)}</fieldset>
-      <button type="button" className="plain" disabled={!some.length} onClick={go}>Δώστε</button> {is && <span role="status">{is}</span>}
-    </details>
-  );
 }
 /** One of their passes: what it is, what it left, since when and until when, and how much of its time is still to come. */
 function Owned({ c, now }: { c: Pass; now: number }) {
