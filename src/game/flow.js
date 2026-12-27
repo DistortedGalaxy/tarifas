@@ -1718,8 +1718,8 @@ export class Flow {
     c.a = c.v || off ? a : c.atLight ? -1.5 - (c.n % 7) * 0.7 : clamp(c.a, -1.5, 0);
     c.brake = a < -0.6 || c.v < 0.1 ? 1 : 0;
     const red = c.atLight;
-    // waiting outside a junction: do not keep others from using it, unless one is just setting off, or still stands in the junction before. But whoever waits in front of us there needs it first
-    if (c.v < 0.3 && a < 0.1 && c.boxes?.length) {
+    // waiting outside a junction: do not keep others from using it, unless one is just setting off (for the foot to be off the brake takes a moment, and whoever lost the junction in that moment had to begin to wait all over again: first cars stood at a green light until it was red, 27 Dec), or still stands in the junction before. But whoever waits in front of us there needs it first
+    if (c.v < 0.3 && !off && c.boxes?.length) {
       const inside = this.within(c), front = lead ? c.route.indexOf(lead.route[lead.i]) : -1;
       c.boxes = c.boxes.filter(([node, T]) => {
         let to = -c.s - half + 0.6;

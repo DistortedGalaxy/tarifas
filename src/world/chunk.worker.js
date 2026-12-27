@@ -2,6 +2,7 @@
 import earcut from 'earcut';
 import { GROUND } from '#ground';
 import { X0, Z0, CHUNK, CELL, SOUTH, central, makeHeight, pointInRing, rnd, TINTS, tintIndex, yard } from '../../tools/geo.mjs';
+import { apace } from '../apace.js';
 import { arriving, load as fetched } from '../files.js';
 import { FACES, openLetters, type } from './letters.js';
 import { held } from './plates.js';
@@ -1818,4 +1819,4 @@ export async function work(data, post) {
   }
 }
 // Where no worker starts, the page calls work() by itself.
-if (typeof WorkerGlobalScope !== 'undefined') self.onmessage = ({ data }) => work(data, (m, along) => self.postMessage(m, along));
+if (typeof WorkerGlobalScope !== 'undefined') apace(self), (self.onmessage = ({ data }) => work(data, (m, along) => self.postMessage(m, along)));

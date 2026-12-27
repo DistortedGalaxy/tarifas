@@ -588,6 +588,18 @@ test('where a street has a lane more for those who turn off, the others have a l
   aside.sort((a, b) => Math.abs(a) - Math.abs(b));
   assert.ok(Math.abs(aside[Math.floor(aside.length * 0.9)]) < 1.6, `${aside.slice(-20)}`);
 });
+test('whoever stands before a junction and gets their turn sets off, and does not lose it while the foot comes off the brake', () => {
+  // they had to begin to wait all over again, and so the first car of a lane could stand at a light for a whole green, with all the others behind it
+  let given = [], lost = 0, all = 0;
+  const once = (flow) => { const may = flow.mayEnter; flow.mayEnter = (c, T, dist, chain, next) => { const had = flow.boxes.get(T.node)?.has(c), yes = may.call(flow, c, T, dist, chain, next); if (yes && !had && c.v < 0.05 && c.stood > 5) given.push([c, T.node]); return yes; }; return flow; };
+  let watched = null;
+  stand(0, 0, 18, 120, (flow) => {
+    if (flow !== watched) once((watched = flow));
+    for (const [c, node] of given) if (flow.nav.nodes[node].deg > 2) all++, lost += !flow.boxes.get(node)?.has(c);
+    given = [];
+  });
+  assert.ok(all > 100, `${all}`), assert.ok(lost < all * 0.2, `${lost} of ${all}`);
+});
 test('hardly anybody turns left at lights across the other half of an avenue, where there is no room to wait for a gap', () => {
   const flow = new Flow(nav, USUAL), way = (o, l) => { const [, , x, z] = nav.at(o.e, 0.1, o.dir), [, , dx, dz] = nav.at(l.e, l.e.len - 0.1, l.dir); return dx * x + dz * z > 0.75 ? 'on' : dx * z - dz * x < 0 ? 'left' : 'right'; };
   let places = 0, left = 0, all = 0;
