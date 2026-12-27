@@ -21,6 +21,7 @@ import { Cabin, EYE } from './cab/cabin.js';
 import * as flesh from './cab/flesh.js';
 import { driver } from './game/driver.js';
 import { Car } from './cab/drive.js';
+import { Aid, RIDES } from './cab/aid.js';
 import { Turning } from './cab/turning.js';
 import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
@@ -39,7 +40,7 @@ import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Atlas } from './ui/atlas.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
-import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, half, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
 import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
@@ -668,6 +669,7 @@ hud.onVisit = () => onair.opened();
 hud.note.onclick = () => (tips.used('address'), fares.repeat());
 hud.onKick = () => fares.kick('button');
 const input = { gas: 0, brake: 0, steer: 0, hand: false };
+let aid = null; // brakes for somebody new, see cab/aid.js
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
 pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ? (fares.answers.now ? 'Digit2' : hud.tuner ? 'Digit0' : null) : null);
@@ -867,6 +869,11 @@ function begin(again) {
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
   record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  if (touch && done < RIDES) {
+    const on = half('brakes');
+    aid = on ? new Aid(car, record) : null;
+    record.note('brakes', { on });
+  }
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
@@ -1027,8 +1034,9 @@ function tick(dt, now, real = dt) {
   else if (playing) (input.gas = input.steer = 0), (input.hand = true); // reads something on the black screen, or the sign that a strike brings
   else input.gas = input.brake = input.steer = 0;
 
-  car.update(dt, input, weather.wet, [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid]);
-  if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, input), h.by && licence.ran(h);
+  const movers = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid], does = aid && playing && fares.done < RIDES ? aid.drives(dt, input, weather.wet, movers) : input;
+  car.update(dt, does, weather.wet, movers);
+  if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, does), h.by && licence.ran(h);
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   view.rest(wasReady && cramped(now));
   if (!view.rests) city.update(car.x, car.z, dt, playing ? 1 : 3);
@@ -1138,7 +1146,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { get aid() { return aid; }, set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();

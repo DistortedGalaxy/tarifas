@@ -98,6 +98,10 @@ export class Car {
   /** Behind the wall of a house. On a bridge and in an underpass there may be one above or below. */
   get indoors() { return Math.abs(this.deck || 0) < LEVEL && !!this.city.housed?.(this.x, this.z); }
 
+  /** How well the tyres hold on to this road, and how hard the brake then stops it with the pedal all the way down, in m/s². */
+  mu(wet) { return DRY - WET * wet * (this.tyres ? PARTS.tyres : 1); }
+  stops(wet) { return 9.2 * this.mu(wet) * (this.brakes ? PARTS.brakes : this.tune.brake); }
+
   /** How high the road is at x, z, for us: on the bridge or under it. */
   road(x, z) { return this.city.H(x, z) + (this.nav?.decks?.at(x, z, this.deck) || 0); }
 
@@ -113,7 +117,7 @@ export class Car {
 
   step(dt, input, wet, movers) {
     const c = Math.cos(this.h), s = Math.sin(this.h);
-    const mu = DRY - WET * wet * (this.tyres ? PARTS.tyres : 1), T = this.tune, bite = this.brakes ? PARTS.brakes : T.brake;
+    const mu = this.mu(wet), T = this.tune, stops = this.stops(wet);
     const speed = Math.abs(this.v), gas = this.dry ? 0 : input.gas, kick = this.finer ? 1 + (FINER.pull - 1) * clamp((FINER.to - speed) / (FINER.to - FINER.from), 0, 1) : 1;
 
     // steering eases in, and full lock shrinks with speed
@@ -131,7 +135,7 @@ export class Car {
     let brake = 0;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
-      if (this.v > 0.4) (brake = input.brake * 9.2 * mu * bite), (this.hold = 1.2);
+      if (this.v > 0.4) (brake = input.brake * stops), (this.hold = 1.2);
       else if (input.stay || (this.hold -= dt) > 0) brake = 9;
       else if (this.v > -7 && !this.dry) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
@@ -158,7 +162,7 @@ export class Car {
     this.yaw += (yaw - this.yaw) * Math.min(1, dt * 11);
     const slip = Math.abs(latAcc) > grip * 0.92 ? clamp((Math.abs(latAcc) - grip * 0.92) * 0.18, 0, 2.6) : 0;
     this.side += (-Math.sign(this.steer * this.v) * slip - this.side) * Math.min(1, dt * (5 - 3.4 * this.drift));
-    this.slip = Math.abs(this.side) + (brake > 7.5 * mu * bite && speed > 7 ? 1 : 0);
+    this.slip = Math.abs(this.side) + (brake > stops * 0.815 && speed > 7 ? 1 : 0);
     this.go(dt, a, brake, speed, c, s, movers);
 
     // automatic gearbox, for the engine note and rev counter
