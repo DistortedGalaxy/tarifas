@@ -109,17 +109,15 @@ export class Sky {
     };
     if (NEW) cloudPhoto().then((t) => ((this.uniforms.tCloud.value = t), (this.lastElev = 999)));
     const mat = new THREE.ShaderMaterial({
-      side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false, uniforms: this.uniforms,
-      // it is drawn over what the cabin hides as well, and leaves standing there that nothing is to be seen (Hole in view.js)
-      ...(LIGHT && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }),
-      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w * .99999; }',
+      side: THREE.BackSide, depthWrite: false, fog: false, uniforms: this.uniforms,
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.); gl_Position.z = gl_Position.w; }',
       fragmentShader: /* glsl */ `
         varying vec3 vD; ${heaven()}
         void main(){ gl_FragColor = vec4(heaven(normalize(vD)), 1.); }`,
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 48, 32), mat);
     this.dome.frustumCulled = false;
-    this.dome.renderOrder = -100;
+    this.dome.renderOrder = 100; // after all that is solid, and behind it: so only those dots are worked out where one sees the sky. Before the houses it was the whole picture, two milliseconds on a small card
     scene.add(this.dome);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0xa89878, 0.3);
     // Light bounced between pale facades: what keeps Athenian side streets bright in the shade.
