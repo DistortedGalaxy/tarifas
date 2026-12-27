@@ -5,8 +5,8 @@ import { CITY } from '#here';
 import { allowed, onAllow } from '../allow.js';
 import { killed, LEVEL, OPEN } from '../level.js';
 import { APP, arrived, came, friend } from '../ui/where.js';
+import { uuid } from '../uuid.js';
 
-const uuid = () => crypto.randomUUID?.() ?? '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (+c ^ (crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (+c / 4)))).toString(16));
 const send = async (what, data) => {
   const r = await fetch('play/' + what, { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
   if (!r.ok) throw new Error(what + ' ' + r.status);
