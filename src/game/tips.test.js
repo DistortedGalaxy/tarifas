@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Tips } from './tips.js';
+import { bought } from './bought.js';
 
 const game = () => {
   const g = { said: [], notes: [], car: { v: 0, x: 0, z: 0, against: 'tree' }, freed: [], free: (by) => g.freed.push(by) > 0, hud: { tip: (key, text) => g.said.push([key, text]), toast() {} }, record: { note: (...n) => g.notes.push(n), use() {} } };
@@ -143,4 +144,17 @@ test('whoever drives off the map is brought back at once, and again only when th
   g.car.x = 120, (g.free = (by) => g.freed.push(by) < 0);
   push(tips, 11, 1);
   assert.equal(g.freed.length, 4);
+});
+test('a GPS that is switched off says at once how it comes on again, in three shifts and once in each', () => {
+  const store = {}, shift = (touch) => {
+    const g = Object.assign(game(), { fares: { talk: {}, queue: [], hush: 0 }, first: {} }), tips = new Tips(g, touch);
+    for (let t = 0; t < 30; t++) tips.update(1);
+    return g.said.map(([, text]) => text).filter((text) => /σβηστό/.test(text));
+  };
+  globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) => (store[k] = v) }, globalThis.innerHeight = 1, globalThis.innerWidth = 2;
+  bought.add('gps');
+  assert.deepEqual(shift(true), [], 'it is on');
+  bought.off = true;
+  assert.deepEqual([1, 2, 3, 4].map(() => shift(true).length), [1, 1, 1, 0]);
+  bought.clear(), delete globalThis.localStorage, delete globalThis.innerHeight, delete globalThis.innerWidth;
 });
