@@ -43,7 +43,7 @@ test('what it is for is true: a cigarette, or somebody in the back', () => {
 test('whoever drives through is shouted at, and pays for certain', () => {
   const s = street();
   s.drive(9, 3.7), assert.deepEqual([s.which(), s.g.fares.money], [['ran'], 50], 'first only a shout');
-  s.drive(9, 6), assert.deepEqual([s.which(), s.g.fares.money, s.toasts, s.notes], [['ran', 'gone'], 40, ['Δεν σταματήσατε: −10 €'], [['check', { ran: true, fine: 10 }]]]);
+  s.drive(9, 6), assert.deepEqual([s.which(), s.g.fares.money, s.toasts, s.notes], [['ran', 'gone'], 40, ['Πρόστιμο, δεν σταματήσατε: −10 €'], [['check', { ran: true, fine: 10 }]]]);
   const broke = street({ money: 1 });
   broke.drive(9, 9), assert.deepEqual([broke.which(), broke.g.fares.money, broke.notes], [['ran'], 1, [['check', { ran: true }]]]);
 });
