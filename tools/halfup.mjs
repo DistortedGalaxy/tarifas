@@ -2,7 +2,7 @@
 // It works on the map as it is, and may run as often as one likes: it first takes away the cars it put there before.  node tools/halfup.mjs
 //   graph.json               `parked cars dm` of those streets, so that the lanes keep off them: for the page and the city server. Its digits: dm on the right, 100 times those on the left, and MOVED
 //   c/*.bin                  the cars, among the others (their number says that they stand like that, see src/world/halfup.js), and the lines between the lanes, which move over with them
-// Run it after tools/build-map.mjs, tools/levels.mjs, tools/dividers.mjs and tools/poles.mjs, and tools/avenues.mjs after it.
+// Run it after tools/build-map.mjs, tools/levels.mjs, tools/dividers.mjs and tools/poles.mjs, and tools/straight.mjs and tools/avenues.mjs after it: here every street gets its lanes as if there were no other one.
 // Of all parked cars, also of those at the kerb, it takes away the few beside which no cab gets through, because a house on the map stands on the road.
 // Only where whoever drives still gets through: no lane gets lost, and none narrower than `need` says. In a two-way street with less than BOTH left, two cars could not pass each other, so it stays as it is.
 // Photographs of 82 places in Athens (26 Dec 2026) had cars on both sides at 54 of 100, and on avenues at least on one side at 74.
@@ -20,6 +20,7 @@ import { STANDS as RANKS } from '../src/game/stands.js';
 import { read as poles } from '../src/world/poles.js';
 import { walls as fences } from '../src/world/yards.js';
 import { GONE, HALF, LEFT, STANDS, UP, gaps, gone, half, up, wide } from '../src/world/halfup.js';
+import { PLACE } from './cities/index.mjs';
 import { FOLDERS, inCity, inPublic, whole as everything } from './whole.mjs';
 
 const read = (f) => JSON.parse(fs.readFileSync(inPublic(f), 'utf8'));
@@ -156,13 +157,13 @@ function cuts([ax, az, bx, bz], x, z, dx, dz, half = HALF + WALL) {
 
 // ---------------------------------------------------------------- the streets
 /** Every metre of the tram's tracks. */
-function tracks(nav) {
+export function tracks(nav) {
   const out = new Hash(12);
   for (const { rail } of nav.trams?.lines || []) for (let s = 0; s < rail.len; s++) { const [x, z] = rail.at(s, []); out.insert(x, z, x, z, [x, z]); }
   return out;
 }
 /** Streets that others need as they are: markets, alcohol tests, taxi ranks. */
-function kept(nav) {
+export function kept(nav) {
   const out = new Set(closing(nav));
   for (const n of SPOTS.keys()) { const o = nav.checks.place(0, n, 0, 0); if (o?.e) out.add(o.e); }
   for (const { places } of RANKS) for (const { x, z } of places) out.add(nav.nearest(x, z, 20)?.e);
@@ -232,19 +233,39 @@ export function bends(nav, flow, e, node) {
 export const least = (nav, flow, town, e) => Math.min(...[1, -1].flatMap((dir) => all(flow, e, dir).flatMap(points)).concat(bends(nav, flow, e, e.a), bends(nav, flow, e, e.b)).map(([x, z]) => town.gap(x, z)));
 
 export const whole = () => { const w = everything(); return new Nav().read(w.graph, w.places).serve(w.stops); };
-/** Where the lines between the lanes of a street are, metres to the right of its middle: as tools/chunk-worker.mjs painted them, and moved over by the cars. */
+/** Where the lines between the lanes of a street are, metres to the right of its middle: as tools/chunk-worker.mjs painted them, and moved over by the cars and by tools/straight.mjs. */
 export function lines(e) {
   if (e.cls > 3) return [];
-  const [r, l] = kerbs(e), R = half(e.kerbside) ? e.kerbside : r, L = e.kerbleft || l, free = 2 * e.hw - R - L, shift = (L - R) / 2, n = e.one ? e.fwd.length : 2, lane = Math.min(free / n, 3.6);
-  return e.one ? Array.from({ length: n - 1 }, (_, k) => shift + (k + 1 - n / 2) * lane) : [shift];
+  const [r, l] = kerbs(e), R = half(e.kerbside) ? e.kerbside : r, L = e.kerbleft || l, free = 2 * e.hw - R - L, n = e.fwd.length, [mid, lane] = e.laid || [(L - R) / 2, Math.min(free / n, 3.6)];
+  if (e.one) return Array.from({ length: n - 1 }, (_, k) => mid + (k + 1 - n / 2) * lane);
+  const more = PLACE.laned && e.cls <= 1 && e.lanes >> 1 === n && !e.bus ? n - 1 : 0, wide = e.laid ? lane : e.hw / n; // on either side of the double line in the middle
+  return [mid, ...[1, -1].flatMap((s) => Array.from({ length: more }, (_, k) => (e.laid ? mid : 0) + s * wide * (k + 1)))];
+}
+/** Lines that move. all: [street, where they are, where they go], as `lines` says. over(line): where one goes, [x0, z0, x1, z1], or null if it is none of these or stays. */
+export function repaint(nav, all) {
+  const moved = new Hash(40);
+  for (const [e, from, to] of all) if (from.length && from.some((v, k) => Math.abs(v - to[k]) > 0.02)) for (let k = 1; k < e.pts.length; k++) moved.insert(...box({ pts: [e.pts[k - 1], e.pts[k]] }, 9), { e, from, to });
+  const end = (x, z, u, w) => {
+    let best = null;
+    for (const { e, from, to } of new Set(moved.query(x, z, x, z))) {
+      const q = nav.nearest(x, z, 12, (o) => o === e);
+      if (!q || q.s < 0.5 || q.s > e.len - 0.5) continue;
+      const [mx, mz, dx, dz] = nav.at(e, q.s), o = (z - mz) * dx - (x - mx) * dz;
+      if (Math.abs(u * dz - w * dx) > 0.12) continue;
+      from.forEach((v, k) => { const d = Math.abs(Math.abs(o - v) - (e.cls <= 1 && !e.one && !k ? 0.13 : 0)); if (d < 0.12 && (!best || d < best.d)) best = { d, at: [x - dz * (to[k] - v), z + dx * (to[k] - v)] }; });
+    }
+    return best?.at;
+  };
+  return { over([ax, az, bx, bz]) { const l = Math.hypot(bx - ax, bz - az) || 1, u = (bx - ax) / l, w = (bz - az) / l, a = end(ax, az, u, w), b = a && end(bx, bz, u, w); return b ? [...a, ...b] : null; } };
 }
 /** Our cars gone, and the streets as they were before. Returns where their lines are. */
 export function undo(nav, town) {
   const painted = new Map();
   for (const e of nav.edges) {
+    if (e.laid) painted.set(e, lines(e)), (e.laid = null), nav.lanesOf(e);
     e.first = half(e.kerbside) ? (e.moved && !kerbs(e)[0] ? 1.9 : 0) : e.kerbside;
     if (!half(e.kerbside) && !e.kerbleft) continue;
-    painted.set(e, lines(e));
+    if (!painted.has(e)) painted.set(e, lines(e));
     (e.kerbside = e.first), (e.kerbleft = 0), (e.moved = false), (e.ways = null), nav.lanesOf(e);
   }
   for (const k of town.files.keys()) for (const c of town.piece(...k.split('_').map(Number)).cars) c.off = false;
@@ -310,23 +331,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     }
   }
   // the lines between the lanes
-  const moved = new Hash(40);
-  for (const e of new Set([...painted.keys(), ...cars.keys()])) {
-    const to = lines(e), from = painted.get(e) || (() => { const { kerbside, kerbleft } = e; (e.kerbside = 0), (e.kerbleft = 0); const l = lines(e); return (e.kerbside = kerbside), (e.kerbleft = kerbleft), l; })();
-    if (from.length && from.some((v, k) => Math.abs(v - to[k]) > 0.02)) for (let k = 1; k < e.pts.length; k++) moved.insert(...box({ pts: [e.pts[k - 1], e.pts[k]] }, 9), { e, from, to });
-  }
-  /** Where the end of a line goes, or null if it is none of these. */
-  const over = (x, z, u, w) => {
-    let best = null;
-    for (const { e, from, to } of new Set(moved.query(x, z, x, z))) {
-      const q = nav.nearest(x, z, 12, (o) => o === e);
-      if (!q || q.s < 0.5 || q.s > e.len - 0.5) continue;
-      const [mx, mz, dx, dz] = nav.at(e, q.s), o = (z - mz) * dx - (x - mx) * dz;
-      if (Math.abs(u * dz - w * dx) > 0.12) continue;
-      from.forEach((v, k) => { const d = Math.abs(Math.abs(o - v) - (e.cls <= 1 && !e.one ? 0.13 : 0)); if (d < 0.12 && (!best || d < best.d)) best = { d, x: x - dz * (to[k] - v), z: z + dx * (to[k] - v) }; });
-    }
-    return best;
-  };
+  const { over } = repaint(nav, [...new Set([...painted.keys(), ...cars.keys()])].map((e) => {
+    const { kerbside, kerbleft } = e, to = lines(e);
+    if (painted.has(e)) return [e, painted.get(e), to];
+    (e.kerbside = 0), (e.kerbleft = 0);
+    const from = lines(e);
+    return (e.kerbside = kerbside), (e.kerbleft = kerbleft), [e, from, to];
+  }));
   let changed = 0, lost = 0, away = 0, painted2 = 0;
   for (const [k, files] of town.files) for (const f of files) {
     const c = open(f), was = c.s.cars || [], now = [], [i, j] = k.split('_').map(Number), ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, off = new Set(town.piece(i, j).cars.filter((v) => v.off).map((v) => `${Math.round((v[0] - ox) * Q)} ${Math.round((v[1] - oz) * Q)}`));
@@ -341,14 +352,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     now.push(...(by.get(k) || []));
     const M = c.s.mark, lined = M && Int16Array.from(M);
     if (M) for (let q = 0; q < M.length; q += 6) if (M[q + 5] === 0 && (M[q + 4] === 12 || M[q + 4] === 10)) {
-      const [ax, az, bx, bz] = [...M.subarray(q, q + 4)].map((v, n) => (n % 2 ? oz : ox) + v / Q), l = Math.hypot(bx - ax, bz - az) || 1, a = over(ax, az, (bx - ax) / l, (bz - az) / l), b = a && over(bx, bz, (bx - ax) / l, (bz - az) / l);
-      if (b) lined.set([a.x - ox, a.z - oz, b.x - ox, b.z - oz].map((v) => Math.round(v * Q)), q), painted2++;
+      const to = over([...M.subarray(q, q + 4)].map((v, n) => (n % 2 ? oz : ox) + v / Q));
+      if (to) lined.set(to.map((v, n) => Math.round((v - (n % 2 ? oz : ox)) * Q)), q), painted2++;
     }
     if (now.length === was.length && now.every((v, q) => v === was[q]) && (!M || lined.every((v, q) => v === M[q]))) continue;
     c.s.cars = Int16Array.from(now), M && (c.s.mark = lined), write(f, c), changed++;
   }
   // the streets: those of the centre are in its own file, and those at the border in both
-  const dm = (v) => Math.round(v * 10), set = (row, i) => { const e = nav.edges[i]; row[11] = dm(e.kerbside) + 100 * dm(e.kerbleft) + (e.moved ? MOVED : 0); }, graphs = SHEETS.map((name) => [name, read(`${name}/graph.json`)]);
+  const dm = (v) => Math.round(v * 10), set = (row, i) => { const e = nav.edges[i]; row[11] = dm(e.kerbside) + 100 * dm(e.kerbleft) + (e.moved ? MOVED : 0), row.length > 14 && (row.length = 14); }, graphs = SHEETS.map((name) => [name, read(`${name}/graph.json`)]);
   let n = 0;
   for (const [, g] of graphs) g.edges.forEach((row, k) => set(row, n + k)), g.now?.edges.forEach(([i, row]) => set(row, i)), (n += g.edges.length);
   for (const [name, g] of graphs) fs.writeFileSync(inPublic(`${name}/graph.json`), JSON.stringify(g));
