@@ -11,6 +11,7 @@ import { HERS } from '../src/game/chat.js';
 import { NAMES, lines as guests } from '../src/game/guests.js';
 import { LINES as TREATS, SAY as ROASTED } from '../src/game/chestnuts.js';
 import { SAY as ROLLED } from '../src/game/cigars.js';
+import { LINES as SUGARY, SAY as BAKED } from '../src/game/bougatsa.js';
 import { SAY as BREWED } from '../src/game/coffee.js';
 import { LINES as SALES } from '../src/game/dealer.js';
 import { HALT, PUTOUT } from '../src/game/out.js';
@@ -33,7 +34,7 @@ import { STREETS } from './streets';
 
 type Saying = [el: string, en: string, her?: string];
 const greek = (el: string, by?: string[]) => ({ el, en: '', tourist: false, old: false, by }), english = (en: string) => ({ el: '', en, tourist: true, old: false });
-/** Of a passenger in a cab that smells of souvlaki. */
+/** Of a passenger in a cab that smells of souvlaki, or has the sugar of a bougatsa all over it. */
 const smell = ({ line: [el, en], tourist, old, her }: ReturnType<typeof smells>[number]): Line => (tourist ? english(en) : { ...greek(el, her ? HER : undefined), old });
 /** What passengers say in the game itself, in every city, that came after its recordings were made: what they say when they are put out, the pieces that directions are made of,
     what they say to a crash and when they have had enough of them, what they think of the driver's cigarette or cigar, the sign of the cross and a queue for an alcohol test, what they say to a driver who refuses, and the newer of the quick reactions. Those without a pass hear nothing else: a live voice would cost money. */
@@ -49,8 +50,9 @@ export const LATER: Line[] = [
   ...ADMIRED.flatMap((l) => [{ ...greek(l.el), old: 'old' in l }, english(l.en)]), // one who looks round in a cab that the driver has dressed up
   ...TREATS.flatMap(([el, en]) => [greek(el), english(en)]), // a passenger who sees chestnuts
   ...Object.values(ROASTED).flat().map((el) => greek(el, [SHOUTS.chestnut[1]])), // and the one who sells them, in the voice that calls out
-  ...SMELLS.map(smell),
+  ...[...SMELLS, ...SUGARY].map(smell),
   ...Object.values(GRILLED).flat().map((el) => greek(el, ['stavros'])), // and the one who sells it: always the same man
+  ...Object.values(BAKED).flat().map((el) => greek(el, ['miltiadis'])), // and the one who comes out with a bougatsa
   ...Object.values(BREWED).flat().map((el) => greek(el, ['anna'])), // and she who comes out of a café with a freddo
   ...Object.values(ROLLED).flat().map((el) => greek(el, ['miltiadis'])), // and whoever sits in a kiosk and has cigars
   ...MOUTZA_LINES.map((l) => ({ ...greek(l.el), old: 'old' in l })), ...MOUTZA_ABROAD.map(({ en }) => english(en)), // a passenger whose driver gives somebody the open palm

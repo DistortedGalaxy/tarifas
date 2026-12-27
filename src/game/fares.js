@@ -29,6 +29,7 @@ import { FINE, PASSED, WRONG, Way, bare, bareEn, called as street, metres } from
 import { Workshop } from './workshop.js';
 import { Admire } from './admire.js';
 import { Treat } from './chestnuts.js';
+import { Sugar } from './bougatsa.js';
 import { Smell } from './souvlaki.js';
 import { gapBy, half } from '../world/halfup.js';
 import { dressed, quarter, theirs } from '../world/quarters.js';
@@ -135,6 +136,7 @@ export class Fares {
     this.treat = new Treat(this);
     this.admire = new Admire(this);
     this.smell = new Smell(this);
+    this.sugar = new Sugar(this);
     this.rare = new Rare(this);
     this.talk = new Talk(this);
   }
@@ -705,7 +707,7 @@ export class Fares {
     const from = (this.ride.start = was?.start || { x: car.x, z: car.z });
     this.g.map.ride(from, { x: dest.px, z: dest.pz });
     if (p.guest) this.rare.board(this.ride, was);
-    else if (!was) this.workshop.board(this.ride), this.smell.board(this.ride);
+    else if (!was) this.workshop.board(this.ride), this.smell.board(this.ride), this.sugar.board(this.ride);
     this.talk.board(this.ride, was);
     if (was?.quits) (this.queue.length = 0), (this.ride.out = this.t || 0.01); // they were about to get out, and still are
     if (!this.ride.first && !was && !p.guest) this.refusal.begin(); // the first of all is a lesson, and nobody sends away the one whom they will never meet again
@@ -778,7 +780,7 @@ export class Fares {
     this.bump(R, dt);
     if (R.quits) return;
     if (R.p.guest) this.rare.update(R, d, dt); // they have their own things to say
-    else this.workshop.update(R, d), this.treat.update(R, d), this.smell.update(R, d), this.admire.update(R, d);
+    else this.workshop.update(R, d), this.treat.update(R, d), this.smell.update(R, d), this.sugar.update(R, d), this.admire.update(R, d);
     // the driver has nothing to say: first the passenger brings something up, after that it is only small talk
     if (!R.p.guest && R.chats < SMALL.length && this.hush < -1.5 && !this.asking && !this.queue.length && !this.talk.on && (R.chat -= dt) < 0 && !this.turning && !this.refusal.step && !R.quits && !this.g.onair?.soon && !this.workshop.waits(R, d)) {
       if (d > 260) {

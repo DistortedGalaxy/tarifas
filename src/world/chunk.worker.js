@@ -9,6 +9,7 @@ import { bayOf, trade, lookOf, pick, paintBoard, paintBlade, paintCross, paintEn
 import { BAYS, known, SEATS } from './rooms.js';
 import { hatches, sells, spits } from './grills.js';
 import { cafes, pours } from './cafes.js';
+import { bakes, pies } from './pies.js';
 import { busStops } from './stops.js';
 import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
@@ -1146,7 +1147,7 @@ function fronts(c, ox, oz) {
     if (s.t.menu === 'dishes') s.dishes = pick(s.W.b.theirs.dishes || dishes(s.W.b.q), s.dice(17));
     before = s.word;
   }
-  for (const s of out) if (sells(s) || pours(s)) s.lit = true;
+  for (const s of out) if (sells(s) || pours(s) || bakes(s)) s.lit = true;
   for (const { b, i, rooms } of walls) if (rooms.some(Boolean)) (b.rooms ??= [])[i] = rooms;
   return out;
 }
@@ -1727,7 +1728,7 @@ function detail(c, i, j) {
   return {
     litter,
     props: P.mesh(),
-    glows, spots: Float32Array.from(spots), scooters, wires, signs, stops, cars, lamps, brackets, signals: signalsOf(c, ox, oz), solid: Float32Array.from(solid), doors: Float32Array.from(P.doors), seats: Float32Array.from(P.seats), grills: Float32Array.from(grills), cafes: places(cafes), hatches: places(hatches),
+    glows, spots: Float32Array.from(spots), scooters, wires, signs, stops, cars, lamps, brackets, signals: signalsOf(c, ox, oz), solid: Float32Array.from(solid), doors: Float32Array.from(P.doors), seats: Float32Array.from(P.seats), grills: Float32Array.from(grills), cafes: places(cafes), hatches: places(hatches), pies: places(pies),
     kiosks: Float32Array.from(c.kiosks.flatMap(([x, z, a]) => [ox + x * Q, oz + z * Q, -Math.sin(a / 1000), Math.cos(a / 1000)])), // their middle, and which way the hatch looks
   };
 }
