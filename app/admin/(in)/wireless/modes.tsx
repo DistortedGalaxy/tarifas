@@ -37,7 +37,7 @@ export function Second({ rule, opens }: { rule: Rule; opens?: number }) {
       <Way n={2} /><b>Δεύτερο κανάλι</b>
       <div className="pick dark" role="group" aria-label="Δεύτερο κανάλι">{(Object.keys(RULE) as Rule[]).map((to) => <button key={to} name="to" value={to} aria-pressed={to === now} disabled={!edits || to === rule}>{RULE[to]}</button>)}</div>
       <small role="status">{{
-        auto: `Ανοίγει μόνο του σε όποια πόλη το 1 γεμίσει${opens ? ` ως το ${Math.round(opens * 100)}%` : ''}, και κλείνει όταν ησυχάσει.`,
+        auto: `Ανοίγει μόνο του σε όποια πόλη το 1 γεμίσει${opens ? ` ως το ${Math.round(opens * 100)}%` : ''} ή μια παρέα πιάσει κουβέντα, και κλείνει όταν ησυχάσει.`,
         on: 'Μένει ανοιχτό σε όλες τις πόλεις, και με λίγους οδηγούς.',
         off: 'Μένει κλειστό σε όλες τις πόλεις. Όσοι ήταν στο 2 ακούν το 1.',
       }[now]}</small>

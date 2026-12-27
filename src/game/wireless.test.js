@@ -259,7 +259,7 @@ test('the switch between the two channels is there only while there are two, and
     (o[k] = v), w.learn(), (o[k] = was);
     assert.deepEqual(w.took(), [], what);
   }
-  w.g.hud.to.classList.contains = () => false, w.on = false, w.learn(), w.on = true, w.learn(), w.learn(), assert.deepEqual(w.took(), ['Ο ασύρματος γέμισε. Άνοιξε και κανάλι 2, για κουβέντα.'], 'once');
+  w.g.hud.to.classList.contains = () => false, w.on = false, w.learn(), w.on = true, w.learn(), w.learn(), assert.deepEqual(w.took(), ['Ο ασύρματος έχει τώρα και κανάλι 2, για κουβέντα.'], 'once');
   assert.deepEqual(w.switches.map((s) => [s.name, s.now()]), [['Κανάλι 2', false]]);
   w.theirs = 7, w.go();
   assert.deepEqual([w.took(), w.channel, w.theirs], [['channel 2'], 1, 7], 'not before the city says so');
@@ -310,6 +310,12 @@ test('whoever keeps singing on the first channel reads once where there is room 
   w.roomy(), (now += 200e3), w.learn(), assert.deepEqual(w.took(), [], 'too late');
   w.roomy(), (w.channel = 2), w.learn(), (w.channel = 1), w.learn(), assert.deepEqual(w.took(), [], 'they have found it themselves');
   w.roomy(), (w.channel = undefined), w.learn(), assert.deepEqual(w.took(), [], 'it has closed');
+});
+test('a few who chat with each other read it also with a passenger who says nothing, so that they find each other there', () => {
+  const w = cab({ channel: 1, knows: true }), { fares } = w.g;
+  (fares.state = 'ride'), (fares.hush = 2), w.roomy('all'), w.learn(), assert.deepEqual(w.took(), [], 'the passenger is speaking');
+  (fares.hush = 0), w.learn(), w.learn(), assert.deepEqual(w.took(), ['(air company)', 'Η παρέα σας χωράει καλύτερα στο κανάλι 2. Το είπαμε και στους άλλους.']);
+  w.roomy(true), w.learn(), assert.deepEqual(w.took(), [], 'alone they read it in an empty cab');
 });
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };

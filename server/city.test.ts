@@ -1185,6 +1185,22 @@ test('whoever sings on the first channel hears once in a shift that there is roo
   for (const id of ['a', 'a', 'b', 'nobody']) c.city.roomy(id);
   assert.deepEqual([roomy('a'), roomy('b'), roomy('c'), c.on('a')], [1, 0, 0, 1], 'only they, only once, and they stay where they are');
 });
+test('a few who chat with each other all read at once that they have room on the second, which opens for them', () => {
+  const c = talkers('abcdefghi', 'c'), all = (id: string) => c.got[id].filter((m) => m.t === 'set' && m.roomy === 'all').length, read = () => [...'abcdefghi'].map(all).join('');
+  assert.deepEqual(c.city.free([...'abcd', 'nobody']), [...'abd'], 'the page of c knows of one channel');
+  for (const id of 'efghi') c.city.radio(id, false);
+  c.city.company([...'abd']), assert.deepEqual([!!c.city.two, read()], [false, '000000000'], 'there is nobody to leave in peace');
+  for (const id of 'efghi') c.city.radio(id, true, 2, true);
+  c.city.change({ ...c.city.settings, second: 'off' }), c.city.company([...'abd']), assert.deepEqual([!!c.city.two, read()], [false, '000000000']);
+  c.city.change({ ...c.city.settings, second: 'auto' }), c.city.company(['a']), assert.equal(!!c.city.two, false, 'one alone would find nobody there');
+  c.city.company([...'abcd']);
+  assert.deepEqual([!!c.city.two, read(), c.last('e', 'set')?.channel, c.on('a')], [true, '110100000', 1, 1], 'they stay where they are, and the others see that there are two');
+  c.city.company([...'abd']), c.city.roomy('a'), assert.equal(read(), '110100000', 'once in a shift');
+  c.city.channel('a', 2), c.city.channel('b', 2), c.wait(TURN.least / 1000 - 100);
+  c.say('a', 5), c.wait(TURN.still / 1000 + 60), c.say('b', 5), c.wait(TURN.still / 1000 + 60);
+  assert.equal(!!c.city.two, true, 'two who talk slowly are still there');
+  c.wait(70), assert.equal(!!c.city.two, false);
+});
 test('an admin closes the second channel at once, or the whole of it', () => {
   const c = talkers('abc');
   c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('c', 2), c.city.talk('a'), c.city.sound('a', SOME), c.city.talk('c'), c.city.sound('c', SOME);

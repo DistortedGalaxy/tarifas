@@ -98,6 +98,8 @@ const moderator = new Moderator({
   held: (id, nothing, secs) => city.held(id, nothing, secs),
   two: () => !!city.two,
   roomy: (id) => city.roomy(id),
+  free: (ids) => city.free(ids),
+  company: (ids) => city.company(ids),
 });
 const aside = (id: string, m: object) => post(here.get(id), JSON.stringify(m)), many = quarters();
 let traffic: Streets | Quarters; // who drives the other cars: we do, or several threads on a machine that has the processors for it

@@ -14,7 +14,7 @@ import { GOOD, hold, settled } from './settings';
 import { APART as QUIET, EVENING, type Guard, HARD, JOINS, READ, WITHIN, childish, crowded, hunters, minor, youths } from './shield';
 import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
-import { type Heard, ROLE, type Ruling, second } from './talk/referee';
+import { CHATS, type Heard, ROLE, type Ruling, chatting, second } from './talk/referee';
 import type { Services } from './talk/services';
 import { MINOR } from './terms';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
@@ -38,6 +38,7 @@ const LEAST = 0.4; // seconds: a slip of the finger
 const SLOWEST = 6; // seconds: one word in so long is as good as none. What writes them down hears one in a noise now and then
 export const LOOSE = 0.4; // how much a line is in role (lib/thanks.ts): from here down it may be a song or chatter ...
 const OFTEN = 5, STEADY = 120_000; // ... and whoever says so many of those in ten minutes, over so long at least, may hear that there is a second channel for it. Claude decides
+const LAX = 0.5, WHILE = 300_000, APART = 300_000; // several who chat with each other sound a little more like cabbies than one who does nothing else: on average below LAX. We look so far back, and Claude is asked at most once in so long
 export const NOISE = 2; // seconds: what is longer and has no word in it is written down as well if it is recorded. Somebody may have shouted, or played something
 
 export type Kind = Exclude<Ruling['verdict'], 'none'>;
@@ -51,10 +52,10 @@ export type Strike = { secs: number; next: number; soon?: number; within?: numbe
 export type Young = { secs: number; young: true; who: string }; // who: the short name that /admin has for them, to be written to us if it is a mistake
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
 export type Alarm = 'young' | 'pack' | 'contact';
-/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. loose: it may be a song or chatter. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
-type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; loose?: boolean; row?: string; strike?: Kind; twice?: true };
-/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. two: whether there are two channels right now. roomy: they keep singing or chattering on the first, and there is room for that on the second. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack' | 'idle'>; told: (id: string, s: Strike | Young, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; two?: () => boolean; roomy?: (id: string) => void; now?: () => number };
+/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. loose: it may be a song or chatter. role: how much it is in role, if Jev has said. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
+type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; loose?: boolean; role?: number | null; row?: string; strike?: Kind; twice?: true };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. two: whether there are two channels right now. roomy: they keep singing or chattering on the first, and there is room for that on the second. free: who of them could read that they and some others have room there, and company: these do. */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack' | 'idle' | 'company'>; told: (id: string, s: Strike | Young, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; two?: () => boolean; roomy?: (id: string) => void; free?: (ids: string[]) => string[]; company?: (ids: string[]) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -81,6 +82,7 @@ export class Moderator {
   private ages = new Map<string, Line>(); // the last line in which each of them may have said that they are under 18
   private hunted = new Map<string, number>(); // whom several have gone for, and until when that counts for them
   private idled = new Map<string, number>(); // when Claude was last asked whether somebody keeps singing or chattering
+  private met = -Infinity; // when Claude was last asked whether a few of them chat with each other
   private asked = new Map<Channel | 0, { at: number; who: Set<string | null> }>(); // when Claude was last asked whether that is happening on a channel, and who had said hard words
   constructor(private o: Outside) {}
   heard(s: Spoken): Promise<void> {
@@ -146,11 +148,12 @@ export class Moderator {
     if (agreed) await tape(kept.id, at, agreed, pieces).catch((e) => console.warn('[wireless] tape:', why(e)));
     if (good?.outcome === 'sent') this.o.thank?.(id);
     if (role !== null || told) await tally(good && good.outcome, !!good?.first);
-    Object.assign(line, { row: kept.id, loose: role !== null && role < LOOSE && text.split(' ').length > 2, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
+    Object.assign(line, { row: kept.id, role, loose: role !== null && role < LOOSE && text.split(' ').length > 2, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
     if (kind && counts) await this.off(line, had, { kind, ...(r.twice && { twice: true }) });
     if (guard === 'on') await this.keep(line, child !== null);
     if (guard !== 'off' && line.hard >= HARD) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
     if (!kind && child === null) await this.idle(line).catch((e) => console.warn('[wireless] idle:', why(e)));
+    if (!kind && child === null) await this.company(line).catch((e) => console.warn('[wireless] company:', why(e)));
   }
   /** Takes them off the air for what they have said. had: the strikes that they had before, the last one first. */
   private async off(said: Line, had: Had[], how: Pick<Strike, 'kind' | 'twice' | 'pack'>) {
@@ -171,6 +174,21 @@ export class Moderator {
     this.idled.set(id, said.at);
     const { lines } = await this.o.ears.idle(talk.map((l) => ({ licence: l.licence, text: l.text, mine: l.id === id })));
     if (constant(lines, own.length)) this.o.roomy?.(id);
+  }
+  /** Whether a few of them on the first channel have fallen into chatting with each other. Then all of them read at once that there is room for it on the second, which opens for them if it is closed, so that they find each other there: whoever went alone called out to nobody and came back. As little comes of it as of `idle`.
+   *  Claude is only asked when it may well be so: that many have said enough in the last minutes, over two of them at least, and little of it in role. Not while somebody has just got a strike there, and not when an admin talks with them. */
+  private async company(said: Line) {
+    if (said.channel === 2 || said.at - this.met < APART || !this.o.free) return;
+    const talk = this.lines.filter((l) => l.channel !== 2 && l.at <= said.at && said.at - l.at < WHILE);
+    if (talk.some((l) => l.strike || !l.id)) return;
+    const some = [...new Set(talk.map((l) => l.id!))].filter((id) => {
+      const own = talk.filter((l) => l.id === id), roles = own.flatMap((l) => l.role ?? []);
+      return own.length >= CHATS && roles.length > 0 && roles.reduce((a, b) => a + b) / roles.length < LAX;
+    }), first = talk.find((l) => some.includes(l.id!));
+    if (some.length < CHATS || !some.includes(said.id!) || said.at - first!.at < STEADY || this.o.free(some).length < 2) return;
+    this.met = said.at;
+    const { lines } = await this.o.ears.company(talk.map((l) => ({ licence: l.licence, text: l.text }))), all = chatting(lines, talk.map((l) => l.id!));
+    if (all.length) this.o.company?.(all);
   }
   /** Why, if they have just said that they are a child, and null if not. */
   private async child(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
