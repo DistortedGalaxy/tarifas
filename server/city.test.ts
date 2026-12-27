@@ -951,6 +951,17 @@ test('whoever presses the key while the AI has them off the air hears that it wa
   const { ai, ...older } = c.city.save();
   open(3).city.load(older); // the one before does not know of it
 });
+test('somebody new from the address of one who has just been cut off only listens for a while, and is told until when and nothing else', () => {
+  const c = radio(), rules = { licences: 3, radio: 5, moderate: true, quiet: {} }, talk = () => (c.city.talk('a'), c.last('a', 'quiet'));
+  c.city.waits = new Map([['a', c.t + 1500_000]]);
+  assert.deepEqual([talk(), c.air('b')], [{ t: 'quiet', secs: 1500, later: true }, undefined]);
+  c.city.change({ ...rules, quiet: { a: c.t + 60_000 } });
+  assert.deepEqual(talk(), { t: 'quiet', secs: 60 }, 'what they have done themselves comes first');
+  c.city.change({ ...rules, speak: 'closed' }), talk();
+  assert.equal(c.last('a', 'busy')?.t, 'busy', 'nobody is promised that it opens while it is closed for all');
+  c.city.change(rules), c.skip(1500_000), talk();
+  assert.equal(c.air('b'), 1);
+});
 test('the others at the wheel who have the radio on read that somebody was cut and why, but not who, and at most once in ten minutes', () => {
   const c = radio(), told = () => Object.fromEntries(Object.entries(c.got).map(([id, got]) => [id, got.splice(0).flatMap((m) => (m.t === 'set' && m.cut ? [m.cut] : []))]).filter(([, cuts]) => cuts.length));
   c.city.radio('c', true), c.city.radio('b', false), told();

@@ -470,6 +470,7 @@ export default class Wireless {
     const { hud } = this.g;
     if (m.t === 'busy') return this.drop(), this.click(0.12), this.seat.only ? this.only() : m.mum ? (this.g.record.use('air held'), hud.toast(`Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ${m.mum === 1 ? 'ένα δευτερόλεπτο' : `${m.mum} δευτερόλεπτα`}, για να μιλήσουν και οι άλλοι.`, 5)) : hud.toast('Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
     if (m.t === 'quiet' && this.nudge) this.nudge.shut = performance.now() + m.secs * 1000;
+    if (m.t === 'quiet' && m.later) return this.drop(), this.g.record.use('air later'), hud.toast(`Για εσάς ο ασύρματος ανοίγει σε ${long(m.secs)}. Ως τότε ακούτε, αλλά δεν μιλάτε.`, 7); // they have done nothing: somebody else at their address was cut off
     if (m.t === 'quiet') return this.drop(), m.young ? this.adults(m) : m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : m.ai ? 'Το AI σας έκλεισε τον ασύρματο' : 'Ο ασύρματός σας είναι κλειστός'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. ${m.ai ? 'Δεν σας ανέφερε κανείς. ' : ''}Ακούτε, αλλά δεν μιλάτε.`, 7);
     if (m.licence === null) {
       if (this.mine) this.drop(true), this.seat.only && this.only(); // it was changed while they spoke

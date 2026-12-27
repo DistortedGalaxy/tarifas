@@ -3,11 +3,12 @@
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { home } from './guard';
-import { hold, settled } from './settings';
+import { GOOD, type Settings, hold, settled } from './settings';
 
 export const DAYS = 30;
 const MOST = 12, LAST = 5; // others, and addresses, that a player's card has room for
 export const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
+export const LATER = 60; // minutes that somebody new waits for the wireless at most, because somebody else at their address has been cut off
 
 /** This number, and the one under which they go on if they have gone to another device within the last hour (lib/moves.ts): what is decided about them now may be for what they did before. */
 export const both = async (player: string) => [player, ...(await rows<{ id: string }>(sql`select to_id as id from moves where from_id = ${player} and used_at > now() - interval '1 hour'`)).map((l) => l.id)];
@@ -52,6 +53,21 @@ export async function shut(now = Date.now()): Promise<Map<string, number>> {
 }
 /** Whether they have ever brought a ride to its end, also if all that has gone to another device since (lib/moves.ts). Then they are not new, and an address that is shut does not concern them. */
 export const played = async (player: string) => (await rows(sql`select 1 as yes from rides where player_id = ${player} and outcome = 'paid' union all select 1 from moves where from_id = ${player} and used_at is not null limit 1`)).length > 0;
+
+/** Who has come here for the first time after somebody at the same address was cut off the wireless by a strike, and until when they only listen: for as long as that lasts, LATER at most. It is often the same person in another browser, but it may be anybody in the house, so they have no strike and are told nothing about it.
+ * quiet: who is off the air at this moment. It is worked out anew each time and written down nowhere: when the strike is taken back they may speak. Not where CROWD or more had been before that, with or without a ride, and not whoever has a pass. Whoever has come from another device (lib/moves.ts) is as old here as there. */
+export async function newcomers(quiet: Settings['quiet'], now = Date.now()): Promise<Map<string, number>> {
+  const ids = Object.keys(quiet).filter((id) => quiet[id] > now);
+  if (!ids.length) return new Map();
+  const l = await rows<{ id: string; until: number }>(sql`
+    select b.player_id as id, (extract(epoch from max(least(t.back, f.first + make_interval(mins => ${LATER})))) * 1000)::float8 as until
+    from talks t join addresses a on a.player_id = t.player_id and a.last_at > t.at - interval '1 day' join addresses b on b.ip = a.ip
+    cross join lateral (select least(min(first_at), (select created_at from players where id = b.player_id)) as first from addresses where player_id = b.player_id) f
+    where t.player_id = any (${sql.param(`{${ids.join(',')}}`)}::uuid[]) and t.strike is not null and t.counts and t.back > now() and f.first > t.at
+      and ${CROWD}::int > (select count(*) from addresses c where c.ip = a.ip and c.first_at <= t.at) and not exists (select from passes where player_id = b.player_id and ${GOOD})
+    group by b.player_id`);
+  return new Map(l.flatMap((p) => (p.until > now ? [[p.id, p.until] as const] : [])));
+}
 
 export type Near = { id: string; last: number; banned: boolean };
 /** Where somebody came from, the last first, and who else came from there: often the same person, but also a family, a café, or strangers on a mobile network. of: how many those are in all. */
