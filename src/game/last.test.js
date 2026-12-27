@@ -59,13 +59,13 @@ test('while they wait for the answer it stays there too', () => {
   p.f.arrow();
   assert.deepEqual(p.jobs, [undefined, 3]);
 });
-test('a passenger who has had enough still gets out when the page was loaded again, and pays nothing', () => {
+test('a passenger who has had enough still gets out when the page was loaded again, pays nothing and leaves one star', () => {
   const p = ride();
-  p.go(1, 10), p.f.quit(ENOUGH[0], 'had enough', UNPAID, STOP);
+  p.go(1, 10), p.f.quit(ENOUGH[0], 'had enough', UNPAID, STOP, true);
   assert.equal(p.f.state, 'ride', 'the cab still moves');
   const more = again(p);
   more.go(1);
-  assert.deepEqual([more.f.state, more.f.ride, more.ends, more.f.money, more.said, more.toasts], ['leaving', null, ['left'], 10, [ENOUGH[0][0]], [UNPAID]]);
+  assert.deepEqual([more.f.state, more.f.ride, more.ends, more.f.money, more.f.stars, more.said, more.toasts], ['leaving', null, ['left'], 10, [1], [ENOUGH[0][0]], [UNPAID]]);
   assert.equal(more.notes.at(-1), 'had enough');
 });
 test('anybody else rides on', () => {
