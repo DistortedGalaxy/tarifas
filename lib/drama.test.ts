@@ -55,9 +55,9 @@ test('the key goes along as a header and stands nowhere in the address', async (
   assert.ok(['', 'https://key@host.example'].every((a) => At.safeParse(a).success) && ['http://key@host.example', 'host'].every((a) => !At.safeParse(a).success));
 });
 test('the first sentence is asked for while the rest is being written, and all of it is heard in order', async () => {
-  says = async (q, res, n) => (await wait(n === 1 ? 60 : 0), well(q, res)); // the second piece is there before the first
+  says = async (q, res) => (await wait(q.input.startsWith('Well') ? 60 : 0), well(q, res)); // the second piece is there before the first
   const { v, heard, got, used } = await line(['Well now, my good man. ', 'Yes. ', 'I said so.']);
-  assert.deepEqual(asked.map((q) => q.input), ['Well now, my good man.', ' Yes. I said so.']);
+  assert.deepEqual(asked.map((q) => q.input).sort(), [' Yes. I said so.', 'Well now, my good man.']);
   assert.equal(heard.replaceAll('..', '.'), 'Well now, my good man. Yes. I said so.');
   assert.deepEqual([v.whole, v.fell, got.begun, used['letters:drama'], used['drama:pieces']], [true, undefined, 0, 38, 2]);
 });
@@ -80,7 +80,7 @@ test('too slow, broken, or silent: ElevenLabs says all of it, and the page hears
   }
 });
 test('when it breaks in the middle nobody hears the same words twice', async () => {
-  says = (q, res, n) => (n === 1 ? well(q, res) : n === 2 && (res.write('ab'), setTimeout(() => res.destroy(), 20)));
+  says = (q, res) => (q.input.startsWith('Well') ? well(q, res) : q.input.startsWith(' It') && (res.write('ab'), setTimeout(() => res.destroy(), 20))); // by what they say: on a busy machine the second may arrive before the first
   const long = ' ' + 'It goes on and on like this for a very long while and never seems to come to an end of any kind.';
   const { got, order } = await line(['Well now, my good man.', long, ' And this comes last.']);
   assert.equal(got.text, ' And this comes last.');

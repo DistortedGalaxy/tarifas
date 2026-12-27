@@ -551,13 +551,13 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_connections: tool({
     title: 'What is connected here', reads: true,
-    about: 'The programs that were let into these tools, such as Claude: the name that each gave itself, where it is, since when, when it was last used, and what it may do, which is what the one may who let it in. account: whose it is, from list_accounts; none: of whoever has the password. A reader gets only their own. you: the one that asks now. Another one is let in only by a person, in the panel.',
+    about: 'The programs that were let into these tools, such as Claude: the name that each gave itself, where it is, since when, when it was last used, and what it may do, which is what the one may who let it in. account: whose it is, from list_accounts; none: it was let in with the password, while that still opened the panel. A reader gets only their own. you: the one that asks now. Another one is let in only by a person, in the panel.',
     takes: z.strictObject({}),
     run: async (_, { who }) => ({ connections: (await connected(who.role === 'admin' ? undefined : who.account)).map((c) => ({ id: c.id, name: c.name, may: MAY[c.role], ...brief({ account: c.account }), at: /^(localhost|127\.0\.0\.1)(:|$)/.test(c.host) ? 'a computer' : c.host, since: when(c.at), last_used: when(c.used), ...(c.id === who.id && { you: true }) })) }),
   }),
   list_accounts: tool({
     title: 'Who may come into the panel', reads: true, admins: true,
-    about: 'Everybody with an account in the panel: their address, whether they may change things (admin) or only look (reader), since when, and when they last came in with a link. Whoever has the password is not in here. An admin adds, changes and removes accounts in the panel, and no tool does. The addresses are private: write them into no file and pass them on to nobody.',
+    about: 'Everybody with an account in the panel: their address, whether they may change things (admin) or only look (reader), since when, and when they last came in with a link. Only they get in: the password no longer opens the panel once an admin has come with a link. An admin adds, changes and removes accounts in the panel, and no tool does. The addresses are private: write them into no file and pass them on to nobody.',
     takes: z.strictObject({}),
     run: async () => ({ accounts: (await everybody()).map((a) => ({ id: a.id, email: a.email, role: a.role, may: MAY[a.role], since: when(a.at), last_came: when(a.seen) })) }),
   }),
