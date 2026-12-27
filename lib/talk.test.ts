@@ -178,6 +178,8 @@ test('the map answers only what is surely about the way. In doubt the passenger 
   const S = services(() => 'key'), of = async (text: string, sure: number) => { lost = sure; const { way, maybe } = await S.quick(q({ talk: said(text) })); return [way, maybe]; };
   assert.deepEqual([await of('Ποιος ξάδερφος;', 0.5), await of('Ποιος ξάδερφος;', 0.2), await of('Δεν το ξέρω το μέρος.', 0.8)], [[null, true], [null, false], ['place', false]]);
   assert.deepEqual([await of('Και πού είναι αυτό;', 0.5), await of('Που να σταματήσω;', 0.5), await of('Ο άλλος που μου είπε.', 0.5), await of('Από πού πάμε;', 0.5)], [['place', false], ['place', false], [null, true], ['turn', false]]);
+  assert.deepEqual([await of('Τι σας φέρνει στο Ωδείο;', 0.7), await of('Εκείνο με τον φούρναρη;', 0.77), await of('Εκείνο με τον φούρναρη;', 0.9), await of('I am lost.', 0.7)], [[null, true], [null, true], ['place', false], ['place', false]], 'without a word about the way it has to be certain');
+  assert.deepEqual([await of('Και πού πηγαίνετε;', 0.7), await of('Where are you headed?', 0.66), await of('Πού πάω τώρα;', 0.9), await of('Πού πάμε;', 0.9)], [['again', false], ['again', false], ['place', false], ['place', false]], 'where they want to go costs nothing');
   const f = fake({ maybe: true, marks });
   assert.deepEqual([(await run(f.S, q())).line, f.asked], ['Και πλήρωσε;', [undefined, 'Next turns: right']]);
 });
