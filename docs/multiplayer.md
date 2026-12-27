@@ -205,6 +205,15 @@ The real ones of each city (`stands-map.js`), as `stands` in the code, because `
 - **Whoever waits there is at the wheel,** also if they touch nothing: they are not put out as somebody who is away.
 - The other cars do not stop at the kerb there, and nobody parks in it (`src/game/bays.js`).
 
+## «Η καριέρα σας»
+
+What a driver has done so far, in the menu over the street (`src/ui/career.js`): kilometres, hours, rides, money, rank, the «Ιδιαίτεροι» they have met, what they have done on the road, the rides one remembers, what is in the cab.
+
+- **What they have not met or done is only counted.** A guest is a shadow without a name (`public/photo/guests`, made by `node tools/portraits.mjs`; a test wants one for each), and the rest a number. What is not there for everybody or not all year (the carols, the wireless) shows once it is done, and is not missing before.
+- **Most of it is in the browser anyway.** Kilometres, money and the best rides come from the books (`lib/career.ts`), and only of the game that they are in: it began after the ride before the last so many, for the browser knows how many rides it has.
+- **What they have done on the road is counted in the browser** (`src/game/deeds.js`, `tarifas-deeds`), by the notes of the shift, also with the notes switched off: it is their progress and goes where the rest of it goes. What was before comes from `events`, once. A new thing to do: a line in `DEEDS`, by its names in `lib/events.ts`.
+- **The 5 % with the most hours are asked what they would change,** with our address. Nothing is promised for it.
+
 ## The leaderboard
 
 «Κατάταξη» in the menu: of those who drive in this city now, the ten who have taken the most money and the ten with the most stars (`server/top.ts`, `src/ui/top.js`).

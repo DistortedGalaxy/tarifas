@@ -3,6 +3,7 @@ import { ROADS } from '#here';
 import { TALK } from '#talk';
 import { Answers } from './answers.js';
 import { bought } from './bought.js';
+import { deeds } from './deeds.js';
 import { called } from './driver.js';
 import { walk } from '../actors/gait.js';
 import { look } from '../actors/people.js';
@@ -155,6 +156,7 @@ export class Fares {
     this.talk.forget();
     this.rare.forget();
     bought.clear();
+    deeds.forget();
     this.save();
   }
   /** Pays for something out of what has been earned. The city's books hold rides only, so nothing there has to be put right. False if there is not enough. */
@@ -205,6 +207,10 @@ export class Fares {
   }
   get level() {
     return RANKS[this.rank];
+  }
+  /** What the driver is called by now. */
+  get titled() {
+    return title(this.level);
   }
   /** Does p come over if the cab stops here? Nobody knows at first how near that has to be: one newcomer in ten stopped 22 to 36 metres off and waited in vain. So the first passenger runs a little further,
       along the same street and not through the houses at its corner, and only once the cab has been driven at all. */

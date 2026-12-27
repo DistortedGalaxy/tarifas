@@ -646,7 +646,7 @@ function menu(from) {
   map.toggle(false);
   if (gaze.free) setLook(false); // the mouse is needed here
   record.use('menu');
-  shop.menu(from, { can: fares.talk.price && fares.talk.can, home: () => (last.keep(), location.reload()) });
+  shop.menu(from, { can: fares.talk.price && fares.talk.can, home: () => (last.keep(), location.reload()), secs: () => last.before + record.driven });
 }
 hud.onMenu = menu;
 hud.options.switches = () => {
