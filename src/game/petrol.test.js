@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 
 const kept = {};
 globalThis.localStorage ??= { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { AVERAGE, CAN, FINER, fill, full, HIGHEST, LASTS, LOW, LOWEST, metres, Petrol, price, REFUSED, rescue, TANK, worded } = await import('./petrol.js'), { Bought, bought } = await import('./bought.js'), { FUEL } = await import('../cities/athens/fuel-map.js');
+const { AVERAGE, CAN, FINER, fill, first, full, HIGHEST, LASTS, LOW, LOWEST, metres, Petrol, price, REFUSED, rescue, TANK, worded } = await import('./petrol.js'), { Bought, bought } = await import('./bought.js'), { FUEL } = await import('../cities/athens/fuel-map.js');
 
 const START = Date.UTC(2026, 11, 27), HOUR = 3600e3, EARNS = 28.25, DRIVES = 25.7; // euros and kilometres in an hour of play (get_economy and the shifts, 27 Dec 2026)
 const euros = (v) => Math.round(v * 100) / 100;
@@ -91,4 +91,19 @@ test('at the window they can say it as well', () => {
   for (const s of ['όχι', 'όχι ευχαριστώ', 'δεν θέλω premium']) assert.equal(worded(s), REFUSED, s);
   assert.equal(worded('όχι premium, απλή'), true);
   assert.equal(worded('τι καιρό θα κάνει αύριο στην Αθήνα'), undefined);
+});
+test('the first tank is full, or half full for whoever has driven for more than two hours, and that only once', () => {
+  const tank = (secs, had = {}) => { const b = Object.assign(new Bought(), { begun: false, fuel: 1, finer: 0 }, had); return first(b, secs), b.fuel; };
+  assert.deepEqual([tank(), tank(7000), tank(7300), tank(9e4)], [1, 1, 0.5, 0.5]);
+  assert.equal(tank(9e4, { begun: true, fuel: 0.9 }), 0.9, 'they had it already');
+  // whoever began with a full one before this was there: as if it had been half, and nobody loses what they paid for or is left on the road
+  assert.deepEqual([tank(9e4, { fuel: 0.9 }), tank(9e4, { fuel: 0.6 }), tank(9e4, { fuel: 0.1 }), tank(9e4, { fuel: 1, finer: 0.7 })].map(euros), [0.4, 0.25, 0.1, 0.7]);
+  const g = cab().g;
+  Object.assign(bought, { fuel: 1, begun: false });
+  const p = new Petrol(g, FUEL, 'athens', 9000);
+  assert.deepEqual([bought.fuel, p.shown, p.low], [0.5, 0.5, false]);
+  for (let m = 0; m < 3000; m += 10) p.update(0.7, 10, true);
+  const again = new Bought(), had = again.fuel;
+  first(again, 9e4), assert.ok(again.begun && had > 0.4 && again.fuel === had, 'the next page takes nothing');
+  bought.clear(), first(bought, 9e4), assert.equal(bought.fuel, 1, 'a new game is a new driver');
 });

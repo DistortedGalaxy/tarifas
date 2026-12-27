@@ -77,7 +77,7 @@ export class Bougatsa extends Seller {
   }
   /** Whether the driver wants one. Whoever says what is to be in it is not asked that again. */
   asks(to, [yes], ask) {
-    (this.at = ''), (this.told = null);
+    (this.about = ''), (this.told = null);
     super.asks(to, [yes, REFUSE], ask, YES);
     const { hears } = this.asked;
     this.asked.hears = (text, says) => { const is = !fed(text) && hears(text, says); return is && (this.told = wants(text)), is; };
@@ -86,12 +86,12 @@ export class Bougatsa extends Seller {
   which(at) {
     const ask = () => this.say(at);
     this.g.sound.preload(THEN[at][1].flatMap((k) => SAY[k]), this.voice); // what he says next
-    (this.at = at), ask();
-    this.asked = this.g.fares.answers.ask({ to: 'bougatsa', says: THEN[at][0], silent: 0, window: true, hears: (text) => ((this.told = wants(text)), this.told ? true : fed(text) || agrees(text) === false ? ((this.at = ''), false) : undefined), again: ask, give: (i) => this.answer(i) });
+    (this.about = at), ask();
+    this.asked = this.g.fares.answers.ask({ to: 'bougatsa', says: THEN[at][0], silent: 0, window: true, hears: (text) => ((this.told = wants(text)), this.told ? true : fed(text) || agrees(text) === false ? ((this.about = ''), false) : undefined), again: ask, give: (i) => this.answer(i) });
   }
   answer(i, late) {
-    if (this.at || !i) {
-      const want = this.told || THEN[this.at]?.[1][i];
+    if (this.about || !i) {
+      const want = this.told || THEN[this.about]?.[1][i];
       this.told = null;
       if (!want || want === 'salty') return this.which(want || 'taste');
       bought.inside = want;
