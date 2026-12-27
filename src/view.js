@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { angle } from './angle.js';
 import { U } from './world/materials.js';
-import { chosen, higher, LEVELS, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
+import { chosen, higher, LEVEL, LEVELS, LIGHT, lower, meant, PLATES, settle, SMALL, TRIAL } from './level.js';
 import { Pace } from './picture/pace.js';
 import { Timer } from './picture/timer.js';
 import { ALONE, APART, layerOf, sendings, single, sort } from './picture/costs.js';
@@ -302,13 +302,14 @@ const ENLARGE = /* glsl */ `
     A(0., -1., B); A(1., -1., C); A(-1., 0., E); A(0., 0., F); A(1., 0., G); A(2., 0., H); A(-1., 1., I); A(0., 1., J); A(1., 1., K); A(2., 1., L); A(0., 2., N); A(1., 2., O);
     gl_FragColor = vec4(clamp(sum / all, min(min(F, G), min(J, K)), max(max(F, G), max(J, K))), 1.);
   }`;
-const SHARPEN = /* glsl */ `
+/** read: how it finds a dot and the four round it. */
+const sharpens = (read) => /* glsl */ `
   uniform sampler2D t; uniform float k, lift; uniform vec2 film; varying vec2 u;
   /** Two throws of the dice, so that most specks are faint and few are strong. */
   float speck(uvec3 v){ v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x; return float(v.x >> 8u) / 16777216. + float(v.y >> 8u) / 16777216. - 1.; }
   void main(){
     ivec2 p = ivec2(gl_FragCoord.xy), last = textureSize(t, 0) - 1;
-    #define S(x, y) texelFetch(t, clamp(p + ivec2(x, y), ivec2(0), last), 0).rgb
+    #define S(x, y) ${read}.rgb
     vec3 e = S(0, 0), b = S(0, -1), d = S(-1, 0), f = S(1, 0), h = S(0, 1), lo = min(min(b, d), min(f, h)), hi = max(max(b, d), max(f, h));
     vec3 lobe = max(-min(lo, e) / (4. * hi + 1e-4), (1. - max(hi, e)) / (4. * lo - 4.0001));
     float w = clamp(max(lobe.r, max(lobe.g, lobe.b)), -.1875, 0.) * k;
@@ -319,6 +320,9 @@ const SHARPEN = /* glsl */ `
     if (film.x > 0.) { float l = dot(c, L); c += speck(uvec3(p, uint(film.y))) * film.x * sqrt(max(l, 0.)) * (1.15 - l); }
     gl_FragColor = vec4(c + lift * c * (1. - c), 1.); // a film gets a little more light in the shade: it has no eyes that open for it
   }`;
+const SHARPEN = sharpens('texelFetch(t, clamp(p + ivec2(x, y), ivec2(0), last), 0)');
+/** While it is enlarged, and no edge followed: for slow cards. */
+const BOTH = sharpens('textureLod(t, u + vec2(x, y) / vec2(last + 1), 0.)');
 
 /** The driver's eyes: measure how bright the street looks, and the picture follows. All of it stays on the graphics card. Chrome on a Mac
     stopped at every number that was read back, until the card had done all it was given: one picture in six took three times as long. */
@@ -440,9 +444,9 @@ export class View {
     if (q.round) this.round = new Round(scene);
     this.compose = new Compose(this);
     this.whole = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false }); // street and cabin
-    this.glow = new Glow(q.fine ? 6 : 5);
+    this.glow = new Glow(LIGHT ? 3 : q.fine ? 6 : 5, LIGHT);
     // every value the screen will show, at the size the street was drawn
-    this.flat = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    this.flat = new THREE.WebGLRenderTarget(4, 4, { depthBuffer: false, minFilter: THREE.NearestFilter, magFilter: LIGHT ? THREE.LinearFilter : THREE.NearestFilter });
     this.big = this.flat.clone();
     this.grade = new Quad(new THREE.ShaderMaterial({
       uniforms: { t: { value: null }, tGlow: { value: this.glow.out.texture }, glow: { value: new THREE.Vector2(this.glow.share, 0.055) }, toneMappingExposure: { value: 1 }, tEyes: U.eyes }, depthTest: false, depthWrite: false, vertexShader: FS,
@@ -466,6 +470,7 @@ export class View {
     }));
     this.enlarge = new Quad(new THREE.ShaderMaterial({ uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, vertexShader: FS, fragmentShader: ENLARGE }));
     this.sharpen = new Quad(new THREE.ShaderMaterial({ uniforms: { t: { value: null }, k: { value: 0.8 }, lift: { value: 0 }, film: { value: new THREE.Vector2(q.fine ? 0.03 : 0, 0) } }, depthTest: false, depthWrite: false, vertexShader: FS, fragmentShader: SHARPEN }), true);
+    this.both = LIGHT && new Quad(new THREE.ShaderMaterial({ uniforms: this.sharpen.material.uniforms, depthTest: false, depthWrite: false, vertexShader: FS, fragmentShader: BOTH }), true);
     this.frame = 0;
     // The commands go to the graphics card in pieces, as soon as each part of the picture is described. Firefox shows a picture
     // only once the card has finished it, so a card that waits for the last command before it starts makes the game stutter.
@@ -544,7 +549,8 @@ export class View {
     this.glow.setSize(W, H);
     this.flat.setSize(W, H);
     this.exact = W === this.renderer.domElement.width && H === this.renderer.domElement.height;
-    this.big.setSize(...(this.exact ? [1, 1] : [this.renderer.domElement.width, this.renderer.domElement.height]));
+    this.once = !!this.both && !this.exact && (LEVEL === 'bare' || this.scale < 0.79); // a slow card is spared a picture in between
+    this.big.setSize(...(this.exact || this.once ? [1, 1] : [this.renderer.domElement.width, this.renderer.domElement.height]));
   }
 
   /** The machine cannot follow: whatever is only nice to have goes, and main.js sees to what stands in the street. */
@@ -698,8 +704,8 @@ export class View {
     twice('finish', () => {
       twice('glow', () => this.glow.render(r, this.whole));
       show(this.grade, this.whole, this.flat);
-      if (!this.exact) show(this.enlarge, this.flat, this.big);
-      show(this.sharpen, this.exact ? this.flat : this.big, null);
+      if (!this.exact && !this.once) show(this.enlarge, this.flat, this.big);
+      show(this.once ? this.both : this.sharpen, this.exact || this.once ? this.flat : this.big, null);
     });
     if (timer) timer.to('all');
   }
