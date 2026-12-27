@@ -247,7 +247,7 @@ export async function second(f: FormData) {
   await requireAdmin();
   const to = SECONDS.find((s) => s === text(f, 'to'));
   if (to) await changeCity({ second: to });
-  revalidatePath('/admin/wireless/settings');
+  revalidatePath('/admin/wireless');
 }
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */
 export async function bring(_: Told, f: FormData): Promise<Told> {

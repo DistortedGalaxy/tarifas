@@ -27,7 +27,7 @@ test('each has its front in the house behind it', async () => {
       said = [];
       const { error } = from ? await ask({ type: 'detail', from, i, j }) : {};
       assert.ok(!error, error);
-      painted.set(k, said.filter((t) => t === 'ΤΑΜΕΙΟ').length); // a picture is painted once in a piece, however often it hangs there
+      painted.set(k, said.filter((t) => t === 'ΟΧΙ ΒΕΡΕΣΕ').length); // a picture is painted once in a piece, however often it hangs there
     }
     assert.ok([...near].some((k) => painted.get(k)), `nothing behind the pumps at ${Math.round(s.x)}, ${Math.round(s.z)}`);
   }
