@@ -4,6 +4,8 @@ import { type } from './letters.js';
 
 /** Its board: half as wide and half as high as it is, how high its middle hangs, and half of how thick it is. */
 export const TOTEM = { hw: 0.8, hh: 1.6, y: 3.25, thick: 0.13 };
+/** The sign on a mast over it, higher than the trees along the street: a driver looks for that one. As above. */
+export const MAST = { hw: 1.6, hh: 0.74, y: 8.5, thick: 0.12 };
 /** The two rows: how high the middle of the digits is, from the middle of the board. */
 export const ROWS = [0.26, -0.92];
 /** One digit: how wide and high it is, from one to the next, how thick its strokes are, where the first of the four is, and how much room the point takes behind that. */
@@ -12,6 +14,19 @@ export const DIGIT = { w: 0.23, h: 0.44, step: 0.335, thick: 0.052, from: -0.53,
 /** Which of its seven strokes each digit from 0 to 9 has: across at the top, in the middle, at the bottom, and up and down on the left and the right, above and below. */
 export const STROKES = ['1011111', '0000101', '1110110', '1110101', '0101101', '1111001', '1111011', '1000101', '1111111', '1111101'];
 
+export const CREAM = '#f1ead8', TEAL = `#${BRAND.paint.toString(16)}`;
+/** The band along the edge of a roof: the name, and behind it, smaller, what they promise. */
+export function paintBand(g, W, H, says = '') {
+  (g.fillStyle = TEAL), g.fillRect(0, 0, W, H), (g.fillStyle = CREAM), g.fillRect(0, H * 0.8, W, H * 0.08);
+  const big = type('slab', H * 0.64), small = type('plain', H * 0.4), wide = (font, t) => ((g.font = font), g.measureText(t).width), a = wide(big, BRAND.name), gap = says && H * 0.7, x = (W - a - gap - wide(small, says)) / 2;
+  (g.textAlign = 'left'), (g.font = big), g.fillText(BRAND.name, x, H * 0.66), (g.font = small), g.fillText(says, x + a + gap, H * 0.6);
+}
+
+/** And that sign: nothing but the name. */
+export function paintMast(g, W, H) {
+  (g.fillStyle = TEAL), g.fillRect(0, 0, W, H), (g.fillStyle = CREAM), g.fillRect(0, H * 0.84, W, H * 0.06);
+  (g.textAlign = 'center'), (g.font = type('slab', H * 0.74)), g.fillText(BRAND.name, W / 2, H * 0.7, W * 0.9);
+}
 /** What is painted on it, once for both sides. col: that of the station. */
 export function paintTotem(g, W, H, col, cream) {
   const X = (x) => W / 2 + (x / TOTEM.hw) * (W / 2), Y = (y) => H / 2 - (y / TOTEM.hh) * (H / 2), m = W / 2 / TOTEM.hw;

@@ -16,6 +16,7 @@ const DOOR = [0.75, 0.5, 0.33], INSIDE = 0.45; // metres before the wall of the 
 const PATIENCE = 30; // seconds that he waits for an answer
 const LEFT = [[1.1, -1.45], [1.9, -1.5], [0.3, -1.5], [1.1, -1.35]], RIGHT = [[1.9, 1.55], [2.5, 1.65], [0.9, 1.55], [1.9, 1.35]]; // where he stands to be seen from the wheel: metres ahead of the middle of the cab and to its right
 const ALONE = 5, LATE = 14; // seconds: after that he does without somebody for whom there is no way to the cab, at the pumps and on the road
+const STOPS = 2, PLENTY = 0.9, WAITS = 6; // seconds that a cab stands by the pumps on the pavement before he comes; from this much in the tank on it was hardly for him that it stopped, so only after more of them
 const LIT = 130, SEEN = 150; // metres from the cab within which a post has its digits
 
 /** A can of petrol, carried in both hands: red plastic with a cross pressed into it, a handle and a black cap. Its middle is the origin. */
@@ -110,11 +111,18 @@ export class Attendant extends Hand {
     this.stands = this.still > 0.7 ? this.stands + dt : 0;
     super.update(dt, playing);
   }
+  /** Is the cab at pumps where nobody has come to it yet? Then no one else does either. With a full tank it stands on that pavement for another reason. */
+  get due() {
+    const { car, petrol } = this.g, { s } = petrol.next;
+    return beside(s, car.x, car.z) && this.served !== s && !(s.front && this.plenty);
+  }
+  get plenty() { return bought.fuel > PLENTY && !this.g.petrol.dry; }
   may() {
     const { car, fares, petrol } = this.g;
     this.wait = 0.3;
-    const s = petrol.next.s;
+    const { s } = petrol.next;
     if (!beside(s, car.x, car.z) || this.served === s || this.engaged || /boarding|paying|leaving/.test(fares.state)) return false;
+    if (s.front && this.stands < (this.plenty ? WAITS : STOPS)) return false;
     this.pump = s;
     return true;
   }
@@ -131,7 +139,7 @@ export class Attendant extends Hand {
   /** The shortest way round the island and the cab: [places], the last of them at a window. */
   route(s, out) {
     const windows = [LEFT, RIGHT].flatMap((side) => side.map((p, i) => Object.assign(this.at(...p), { worse: i * 1.5 }))); // metres that he walks further for one where the driver sees all of him
-    const round = [-5.7, 5.7].flatMap((u) => [-1.5, 0, 1.5].map((v) => s.at(u, v))), about = [[3.2, -1.7], [3.2, 1.7], [-3.2, -1.7], [-3.2, 1.7]].map((p) => this.at(...p));
+    const round = (s.front ? [-2.7, 0, 2.7] : [-5.7, 5.7]).flatMap((u) => (s.front ? [-0.5, 0, s.back / 2] : [-1.5, 0, 1.5]).map((v) => s.at(u, v))), about = [[3.2, -1.7], [3.2, 1.7], [-3.2, -1.7], [-3.2, 1.7]].map((p) => this.at(...p));
     const all = [out, ...round, ...about, ...windows].filter((p, i) => !i || (this.free(...p) && !this.under(...p))), far = all.map((_, i) => (i ? Infinity : 0)), by = [], left = new Set(all.keys());
     const open = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 0.4); for (let k = 1; k <= n; k++) if (this.under(p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n)) return false; return this.along(p, q); };
     while (left.size) {

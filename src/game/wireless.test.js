@@ -271,6 +271,12 @@ test('the switch between the two channels is there only while there are two, and
   assert.deepEqual([says(1), says(undefined)], [[[], 1], [[], undefined]], 'said once, and nothing to whoever stayed on the first');
   w.on = false, assert.deepEqual([says(1), w.switches], [[[], 1], []]);
 });
+test('whoever goes to the second before they have read of it reads there what it is for, once', () => {
+  const w = cab({ channel: 1 }), line = 'Το κανάλι 2 είναι για κουβέντα. Τα νέα του δρόμου λέγονται στο 1.', to = (n) => (w.band(n), w.took());
+  w.g.hud.to.classList.contains = () => true, assert.deepEqual([to(2), to(1)], [['(air other)'], ['(air other)']], 'there is something else to read');
+  w.g.hud.to.classList.contains = () => false, assert.deepEqual([to(2), to(1), to(2)], [['(air other)', line], ['(air other)'], ['(air other)']]);
+  w.learn(), assert.deepEqual(w.took(), [], 'and not the other line as well');
+});
 test('the other channel and the key right after it, before the city has answered: what they say is for the new one', async () => {
   const w = cab({ channel: 1 });
   let now = 1000;
@@ -286,11 +292,13 @@ test('the other channel and the key right after it, before the city has answered
   }
 });
 test('the switch shows where one is, and is not under the thumb of whoever speaks', () => {
-  const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { of: [b(), b()], querySelectorAll() { return this.of; } } }, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];
+  const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { of: [b(), b()], querySelectorAll() { return this.of; }, querySelector: () => small } }, small = {}, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];
   const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { started: true, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype), look = (o) => (Object.assign(w, o), w.show(), ways.hidden ? null : ways.of.map((b) => +b.classList.on).join(''));
   assert.deepEqual([look({}), look({ channel: 1 }), look({ channel: 2 }), look({ theirs: 7 }), look({ theirs: null, mine: 1 }), look({ mine: false, on: false })], [null, '10', '01', '01', null, null]);
   assert.equal(ways.ariaLabel, 'Κανάλι 2 από 2. Αλλάξτε στο 1, για δουλειά');
-  w.g.fares.done = 0;
+  assert.equal(small.textContent, '');
+  w.seat.there = 3, look({ on: true, channel: 1 }), assert.deepEqual([small.textContent, ways.ariaLabel], [3, 'Κανάλι 1 από 2. Αλλάξτε στο 2, για κουβέντα. Εκεί 3 ακούν'], 'so many are on the second');
+  w.g.fares.done = w.seat.there = 0;
   assert.deepEqual([look({ on: true, channel: 1 }), look({ channel: 2 })], [null, '01'], 'not before the first passenger has paid, but whoever is on the second can always get back');
 });
 test('whoever keeps singing on the first channel reads once where there is room for it, in a quiet moment, and else not at all', (c) => {
