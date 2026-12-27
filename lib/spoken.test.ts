@@ -200,10 +200,10 @@ test('what the rare passengers say came with the game, and the server records no
   assert.deepEqual(lines.filter((w) => !w.file || !secs(w.id)).map((w) => `${w.who}: ${w.text}`), []);
   assert.deepEqual(lines.filter((w) => !(secs(w.id) > 0.4 && secs(w.id) < 2 + w.text.length * 0.1 && Math.abs(statSync(new URL(w.id + '.mp3', folder)).size / 5000 - secs(w.id)) < 0.3)).map((w) => `${w.who}: ${w.text} ${secs(w.id)}`), []);
   assert.ok(![...LATER, ...own('athens'), ...own('thessaloniki')].flatMap(ways).some((w) => NAMES.includes(w.who)));
-  for (const [city, here, there] of [['athens', 'Στη Βουλή, παρακαλώ.', 'Στη ΔΕΘ, παρακαλώ.'], ['thessaloniki', 'Στη ΔΕΘ, παρακαλώ.', 'Στη Βουλή, παρακαλώ.']] as const) {
-    const got = new Map((await playing(city)).said.map((l) => [l.text, l.say]));
-    assert.deepEqual(Object.keys(got.get(here)!), ['frapes']);
-    assert.ok(!got.has(there));
+  for (const [city, here, there, who] of [['athens', 'Στη Βουλή, παρακαλώ.', 'Στη ΔΕΘ, παρακαλώ.', ['frapes', 'pateras']], ['thessaloniki', 'Στη ΔΕΘ, παρακαλώ.', 'Στη Βουλή, παρακαλώ.', ['frapes']]] as const) {
+    const { said } = await playing(city);
+    assert.deepEqual(said.filter((l) => l.text === here).flatMap((l) => Object.keys(l.say)).sort(), who);
+    assert.ok(!said.some((l) => l.text === there));
   }
 });
 test('a recording that goes on long after the words is not kept', async () => {
