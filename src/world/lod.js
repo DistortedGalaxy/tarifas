@@ -3,6 +3,7 @@
 // And of all of them only those are drawn that are in the picture: a phone held upright shows a sixth of what stands round the cab, and its card worked on every corner of the rest.
 // On a phone the light models of all chunks are in one pool as well (`pooled`): there every call costs more than what it draws.
 import * as THREE from 'three';
+import { together } from '../actors/together.js';
 import { casts, CLOSE, MIDDLE } from './rings.js';
 
 /** The last step of a Lod on a phone (SMALL in level.js): the light model itself, with no end to how far it reaches. Then the meshes of the chunks draw nothing, unless there are more than cap. rings: into which it throws shadows. */
@@ -98,7 +99,7 @@ export class Lod {
       mesh.customDepthMaterial = shade;
       mesh.visible = false;
       scene.add(mesh);
-      return { mesh, more, cap, fits, of, R2: radius * radius, last: rings ? REST : REAR, n: 0, at: [0, 0, 0, 0] }; // last: who throws no shadow needs only those in the two pictures
+      return { mesh, geo: g, more, cap, fits, of, R2: radius * radius, last: rings ? REST : REAR, n: 0, at: [0, 0, 0, 0], send: together(mesh, { instanceMatrix: mesh.instanceMatrix, ...Object.fromEntries(more.map(({ name, a }) => [name === 'color' ? 'instanceColor' : name, a])) }, steps.some((s) => s[1] === Infinity)) }; // last: who throws no shadow needs only those in the two pictures
     });
     this.wide = Math.max(0, ...this.steps.map((s) => wide(s.mesh.geometry)));
     this.sorts = [];
@@ -194,10 +195,7 @@ export class Lod {
       (out[n * 16 + 12] += g.ox), (out[n * 16 + 14] += g.oz);
       for (const [j, { size, a }] of more.entries()) for (let q = 0; q < size; q++) a.array[n * size + q] = g.more[j].src[k * size + q];
     }
-    for (const { mesh, more, last } of this.steps) if (mesh.upTo[last]) for (const a of [mesh.instanceMatrix, ...more.map((m) => m.a)]) {
-      a.clearUpdateRanges(), a.addUpdateRange(0, mesh.upTo[last] * a.itemSize); // a pool has room for many more
-      a.needsUpdate = true;
-    }
+    for (const { mesh, last, send } of this.steps) if (mesh.upTo[last]) send(mesh.upTo[last]);
   }
   /** The instances of one chunk, those of each picture together. */
   lay(g) {

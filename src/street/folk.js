@@ -25,7 +25,7 @@ class Pool {
 export class Folk {
   constructor(scene, people, k) {
     this.people = people;
-    const { geometry: g, material: m } = people.pool.mesh;
+    const { geo: g, mesh: { material: m } } = people.pool;
     this.sit = new Pool(scene, posed(g, [[0.62, 0.95, 0.35], [0.5, 1.15, 0.15]], true), m, Math.round(56 * k), SEAT);
     // both hands held up in front: papers, poles, phones
     this.hold = new Pool(scene, posed(g, [[0.55, 1.25, 0.2], [0.55, 1.25, 0.2]]), m, Math.round(44 * k));

@@ -25,7 +25,7 @@ import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
 import { Nav } from './game/nav.js';
 import { Pieces } from './game/pieces.js';
-import { bought } from './game/bought.js';
+import { bought, called } from './game/bought.js';
 import { Fares } from './game/fares.js';
 import { status } from './game/talk.js';
 import { able } from './clip/able.js';
@@ -63,7 +63,7 @@ import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { Costs, SLOW, told } from './picture/costs.js';
-import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, steps, warmUp } from './warm.js';
+import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, sooner, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
 import { MBPS, PHOTOS } from './world/photo.js';
@@ -127,7 +127,7 @@ hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
 // what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
-const save = new Save({ still: () => !!hud.mn, onTake: (why) => restart(why, onWay()), onMoved: () => restart('moved') });
+const save = new Save({ still: () => !!hud.mn, onTake: (why) => restart(why, onWay()), onMoved: () => restart('moved'), onGive: (ids) => { const fresh = bought.given(ids); if (fresh.length) hud.toast(`Καινούργιο στο ταξί σας: ${fresh.map(called).join(', ')}`, 6); } });
 void save.begin();
 hud.moves = new Moves(save);
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
@@ -249,7 +249,7 @@ view.sky = sky;
 sky.waits = true; // after the first light, until the shaders are there: whatever is drawn in between waits for all of them, and the page with it
 const headlights = new Headlights(scene);
 const cabin = new Cabin(view);
-const behind = few && (says ? (was?.spot ? [] : BEHIND) : !was?.spot && SLOWLY), later = behind && (says ? (was?.spot ? [] : [...BEHIND, ...AWAY]) : SLOWLY);
+const behind = few && (says ? (was?.spot ? [] : sooner(BEHIND, LOOK.seen)) : !was?.spot && sooner(SLOWLY, LOOK.seen)), later = behind && (says ? (was?.spot ? [] : [...BEHIND, ...AWAY]) : SLOWLY);
 await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   if (APPLE) return;
   sky.set(clock.hour, 0), cabin.refreshEnv(sky); // the first light: no shader can be made without it, and later it would wait for all of them

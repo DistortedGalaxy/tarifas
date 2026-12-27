@@ -87,6 +87,8 @@ export const AWAY = ['people', 'evzone', 'pigeon'];
 /** The same where the browser does not say when a shader is ready (Android, Firefox): the picture stops for each one that is made later, so it is made while the cab stands, and that can take a minute.
     Until then only what these name is missing, and nobody drives into any of it: cars and people are there from the start, in sight or not. */
 export const SLOWLY = Object.assign([...BEHIND, 'evzone', 'pigeon'], { strict: true });
+/** One of these lists for a city from whose start some of it is in sight all the same: that comes back first of all, while the loading picture is still fading away. */
+export const sooner = (list, seen = []) => Object.assign([...list].sort((a, b) => seen.includes(b) - seen.includes(a)), list.strict && { strict: true });
 /** The materials that the first picture can do without: they stand behind something, move about or are not in sight. In that order, because the first are missed most once the cab drives off. */
 export function spare(worlds, behind = []) {
   const named = (m) => rank(m, behind) < 0;

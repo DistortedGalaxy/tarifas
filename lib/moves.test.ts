@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
 const { eq, sql } = await import('drizzle-orm'), { db, rows } = await import('./db'), T = await import('../db/schema'), M = await import('./moves'), S = await import('./saves'), F = await import('./friends');
-const { claim, soon, OFTEN } = await import('./pay'), { give, everyCode } = await import('./codes'), { counts } = await import('./log'), { hold, MOVED } = await import('./hours'), { settled, hold: keepOut } = await import('./settings'), { played, seen } = await import('./bans'), { strikes } = await import('./moderate'), { forget } = await import('./play'), { copy } = await import('./kept');
+const { claim, soon, OFTEN } = await import('./pay'), { give, everyCode } = await import('./codes'), { counts } = await import('./log'), { hold, MOVED } = await import('./hours'), { settled, hold: keepOut } = await import('./settings'), { ban, played, seen } = await import('./bans'), { quieten, strikes } = await import('./moderate'), { forget } = await import('./play'), { copy } = await import('./kept');
 const { players, sessions, rides, saves, moves, passes, talks, invited, invites, usage } = T;
 
 before(async () => {
-  const { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate((await db()) as never, { migrationsFolder: 'db/migrations' });
+  await fresh();
 });
 const at = (ip: string) => new Headers({ 'x-forwarded-for': ip, 'user-agent': 'Phone' });
 const state = (money: number, done = 10) => ({ tarifas: JSON.stringify({ money, done, good: done, stars: [4, 5] }) });
@@ -146,12 +146,42 @@ test('passes of both are there, and none is lost or good twice', async () => {
   assert.ok(Math.abs(has.get(to)!.until - Date.now() - 72 * 3600e3) < 60e3);
   assert.equal((await (await db()).select().from(usage).where(sql`key like ${MOVED + '%'}`)).length, 0, 'this is not a pass that goes round');
 });
-test('whoever is kept out or cut off is so on the new device, and on the old one', async () => {
-  const a = await driver(30), b = await driver(20), until = Date.now() + 5 * 3600e3, d = await db();
-  await keepOut('banned', a.id, until), await keepOut('quiet', b.id, until);
+test('whoever is off the air is so on the new device, and on the old one, and the new one says so before', async () => {
+  const a = await driver(30), b = await driver(20), until = Date.now() + 5 * 3600e3, d = await db(), c = await code(a.id), quiet = async () => { const s = await M.look(c, b.id); return s.is === 'ok' && [s.has.quiet, s.mine?.quiet]; };
+  assert.deepEqual(await quiet(), [undefined, undefined]);
+  await keepOut('quiet', a.id, until), await keepOut('quiet', b.id, until - 3600e3);
+  assert.deepEqual(await quiet(), [true, true]);
   await d.insert(talks).values([a.id, b.id].map((playerId) => ({ playerId, at: new Date(), secs: 2, strike: 'attack' }) as never));
-  const to = await moves_(a.id, b.id), { banned, quiet } = await settled();
-  assert.deepEqual([banned[to], banned[a.id], quiet[to], (await strikes(to)).length], [until, until, until, 2]);
+  const is = await M.take(c, b.id), to = (is as { to: string }).to, now = (await settled()).quiet;
+  assert.deepEqual([now[to], now[a.id], (await strikes(to)).length], [until, until, 2]);
+});
+test('nothing goes from or to whoever is kept out of the city, until that is over', async () => {
+  const a = await driver(30), b = await driver(20), c = await code(a.id), hour = Date.now() + 3600e3;
+  await ban(a.id, hour);
+  assert.deepEqual([(await M.ask(a.id)).is, (await M.look(c, b.id)).is, (await M.take(c, b.id)).is, await money(a.id), await money(b.id), (await settled()).banned[b.id]], ['out', 'out', 'out', 30, 20, undefined]);
+  await ban(a.id, 0), await ban(b.id, hour);
+  assert.deepEqual([(await M.look(c, b.id)).is, (await M.take(c, b.id)).is], ['out', 'out']);
+  await ban(b.id, 0);
+  assert.equal((await M.take(c, b.id)).is, 'ok');
+});
+test('what is decided right after they have gone is meant for them on the new device as well, and later it is not', async () => {
+  const a = await driver(30), to = await moves_(a.id, randomUUID()), hour = Date.now() + 3600e3, is = async () => { const { banned, quiet } = await settled(); return [banned[to], quiet[to]].map((t) => t || 0); };
+  await ban(a.id, hour), await quieten(a.id, hour);
+  assert.deepEqual(await is(), [hour, hour]);
+  await ban(a.id, 0), await quieten(a.id, 0);
+  assert.deepEqual(await is(), [0, 0]);
+  await rows(sql`update moves set used_at = used_at - interval '2 hours' where to_id = ${to}`);
+  await ban(a.id, hour), await quieten(a.id, hour);
+  assert.deepEqual(await is(), [0, 0]);
+});
+test('nor is anybody rid of it by deleting only their cookie', async () => {
+  const a = await driver(30), b = await driver(20), to = await moves_(a.id, b.id), hour = Date.now() + 3600e3, d = await db(), [{ v }] = await d.select().from(saves).where(eq(saves.playerId, to));
+  await ban(to, hour), await quieten(to, hour), await d.insert(talks).values({ playerId: to, at: new Date(), secs: 2, strike: 'attack' } as never);
+  const anew = randomUUID(), me = randomUUID(); // as app/play/[what]/route.ts makes one
+  await S.save(anew, S.Save.parse({ me, v: [v], open: true }));
+  const { banned, quiet } = await settled();
+  assert.deepEqual([await money(anew), banned[anew], quiet[anew], (await strikes(anew)).length], [30, hour, hour, 1]);
+  await ban(anew, 0), assert.equal((await M.ask(anew)).is, 'wait', 'nor of the day until the next move');
 });
 test('and what came with a pass from elsewhere stays with whoever has it', async () => {
   const a = await driver(30), bad = randomUUID(), [x] = await give({ kind: 'gift', name: 'x', hours: 24 }), until = Date.now() + 3600e3;
@@ -165,6 +195,16 @@ test('deleting everything takes this along, and a year later it goes by itself',
   assert.equal((await copy(to)).moved.length, 1), assert.equal((await copy(to)).progress!.items['tarifas-bought'], '{"has":["gps"]}');
   await forget(to);
   assert.deepEqual([await d.select().from(moves).where(eq(moves.to, to)), await money(to), await M.trail(a.id)], [[], null, []]);
+});
+test('and so does what the new device had before, which no browser can reach any more', async () => {
+  const a = await driver(30), b = await driver(20), c = await driver(40), one = await moves_(a.id, b.id), d = await db();
+  await later();
+  const to = await moves_(c.id, one), all = await copy(to); // b had something, then what a had, and now what c had
+  assert.deepEqual([all.rides.length, all.shifts.length, all.moved.length, await many(rides, b.id), await many(rides, one)], [3, 3, 1, 1, 1]);
+  await d.insert(rides).values({ id: randomUUID(), sessionId: (await d.insert(sessions).values({ playerId: a.id } as never).returning())[0].id, playerId: a.id, outcome: 'paid' } as never); // the old device begins anew
+  await forget(to);
+  assert.deepEqual([await many(rides, to), await many(rides, one), await many(rides, b.id), await many(sessions, b.id), await many(rides, a.id)], [0, 0, 0, 0, 1]);
+  assert.deepEqual((await d.select({ id: players.id }).from(players).where(sql`id in (${to}, ${one}, ${b.id})`)), []);
 });
 
 test('a pass goes to another browser by its code three times a day, and then it stays where it is', async () => {

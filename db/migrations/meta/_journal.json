@@ -358,6 +358,13 @@
       "when": 1798358060045,
       "tag": "0050_moves",
       "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1798362924949,
+      "tag": "0051_takes",
+      "breakpoints": true
     }
   ]
 }

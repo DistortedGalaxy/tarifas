@@ -1,14 +1,14 @@
 // Who is first among the players: by the hours at the wheel, the rides and the days.
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), s = await import('../db/schema'), { top } = await import('./player'), { eq } = await import('drizzle-orm');
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C, D, E] = [1, 2, 3, 4, 5].map(id), DAY = 86400e3, HOUR = 3600e3, noon = (days: number) => new Date(Date.UTC(2026, 11, 20 + days, 10)); // noon in Athens, so that no shift here is near midnight
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   await d.insert(s.players).values([A, B, C, D, E].map((p) => ({ id: p })));
   // A: three shifts on two days, two hours in all. B: one long shift. C: four short ones on four days. D: as long as A on one day. E has only opened the page
   const shifts: [number, string, number, number, number?][] = [[10, A, 0, 3000], [11, A, 0, 600, 1], [12, A, 1, 3600], [13, B, 2, 9000], [14, C, 0, 60], [15, C, 1, 60], [16, C, 2, 60], [17, C, 3, 60], [18, D, 3, 7200]];

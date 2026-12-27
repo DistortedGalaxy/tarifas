@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { before, test } from 'node:test';
 import { sql } from 'drizzle-orm';
+import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
 const { db, rows } = await import('./db'), { answers, events, passes, players, rides, sessions, usage } = await import('../db/schema'), { byCity, stats } = await import('./stats'), { came, reach } = await import('./back'), { count, sweep } = await import('./guard'), { TODAY } = await import('./period');
@@ -11,8 +12,7 @@ const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} 
 const hour = (t: Date) => t.toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 13); // 2026-12-26 19
 
 before(async () => {
-  const d = await db(), { migrate } = await import('drizzle-orm/pglite/migrator');
-  await migrate(d as never, { migrationsFolder: 'db/migrations' });
+  const d = await fresh();
   // A has played for days, B came five hours ago and again two hours ago, C was here just before the 24 hours began
   await d.insert(players).values(([[A, 100], [B, 5], [C, 24.2]] as const).map(([p, h]) => ({ id: p, createdAt: ago(h) })));
   const shifts = [[10, A, 100], [11, A, 30], [12, A, 23.8], [13, B, 5], [14, B, 2], [15, C, 24.2]] as const;

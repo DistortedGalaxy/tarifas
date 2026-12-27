@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CITIES } from '../src/cities/all.js';
 import { ABROAD } from '../src/game/tales.js';
-import { Again } from './talk/again';
 import { answer, enough } from './talk/answer';
 import { court, judge, passenger, quickAsk, scene, type Question } from './talk/ask';
 import { services, type Quick, type Services, type Trial } from './talk/services';
@@ -162,15 +161,6 @@ test('the rules of the last word on the wireless stay for an hour too, and each 
   stops = 'refusal'; // what the small one declines the large one gets, for the same purpose
   await S.referee(said, []);
   assert.deepEqual(of('ruling'), { 'for:ruling': 45 + 45 + 1200, 'asked:ruling': 3 });
-});
-test('the latest lines are kept, up to a limit', () => {
-  const a = new Again(10);
-  a.put('one', ['aaaa']), a.put('two', ['bb', 'bb']);
-  a.get('one');
-  a.put('three', ['cccc']);
-  assert.deepEqual([a.get('one'), a.get('two'), a.get('three')], [['aaaa'], undefined, ['cccc']]);
-  a.put('none', []);
-  assert.equal(a.get('none'), undefined);
 });
 test('whether the driver refuses to go there is asked about only while they still can', async (t) => {
   const asked: string[][] = [], choice = { choice: 'none', confidence: 0 }, score = { score: 0 };
