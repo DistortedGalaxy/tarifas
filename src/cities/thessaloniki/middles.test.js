@@ -13,5 +13,5 @@ test('no island with a kerb lies in the middle of a crossing', () => {
 
 test('whoever stands first at a stop line sees a light', () => {
   const none = blind(nav, pieces).map((s) => nav.at(s.e, s.s, s.dir).slice(0, 2).map(Math.round));
-  assert.ok(none.length <= 2, `after a change of the lanes or lights: CITY_ID=thessaloniki node tools/rehang.mjs, ${none.join(' ; ')}`); // at so many there is no place for one
+  assert.deepEqual(none, [], 'after a change of the lanes or lights: CITY_ID=thessaloniki node tools/rehang.mjs');
 });
