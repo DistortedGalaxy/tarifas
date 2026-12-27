@@ -1,5 +1,5 @@
 // Two or three children with a triangle. While the cab stands still and nobody has anything important to say they run up to the driver's
-// window: «Να τα πούμε;». Yes costs a coin. What they sing follows the city's date.
+// window: «Να τα πούμε;». Yes costs a coin. They come on the eves of Christmas, New Year and Epiphany only, each with its own song, by the city's date.
 import { skull } from '../actors/body.js';
 import { sink } from '../actors/gait.js';
 import { look } from '../actors/people.js';

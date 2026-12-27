@@ -24,10 +24,15 @@ test('each thing begins and ends at midnight', () => {
   span(decked, '2026-12-01T00:00:00', '2027-01-08T00:00:00');
   span(bare, '2026-11-20T00:00:00', '2027-03-16T00:00:00');
   span(christmas, '2026-12-24T00:00:00', '2027-01-07T00:00:00');
-  span((t) => carol(t) === 'birth', '2026-12-24T00:00:00', '2026-12-31T00:00:00');
-  span((t) => carol(t) === 'year', '2026-12-31T00:00:00', '2027-01-02T00:00:00');
-  span((t) => carol(t) === 'light', '2027-01-05T00:00:00', '2027-01-07T00:00:00');
-  for (const d of ['2027-01-02', '2027-01-04', '2026-12-23', '2027-07-31']) assert.equal(carol(at(d + 'T12:00:00')), null, d);
+});
+test('children sing on the three eves, each time its own carol, and on no other day of the year', () => {
+  const eves = { '2026-12-24': 'birth', '2026-12-31': 'year', '2027-01-05': 'light', '2027-12-24': 'birth', '2027-12-31': 'year', '2028-01-05': 'light' }, seen = {};
+  for (let t = at('2026-12-01T00:00:00'); t < at('2028-02-01T00:00:00'); t += 24 * 3600e3) {
+    const all = [t, t + 12 * 3600e3, t + 24 * 3600e3 - 1].map(carol), { y, m, d } = dayAt(t); // from its first moment to its last
+    assert.ok(all.every((c) => c === all[0]), new Date(t).toISOString());
+    if (all[0]) seen[[y, String(m).padStart(2, '0'), String(d).padStart(2, '0')].join('-')] = all[0];
+  }
+  assert.deepEqual(seen, eves);
 });
 test('nobody complains about the heat at Christmas', () => {
   const says = (day) => Array.from({ length: 400 }, () => nextTalk({ hour: 13, rain: 0, speed: 0, stopped: 0, hot: hot(at(day + 'T12:00:00')), near: () => 1e9 }, []).id);
