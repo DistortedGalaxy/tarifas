@@ -3,7 +3,7 @@
 #   usage: pip install numpy scipy rasterio, then python tools/planet/heights.py data/raw/thessaloniki LAT LON X0 Z0 NI NJ   (the numbers are those of src/cities/<id>/city.js)
 # Writes ground.bin into that folder, metres on the grid of the map (tools/build-map.mjs takes it instead of dem/), and prints the letters for `FLOORS` in tools/cities/<id>.mjs.
 # One number more, for Athens: how much an older survey by radar counts (EU-DEM, in the tiles of tools/fetch-dem.mjs, in the folder dem/), which hardly sees roofs but blurs the land. Both together come nearest to
-# the slopes that cars with a barometer have driven (tools/ground.mjs says how near): python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4
+# the slopes that cars with a barometer have driven (tools/ground.mjs says how near): python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4 writes land.bin and nothing else
 import json, os, sys, urllib.request
 import numpy as np, rasterio
 from rasterio import features
@@ -117,7 +117,7 @@ if len(sys.argv) > 8: # with the older survey
     # only the land counts, or a quay would hang down into the sea. Finer than 1.6 pixels there is more noise than ground in either of them
     land = nd.gaussian_filter((~sea).astype(float), 1.6)
     ground = np.where(land > 1e-3, nd.gaussian_filter(np.where(sea, 0, both), 1.6) / np.maximum(land, 1e-3), 0)
-    at(ground, gx, gz).astype('<f4').tofile(os.path.join(folder, 'ground.bin'))
+    at(ground, gx, gz).astype('<f4').tofile(os.path.join(folder, 'land.bin'))
     sys.exit()
 def plane(z, s):
     """The slanting plane through what is around each pixel."""

@@ -1,8 +1,8 @@
 // Gives Athens the hills it has. The map was made with one survey by radar, blurred over 80 m, and in the south with nothing higher than 150 m: 124 km of streets of Ilioupoli, Argyroupoli, Glyfada and Voula
 // lay on a table, and the hills of Piraeus lost up to half of their height. This lays better heights under the map that is there; streets, houses and pieces stay as they are.
-//   python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4       both surveys without the roofs, in data/raw/ground.bin, half a minute
-//   node tools/ground.mjs [out: a folder instead of public/, to compare]       then more, hills, pieces
-// Compared with 2,784 places where cars with a barometer in their camera drove 50 m of street (Mapillary, two drives or more each): the slopes agree at 0.77 and not 0.72; over 100 m at 0.83 and not 0.80.
+//   python tools/planet/heights.py data/raw,data/raw/south 37.9755 23.7348 -11500 -6750 67 84 0.4       both surveys without the roofs, in data/raw/land.bin, half a minute (it needs data/raw/dem, tools/fetch-dem.mjs)
+//   node tools/ground.mjs [out: a folder instead of public/, to compare]       then more, hills, beyond, pieces. It starts from the heights in public/ and keeps their level, so give it those of tools/build-map.mjs and not its own
+// Compared with cars that have a barometer in their camera (Mapillary, two drives or more over the same stretch): over 50 m (3,006 stretches) the slopes agree at 0.75 and not 0.68, over 100 m (1,280) at 0.81 and not 0.74, over 200 m (354) at 0.89 and not 0.80.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,7 +16,7 @@ import { LIFTS } from '../src/cities/athens/lifts.js';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), at = (f) => path.join(root, 'public', f), to = process.argv[2] || at(''), read = (f) => JSON.parse(fs.readFileSync(at(f), 'utf8'));
 const { x0, z0, nx, nz } = G.WHOLE, N = nx * nz, C = G.CELL, xOf = (k) => x0 + (k % nx) * C, zOf = (k) => z0 + Math.floor(k / nx) * C;
 const SHEETS = [['south', G.SOUTH], ['map', G.CENTRE]].map(([name, sheet]) => ({ name, sheet, i: (sheet.x0 - x0) / C, j: (sheet.z0 - z0) / C, was: readHeights(at(`${name}/height.bin`)) }));
-const b = fs.readFileSync(path.join(root, 'data/raw/ground.bin')), real = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + N * 4));
+const b = fs.readFileSync(path.join(root, 'data/raw/land.bin')), real = new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + N * 4));
 const was = new Float32Array(N).fill(NaN);
 for (const { sheet, i, j, was: h } of SHEETS) for (let v = 0; v < sheet.nz; v++) was.set(h.subarray(v * sheet.nx, (v + 1) * sheet.nx), (j + v) * nx + i);
 
