@@ -34,6 +34,16 @@ test('walls shine a little by day in the light of the lamps, and nobody sees a t
   assert.ok(shine > 100, `${shine}`);
   assert.ok(road.turn.includes(215));
 });
+test('no triangle has a corner that shines by itself and another that does not: between the two it would be as bright as a lamp at night', () => {
+  const wrong = [];
+  for (const [key, [file]] of town.files) {
+    const c = open(file), [i, j] = key.split('_').map(Number);
+    if (!c.s.deckP) continue;
+    const { idx, info } = spans(c, X0 + i * CHUNK, Z0 + j * CHUNK).built, own = (k) => info[idx[k] * 4 + 3] >= ALWAYS;
+    for (let k = 0; k < idx.length; k += 3) if (own(k) !== own(k + 1) || own(k) !== own(k + 2)) { wrong.push(key); break; }
+  }
+  assert.deepEqual(wrong, []);
+});
 test('a city that does not say what its tunnels are like keeps those of the map', () => {
   const said = GROUND.tunnels;
   GROUND.tunnels = undefined;

@@ -10,8 +10,8 @@ export const KINDS = { road: null, dry: null, concrete: [0xb3aea3, 0], stone: [0
 const ALL = Object.values(KINDS), DRY = 1, [, , CONCRETE, ROUGH, TILE, BAND, CEILING, LAMP] = ALL.keys();
 const linear = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * 255;
 
-/** The lamps of real tunnels: their light, how strongly it falls on walls and road, how long and wide each is in metres, how bright, and `turn` of a road under them, which the material of the streets knows them by. */
-const LIGHTS = { sodium: { hue: [1, 0.7, 0.42], falls: 0.09, long: 0.55, wide: 0.17, glow: 5, turn: 215 }, white: { hue: [1, 0.95, 0.82], falls: 0.13, long: 1.9, wide: 0.1, glow: 4.4, turn: 175 }, '': { hue: [1, 1, 1], falls: 0.012, turn: 255 } };
+/** The lamps of real tunnels: their light, how strongly it falls on walls and road, how long and wide each is in metres, how bright (any brighter, and the eye narrows to them by day: the ceiling round them goes black), and `turn` of a road under them, which the material of the streets knows them by. */
+const LIGHTS = { sodium: { hue: [1, 0.7, 0.42], falls: 0.09, long: 0.55, wide: 0.17, glow: 1.2, turn: 215 }, white: { hue: [1, 0.95, 0.82], falls: 0.13, long: 1.9, wide: 0.1, glow: 1.2, turn: 175 }, '': { hue: [1, 1, 1], falls: 0.012, turn: 255 } };
 const SOOT = [0.79, 0.75, 0.7]; // by how much red, green and blue are darker further in, where no rain washes the walls: by eye against photographs, as what little daylight gets in there is warm in the game
 const OPEN = 130; // metres that the walls outside go on like those of the tunnel
 
@@ -78,8 +78,8 @@ export function spans({ s: { deckP: P, deckI: I, rails: R = NONE, dark = NONE } 
     const wall = kind === TILE || kind === BAND || (kind === CONCRETE && [4, 3, 2, 1].some((o) => v >= o && P[(v - o) * 4 + 3] === BAND));
     if (kind === LAMP) return t && [0xffffff, 0, ALWAYS + LIGHTS[t[4]].glow, LIGHTS[t[4]].hue];
     if (kind === ROUGH) return [t ? t[3] : 0xa6a298, t?.[7] === 'stone' ? STONE : CAST];
-    const deep = wall || (kind === CEILING && v > streets) ? inside(x, z) : 0;
-    if (!wall && !deep) return;
+    if (!wall && (kind !== CEILING || v < streets)) return;
+    const deep = inside(x, z); // 0 counts too: between a corner with ALWAYS and one without it the ceiling would shine like a lamp at night
     const { hue, falls } = LIGHTS[t?.[4] || ''], near = kind === CEILING ? 0.55 : 1;
     return [kind === CEILING || !t ? 0x8a867d : t[3], wall ? (t?.[7] === 'stone' ? STONE : CAST) : 0, ALWAYS + falls * near * deep, hue.map((c, q) => (1 + (c - 1) * deep) * (1 - SOOT[q] * deep))];
   };
