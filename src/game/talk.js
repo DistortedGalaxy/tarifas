@@ -15,7 +15,7 @@ import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
 import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
-import { ABROAD, ADVICE, ASK, HEAVY, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, worth } from './tales.js';
+import { ABROAD, ADVICE, ASK, HEARD, HEAVY, LOUD, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, nodding, worth } from './tales.js';
 import { OWNERS, deal } from './workshop.js';
 
 const RATE = 24000; // of the live voice, as in lib/talk/voices.ts
@@ -730,24 +730,40 @@ export class Talk {
     answers.gone = null; // from here on a yes may be one to something else
     if (sends(text, this.f.here)) return this.f.out('voice');
     if (doubts(text, this.f.stopFor > 0) && !this.f.refusal.on && this.f.kick('voice')) return;
+    const asks = /[;?]\s*$/.test(text);
+    if (nodding(text) && !asks && !R.waiting && !R.p.guest && !this.f.refusal.on) return this.nods(R, tape.heard(text, sound));
     const my = (this.abort = new AbortController());
     this.state = 'thinking';
     R.turns++;
     R.run++;
     R.shy = 0;
-    const asks = /[;?]\s*$/.test(text), rhythm = this.beat(R, asks, !!R.waiting);
+    const rhythm = this.beat(R, asks, !!R.waiting);
     R.waiting = null;
     R.questioned = rhythm !== 'give';
     const log = { heard, words: text.length, asks }, t0 = performance.now(), take = tape.heard(text, sound);
     await this.answer(R, rhythm, log, my);
     if (!my.signal.aborted && !log.unheard) tape.done(take);
-    const { react, begun, first, voice, short, unheard } = log; // milliseconds after the words were clear
-    this.g.record.note('answer', { rhythm, short, react, begun, first, voice, over: Math.round(performance.now() - t0), ...(unheard && { unheard }), ...(my.signal.aborted && { cut: true }) });
+    const { react, begun, first, voice, short, unheard, lost } = log; // milliseconds after the words were clear
+    this.g.record.note('answer', { rhythm, short, react, begun, first, voice, over: Math.round(performance.now() - t0), ...(lost > 0.2 && { lost }), ...(unheard && { unheard }), ...(my.signal.aborted && { cut: true }) });
     if (first !== undefined && rhythm === 'back') R.recalled = true;
     if (first !== undefined && rhythm === 'odd') R.baited = true;
     const over = rhythm === 'rest' || rhythm === 'back';
     if (over) R.run = 0;
-    R.openAt = R.t + (over ? 45 : 32) + Math.random() * 20; // the next subject, if this one is over
+    R.openAt = R.t + (over ? 75 : 55) + Math.random() * 25; // the next subject, if this one is over
+  }
+  /** «Ναι, ναι.» The driver leaves it at that, and so does the passenger: a word if they had asked something, or else a small sound. */
+  nods(R, take) {
+    const { f, g: { sound, record } } = this, asked = /[;?]\s*$/.test(R.talk.at(-2)?.text || '');
+    if (asked) {
+      const l = HEARD.find((l) => !R.used.has(l[0])) || pick(HEARD);
+      R.used.add(l[0]);
+      f.say(...l);
+    } else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
+    R.questioned = false;
+    R.shy = 0;
+    R.openAt = Math.max(R.openAt, R.t + 30);
+    f.tape.done(take);
+    record.note('answer', { rhythm: 'none', short: true });
   }
   async answer(R, rhythm, log, my = (this.abort = new AbortController())) {
     const { hud, sound } = this.g;
@@ -787,6 +803,7 @@ export class Talk {
         if (m.t === 'enough') this.enough({ message: 'enough', who: m.who });
         else if (m.t === 'quick') {
           if (m.error) this.g.record.fault('talk quick', m.error);
+          log.lost = m.lost;
           const { refusal } = this.f, no = refusal.on && (m.way === 'no' || m.way === 'out');
           if (!no && rhythm !== 'alone') refusal.settle(true); // whatever else they say to somebody who has just got in, they take them
           if (m.way) {
@@ -795,6 +812,10 @@ export class Talk {
             else R.turns--;
             if (m.way === 'other') {
               this.f.charge(R); // something the map cannot put into words by itself: the passenger does
+              continue;
+            }
+            if (m.way === 'again') {
+              this.g.record.note('way', { kind: 'again', cost: 0 }); // they say it in their own words: what they said as they got in begins with a «καλησπέρα»
               continue;
             }
             this.stop();
@@ -812,7 +833,7 @@ export class Talk {
           const spent = m.mood === 'cold' && REACT.cold.every((l) => R.used.has(l[0])); // «τι μαθαίνει κανείς…» is no answer to an insult: only the live line, then
           if (!m.reply) (log.short = true), astray ? react(ABROAD) : rhythm === 'ask' ? react(ASK[m.follow], true) : react(fits);
           else if (spent) continue;
-          else if (fits && m.firm && !astray && !log.asks && (m.mood !== 'curious' || rhythm === 'ask')) react(fits);
+          else if (m.firm && LOUD.includes(m.mood) && m.marks?.absurd > 3.5 && !astray && !log.asks) react(fits); // it is worth two. Anything else gets the answer alone
           else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
         } else if (m.t === 'say') {
           line += m.text;

@@ -250,8 +250,8 @@ export class Pace {
         return;
       }
     }
-    // less than two thirds only where that is still far too slow
-    const goal = this.goal(this.scale), least = this.scale > 0.8 || this.own ? Math.min(this.scale, 0.8) : mean > (this.held ? this.q.slow : goal) * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
+    // Less than two thirds only where that is still far too slow. From 0.806 it is no step to 0.8, so that has to count as 0.8: on 27 Dec 2026 two phones sat there, at 60 and 80 ms for a picture, one of them for more than an hour.
+    const goal = this.goal(this.scale), least = this.scale > 0.811 || this.own ? Math.min(this.scale, 0.8) : mean > (this.held ? this.q.slow : goal) * 1.4 ? this.least : this.q.least || 0.67, step = Math.min(0.95, Math.max(0.8, Math.sqrt(goal / mean)));
     const next = Math.max(least, this.scale * step);
     if (next < this.scale - 0.01) this.rescale(next);
   }

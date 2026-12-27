@@ -273,6 +273,13 @@ test('and where they are what takes long after all, it stays with few', () => {
   }
 });
 
+test('wherever its pixels begin, a slow phone goes on down as long as that helps', () => {
+  for (const scale of [1, 0.95, 0.815, 0.811, 0.808, 0.806, 0.801, 0.8, 0.7]) {
+    const r = drive({ q: PHONE, scale, most: 1, beat: 16.7, page: 24, needs: card(12, 20, 40) });
+    assert.ok(r.scale < 0.7, `from ${scale} to ${r.scale.toFixed(2)}`);
+  }
+});
+
 test('after a bad moment a phone has its pixels again soon, not after minutes', () => {
   for (const how of [{ page: 24, needs: card(12, 6, 6) }, { page: 9, needs: card(12, 6, 9) }]) {
     const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => drive({ q: { slow: 34, least: 0.5 }, most: 1, beat: 16.67, built: 26, jumpy: 1.5, seed, ...how }).scale);
