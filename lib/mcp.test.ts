@@ -422,9 +422,12 @@ test('what drivers said on the radio, and what came of it', async () => {
   const { file } = sheet([new Float32Array(16000).fill(0.5), new Float32Array(9000), new Float32Array(8000).fill(0.5)], 16000), base64 = Buffer.from(file).toString('base64');
   assert.deepEqual((await good('try_hearing', { recording: { base64 }, copy: 'microphone', expected: ['ταξί'] })).heard, [{ secs: 1, said: 'ένα ταξί' }, { secs: 0.5, said: 'ένα ταξί' }]);
   await bad('try_hearing', { recording: { base64: 'AAAA' } }, /WAV/);
-  // A tool that only reads runs unasked, so none of them may be sent to an address: what a player typed could ask for that, and carry away what was read.
-  for (const [name, t] of Object.entries(TOOLS)) if (t.reads) assert.doesNotMatch(JSON.stringify(z.toJSONSchema(t.takes)), /"url"/, name);
-  assert.ok((await ask('try_hearing', { recording: { url: 'https://a.example/x.wav' } })).bad);
+  // A tool that only reads runs unasked, so none of them may be sent to any address: what a player typed could ask for that, and carry away what was read.
+  const free = Object.entries(TOOLS).filter(([, t]) => /"format":"uri"/.test(JSON.stringify(z.toJSONSchema(t.takes)))).map(([name]) => name);
+  assert.deepEqual([free.sort(), free.filter((name) => TOOLS[name].reads)], [['save_poster', 'save_radio_advert'], []]);
+  for (const url of ['https://a.example/x.wav', 'https://raw.githubusercontent.com/christosporios/tarifas/../../else/where/x.wav', `https://raw.githubusercontent.com/else/tarifas/${'a'.repeat(40)}/x.wav`, `https://raw.githubusercontent.com/christosporios/tarifas/${'a'.repeat(40)}/x.wav?code=abcd2345`])
+    assert.ok((await ask('try_hearing', { recording: { url } })).bad, url);
+  assert.ok(TOOLS.try_hearing.takes.safeParse({ recording: { url: `https://raw.githubusercontent.com/christosporios/tarifas/${'a'.repeat(40)}/tmp-hearing/normal.wav` } }).success);
 });
 test('what was recorded on the radio is counted, and a stretch of it is kept for longer and let go of again, but no tool plays it', async () => {
   const d = await db(), at = new Date(Date.now() - 3 * 3600e3), clock = (minutes: number) => new Date(+at + minutes * 60e3).toLocaleString('sv', { timeZone: 'Europe/Athens' }).slice(0, 16), { tape } = await import('./tapes'), { Coder } = await import('../src/game/adpcm.js'), coder = new Coder();

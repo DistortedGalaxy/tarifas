@@ -131,6 +131,8 @@ const Held = z.string().regex(/^[\da-f]{12}$/), NO_STRETCH = 'Δεν υπάρχ�
 const stretchOf = (h: Stretch) => ({ id: h.id, city: h.city, from: when(h.since), until: when(h.till), reason: h.why, kept_since: when(h.at), lines: h.lines, recorded: h.taped, minutes_of_sound: n1(h.secs / 60) });
 /** A code as these tools show it: enough to tell one from another, too little to get in with. What is read here may be carried off by whoever gets an assistant to do it. */
 const masked = (code: string) => shown(code).replace(/(?<=..)[^-]/g, '•');
+/** Where a recording for try_hearing may lie: in a commit of our own repository, whose name no stranger can choose. */
+const OURS = /^https:\/\/raw\.githubusercontent\.com\/christosporios\/tarifas\/[\da-f]{40}\/[\w/-]+\.wav$/;
 const File = z.strictObject({ url: z.url().max(2000).optional().describe('A public https address that leads straight to the file'), base64: z.string().max(3_000_000).optional().describe('Or the file itself. Only for small ones') });
 
 export const TOOLS: Record<string, Tool> = {
@@ -752,8 +754,8 @@ export const TOOLS: Record<string, Tool> = {
     title: 'Try how well the radio is understood', reads: true, world: true,
     about: 'Sends a recording of made-up lines the same way as what drivers say on the radio, from the microphone to the text, and says what came out. Never the voice of a player. To compare ways of doing it: count the wrong words of each. It costs as much as the same seconds on the radio.',
     takes: z.strictObject({
-      // Without an address: this tool counts as one that only reads, so an assistant may run it unasked. With one, a line that a player typed could send it to fetch from anywhere, and what it has read here would go along in the address.
-      recording: File.omit({ url: true }).describe('WAV, 16 kHz, 16 bits, one channel, as base64. Between two lines at least half a second of complete silence'),
+      // From no other address: this tool counts as one that only reads, so an assistant may run it unasked. A line that a player typed could otherwise send it to fetch from anywhere, and what it has read here would go along in the address.
+      recording: File.extend({ url: z.string().regex(OURS).optional().describe('The file in a commit of our own repository: https://raw.githubusercontent.com/christosporios/tarifas/<all 40 letters of the commit>/<folder>/<name>.wav. No other address is taken') }).describe('WAV, 16 kHz, 16 bits, one channel. Between two lines at least half a second of complete silence'),
       copy: z.enum(['heard', 'fine', 'microphone']).default('fine').describe('What is written down: the copy that the other drivers hear, the finer one that only the check gets, or the microphone itself'),
       expected: z.array(z.string().min(1).max(50)).max(100).optional().describe('Words that they probably say, in place of the ones in use. An empty list: no hints'),
       model: z.string().regex(/^[\w.-]{1,60}$/).optional().describe('Of ElevenLabs, in place of the one in use'),
