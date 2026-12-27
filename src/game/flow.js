@@ -149,6 +149,8 @@ const HALVES = 20, ACROSS = 0.08; // metres between the two halves of an avenue,
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
 const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
+const SHOCK = 2.5, SORE = 8; // seconds: whoever is run into stands for so long, and drives on although the cab still pushes. Every touch used to begin it anew, so the car before a driver who kept the gas on at a red light stood through every green (27 Dec 2026). And for as long as that it minds no other touch
+const GRAZE = 0.5; // metres: so far somebody pushes a cab aside that has been leaning on it for longer than that
 const ASIDE = 5; // seconds that a motorcycle waits beside somebody for room to get back into its lane
 const BERTH = 0.35; // metres that whoever moves over leaves between itself and a cab
 const NEWS = 0.5; // seconds: we hear a moment late where a cab is, and its driver sees the others where they were a moment ago. So for them it is that much further on than for us, and who comes in half a length ahead of it here comes in on top of it there
@@ -920,7 +922,7 @@ export class Flow {
   }
 
   /** Distance to something that is not in a lane (the cab, or a car going round it), measured along c's way. */
-  blockage(c, o, len, reach, pad) {
+  blockage(c, o, len, reach, pad, ahead = -1e9) {
     const dx = o.x - c.x, dz = o.z - c.z, hw = o.hw ?? 0.9;
     if (dx * dx + dz * dz > (reach + len / 2 + 4) ** 2) return null;
     const oc = Math.cos(o.h), os = Math.sin(o.h), p = (this.p3 ??= [0, 0, 0, 0]), levels = this.nav.decks?.near(o.x, o.z);
@@ -933,7 +935,9 @@ export class Flow {
       }
       const co = Math.abs(oc * p[2] + os * p[3]), si = Math.abs(oc * p[3] - os * p[2]);
       if (Math.abs(rx * p[3] - rz * p[2]) > (len / 2) * si + hw * co + c.hw + 0.05 + pad || (levels && apart(o, { deck: this.rise(c, ds, p) }))) continue;
-      return { gap: ds + al - (len / 2) * co - hw * si - c.len / 2, v: Math.max(0, o.v * (oc * p[2] + os * p[3])) };
+      const long = (len / 2) * co + hw * si, gap = ds + al - long - c.len / 2;
+      if (gap + 2 * long < ahead) continue;
+      return { gap, v: Math.max(0, o.v * (oc * p[2] + os * p[3])) };
     }
     return null;
   }
@@ -943,7 +947,7 @@ export class Flow {
     // what counts is the street the cab stands in, even while c is still on the way there
     const hit = this.nav.under(cab, 7, (e) => e.main), ahead = hit && c.route.slice(c.i, c.i + 4).find((p) => p.lane && p.e === hit.e);
     const nodes = this.nav.nodes, open = !ahead || hit.s < (nodes[hit.e.a].hw || 0) + 2 || hit.s > hit.e.len - (nodes[hit.e.b].hw || 0) - 2;
-    const L = ahead || c.route[c.i], more = c.hw - 0.9, aside = 1.45 + c.hw;
+    const L = ahead || c.route[c.i], more = c.hw - 0.9, turned = cab.halt ? 0 : cab.h - c.way, aside = 0.55 + c.hw + Math.abs(Math.cos(turned)) * 0.9 + Math.abs(Math.sin(turned)) * (long(c.kind) ? 3 : 2.4); // one that stands across the street takes more of it: they drove into its nose or tail, pushed it along and stood there
     const off = L.lane ? this.off(L) : 0, h = c.way, cs = Math.cos(h), sn = Math.sin(h);
     // is there a gap in front of the one that stands, or is it in a queue itself? Then whoever goes round it finds no way back into the lane, and stands in that of the others
     const nose = (cab.x - c.x) * cs + (cab.z - c.z) * sn + (cab.halt ? cab.len : 4.6) / 2;
@@ -1620,7 +1624,8 @@ export class Flow {
     for (let q = 0, n = cabs.length + still.length; q < n; q++) {
       const o = q < cabs.length ? cabs[q] : still[q - cabs.length];
       if ((c.x - o.x) ** 2 + (c.z - o.z) ** 2 > far) continue;
-      let b = this.blockage(c, o, o.halt ? o.len : 4.6, reach + 6, 0.1);
+      // a cab with its nose in our side is not in our way, and is only held there by us: the two waited for each other until its driver gave up (27 Dec 2026). And past one that only touches our corner we get as well
+      let b = this.blockage(c, o, o.halt ? o.len : 4.6, reach + 6, !o.halt && c.sore > SHOCK ? -GRAZE : 0.1, o.halt ? undefined : 0);
       if (!b && Math.abs(o.v) > 1.5) {
         // whoever goes our way finds us further on as well by then: only what is left of the speed counts. Without that, a cab that followed closely was believed to be in front of us in a moment, and got the brakes in its face
         const ways = Math.max(0, Math.cos(o.h - c.h)), on = (o.v - c.v * ways) * AHEAD;
@@ -1709,8 +1714,9 @@ export class Flow {
     if (c.v > wish + 0.3) a = Math.min(a, -1.4 * (c.v - wish));
     // a foot takes its time on the pedals, unless it is a matter of stopping at all. Whoever stands at a red light has to get it off the brake first, some later than others
     const off = a > 0.05; // it wants to go
-    if (c.struck > 0) c.struck -= dt;
-    if (c.struck > 0 && !moto) a = -9; // a motorcycle that a cab has touched gets out of its way: it used to stand there for as long as it was pushed, with the cab against it
+    if (c.struck > 0) (c.struck -= dt), (c.sore = Math.min((c.sore || 0) + dt, SORE));
+    else if (c.sore) c.sore = Math.max(0, c.sore - dt);
+    if (c.struck > 0 && c.sore < SHOCK && !moto) a = -9; // a motorcycle that a cab has touched gets out of its way: it used to stand there for as long as it was pushed, with the cab against it
     else a = a > c.a ? Math.min(a, c.a + (c.a < 0 ? 7 : 3) * dt) : a > -4 ? Math.max(a, c.a - 9 * dt) : a;
     a = clamp(a, -8.5, pull);
     c.v = Math.max(0, c.v + a * dt);
