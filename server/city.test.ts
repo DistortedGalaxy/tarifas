@@ -1066,9 +1066,14 @@ test('whoever cannot speak, or speaks nearly as much, keeps nobody waiting', () 
   assert.equal(late('c'), true);
   c.city.radio('c', false), assert.equal(late('c'), false), c.city.radio('c', true, 2, true);
   c.city.change({ ...c.city.settings, quiet: { c: c.t + 1e6 } }), assert.equal(late('c'), false), c.city.change({ ...c.city.settings, quiet: {} });
-  c.city.waits = new Map([['c', c.t + 1e6]]), assert.equal(late('c'), false), c.city.waits = new Map();
   c.city.want('c'), c.city.lost('c'), c.say('b', 1), c.step(300), c.city.talk('a'), assert.ok(c.speaks('a')), c.city.over('a'), c.wait(3), c.city.join('c'), c.city.radio('c', true, 2, true);
   c.say('d', 14), c.wait(3), c.say('d', 3), c.wait(3), assert.equal(late('d'), false, 'd has spoken for more than half of it');
+});
+test('nor does somebody new who only listens for now, because somebody else at their address was cut off', () => {
+  const c = talkers('abc'), free = () => (c.city.want('c'), c.say('b', 1), c.step(300), c.city.talk('a'), c.speaks('a'));
+  c.say('a', 14), c.wait(3), c.say('a', 14), c.wait(3);
+  c.city.waits = new Map([['c', c.t + 1e6]]), assert.equal(free(), true);
+  c.city.over('a'), c.wait(3), c.city.waits = new Map(), assert.equal(free(), false);
 });
 test('a page from before is never kept waiting: it would not know why nobody answers', () => {
   const c = talkers('abc', 'a');
