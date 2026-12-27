@@ -480,8 +480,8 @@ export const TOOLS: Record<string, Tool> = {
   read_log: tool({
     title: 'Everything that is kept', reads: true,
     about: `What the file under «Κατεβάστε τα πάντα» has, a part at a time and the oldest first. shifts: every game with what was said, where it got stuck and what broke. visits: the page was opened and no shift was started. counts: by day, what was used. guide: what the notes mean; read it first. smooth: how smoothly it ran on phones and on computers, counted from all of those shifts, in one table: read this and not hundreds of shifts to see whether a release made it slower. voices: the two ways in which passengers speak (change_settings, other_voice), who has which, who changed, and whether they talk more or less. The admin can download all of it as one file at ${HOME}/admin/export?days=7.`,
-    takes: z.strictObject({ what: z.enum(['guide', 'shifts', 'visits', 'counts', 'smooth', 'voices']), days: z.number().int().min(1).max(3650).default(1).describe('1 is today'), after: z.uuid().optional().describe('`next` of the part before'), minutes: z.number().int().min(1).max(100_000).optional().describe('Only the shifts that started in the last so many minutes, in place of days'), only: z.string().max(200).optional().describe('Only these notes, with commas between them, such as hit,unspoken,paid, and the rides without what was said: many more shifts fit in a part'), trail: z.boolean().default(false).describe('Also where the cab was, every five seconds'), by: z.enum(['all', '6h', 'day', 'build', 'card']).default('all').describe('For smooth: all of that time together, every six hours or 24 of it, counted back from now, by the version of the game, or Androids by their graphics chip') }),
-    async run({ what, days, after, minutes, only, trail, by }) {
+    takes: z.strictObject({ what: z.enum(['guide', 'shifts', 'visits', 'counts', 'smooth', 'voices']), days: z.number().int().min(1).max(3650).default(1).describe('1 is today'), after: z.uuid().optional().describe('`next` of the part before'), minutes: z.number().int().min(1).max(100_000).optional().describe('Only the shifts that started in the last so many minutes, in place of days'), only: z.string().max(200).optional().describe('Only these notes, with commas between them, such as hit,unspoken,paid, and the rides without what was said: many more shifts fit in a part'), trail: z.boolean().default(false).describe('Also where the cab was, every five seconds'), letters: z.number().int().min(LONG).max(3_000_000).default(LONG).describe('How long a part of shifts or visits may get. A longer one is only for who can put the answer into a file: with trail and only: trail it has where hundreds of cabs drove'), by: z.enum(['all', '6h', 'day', 'build', 'card']).default('all').describe('For smooth: all of that time together, every six hours or 24 of it, counted back from now, by the version of the game, or Androids by their graphics chip') }),
+    async run({ what, days, after, minutes, only, trail, letters, by }) {
       if (what === 'guide') return GUIDE;
       if (what === 'smooth') {
         const long = Math.min(minutes ?? days * 1440, 14 * 1440), list = await smooth(long, by === 'build' || by === 'card' ? by : 'span', { all: long, '6h': 360, day: 1440, build: long, card: long }[by]), named = by === 'build' || by === 'card';
@@ -511,12 +511,12 @@ export const TOOLS: Record<string, Tool> = {
       const some = only?.split(',').map((n) => n.trim()); // text and not a list: see `plain`
       const list: object[] = [], own = (l: { 1: string }[]) => l.filter((n) => (some ? some.includes(n[1]) : trail || n[1] !== 'trail'));
       const quiet = (l: object[]) => l.map((r) => ({ ...r, answers: undefined, transcript: undefined }));
-      let left = LONG, last: string | undefined, next: string | undefined;
+      let left = letters, last: string | undefined, next: string | undefined;
       const from = what === 'shifts' ? shifts(days, after, minutes) : visits(days, after);
       for await (const s of from) {
         const [id, o] = Array.isArray(s) ? [s[0], { ...s[1], notes: own(s[1].notes) }] : [s.id, { ...s, ...(only && { rides: quiet(s.rides) }), notes: own(s.notes) }];
         let one: object = o, size = JSON.stringify(o).length;
-        if (size > LONG) { // one that alone is too much
+        if (size > letters) { // one that alone is too much
           one = { ...o, ...('rides' in o && { rides: quiet(o.rides) }), notes: [...o.notes.slice(0, 1), ...o.notes.slice(-199)], cut: `only the first and the last 199 of ${o.notes.length} notes, and rides without what was said: read_story has that` };
           size = JSON.stringify(one).length;
         }

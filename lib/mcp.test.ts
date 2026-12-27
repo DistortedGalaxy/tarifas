@@ -232,6 +232,8 @@ test('what players said comes marked as theirs, a page at a time', async () => {
     seen.push(...said.from_players.map((v: Got) => v.at));
   } while (next);
   assert.deepEqual([seen.length, parts > 1], [4, true]);
+  const whole = await good('read_log', { what: 'visits', letters: 1_000_000 });
+  assert.deepEqual([whole.from_players.map((v: Got) => v.at), whole.next], [seen, undefined], 'all of it at once, for who can put it into a file');
 });
 test('who sees and opens our Instagram is counted by day, each once in a report, and nothing that we do not know', async () => {
   const { keep } = await import('./log'), report = (n: number, ...notes: unknown[]) => keep({ visit: ride(300 + n), items: notes.map((more) => [1, 'insta', more]) as never }, new Headers());
