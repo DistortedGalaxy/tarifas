@@ -195,14 +195,15 @@ async function softly(m, steps = 12) {
 }
 const says = (renderer) => renderer.extensions.has('KHR_parallel_shader_compile');
 /** Has the card make the shaders of some things, and comes back when they are there. A browser that cannot say so has its card make one after the other and take nothing else meanwhile:
-    if it takes something again, it is through. Then the name of what was new. */
+    if it takes something again, it is through. Then the name of what was new.
+    One that is used before it is ready holds up the page. With iOS 16 some take over twenty seconds, and those that were used after twenty were refused (27 Dec 2026). */
 export async function make(renderer, target, list, camera, scene) {
   const was = renderer.getRenderTarget(), { programs } = renderer.info, before = programs.length, tells = says(renderer);
   renderer.setRenderTarget(target);
   const made = tells ? renderer.compileAsync(list, camera, scene) : renderer.compile(list, camera, scene);
   renderer.setRenderTarget(was);
   const more = !tells && programs.length > before;
-  await Promise.race([more ? taken(renderer.getContext()) : tells && made, breath(LONG / 3)]);
+  await Promise.race([more ? taken(renderer.getContext()) : tells && made, breath(tells ? LONG : LONG / 3)]);
   return more ? called(programs.at(-1)) : undefined;
 }
 

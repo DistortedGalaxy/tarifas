@@ -80,7 +80,7 @@ import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
 import { observe } from './stood.js';
-import { called as shaderOf, watch as timed } from './made.js';
+import { called as shaderOf, refusal, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
@@ -217,8 +217,8 @@ let refused = 0, through, mended = new Promise((go) => (through = go));
 const tried = new Map();
 renderer.debug.onShaderError = (gl, program, ...shaders) => {
   if (gl.isContextLost() || ++refused > 8) return; // whoever refuses one may refuse all
-  const own = renderer.info.programs.find((p) => p.program === program), name = own?.cacheKey.split(',').pop(); // as given to `lit`
-  record.fault('picture', 'shader: ' + [/^[\w-]+$/.test(name) && name, gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].map((s) => s?.replace(/\0/g, '').trim()).filter(Boolean).join(' / '));
+  const own = renderer.info.programs.find((p) => p.program === program);
+  record.fault('picture', refusal(gl, own, program, shaders));
   const tries = (tried.get(own?.cacheKey) ?? 0) + 1, at = performance.now();
   if (!own || tries > 2) return;
   tried.set(own.cacheKey, tries);
