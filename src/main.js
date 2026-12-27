@@ -60,6 +60,7 @@ import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { allowed } from './allow.js';
 import { Record } from './game/record.js';
+import { Save } from './game/save.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
@@ -124,6 +125,9 @@ hud.onFollow = (at) => follow.open(at);
 hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
+// what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
+const save = new Save({ still: () => !!hud.mn, onTake: (moved) => restart(moved ? 'moved' : 'save', onWay()), onMoved: () => restart('moved') });
+void save.begin();
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
 const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
 hud.onGraphics = (to) => {
@@ -820,9 +824,11 @@ async function go(spot, place) {
 }
 /** again: the old shift goes on. Otherwise a new one starts from nothing. */
 function begin(again) {
+  if (!again && was) record.note('anew', { rides: fares.done, euros: Math.round(fares.money), secs: was.secs, had: bought.lasting }); // it is gone for good, and they may ask where to
+  const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
