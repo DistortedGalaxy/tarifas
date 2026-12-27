@@ -97,7 +97,11 @@ function first(name) {
 }
 /** What one can choose from here, the best first (ui/graphics.js). The levels below these are for machines that cannot do otherwise. */
 export const CHOICES = HANDHELD ? ['phone', 'light', 'least'] : ['ultra', 'high', 'medium', 'low'];
+/** Whoever takes the last one on a phone wants it to be quicker: that is only the most they get, and from there it finds the best one by itself. */
+const downwards = (level) => HANDHELD && level === CHOICES.at(-1);
 const CHOSEN = 'tarifas-graphics';
+/** Where view.js keeps how finely the street was drawn when it last ran smoothly here. */
+export const SCALE = 'tarifas-scale';
 /** The level that somebody has chosen on this machine, which then stays whatever comes, or null: it is found by itself. */
 export let chosen = (() => {
   try {
@@ -109,7 +113,7 @@ export let chosen = (() => {
 /** For the next time the page opens. False if nothing can be kept here. */
 export function choose(level) {
   try {
-    if (level) localStorage.setItem(CHOSEN, level);
+    if (level) localStorage.setItem(CHOSEN, level), localStorage.removeItem(SCALE); // that was for another level
     else localStorage.removeItem(CHOSEN);
   } catch {
     return false;
@@ -128,7 +132,9 @@ let heavy = (() => {
 })();
 /** They have chosen this level although they have seen that: so it stays. */
 export const meant = () => !!heavy[chosen];
-const usual = LEVELS[asked] ? asked : chosen || known.level || first();
+/** Whether nothing below the level that somebody has chosen is to be tried, unless nobody can drive with it. */
+export const holds = () => !!chosen && !downwards(chosen);
+const usual = LEVELS[asked] ? asked : (downwards(chosen) && above(chosen, known.level) ? known.level : chosen) || known.level || first();
 export const LEVEL = asked ? usual : after(usual, killed);
 /** The phone has just closed the page: this level is not to be left upwards, as it says nothing before it does that again. */
 const closed = HANDHELD && !asked && killed?.ago < 120;
@@ -155,6 +161,7 @@ export function yields(name) {
 }
 /** What to expect of a level on this machine: 2 is far too slow, as we have seen, and 1 most likely too much. now: what is on, name: of the card, short: that it gives up pixels for it. */
 export function strains(level, { now = LEVEL, name, short = false }) {
+  if (downwards(level)) return 0;
   if (Date.now() - heavy[level] < KEEP) return 2;
   const best = chosen ? known.level || (name && first(name)) : now;
   if (!best || !above(level, best)) return FINEST.some((l) => above(level, l) && Date.now() - heavy[l] < KEEP) ? 1 : 0;
@@ -296,7 +303,7 @@ export function lower(lost = known.lost || closed) {
 /** It has time to spare: one level more from the next time on, to see whether it can. False if that is not to be tried. */
 export function higher() {
   const level = (HANDHELD ? CLIMBS : ABOVE)[from], { lost = closed, waits = 0, at } = known;
-  return !!level && !asked && !chosen && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
+  return !!level && !asked && (!chosen || level === chosen) && !lost && !(Date.now() - at < waits * DAY) && keep(level, { waits, climbed: true, trial: true });
 }
 /** And it can. */
 export const settle = () => !asked && keep(LEVEL, { waits: known.waits, climbed: true });

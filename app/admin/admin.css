@@ -294,6 +294,7 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .state > a:hover { background: var(--wash); }
 .state span { display: flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 600; color: var(--soft); }
 .state b { display: block; margin: 3px 0 1px; font-size: 21px; font-weight: 700; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.state b i { margin-left: 3px; vertical-align: 3px; line-height: 1.35; }
 .state small { display: block; font-size: 12px; line-height: 1.35; color: var(--soft); }
 .state .amber, .state a.amber:hover { background: var(--warm); }
 /* who may speak on the wireless, a line for each city */

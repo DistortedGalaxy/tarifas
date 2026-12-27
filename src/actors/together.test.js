@@ -29,6 +29,28 @@ test('the card gets what was written, in one list, and never into the one of the
   }
   assert.equal(new Set(used).size, 3);
 });
+test('it takes no more memory than has been needed, and grows with the crowd', () => {
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), mesh = new THREE.InstancedMesh(g, new THREE.Material(), 500), send = together(mesh, { instanceMatrix: mesh.instanceMatrix }, true), size = () => mesh.geometry.attributes.instanceMatrix.data.count;
+  for (const [n, room] of [[1, 8], [8, 8], [9, 18], [3, 18], [300, 500], [500, 500]]) for (let turn = 0; turn < 4; turn++) {
+    mesh.setMatrixAt(n - 1, new THREE.Matrix4().makeTranslation(n, turn, 0));
+    send(n);
+    assert.equal(size(), room);
+    assert.deepEqual(read(mesh, 'instanceMatrix', n - 1).slice(12), [n, turn, 0, 1]);
+  }
+});
+test('what the card holds for cars that are long gone goes, and the shape that others wear stays', () => {
+  const { g, mesh, send } = pool(true), worn = new Set(), gone = [];
+  g.setIndex([0, 1, 2]);
+  for (let k = 0; k < 3; k++) send(1), worn.add(mesh.geometry);
+  for (const w of worn) w.addEventListener('dispose', () => gone.push([...Object.keys(w.attributes).sort(), w.index]));
+  for (let k = 0; k < 600; k++) send(0);
+  assert.equal(gone.length, 0);
+  send(0);
+  assert.deepEqual(gone, Array(3).fill(['iPaint', 'iState', 'instanceMatrix', null]));
+  assert.ok(g.index && g.attributes.position);
+  send(2);
+  assert.ok(!worn.has(mesh.geometry) && mesh.geometry.index === g.index && mesh.geometry.attributes.position === g.attributes.position);
+});
 test('a finer shape that comes later is worn from the next picture on', () => {
   const { g, mesh, send } = pool(true), finer = new THREE.BufferAttribute(new Float32Array(90), 3);
   send(1);

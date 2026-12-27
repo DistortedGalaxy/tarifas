@@ -38,8 +38,10 @@ COPY --link --from=levels /app/public public
 COPY --link --from=south /app/public public
 COPY --link --from=cars /app/public public
 COPY --link --from=thessaloniki /app/public public
-# and so does everything big
-COPY --link --exclude=map --exclude=levels --exclude=south --exclude=cars --exclude=thessaloniki/map public public
+# and so does everything big. What the passengers say is by far the largest part of the rest, and seldom changes
+COPY --link public/voices public/voices
+COPY --link public/spoken public/spoken
+COPY --link --exclude=map --exclude=levels --exclude=south --exclude=cars --exclude=thessaloniki/map --exclude=voices --exclude=spoken public public
 COPY --exclude=public . .
 # the pieces of the map that a page loads. They depend on the code as well, so they are cut every time
 RUN node tools/pieces.mjs all && node tools/pack.mjs pieces && node tools/pack.mjs towns
