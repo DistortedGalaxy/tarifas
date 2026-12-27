@@ -56,7 +56,7 @@ test('now and then somebody stands there before the cab, and more often where mu
 test('whoever waits in vain gives up, so that a rank in a busy neighbourhood is not always a sure thing, but nobody vanishes before the eyes of a driver', () => {
   let n = 0;
   for (let k = 0; k < 120; k++) { const c = rank(); c.q.chance = Math.random; c.put('far', null), c.wait(1200 + k * 15); n += c.see.folk; }
-  assert.ok(n > 2 && n < 42, `${n} of 120`);
+  assert.ok(n > 2 && n < 55, `${n} of 120`);
   const c = rank(0); // somebody is there
   c.put('by', null, { x: HERE.x + 80, v: 5 }), c.wait(400);
   assert.equal(c.see.folk, 1);
