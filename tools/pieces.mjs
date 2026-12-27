@@ -12,6 +12,7 @@ const { Flow } = await import('../src/game/flow.js'), { LONG, square, toSteps } 
 const { FOLDERS, inCity, inPublic, says, whole } = await import('./whole.mjs'), { RIM = {} } = await says('rim-map.js'), { CENTRE, fromSteps, SOUTH } = await import('./geo.mjs'), { FAR = [], FAR_SOUTH = [] } = await says('gone.js'), { LOW = [] } = await says('known.js'), { pack: packed, large, upTo } = await import('../src/world/far.js');
 const { CITY } = await import('#here'), { border } = await import('../src/game/south.js');
 const { asksDoor, asksPlace, goes, named: words, town } = await import('../src/game/doors.js'), { called } = await import('../src/game/way.js');
+const { numbers: numbered, pieces: buildings } = await import('./numbers.mjs');
 const { dressed } = await import('../src/street/xmas.js'), { closing } = await import('../src/game/shut.js'), { SPOTS } = await import('../src/game/check.js');
 
 const raw = (f, sheet = 'map') => readFileSync(inPublic(`${sheet}/${f}`)), read = (f, sheet) => JSON.parse(raw(`${f}.json`, sheet)), own = (f) => existsSync(inCity(f)) && readFileSync(inCity(f));
@@ -141,6 +142,7 @@ if (process.argv[1] === import.meta.filename) {
   for (const k of new Set(FOLDERS.flatMap((f) => readdirSync(inPublic(`${f}/c`))).map((f) => f.split(/[_.]/, 2).map((n) => n >> 3).join('_')))) files.set(`poles/${k}`, Buffer.from(Int16Array.from(rows.get(k) || []).buffer)); // also where there are none, or a page would ask for nothing
   const { houses: standing } = await import('./more.mjs'), { drawn } = await import('../src/game/walls.js'), { SHEETS } = await import('../src/game/sheets.js');
   files.set('walls.bin', drawn(SHEETS.flatMap((f) => readdirSync(inPublic(`${f}/c`)).flatMap((c) => [...standing(inPublic(`${f}/c/${c}`), ...c.split(/[_.]/, 2).map(Number))].map((h) => h.rings[0]))))); // for the city server alone
+  for (const [k, v] of numbered(new Nav().read(graph, places), buildings({ inPublic, sheets: SHEETS, rim, RIM }))) files.set(k, v);
   rmSync(to, { recursive: true, force: true });
   let sum = 0;
   for (const [name, v] of files) {
