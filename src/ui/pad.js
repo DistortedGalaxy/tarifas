@@ -3,7 +3,7 @@
 // While a page with buttons is open (the menu, a card, the black screen) stick and cross choose one, the lower button presses it and the right one goes back.
 import { gentle } from './thumb.js';
 import { awake } from './touch.js';
-import { PEDALS, STICK, Watch, Wheels, marked, steers, usual } from './wheels.js';
+import { PEDALS, STICK, Watch, Wheels, marked, steers, usual, wheeled } from './wheels.js';
 
 const IDS = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right']; // in the order of the standard: a is the lower one of the four, whatever is printed on it
 const KEYS = { a: 'Digit1', b: 'Escape', x: 'KeyH', y: 'KeyC', lb: 'Space', rb: 'ShiftLeft', view: 'KeyM', menu: 'Slash', up: 'KeyT', left: 'KeyZ', right: 'KeyX' };
@@ -63,6 +63,7 @@ export class Pad {
   watch = null; // while they show us which pedal or button is which: { what, look, done }
   mute = 0;
   honks = false;
+  holds = false; // whether they drive with the steering wheel now. One that only stands there may be turned a little, and would pull the cab of whoever drives with keys to one side
   map = null; // the paper map, once there is one
   also = {};
   busy = [];
@@ -74,7 +75,7 @@ export class Pad {
     const go = () => (cancelAnimationFrame(this.next), this.run());
     addEventListener('gamepadconnected', go);
     if (navigator.getGamepads?.().some?.(Boolean)) go(); // the page has been loaded again
-    addEventListener('keydown', (e) => e.isTrusted && this.show(false));
+    addEventListener('keydown', (e) => e.isTrusted && (this.show(false), /^(Key[WASD]|Arrow)/.test(e.code) && (this.holds = false)));
     addEventListener('pointerdown', () => this.show(false));
   }
   /** For buttons that depend on what goes on in the game: which key one is at this moment, if not the usual. */
@@ -219,7 +220,9 @@ export class Pad {
     this.honk(!at && !!horn?.p.buttons[horn.button]?.pressed);
     const lever = this.hand ? this.leverAt(p, all) : null;
     if (lever !== this.lever) (this.lever = lever), lever !== null && (this.used(), this.put(lever));
-    this.steer = at || map ? 0 : x;
+    this.holds &&= !!this.wheel;
+    if (this.wheel && (this.gas || this.brake)) this.holds = true;
+    this.steer = at || map ? 0 : this.holds ? wheeled(p, p.axes[0]) : x;
     this.look = std && !at && !map && (u || v) ? [u, v] : null;
     if (at) {
       this.choose(at, this.towards(p), now);

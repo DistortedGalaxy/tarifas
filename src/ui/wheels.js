@@ -29,6 +29,12 @@ export function numbers(id) {
 }
 /** Whether it is something to steer with, and not a controller or one of those keyboards that say they are one. */
 export const steers = ({ id, mapping }) => mapping !== 'standard' && (numbers(id) in KNOWN || /wheel|racing|driving force|fanatec|thrustmaster|moza|simagic|cammus/i.test(id) || /^(0eb7|346e|3670|044f)/.test(numbers(id)));
+const SHORT = /^044f:b66[8a]$/, PLAY = 0.01, QUICK = 1.5; // the T80 goes round by 270° and not by 900°
+/** How far the cab's wheel is turned, from -1 to 1. v: how far theirs is. It counts from the first degree, and has no soft middle: that one is for thumbs. On those that go round two and a half times nobody has to turn all of it: a corner is about 220°, in a real cab a little more. */
+export function wheeled({ id }, v = 0) {
+  const n = numbers(id), far = Math.max(0, Math.abs(v) - PLAY) / (1 - PLAY);
+  return Math.sign(v) * Math.min(1, far * (n in KNOWN && !SHORT.test(n) ? QUICK : 1));
+}
 /** What we take it for as long as nobody has shown us. */
 export function usual({ id, mapping, axes }) {
   const is = mapping !== 'standard' && KNOWN[numbers(id)];
