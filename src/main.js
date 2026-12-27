@@ -66,7 +66,7 @@ import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
-import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, sooner, steps, warmUp } from './warm.js';
+import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
 import { MBPS, PHOTOS } from './world/photo.js';
@@ -80,7 +80,7 @@ import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
 import { observe } from './stood.js';
-import { watch as timed } from './made.js';
+import { called as shaderOf, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
@@ -212,12 +212,17 @@ let card;
   // Firefox can hide what the card can do, against sites that recognise people by it, and then lets no shader have more than 8 of these: ours take up to 13, and the cars, the people and the walls were all missing. No real card has fewer than 15
   if (gl.getParameter(gl.MAX_VARYING_VECTORS) < 15) await stuck('shy', 'picture', new Error('the browser hides the graphics card'));
 }
-// A shader that the card refuses leaves a hole where its things should be, or all of the picture black
-let refused = 0;
+// A shader that the card refuses leaves a hole where its things should be, or all of the picture black. It is made anew twice at most, one after the other, and once all the rest is there
+let refused = 0, through, mended = new Promise((go) => (through = go));
+const tried = new Map();
 renderer.debug.onShaderError = (gl, program, ...shaders) => {
   if (gl.isContextLost() || ++refused > 8) return; // whoever refuses one may refuse all
-  const name = renderer.info.programs.find((p) => p.program === program)?.cacheKey.split(',').pop(); // as given to `lit`
+  const own = renderer.info.programs.find((p) => p.program === program), name = own?.cacheKey.split(',').pop(); // as given to `lit`
   record.fault('picture', 'shader: ' + [/^[\w-]+$/.test(name) && name, gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].map((s) => s?.replace(/\0/g, '').trim()).filter(Boolean).join(' / '));
+  const tries = (tried.get(own?.cacheKey) ?? 0) + 1, at = performance.now();
+  if (!own || tries > 2) return;
+  tried.set(own.cacheKey, tries);
+  mended = mend(renderer, worlds, own, says ? settled : stands, mended).then((well) => well && record.note('mended', { shader: shaderOf(own), tries, ms: Math.round(performance.now() - at) })).catch((e) => record.fault('picture', e));
 };
 // The graphics card can take everything back, and what it held cannot be sent to it twice: the page starts over, and the shift goes on where it was.
 let front = 0, began = Infinity, seen = 0, gone = 0; // since when the page is in sight, and the game ready; how many seconds of it have been drawn; and how many times that has happened: some never stop
@@ -603,11 +608,12 @@ const shop = new Shop(game, root);
 /** With thumbs the page to pay takes all of the screen, and the bank's app what memory there is. And a phone's own list of apps, over a receipt that is being sent, gets what the picture would take. */
 const paying = () => TOUCH && [shop.sheets, hud.mn?.sheets, licence.sheets].some((s) => s?.e && s.kind === 'till'), covered = () => paying() || (TOUCH && hud.card?.away);
 /** On 25 Dec 2026 iPhones closed the page over that form for 7 of the 73 players who opened it there: all but one before their first ride, five in the first minute and a half,
-    when the rest of the city may still be on its way. So nothing more comes as long as it is open, and what the picture is made in goes, once the form has grown over it. */
+    when the rest of the city may still be on its way. So nothing more comes as long as it is open, and what the picture is made in goes, once the form has grown over it.
+    Nor does it while the page is out of sight: there an iPhone makes no shaders (mend in warm.js). */
 const GROWN = 900; // ms
 let formed = 0; // since when it is there
 const cramped = (now) => !!(formed = paying() ? formed || now : 0) && now - formed > GROWN;
-const settled = async () => { while (paying()) await new Promise((go) => setTimeout(go, 300)); };
+const settled = async () => { while (paying() || document.hidden) await new Promise((go) => setTimeout(go, 300)); };
 /** And until the cab stands, or for twenty seconds: what comes next stops the picture for a moment. again: it does not. */
 const stands = async (again) => {
   await settled();
@@ -1040,7 +1046,7 @@ function tick(dt, now, real = dt) {
       step(() => (stood.end(), made && made.end()));
       step(() => door.open || (hud.ready(), record.note('ready', { ...took, ...silent(), ...stood.tell(), ...(made && made.tell()), built: { ...built, ...city.when } })));
       step(() => licence.ready());
-      void bringRest?.(worlds, says ? settled : stands).then((more) => record.note('whole', { ms: Math.round(performance.now() - now), ...more })), (bringRest = null);
+      through(bringRest?.(worlds, says ? settled : stands).then((more) => record.note('whole', { ms: Math.round(performance.now() - now), ...more }))), (bringRest = null);
       pieces.calm = landmarks.calm = city.far.calm = true;
       city.sx = NaN; // what else one sees from here can come now
       sees(true);
