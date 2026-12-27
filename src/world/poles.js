@@ -86,7 +86,7 @@ export function poles(P, houses, ox, oz, ground, fine, few) {
         if (a[2] !== 1) return;
         const e = ring[(i + 1) % ring.length], dx = e[0] - a[0], dz = e[1] - a[1], t = Math.max(0.12, Math.min(0.88, ((at[0] - a[0]) * dx + (at[2] - a[1]) * dz) / (dx * dx + dz * dz || 1) + 0.5 * (rnd(b.seed, i, 921) - 0.5)));
         const p = [a[0] + dx * t, Math.min(b.top - 0.4, b.y + 5.4), a[1] + dz * t], d = Math.hypot(p[0] - at[0], p[2] - at[2]), far = (p[0] - at[0]) * r[0] + (p[2] - at[2]) * r[1] > 3; // beyond the street
-        if (d < (far ? OVER : NEAR) && p[1] < y + 7.8 && p[1] > y + 4.4 - (far ? 0 : 1) && (dz * (at[0] - a[0]) - dx * (at[2] - a[1])) > 0) near.push({ b, p, d, far });
+        if (d < (far ? OVER : NEAR) && p[1] < y + 7.8 && p[1] > Math.max(y, ground(p[0] + ox, p[2] + oz)) + 4.4 - (far ? 0 : 1) && (dz * (at[0] - a[0]) - dx * (at[2] - a[1])) > 0) near.push({ b, p, d, far });
       });
     }
     // to one house on this side, and over the street to two, or to one on phones
