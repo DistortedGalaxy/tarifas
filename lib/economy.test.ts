@@ -13,7 +13,7 @@ Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SE
 const { db, rows } = await import('./db'), { events, logs, players, rides, sessions } = await import('../db/schema'), { found, met } = await import('./events'), { EDGES, RANKS, SHELVES, economy } = await import('./economy'), { sql } = await import('drizzle-orm');
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, FIRST = '0045_euros', HOUR = 3600e3, ago = (hours: number) => new Date(Date.now() - hours * HOUR);
-const ELSEWHERE = ['brakes', 'tyres', 'gps', 'coffee', 'bougatsa']; // not from the seller at one price, or not sold yet when the notes of before were read once more
+const ELSEWHERE = ['brakes', 'tyres', 'gps', 'coffee', 'bougatsa', 'atlas']; // not from the seller at one price, or not sold yet when the notes of before were read once more
 const NOTES: Note[] = [
   [10, 'kalanta', { yes: true, coin: 1 }], [11, 'kalanta', { yes: true, coin: 0 }], [12, 'kalanta', { yes: false }], [20, 'washer', { yes: true }], [21, 'washer', { yes: true, left: true }],
   ...Object.keys(PRICES).filter((w) => !ELSEWHERE.includes(w)).map((ware, i): Note => [30.1 + i, 'seller', { ware, yes: true }]), [50, 'seller', { ware: 'dog', yes: false }],
@@ -46,6 +46,9 @@ test('what something cost is the same out of the notes of before and out of thos
   assert.equal((await rows<{ at: Date }>(sql`select at from events where visit = ${id(1)} and what = 'cut' order by at limit 1`)).length, 1);
   assert.ok(!(await met(7)).some((m) => (m.what as string) === 'cut')); // nobody meets it on the road
   await (await db()).delete(events);
+});
+test('the map with every shop is bought on the map, by nobody else', () => {
+  assert.deepEqual(found([[5, 'atlas', { yes: true }]]).map(({ t, what, how, euros }) => [t, what, how, euros]), [[5, 'atlas', 'yes', PRICES.atlas]]);
 });
 test('everything there is to buy lies on a shelf, and the ranks are those of the game', () => {
   assert.deepEqual(Object.values(SHELVES).flat().filter((w) => !['kalanta', 'washer', 'check'].includes(w)).sort(), Object.keys(PRICES).sort());
