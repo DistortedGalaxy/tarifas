@@ -132,13 +132,13 @@ function surfaces(c, ox, oz, road) {
   for (const l of LAYERS) if (c.s[l + 'P']) (nv += c.s[l + 'P'].length / 2), (ni += c.s[l + 'I'].length);
   const K = c.s.kerb || NONE;
   const nk = K.length / 4, stone = nk - (c.soft || 0), tops = NEW ? stone : 0, // stone: how many are kerbs; after them come the banks of tracks
-    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs, plots.yarded(c.plots)) : { guides: [], fronts: [] }, laid = guides.length + fronts.length, painted = NEW ? kerbs.yellow(c) : NONE;
-  nv += (nk + tops) * 4 + laid * 4 + W.length + (road ? road.pos.length / 3 : 0);
+    W = c.s.quay || NONE, slabs = NEW && c.s.walkP ? turns(c.s.walkP, c.s.walkI) : null, { guides, fronts } = slabs ? paving(c, ox, oz, slabs, plots.yarded(c.plots)) : { guides: [], fronts: [] }, laid = guides.length + fronts.length, painted = NEW ? kerbs.yellow(c, streets.painted(c)) : NONE, split = NEW && c.s.walkP ? streets.sorted(c.s.walkP, c.s.walkI, ox, oz) : null; // split: the pavements by what is laid there
+  nv += (split ? split.from.length - c.s.walkP.length / 2 : 0) + (nk + tops) * 4 + laid * 4 + W.length + (road ? road.pos.length / 3 : 0);
   ni += (nk + tops) * 6 + laid * 6 + W.length * 1.5 + (road ? road.idx.length : 0);
   const pos = new Float32Array(nv * 3), nrm = new Int8Array(nv * 4), lay = new Uint8Array(nv), turn = new Uint8Array(nv), idx = new Uint32Array(ni);
   let v = 0, q = 0;
   LAYERS.forEach((l, li) => {
-    const P = c.s[l + 'P'], I = c.s[l + 'I'];
+    const P = c.s[l + 'P'], I = c.s[l + 'I'], kinds = li === 1 && split;
     if (!P) return;
     const lift = li === 0 || l === 'track' ? 0 : li === 6 ? -0.1 : KERB;
     const base = v;
@@ -157,7 +157,11 @@ function surfaces(c, ox, oz, road) {
       nrm[v * 4 + 2] = n[2] * 127;
       lay[v] = li;
     }
-    for (let k = 0; k < I.length; k++) idx[q++] = I[k] + base;
+    if (kinds) for (let k = P.length / 2; k < kinds.from.length; k++, v++) {
+      const o = base + kinds.from[k];
+      pos.copyWithin(v * 3, o * 3, o * 3 + 3), nrm.copyWithin(v * 4, o * 4, o * 4 + 4), (turn[v] = turn[o]), (lay[v] = streets.TINTED + kinds.kind[k]);
+    }
+    for (let k = 0; k < I.length; k++) idx[q++] = (kinds ? kinds.index : I)[k] + base;
   });
   for (let k = 0; k < K.length; k += 4) {
     const ax = K[k] * Q, az = K[k + 1] * Q, bx = K[k + 2] * Q, bz = K[k + 3] * Q;
@@ -196,11 +200,11 @@ function surfaces(c, ox, oz, road) {
   }
   for (const [list, layer, lift] of [[fronts, 1, 0.004], [guides, STRIP, 0.009]])
     for (const [f, g, G1, F1, t] of list) {
-      const base = v;
+      const base = v, what = layer === 1 && streets.paved(ox + ((f[0] + G1[0]) * Q) / 2, oz + ((f[1] + G1[1]) * Q) / 2);
       for (const [px, pz] of [f, g, G1, F1]) {
         const x = px * Q, z = pz * Q;
         pos.set([x, H(ox + x, oz + z) + KERB + lift, z], v * 3);
-        (nrm[v * 4 + 1] = 127), (turn[v] = t), (lay[v++] = layer);
+        (nrm[v * 4 + 1] = 127), (turn[v] = t), (lay[v++] = what ? streets.TINTED + what : layer);
       }
       idx.set([base, base + 1, base + 2, base, base + 2, base + 3], q);
       q += 6;

@@ -720,7 +720,7 @@ export async function makeMaterials(csm) {
         attribute float layer; flat varying int vLayer; varying vec3 vWP; varying vec3 vWN;
         ${photo ? 'attribute float turn; flat varying float vTurn;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js\n        if (vLayer == 13) { vLayer = 9; vTurn -= 12.56637; } // a painted kerb: see kerbs.js' : ''}
+        vLayer = int(layer + .5); vWP = (modelMatrix * vec4(position, 1.)).xyz; vWN = normal; ${photo ? 'vTurn = turn * 1.5708; if (vLayer == 12) { vLayer = 9; vTurn = 10. + turn * 3.14159; } // the strip for the blind: see paving.js\n        if (vLayer == 13) { vLayer = 9; vTurn -= 12.56637; } // a painted kerb: see kerbs.js\n        if (vLayer > 20) { vTurn += float(vLayer - 20) * 12.56637; vLayer = 1; } // slabs of another colour: see streets.js' : ''}
       `);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
@@ -883,6 +883,12 @@ export async function makeMaterials(csm) {
               vec3 uvw = vec3(q * k + (vLayer == 1 ? o : vec2(0.)), float(vLayer)); gx = M * gx * k; gy = M * gy * k;
               t = textureGrad(tSurf, uvw, gx, gy); m = textureGrad(tSurfMat, uvw, gx, gy);
               vec2 id = floor(q * k * tile + .001); float h = h21(id), sunk = step(.93, h21(id + 31.));
+              int laid = vLayer == 1 ? int(vTurn / 12.56637 + .01) : 0; // PAVINGS in streets.js
+              if (laid > 0) {
+                float grain = mix(1., dot(t.rgb, vec3(.34)) / .3, .55); vec3 red = mix(vec3(.300, .160, .125), vec3(.265, .150, .125), step(.7, h21(id + 23.))), pale = vec3(.410, .390, .350);
+                bool strip = laid == 2 || laid == 3 && mod(id.x, 6.) < 1.;
+                t.rgb = grain * (strip ? pale : step(.975, h21(id + 41.)) > 0. ? vec3(.27, .265, .25) : red); // whoever mends them takes what there is
+              }
               t.rgb *= .86 + .26 * h; t.rgb *= 1. - .3 * sunk; // the odd replaced or sunken slab
               vec2 nl = m.xy * 2. - 1.; nl.y = -nl.y; nl = nl * M; nl.y = -nl.y; // back to the compass
               nl += (vec2(h21(id + 2.), h21(id + 6.)) - .5) * .05;
@@ -1071,6 +1077,8 @@ export async function makeMaterials(csm) {
         vec2 p = vWP.xz; road(p); vec3 w1 = texture2D(tNoise, p * .33).rgb, w2 = texture2D(tNoise, p * .021).rgb;
         float x = (rL - .78) / .30, track = rOn * exp(-x * x), stone = texture(tSurfMat, vec3(p / ${GROUND_SIZE[0].toFixed(1)}, 0.), -.5).a;
         float wear = .20 + .34 * w2.r + .34 * track + .5 * (w1.b * .5 + w1.g * .5 - .3) + .6 * (stone - .5);
+        int k = int(vK + .5), old = k >> 2 & 3; // streets.js
+        wear += old == 1 ? -.09 : old == 2 ? .13 : 0.;
         diffuseColor.a = smoothstep(.62, .44, wear) * .94 * opacity;
         diffuseColor.rgb = ((k & 1) > 0 ? vec3(.70, .44, .05) : (k & 16) > 0 ? vec3(.055, .20, .10) : (k & 32) > 0 ? vec3(.05, .20, .50) : vec3(.60, .60, .58)) * (.80 + .28 * w1.g) * (1. - .22 * track) * (1. - .16 * smoothstep(.5, .75, w2.g)) * (1. - .4 * uWet);
         pRough = .62 + .2 * stone;` : `

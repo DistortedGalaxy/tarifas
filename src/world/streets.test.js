@@ -6,7 +6,8 @@ import { everything } from '../../tools/dividers.mjs';
 import { open, Town } from '../../tools/halfup.mjs';
 import { streets as made } from '../../tools/lines.mjs';
 import { STREETS } from '../cities/athens/lines-map.js';
-import { BIT, BLUE, GREEN, lines } from './streets.js';
+import { paving, turns } from './paving.js';
+import { BIT, BLUE, GREEN, guided, lines, paved, sorted } from './streets.js';
 
 const nav = everything(), town = new Town(), Q = 1 / 50;
 const piece = (x, z) => { const i = Math.floor((x - X0) / CHUNK), j = Math.floor((z - Z0) / CHUNK), c = open(town.files.get(`${i}_${j}`)[0]); (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK); return c; };
@@ -43,4 +44,22 @@ test('the middle line is a double one or gone where photographs say so, and dash
   }
   for (const [x, z] of with_(BIT.middle, 2).slice(0, 12)) { const { was, now } = both(x, z), thin = (l) => l.filter((m) => m.type % 4 === 0 && m.w <= 13).length; assert.ok(thin(now) <= thin(was)); bare += thin(was) - thin(now); }
   assert.ok(double > 300 && bare > 30, `${double} ${bare}`);
+});
+
+test('red slabs on Πατησίων, pale ones on Βασιλέως Κωνσταντίνου, bands on Σταδίου, and nothing new elsewhere', () => {
+  const beside = (name, side = 1) => nav.edges.filter((e) => e && e.len > 30 && nav.names[e.name]?.[0] === name && e.cls <= 2 && Math.hypot(...e.pts[0]) < 2500).map((e) => { const [x, z, u, v] = nav.at(e, e.len / 2, 1); return paved(x - v * (e.hw + 1.2) * side, z + u * (e.hw + 1.2) * side); });
+  const share = (name, kind) => { const l = beside(name); return l.filter((k) => k === kind).length / l.length; };
+  assert.ok(share('Πατησίων', 1) > 0.8 && share('Βασιλέως Κωνσταντίνου', 2) > 0.6 && share('Σταδίου', 3) > 0.6, [share('Πατησίων', 1), share('Βασιλέως Κωνσταντίνου', 2), share('Σταδίου', 3)].join());
+  assert.equal(paved(-5000, 9000), 0);
+  assert.equal(guided(-5000, 9000), undefined);
+});
+
+test('pavements keep every triangle where it was, and only get corners of their own where two kinds meet', () => {
+  for (const [x, z] of PLACES) {
+    const c = piece(x, z), P = c.s.walkP, I = c.s.walkI, { from, kind, index } = sorted(P, I, c.ox, c.oz);
+    assert.equal(index.length, I.length);
+    index.forEach((v, k) => { assert.equal(from[v], I[k]); assert.equal(kind[v], kind[index[k - (k % 3)]]); });
+    assert.ok(from.length < P.length / 2 * 2.2);
+    paving(c, c.ox, c.oz, turns(P, I));
+  }
 });
