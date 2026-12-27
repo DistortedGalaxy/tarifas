@@ -35,12 +35,13 @@ export function sunAt(hour) {
   return { up, way: Math.atan2(-Math.cos(TILT) * Math.sin(h), Math.cos(NORTH) * Math.sin(TILT) - Math.sin(NORTH) * Math.cos(TILT) * Math.cos(h)) };
 }
 
-const ROUND = 1020, WAVE = 437; // seconds: 17 and 7.3 minutes
+const ROUND = 1030, WAVE = 437; // seconds: 17 and 7.3 minutes. Three of the first must not be close to a whole number of the second, or shower after shower meets the same wave: with 1020 and 437 there are days with hardly any rain
+const SELDOM = 3; // only every so many rounds the shower comes
 
-/** Clouds and rain. Two slow waves that never meet the same way twice. Once in every round of the slower one the clouds are thick enough for a shower of up to three minutes. Only every other time it comes, the rest just drift by: it rains a fourteenth of the time. */
+/** Clouds and rain. Two slow waves that never meet the same way twice. Once in every round of the slower one the clouds are thick enough for a shower of up to three minutes. Only every third time it comes, the rest just drift by: a shower every 51 minutes, and it rains one minute in 22. */
 export function skyAt(ms) {
   const s = ms / 1000, t = s * 2 * Math.PI, w = Math.sin(t / ROUND) + 0.7 * Math.sin(t / WAVE + 1);
-  return w > 1.05 && Math.floor(s / ROUND) % 2 ? { cover: 1, rain: Math.min(1, 0.35 + (w - 1.05)) } : { cover: Math.min(0.7, Math.max(0.05, 0.32 + w * 0.42)), rain: 0 };
+  return w > 1.05 && Math.floor(s / ROUND) % SELDOM === 0 ? { cover: 1, rain: Math.min(1, 0.35 + (w - 1.05)) } : { cover: Math.min(0.7, Math.max(0.05, 0.32 + w * 0.42)), rain: 0 };
 }
 
 /** How thick the air is, 1 as over Athens. Where a city has `airs` (LOOK.airs) it is another one every day: whether one sees the mountains is then the first thing to look for in the morning. */
