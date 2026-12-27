@@ -6,8 +6,8 @@ const each = (name) => Object.keys(SIGNS).map((id) => (id === FIRST ? name : `${
 export const ITEMS = ['tarifas', 'tarifas-bought', 'tarifas-guests', 'tarifas-tales', 'tarifas-opened', 'tarifas-driver', ...each('tarifas-lately')];
 /** The streets they know, city by city: up to 180,000 letters. */
 export const STREETS = each('tarifas-streets');
-/** Where the cab stopped, with whom in it. It belongs to them as well, but it stays in the browser. */
-export const LAST = each('tarifas-last');
+/** Where the cab stopped, with whom in it, and for how long they have driven (last.js). It belongs to them as well, but it stays in the browser. */
+export const LAST = [...each('tarifas-last'), 'tarifas-played'];
 /** Longer than any of them ever gets. */
 export const LONGEST = { item: 40_000, streets: 400_000 };
 

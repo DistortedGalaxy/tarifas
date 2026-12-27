@@ -8,7 +8,7 @@ import { NAMES, PRICES } from '@/src/game/bought.js';
 import { Change, Columns, Key, type Stream, Streams } from '../../charts';
 import { Back, Head } from '../../head';
 import { purses } from '../../kept';
-import { SPANS, along, cents, euro, long, n1, pick, span } from '../../say';
+import { SPANS, along, cents, euro, long, n1, pick, prior, span } from '../../say';
 import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Οικονομία του παιχνιδιού' };
@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
   const goes = some([{ name: 'Μένουν στην τσέπη', n: left, color: KEPT }, ...shelf.sort((a, b) => b.n - a.n), ...(losses.length ? losses.map(({ why, euros }) => ({ name: LOSS[why], n: euros, color: LOST })).sort((a, b) => b.n - a.n) : [{ name: 'Κρατήσεις πελατών', n: now.lost, color: LOST }])]);
   const best = Math.max(...sales.map((s) => s.euros), 1), fast = Math.max(...ranks.map((r) => r.each || 0), 1), has = (euros: number) => pockets.bins.slice(EDGES.indexOf(euros) + 1).reduce((a, b) => a + b, 0) / pockets.drivers, all = LASTS.reduce((n, w) => n + PRICES[w as keyof typeof PRICES], 0);
   const wheel = round.reduce((n, r) => n + r.drivers, 0), purse = round.reduce((n, r) => n + r.euros, 0), full = Math.max(...round.map((r) => r.euros), 1);
-  const names = EDGES.map((e, i) => (i ? `${EDGES[i - 1]}–${e}` : `<${e}`)).concat(`${EDGES.at(-1)}+`), Was = ({ is, then, say }: { is: number; then: number; say: (v: number) => string }) => <><Change now={is} was={then} />πριν {say(then)}</>;
+  const names = EDGES.map((e, i) => (i ? `${EDGES[i - 1]}–${e}` : `<${e}`)).concat(`${EDGES.at(-1)}+`), Was = ({ is, then, say }: { is: number; then: number; say: (v: number) => string }) => <><Change now={is} was={then} />{prior(days, say(then))}</>;
   return (
     <>
       <Head title="Παίκτες" more={more}>

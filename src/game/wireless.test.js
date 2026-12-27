@@ -342,15 +342,23 @@ test('a strike says for how long, what it was for and what the next one brings',
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
 });
+test('who has it on reads one small line when somebody else is cut, for every kind of strike, and only if nothing else is there to read', () => {
+  const said = [], used = [], list = new Set(), w = Object.assign(Object.create(Wireless.prototype), { on: true, g: { record: { use: (u) => used.push(u) }, hud: { to: { classList: { add: (c) => list.add(c), contains: (c) => list.has(c) } }, toast: (text) => said.push(text) } } });
+  const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
+  for (const kind of kinds) w.cut(kind), assert.match(said.at(-1), /^Ασύρματος: το AI έκοψε έναν που [α-ωά-ώ ]+\.$/, kind), assert.ok(said.at(-1).length < 70);
+  assert.deepEqual([said.length, new Set(said).size, [...list], used], [kinds.length, kinds.length, ['aside'], kinds.map(() => 'air cut')]);
+  w.cut('something new'), w.on = false, w.cut('attack'), w.on = true, list.add('on'), w.cut('attack');
+  assert.equal(said.length, kinds.length);
+});
 test('whoever has said that they are a child reads kind words, and the wireless closes until they say once more that they are an adult', () => {
   const real = globalThis.localStorage, kept = {}, signs = [], tuned = [];
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { setItem: (k, v) => (kept[k] = JSON.parse(v)) } });
   try {
     const w = Object.assign(Object.create(Wireless.prototype), { g: { record: { use() {} }, hud: { toast: () => assert.fail('one sign is enough') } }, since: 5, agreed: true, refused: false, on: true, drop() {}, scold: (...sign) => signs.push(sign), tune: (on) => tuned.push(on) });
-    w.hear({ t: 'quiet', secs: 7 * 86400, young: true });
+    w.hear({ t: 'quiet', secs: 70 * 365 * 86400, young: true, who: '1a2b3c4d' });
     assert.deepEqual([tuned, w.want, w.agreed, w.refused, Object.values(kept)], [[false], false, false, true, [{ since: 5, on: false, rules: 0 }]]);
     const [[text, head, kind]] = signs;
-    assert.match(text, /^Δεν κάνατε κάτι κακό.* για 7 μέρες\..*hello@tarifas\.cab\.$/), assert.match(head, /18/), assert.ok(kind);
+    assert.match(text, /Δεν κάνατε κάτι κακό.* οριστικά\..*hello@tarifas\.cab με τον κωδικό 1a2b3c4d\.$/), assert.match(head, /18/), assert.ok(kind);
     assert.doesNotMatch(text + head, /παιδί|ανήλικ|Λόγος|προειδοποίηση/);
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });

@@ -32,7 +32,10 @@ function city(many: number, drivers: Driver[]) {
   return { s, all, said, pages, go, cars: () => all.flatMap((q, at) => (q.flow.cars as any[]).map((c) => Object.assign(c, { at }))) };
 }
 
-test('as many quarters as there are processors to spare, and one where there are only two', () => assert.deepEqual([1, 2, 3, 4, 6, 16].map((n) => quarters(n)), [1, 1, 1, 2, 4, 4]));
+test('as many quarters as there are processors to spare, and one where there are only two', () => {
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, true)), [1, 1, 1, 2, 4, 4, 4]);
+  assert.deepEqual([1, 2, 3, 4, 6, 8, 16].map((n) => quarters(n, false)), [1, 1, 1, 1, 1, 2, 2], 'a further city');
+});
 
 test('three quarters: every car is there once, goes over the borders without a jump and without waiting, and the pages notice nothing', { timeout: 180_000 }, async () => {
   const { s, all, go, cars, pages } = city(3, town), was = new Map<number, any>(), whose = new Map<number, number>(), waited = new Map<number, number>();

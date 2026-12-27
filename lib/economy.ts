@@ -1,6 +1,6 @@
 // The money inside the game: what the rides bring, what the passengers keep of it, what the drivers buy and what stays in their pockets. None of it is real: what the players pay us is in lib/money.ts.
 // What somebody has in their pocket stands in `saves` since 27 December 2026, as their browser says it (lib/saves.ts). Here it is, for all of the time before as well, what their rides brought less what they were seen to pay, of as many days as those notes are kept.
-import { type SQL, sql } from 'drizzle-orm';
+import { sql } from 'drizzle-orm';
 import { PRICES } from '../src/game/bought.js';
 import { rows } from './db';
 import { NOTES } from './kept';
@@ -32,10 +32,11 @@ const buys = (city?: string) => sql`(
 
 /** Of some days. brought: by the rides, before the passengers kept anything of it, and what that was made of. lost: what they kept. spent: on what there is to buy. each: what an hour at the wheel put into the pocket. */
 export type Sums = { rides: number; drivers: number; brought: number; fare: number; tip: number; story: number; lost: number; spent: number; each: number | null };
-async function sums(within: (c: string) => SQL, city?: string): Promise<Sums> {
+async function sums({ inside, secs }: ReturnType<typeof period>, back: 0 | 1, city?: string): Promise<Sums> {
+  const within = (c: string) => inside(c, back);
   const [r] = await rows<Omit<Sums, 'brought' | 'each'> & { hours: number }>(sql`
     select count(*)::int as rides, count(distinct who)::int as drivers, coalesce(sum(fare), 0)::float as fare, coalesce(sum(tip), 0)::float as tip, coalesce(sum(story), 0)::float as story, coalesce(sum(cut), 0)::float as lost,
-           (select coalesce(sum(euros), 0) from ${buys(city)} b where ${within('b.at')})::float as spent, (select coalesce(sum(s.seconds), 0) from sessions s where ${within('s.started_at')} ${there(city)})::float / 3600 as hours
+           (select coalesce(sum(euros), 0) from ${buys(city)} b where ${within('b.at')})::float as spent, (select coalesce(sum(${secs(back)}), 0) from sessions s where ${within('s.started_at')} ${there(city)})::float / 3600 as hours
     from ${rides(city)} r where ${within('r.at')}`);
   const { hours, ...of } = r, brought = of.fare + of.tip + of.story;
   return { ...of, brought, each: hours ? (brought - of.lost) / hours : null };
@@ -55,11 +56,11 @@ export type Economy = {
   /** What an hour at the wheel brings, by the rank that somebody had when the shift began. */
   ranks: { from: number; name: string; drivers: number; hours: number; each: number | null }[];
 };
-/** The last days, today included, or 1 for the last 24 hours (lib/period.ts), and the same time before. With a city: what was driven and bought there. */
+/** The last days, today included, or 1 for the last 24 hours (lib/period.ts), and the same time before, up to this time of day. With a city: what was driven and bought there. */
 export async function economy(days: number, city?: string): Promise<Economy> {
   const p = period(days), kept = sql`now() - ${NOTES}::int * interval '1 day'`;
   const [now, before, list, sold, why, [{ round, ...purse }], ranks] = await Promise.all([
-    sums((c) => p.inside(c), city), sums((c) => p.inside(c, 1), city),
+    sums(p, 0, city), sums(p, 1, city),
     rows<Economy['days'][number]>(sql`
       with r as (select ${p.of('r.at')} as d, sum(fare + tip + story) as brought, sum(cut) as lost from ${rides(city)} r where ${p.inside('r.at')} group by 1), b as (select ${p.of('b.at')} as d, sum(euros) as spent from ${buys(city)} b where ${p.inside('b.at')} group by 1)
       select ${p.name('g.at')} as day, coalesce(brought, 0)::float as brought, coalesce(lost, 0)::float as lost, coalesce(spent, 0)::float as spent from ${p.each} g left join r on r.d = g.at left join b on b.d = g.at order by g.at`),

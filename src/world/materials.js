@@ -53,6 +53,8 @@ const GLSL_HASH = /* glsl */ `
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `;
 
+/** Whether the picture is put together from many (picture/rebuild.js), which takes the grain out of whatever is worked out at a few places only. */
+const MANY = NEW && !!LEVELS[LEVEL].fine;
 const { contact = 0, round = 0 } = NEW ? LEVELS[LEVEL] : {};
 const LAST = 'uniform sampler2D prevDepth; uniform mat4 prevVP; uniform vec2 clip; uniform float uTurn;\n';
 /** The last few centimetres of every shadow, too fine for the shadow maps: a short walk towards the sun through the depth of the last picture. */
@@ -210,7 +212,7 @@ export async function makeMaterials(csm) {
           }
           #endif`);
       }
-      if (LEVELS[LEVEL].fine && NEW) finer(shader);
+      if (MANY) finer(shader);
     };
     material.customProgramCacheKey = () => name;
     material.userData.moves = !!moves;
@@ -780,8 +782,8 @@ export async function makeMaterials(csm) {
             return c;
           }${LOOK.setts ? LOOK.setts.GLSL : ''}
         #endif
-        /** Noise without clumps, which the eye takes for a soft blur. */
-        float even(float k) { return fract(52.9829189 * fract(dot(gl_FragCoord.xy + k + fract(uTime) * 59., vec2(.06711056, .00583715)))); }
+        /** Noise without clumps, which the eye takes for a soft blur once the picture is put together from many. Where it is not, half of all: the same dots would stand on the lens while the street goes by. */
+        float even(float k) { return ${MANY ? 'fract(52.9829189 * fract(dot(gl_FragCoord.xy + k + uTurn, vec2(.06711056, .00583715))))' : '.5'}; }
         vec2 ripple(vec2 p, float t) {
           vec2 g = floor(p), f = fract(p) - .5;
           float h = h21(g), ph = fract(t + h);
@@ -791,25 +793,26 @@ export async function makeMaterials(csm) {
         }
         // Reflection of last frame's image, marched through its depth buffer.
         vec4 streetMirror(vec3 p, vec3 r, float rough) {
-          float t = .35, dt = .35;
-          float jit = even(5.);
-          t += dt * jit;
+          float t = .35, dt = .35, last = 0., over = 0.; vec2 uv; bool hit = false;
+          t += dt * even(5.);
           for (int i = 0; i < ${SMALL ? 15 : 26}; i++) { // phones take fewer and longer steps: lamps and cars have streaks of their own (gleam.js)
             vec4 c = prevVP * vec4(p + r * t, 1.);
             if (c.w <= 0.) break;
-            vec2 uv = c.xy / c.w * .5 + .5;
+            uv = c.xy / c.w * .5 + .5;
             if (uv.x < 0. || uv.x > 1. || uv.y < 0. || uv.y > 1.) break;
             float d = texture2D(prevDepth, uv).r;
-            float z = clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
-            float over = c.w - z;
-            if (over > 0. && over < dt * 2.4 + .4 && d < .99999) {
-              vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
-              return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
-            }
+            over = c.w - clip.x * clip.y / (clip.y - d * (clip.y - clip.x));
+            hit = over > 0. && over < dt * 2.4 + .4 && d < .99999;
+            if (hit) break; // the rest comes after the loop: a compiler may write out every round of it, and older iPhones lose the picture over long shaders
+            last = over;
             t += dt;
             dt *= ${SMALL ? '1.34' : '1.17'};
           }
-          return vec4(0.);
+          if (!hit) return vec4(0.);${MANY ? '' : `
+          // between this step and the one before, or the steps are seen as stripes
+          vec4 b = prevVP * vec4(p + r * (t - dt / ${SMALL ? '1.34' : '1.17'} * clamp(over / max(over - last, 1e-3), 0., 1.)), 1.); if (last < 0. && b.w > 0.) uv = b.xy / b.w * .5 + .5;`}
+          vec2 e = smoothstep(vec2(0.), vec2(.12), uv) * smoothstep(vec2(0.), vec2(.12, .34), 1. - uv);
+          return vec4(min(sane(textureLod(prevColor, uv, rough * 6.).rgb), vec3(14.)), e.x * e.y);
         }`.replace('#ifdef PHOTO', '#ifdef PHOTO' + (SMALL ? '\n#define LITE' : '')))
       .replace('#include <map_fragment>', `
         vec2 st = (vLayer == 9 ? vec2(vWP.x + vWP.z, vWP.y) : vWP.xz) * uScale[vLayer];
