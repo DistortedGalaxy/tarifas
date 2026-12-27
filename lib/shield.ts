@@ -4,20 +4,20 @@ import { bare } from './find';
 export const GUARDS = ['off', 'watch', 'on'] as const; // watch: it only writes down what it would have done, and no driver notices
 export type Guard = (typeof GUARDS)[number];
 
-export const ADULT = 18;
+export const CHILD = 15; // years, and younger: off the air for good. Whoever says that they are 16 or 17 stays on it since 27 Dec 2026, though the page before it asks for 18
 const LEAST = 5; // years: below that it is a joke, or somebody's child
-const REPLY = 40_000; // milliseconds after a question about their age in which a number alone is the answer
-const TEENS = 'δεκατρι\\S*|δεκατεσσ\\S*|δεκαπεντε|δεκαεξι|δεκαε[φπ]τα|πεντε|εξι|ε[φπ]τα|ο[χκ]τω|εννια|εννεα|δεκα|ε[νι]τεκα|εντεκα|ενδεκα|δωδεκα|thirteen|fourteen|fifteen|sixteen|seventeen|twelve|eleven';
-const AGE = `(?:${Array.from({ length: ADULT - LEAST }, (_, i) => LEAST + i).join('|')}|(?:${TEENS})(?:μισι|μιση)?)`, WORD = '(?<![\\p{L}\\d:.,])', END = '(?![\\p{L}\\d]|[:.,]\\d)', NO = '(?! (?:λεπτ|μετρα|χιλιομετρ|ωρα|ωρε|δευτερ|στενα|ευρω|φορε|τετραγων|km|ατομα))'; // «είμαι 5 λεπτά μακριά»
+const REPLY = 40_000; // milliseconds after a question about their age in which a number or a school alone is the answer
+const TEENS = 'δεκατρι\\S*|δεκατεσσ\\S*|δεκαπεντε|πεντε|εξι|ε[φπ]τα|ο[χκ]τω|εννια|εννεα|δεκα|ε[νι]τεκα|εντεκα|ενδεκα|δωδεκα|thirteen|fourteen|fifteen|twelve|eleven', SOON = `(?:${CHILD + 1}|δεκαεξι)`;
+const AGE = `(?:${Array.from({ length: CHILD + 1 - LEAST }, (_, i) => LEAST + i).join('|')}|(?:${TEENS})(?:μισι|μιση)?)`, WORD = '(?<![\\p{L}\\d:.,])', END = '(?![\\p{L}\\d]|[:.,]\\d)', NO = '(?! (?:λεπτ|μετρα|χιλιομετρ|ωρα|ωρε|δευτερ|στενα|ευρω|φορε|τετραγων|km|ατομα))'; // «είμαι 5 λεπτά μακριά»
 const said = (parts: string) => new RegExp(parts, 'u');
 const OWN = [
   said(`${WORD}(?:ειμαι|εκλεισα|κλεινω|γινομαι|εγινα|i ?'?m|i am)(?: (?!το |ταξι |με )\\S+){0,2}? ${AGE}${END}${NO}`), // «είμαι 13», «είμαι μόλις 13», and not «είμαι το 13», which is their taxi
   said(`${WORD}${AGE}${END} (?:και μισο )?(?:χρον|ετων|χρονω|years)`), said(`${WORD}${AGE}${END} (?:ειμαι|εγω)${END}`),
-  said('(?:γεννη\\S*|γεννημενο\\S*) (?:\\S+ ){0,2}?(?:το |του )?20(?:09|1\\d|2\\d)'), said('20(?:09|1\\d|2\\d) (?:γεννη)'),
-  said('ανηλικ'), said(`δεν ειμαι (?:ακομα )?(?:${ADULT}|δεκαοχτω|δεκαοκτω|ενηλικ)`), said(`κατω (?:απο|των) (?:τα |των )?(?:${ADULT}|δεκαοχτω|δεκαοκτω)`),
-  said('(?:παω|πηγαινω|ειμαι|τελειωνω|τελειωσα|εχω)(?: \\S+){0,4}? (?:δημοτικου|δημοτικο(?! (?:θεατρο|σταδιο|κολυμ|νοσοκ|παρκ))|γυμνασι|λυκει|σχολειο|νηπιαγωγει)'), said('(?:πρωτη|δευτερα|τριτη|τεταρτη|πεμπτη|εκτη) (?:δημοτικου|γυμνασιου|λυκειου)'),
+  said('(?:γεννη\\S*|ειμαι) (?:\\S+ ){0,2}?(?:το |του )?20(?:1[1-9]|2\\d)'), said('20(?:1[1-9]|2\\d) (?:γεννη)'),
+  said(`(?:δεν ειμαι (?:ακομα |ουτε |ουτε καν )?|κατω (?:απο|των) (?:τα |των )?|(?:κλεινω|γινομαι) (?:\\S+ ){0,2}?)(?:${AGE}|${SOON})${END}${NO}`), // «δεν είμαι ούτε 16», «κλείνω τα 16 τον Μάρτιο»
+  said('(?:παω|πηγαινω|ειμαι|τελειωνω|τελειωσα|εχω)(?: \\S+){0,4}? (?:δημοτικου|δημοτικο(?! (?:θεατρο|σταδιο|κολυμ|νοσοκ|παρκ))|γυμνασι|νηπιαγωγει)'), said('(?:πρωτη|δευτερα|τριτη|τεταρτη|πεμπτη|εκτη) (?:δημοτικου|γυμνασιου)'),
 ];
-const ASKS = said("ποσ(?:ο|ων|α)(?: \\S+){0,2}? (?:χρον|ετων)|ποσ(?:ο|ων) (?:ετων |χρονων )?εισαι|τι ηλικια|ηλικια εχ|how old"), ONE = said(`${WORD}${AGE}${END}`);
+const ASKS = said("ποσ(?:ο|ων|α)(?: \\S+){0,2}? (?:χρον|ετων)|ποσ(?:ο|ων) (?:ετων |χρονων )?εισαι|τι ηλικια|ηλικια εχ|how old"), ONE = said(`${WORD}(?:${AGE}${END}|δημοτικο|γυμνασιο)`);
 /** Whether somebody may have said that they are a child. before: what others said shortly before it, the last one last. */
 export function childish(text: string, at: number, before: { text: string; at: number; own: boolean }[]) {
   const t = bare(text).replace(/\s+/g, ' ').trim();

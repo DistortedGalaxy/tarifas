@@ -169,7 +169,7 @@ export class Record {
   }
   /** A bump, once however long it scrapes. */
   hit({ force, kind, way, was, them }, car, input) {
-    const now = this.total + this.secs;
+    const now = this.driven;
     if (force < 1.6 || now - this.hitAt < 3) return;
     this.hitAt = now;
     const kmh = (v) => Math.round(Math.abs(v) * 3.6), round = (a) => Math.round((Math.atan2(Math.sin(a), Math.cos(a)) * 18) / Math.PI) * 10;
@@ -189,10 +189,10 @@ export class Record {
     while (n < Math.min(this.log.length, BATCH) && size < LETTERS) size += JSON.stringify(this.log[n++]).length;
     return n ? { visit: this.visit, items: this.log.splice(0, n) } : undefined;
   }
-  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). */
-  async start(data, car, again) {
+  /** car: where it is goes along with every word about the shift. again: it is the one of before that goes on, see goesOn(). done: rides in all, as far as this browser knows. */
+  async start(data, car, again, done) {
     this.car = car;
-    this.note('start', { hour: data.hour, weather: data.weather });
+    this.note('start', { hour: data.hour, weather: data.weather, ...(done && { done }) });
     this.session = again ? before?.session : undefined;
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
@@ -211,6 +211,10 @@ export class Record {
   /** Whether somebody has touched anything lately. */
   get there() {
     return performance.now() - this.input <= 180e3;
+  }
+  /** Seconds that they have driven on this page. */
+  get driven() {
+    return this.total + this.secs;
   }
   /** Every frame of a shift. Only time that somebody is really there counts, and that by the clock on the wall: what a friend has driven is counted by it (lib/friends.ts), also with three pictures a second. */
   tick(dt, metres) {
