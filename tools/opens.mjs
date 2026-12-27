@@ -28,7 +28,7 @@ async function up(url) {
   throw new Error(`${url} does not answer`);
 }
 /** What went wrong in a city, or nothing. */
-async function opens(path) {
+async function opens(path, q) {
   const { webSocketDebuggerUrl } = await (await fetch(`http://127.0.0.1:${TALKS}/json/new?about:blank`, { method: 'PUT' })).json();
   const socket = new WebSocket(webSocketDebuggerUrl), asked = new Map(), faults = [];
   await new Promise((ok, no) => ((socket.onopen = ok), (socket.onerror = no)));
@@ -41,7 +41,7 @@ async function opens(path) {
     if (method === 'Runtime.consoleAPICalled' && /^\[(loading|stuck|start)\]/.test(p.args[0]?.value)) faults.push(p.args.map((a) => a.value ?? a.description).join(' '));
   };
   await ask('Runtime.enable');
-  await ask('Page.navigate', { url: `http://127.0.0.1:${PORT}${path}?alone&q=least` });
+  await ask('Page.navigate', { url: `http://127.0.0.1:${PORT}${path}?alone&q=${q}` });
   // `still` is the picture of a street that lies over the game until it is ready (main.js)
   const at = async () => (await ask('Runtime.evaluate', { expression: `[location.pathname, document.readyState === 'complete' && !document.querySelector('#still:not(.off)')].join()` })).result?.value;
   const until = Date.now() + LONG;
@@ -54,9 +54,11 @@ async function opens(path) {
 let bad = 0;
 try {
   await Promise.all([up(`http://127.0.0.1:${PORT}/`), up(`http://127.0.0.1:${TALKS}/json/version`)]);
-  for (const { path } of Object.values(SIGNS)) {
-    const since = Date.now(), fault = await opens(path);
-    console.log(path, fault || 'a street is there', `${Math.round((Date.now() - since) / 1000)} s`);
+  const paths = Object.values(SIGNS).map((c) => c.path);
+  // phones and computers do not run the same lines: on 27 December 2026 every picture failed on computers alone. One city is enough for those
+  for (const [path, q] of [...paths.map((p) => [p, 'least']), [paths[0], 'low']]) {
+    const since = Date.now(), fault = await opens(path, q);
+    console.log(path, q, fault || 'a street is there', `${Math.round((Date.now() - since) / 1000)} s`);
     if (fault) bad = 1;
   }
 } finally {
