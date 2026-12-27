@@ -672,3 +672,26 @@ test('two who drive side by side at the same speed make a way for a cab that com
   for (const lane of ['left', 'right']) assert.ok(apart(lane) > 12, `a cab in the ${lane} lane: ${apart(lane).toFixed(1)} m`);
   assert.ok(Math.abs(apart('left', 60)) < 2, 'nobody is behind them');
 });
+test('nobody comes out of a side street so close in front of a cab that it has to brake hard, and they do come out once it is past', () => {
+  // a street from the west to the east, and a small one that comes up to it from the south
+  const N = [[-400, 0], [0, 0], [400, 0], [0, 150]], town = new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: [[0, 1, 2], [1, 2, 2], [3, 1, 4]].map(([a, b, cls]) => [a, b, cls, 0, 0, cls > 3 ? 60 : 90, 50, 1, 2, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0]),
+  }), side = town.edges[2], street = town.edges[0];
+  let out = 0, runs = 0;
+  for (const first of [2, 3, 5, 7]) for (let far = 40; far <= 140; far += 10) {
+    seed = first;
+    const flow = new Flow(town, 0), c = flow.make(flow.lane(side, 1, 0), side.len - 34, { think: 0 }), lane = flow.lane(street, 1, 0), cab = { x: -far, z: 0, h: 0, v: 14, has: 0, want: 0 };
+    flow.plan(c), flow.add(c), (c.v = 8), runs++;
+    const at = [0, 0, 0, 0];
+    lane.at(200, at), (cab.z = at[1]);
+    for (let k = 0; k < 250; k++) {
+      (cab.x += 1.4), (flow.time += 0.1), (flow.cabs = cab.x < 300 ? [cab] : []), flow.step(0.1, [cab], 0);
+      if (!flow.cars.includes(c) || (c.i > 1 && c.s > 15)) break; // from there on it is somebody in the same street, who may be slower
+      const gap = c.x - cab.x - 2.3 - Math.abs(Math.cos(c.h)) * (c.len / 2) - Math.abs(Math.sin(c.h)) * c.hw, along = Math.max(0, c.v * Math.cos(c.h));
+      if (Math.abs(c.z - cab.z) < 0.9 + Math.abs(Math.sin(c.h)) * (c.len / 2) + Math.abs(Math.cos(c.h)) * c.hw && gap > -4 && along < 14) assert.ok((14 - along) ** 2 / (2 * Math.max(gap, 0.1)) < 4, `from ${far} m away the cab has to brake for it: ${gap.toFixed(1)} m, and it drives ${along.toFixed(1)}`);
+    }
+    out += c.i > 0 || !flow.cars.includes(c);
+  }
+  assert.equal(out, runs);
+});
