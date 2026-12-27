@@ -12,6 +12,7 @@ import { type Board, type Ride, type Says, board, stars, taken } from './top';
 import type { Driver as AtWheel } from './traffic';
 import { isFine } from '../src/game/adpcm.js';
 import { BASE, TAPED } from '../src/game/wire.js';
+import { watched } from '../src/game/season.js';
 import { STANDS, Stands } from '../src/game/stands.js';
 
 const S = 1000;
@@ -468,9 +469,10 @@ export class City {
     for (const p of this.all('drive')) {
       if (p.lost) continue;
       if (p.paid && now - p.paid.until > T.ended) (p.paid = null), (p.touched = now), this.io.send(p.id, { t: 'back', licence: p.licence, at: p.at }); // the page asks what it has now, and from then on it can sell them another one
-      if (this.vip(p) || !this.wanted(p, waiting)) this.calm(p);
+      const since = this.since(p, now);
+      if (this.vip(p) || !this.wanted(p, waiting) || since === now) this.calm(p);
       else if (p.warned) now - p.warned > T.warning && this.out(p.id, 'idle');
-      else if (now - p.touched > T.idle) (p.warned = now), this.io.send(p.id, { t: 'warn', secs: T.warning / S });
+      else if (now - since > T.idle) (p.warned = now), this.io.send(p.id, { t: 'warn', secs: T.warning / S });
     }
     if (this.air && (now - this.air.since > (this.air.id === BASE ? T.base : T.speech) || now - (this.air.last || this.air.since) > T.hush)) this.over(this.air.id);
     this.forget(now);
@@ -499,7 +501,7 @@ export class City {
   /** Who has a place on the leaderboard: whoever is at the wheel, also in a tunnel or while the page loads again. */
   get playing() {
     const now = this.io.now();
-    return this.all('drive').filter((p) => this.near(p) && now - p.touched <= T.idle);
+    return this.all('drive').filter((p) => this.near(p) && now - this.since(p, now) <= T.idle);
   }
   /** What a page says of its own stars. */
   stars(id: string, says: Says | null) {
@@ -620,7 +622,7 @@ export class City {
   /** Tells those who drive how many others would hear them, if that has changed. Who has it on but has not touched anything for minutes is not there: nobody would answer. */
   private count() {
     if (!this.settings.radio) return;
-    const now = this.io.now(), all = this.listeners().filter((o) => o.state !== 'drive' || now - o.touched <= T.idle), outside = this.io.ears?.() || 0;
+    const now = this.io.now(), all = this.listeners().filter((o) => o.state !== 'drive' || now - this.since(o, now) <= T.idle), outside = this.io.ears?.() || 0;
     for (const p of this.all('drive')) {
       const ears = all.filter((o) => o !== p && !o.muted.has(p.id)).length + outside;
       if (p.lost || (ears === p.ears && this.only(p) === p.only)) continue; // they have just bought a pass, or it is over
@@ -677,7 +679,7 @@ export class City {
     const now = this.io.now();
     return this.all('drive').sort((a, b) => a.licence - b.licence).map((p) => {
       const ride = !!((p.at?.[4] || 0) & FLAG.ride);
-      return { id: p.id, licence: p.licence, since: p.started, at: p.at && [Math.round(p.at[0]), Math.round(p.at[1])], h: p.at?.[2] || 0, v: p.at?.[3] || 0, ride, trip: ride ? p.trip : null, idle: now - p.touched > T.idle, away: this.gone(p, now), paid: this.vip(p), payer: this.vip(p) && !!p.paid!.bought, radio: p.radio, quiet: (this.settings.quiet[p.id] || 0) > now ? this.settings.quiet[p.id] : 0 };
+      return { id: p.id, licence: p.licence, since: p.started, at: p.at && [Math.round(p.at[0]), Math.round(p.at[1])], h: p.at?.[2] || 0, v: p.at?.[3] || 0, ride, trip: ride ? p.trip : null, idle: now - this.since(p, now) > T.idle, away: this.gone(p, now), paid: this.vip(p), payer: this.vip(p) && !!p.paid!.bought, radio: p.radio, quiet: (this.settings.quiet[p.id] || 0) > now ? this.settings.quiet[p.id] : 0 };
     });
   }
   /** How the last change from one city to the next went for those who drove. Null if there was none since this one was started. */
@@ -702,7 +704,11 @@ export class City {
   private gone = (p: Person, now: number) => p.lost > 0 && now - p.lost > T.blip;
   /** Nobody at the wheel: others drive through this one. */
   private asleep(p: Person, now: number) {
-    return now - p.atTime > T.still || now - p.touched > T.idle;
+    return now - p.atTime > T.still || now - this.since(p, now) > T.idle;
+  }
+  /** When they last touched anything. Whoever has parked to see the fireworks is at the wheel without it, as long as their page is there: one that is hidden says nothing. */
+  private since(p: Person, now: number) {
+    return now - p.atTime > T.still ? p.touched : Math.max(p.touched, watched(now));
   }
   /** Those of them that this driver may see. All of them, as long as we do not know where that is. */
   nearby(id: string, cabs: Cab[]): Cab[] {

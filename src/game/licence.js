@@ -4,6 +4,7 @@ import { FLAG } from '../actors/others.js';
 import { SIGNS, depart } from '../cities/signs.js';
 import { BOTH } from './flow.js';
 import { goOn } from '../going.js';
+import { watched } from './season.js';
 import { Sheets } from '../ui/sheet.js';
 import { Line } from './line.js';
 import { Towns, hold, place } from './towns.js';
@@ -345,6 +346,7 @@ export class Licence {
     this.horn = this.palm = false;
   }
   get away() {
-    return performance.now() - this.g.record.input > AWAY;
+    const { clock, record } = this.g;
+    return Math.min(performance.now() - record.input, clock.frame - watched(clock.frame)) > AWAY;
   }
 }
