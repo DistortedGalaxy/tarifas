@@ -96,7 +96,7 @@ test('they queue, are let go one after another, and nobody is left when it is ov
       if (now >= o.to && now < o.to + 100) behind.forEach((c) => last.add(c));
       const again = nav.checks.on.some((p) => p.id !== o.id && p.e === o.e); // the same place has its turn in the next round too
       if (now > o.to + 4000 && !again) assert.ok(!f.cars.some((c) => c.why === 'police' && c.v < 0.5 && Math.hypot(c.x - o.x, c.z - o.z) < 150), `${o.name}: somebody is still held`);
-      if (now > o.to + 30_000 && !again && behind.some((c) => last.has(c))) slow = 1;
+      if (now > o.to + 30_000 && !again && behind.some((c) => last.has(c) && c.v < 0.5)) slow = 1; // the last of a long queue may only just be rolling
     }, null, 7 + late.length);
     late.push(slow);
     assert.ok(late.filter(Boolean).length < 2, `${o.name}: somebody still stands there`);
@@ -113,6 +113,7 @@ test('behind a cab in the queue they wait and do not go round it, unless it neve
     const c = {};
     watch(mine, NIGHT + 20_000, 75, (f, t) => {
       if (!t) {
+        for (const other of f.cars.filter((q) => there(mine, q))) f.remove(other); // chance may have put one of them right behind the cab
         c.one = f.make(f.lane(e, dir, 0), f.before(mine, L) - 14, { look: 5, think: 0.5 }), f.plan(c.one), f.add(c.one), (f.onHonk = (o) => o === c.one && c.one.stuck < 25 && honks++);
       }
       if (c.one.pass !== null) round = Math.min(round, t);

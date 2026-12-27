@@ -38,6 +38,7 @@ import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
 import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
+import { joined } from './cab/joined.js';
 import { lighter } from './world/lean.js';
 import { TOUCH, Touch, hold } from './ui/touch.js';
 import { fill, listen, resume, settle } from './ui/whole.js';
@@ -62,8 +63,10 @@ import { allowed } from './allow.js';
 import { Record } from './game/record.js';
 import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
+import { terse } from './picture/terse.js';
 import { Costs, SLOW, told } from './picture/costs.js';
-import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, sooner, steps, warmUp } from './warm.js';
+import { onlySeen } from './picture/seen.js';
+import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
 import { arriving, early, load, sure } from './files.js';
 import { MBPS, PHOTOS } from './world/photo.js';
@@ -77,7 +80,7 @@ import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
 import { Own } from './cab/own.js';
 import { observe } from './stood.js';
-import { watch as timed } from './made.js';
+import { called as shaderOf, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
@@ -171,18 +174,22 @@ const start = inTown(was?.spot || FIRST), streets = pieces.begin(start, was?.spo
 const sights = load('pieces/landmarks.json', 'json', (all) => new Landmarks(all)).then((l) => (l.ask(start, Q.skyline), l));
 for (const l of [streets, sights]) l.catch(() => {}); // heard further down
 let renderer;
-// A machine that has just taken the graphics back gives the next page none for a while: on 25 Dec 2026 an iPhone gave nothing for 15 seconds, others for up to 75. The rest loads meanwhile, and we ask again
-for (const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 : 0; !renderer; ) {
+// A machine that has just taken the graphics back gives the next page none for a while: on 25 Dec 2026 an iPhone gave nothing for 15 seconds, others for up to 75. The rest loads meanwhile, and we ask again.
+// A phone does the same to whoever goes from one city to the other and back: until 27 Dec 2026 they read at once that there are no graphics, and the next page had them
+for (let tries = 0, since = performance.now(); !renderer; tries++) {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   } catch (e) {
-    if (performance.now() > long) hud.waits(), await stuck(SMALL ? 'none' : 'flat', 'picture', e);
-    if (!hud.wt) record.fault('picture', e), hud.waits('spent');
-    await new Promise((ok) => setTimeout(ok, 4000));
+    const long = restarted === 'card' || restarted === 'late' || spent ? 100e3 : SMALL || canvas.getContext('webgl2')?.isContextLost() ? 30e3 : 0; // a computer that gives nothing at all has them switched off
+    if (performance.now() - since > long) hud.waits(), await stuck(SMALL ? 'none' : 'flat', 'picture', e);
+    if (!tries) record.fault('picture', e);
+    else if (!hud.wt) hud.waits('spent'); // not a word if it was only a second
+    await new Promise((ok) => setTimeout(ok, tries ? 4000 : 1000));
     const fresh = canvas.cloneNode(); // the old one keeps what it was refused
     canvas.replaceWith(fresh), (canvas = fresh);
   }
 }
+terse(renderer);
 hud.waits();
 // asked for now, while the card has nothing to do: later the page would stand still until it has finished what it has
 for (const n of ['KHR_parallel_shader_compile', 'WEBGL_multi_draw', 'WEBGL_clip_cull_distance', 'EXT_color_buffer_float', 'EXT_color_buffer_half_float', 'OES_texture_float_linear', ...(SMALL ? [] : ['EXT_disjoint_timer_query_webgl2'])]) renderer.extensions.has(n);
@@ -205,12 +212,17 @@ let card;
   // Firefox can hide what the card can do, against sites that recognise people by it, and then lets no shader have more than 8 of these: ours take up to 13, and the cars, the people and the walls were all missing. No real card has fewer than 15
   if (gl.getParameter(gl.MAX_VARYING_VECTORS) < 15) await stuck('shy', 'picture', new Error('the browser hides the graphics card'));
 }
-// A shader that the card refuses leaves a hole where its things should be, or all of the picture black
-let refused = 0;
+// A shader that the card refuses leaves a hole where its things should be, or all of the picture black. It is made anew twice at most, one after the other, and once all the rest is there
+let refused = 0, through, mended = new Promise((go) => (through = go));
+const tried = new Map();
 renderer.debug.onShaderError = (gl, program, ...shaders) => {
   if (gl.isContextLost() || ++refused > 8) return; // whoever refuses one may refuse all
-  const name = renderer.info.programs.find((p) => p.program === program)?.cacheKey.split(',').pop(); // as given to `lit`
+  const own = renderer.info.programs.find((p) => p.program === program), name = own?.cacheKey.split(',').pop(); // as given to `lit`
   record.fault('picture', 'shader: ' + [/^[\w-]+$/.test(name) && name, gl.getProgramInfoLog(program), ...shaders.map((s) => gl.getShaderInfoLog(s))].map((s) => s?.replace(/\0/g, '').trim()).filter(Boolean).join(' / '));
+  const tries = (tried.get(own?.cacheKey) ?? 0) + 1, at = performance.now();
+  if (!own || tries > 2) return;
+  tried.set(own.cacheKey, tries);
+  mended = mend(renderer, worlds, own, says ? settled : stands, mended).then((well) => well && record.note('mended', { shader: shaderOf(own), tries, ms: Math.round(performance.now() - at) })).catch((e) => record.fault('picture', e));
 };
 // The graphics card can take everything back, and what it held cannot be sent to it twice: the page starts over, and the shift goes on where it was.
 let front = 0, began = Infinity, seen = 0, gone = 0; // since when the page is in sight, and the game ready; how many seconds of it have been drawn; and how many times that has happened: some never stop
@@ -240,6 +252,7 @@ record.full = onCard;
 
 const scene = new THREE.Scene();
 scene.matrixAutoUpdate = false; // or all that stands in it counts as moved, in every picture
+onlySeen(scene);
 const camera = new THREE.PerspectiveCamera(56, innerWidth / innerHeight, 0.35, 40000);
 const csm = cascades(scene, camera, Q.shadow), making = got(makeMaterials(csm)); // the cab is built while the photographs of the street come down
 const view = new View(renderer, scene, camera, Q, csm);
@@ -257,7 +270,7 @@ await inSteps(cabin.build(HANDS && (await got(hand)), () => {
   void foremost(renderer, view.current, scene, camera, making.then((mats) => first.map((n) => mats[n]))).then(() => (built.shaders = Math.round(performance.now() - asked))); // whether a browser still has them on a later visit: Chrome on Android keeps 2 MB of them, and all of ours may be more
 }));
 /** How far the corners of the cab may move for fewer triangles, in metres: less than a pixel at arm's length, and those of the lower levels are larger. At 0.0015 the light on the pillars got stains, and at 0.0025 there were gaps in the bonnet. */
-const FEWER = 0.001, lean = LEAN && lighter(cabin.scene, LIGHT ? FEWER : 0.0007);
+const FEWER = 0.001, oneCab = () => SMALL && joined(cabin.scene, cabin.camera, view.rearCabCam), lean = LEAN && lighter(cabin.scene, LIGHT ? FEWER : 0.0007).then(oneCab);
 hud.onDriver = (woman) => cabin.dress(woman);
 view.glass = cabin.glass;
 view.resize();
@@ -282,7 +295,7 @@ if (REAL_CARS) await vehicles.load();
 await inSteps(vehicles.build());
 city.parked = (...a) => vehicles.parked(...a);
 city.lods.push(...vehicles.parkedLods(scene, Q.near));
-const bikes = vehicles.standing(scene, Q.near);
+const bikes = vehicles.standing(scene, Q.near, city.scooter, city.m.gloss);
 if (bikes) city.lods.push(bikes), (city.parkedBikes = (...a) => vehicles.parkedBikes(...a));
 await breathe();
 shaders();
@@ -304,7 +317,7 @@ view.onThin = () => {
   Object.assign(traffic, { most: cars }), Object.assign(people, { count: walkers }), (city.sx = NaN); // the skyline is counted again
   if (about === 'bare') U.rich.value = 0;
   record.thin(about, view.scale);
-  if (about === 'light') void lighter(cabin.scene, FEWER).then(() => view.hole?.again(view)); // the levels below have the same cab
+  if (about === 'light') void lighter(cabin.scene, FEWER).then(() => (oneCab(), view.hole?.again(view))); // the levels below have the same cab
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
 /** A phone that is slow on the lowest level finds out what its time goes into and tells us, each thing once: picture/costs.js. */
@@ -595,11 +608,12 @@ const shop = new Shop(game, root);
 /** With thumbs the page to pay takes all of the screen, and the bank's app what memory there is. And a phone's own list of apps, over a receipt that is being sent, gets what the picture would take. */
 const paying = () => TOUCH && [shop.sheets, hud.mn?.sheets, licence.sheets].some((s) => s?.e && s.kind === 'till'), covered = () => paying() || (TOUCH && hud.card?.away);
 /** On 25 Dec 2026 iPhones closed the page over that form for 7 of the 73 players who opened it there: all but one before their first ride, five in the first minute and a half,
-    when the rest of the city may still be on its way. So nothing more comes as long as it is open, and what the picture is made in goes, once the form has grown over it. */
+    when the rest of the city may still be on its way. So nothing more comes as long as it is open, and what the picture is made in goes, once the form has grown over it.
+    Nor does it while the page is out of sight: there an iPhone makes no shaders (mend in warm.js). */
 const GROWN = 900; // ms
 let formed = 0; // since when it is there
 const cramped = (now) => !!(formed = paying() ? formed || now : 0) && now - formed > GROWN;
-const settled = async () => { while (paying()) await new Promise((go) => setTimeout(go, 300)); };
+const settled = async () => { while (paying() || document.hidden) await new Promise((go) => setTimeout(go, 300)); };
 /** And until the cab stands, or for twenty seconds: what comes next stops the picture for a moment. again: it does not. */
 const stands = async (again) => {
   await settled();
@@ -1032,7 +1046,7 @@ function tick(dt, now, real = dt) {
       step(() => (stood.end(), made && made.end()));
       step(() => door.open || (hud.ready(), record.note('ready', { ...took, ...silent(), ...stood.tell(), ...(made && made.tell()), built: { ...built, ...city.when } })));
       step(() => licence.ready());
-      void bringRest?.(worlds, says ? settled : stands).then((more) => record.note('whole', { ms: Math.round(performance.now() - now), ...more })), (bringRest = null);
+      through(bringRest?.(worlds, says ? settled : stands).then((more) => record.note('whole', { ms: Math.round(performance.now() - now), ...more }))), (bringRest = null);
       pieces.calm = landmarks.calm = city.far.calm = true;
       city.sx = NaN; // what else one sees from here can come now
       sees(true);

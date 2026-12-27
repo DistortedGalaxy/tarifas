@@ -15,8 +15,9 @@ import { Dirt } from './dirt.js';
 import * as clay from './clay/index.js';
 import { buildHands, clothe, Fingers } from './fingers.js';
 import { FOREARM, WRIST } from './hands.js';
-import { BARE, canvas, compiled, curve, felt, frame, hide, lerp, oval, pane, panel, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
+import { BARE, canvas, compiled, curve, felt, frame, hide, lerp, oval, pane, panel, PARTS, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
 import { COAT, furs, SHIRT } from './fur.js';
+import { joins } from './joined.js';
 import { packing } from './pack.js';
 import { paintMaterial } from './paint.js';
 import { MERCEDES, SKODA, badge } from '../actors/makes.js';
@@ -121,6 +122,7 @@ export class Cabin {
     view.cabinCamera = this.camera;
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
+    PARTS.on = SMALL;
     const T = { hide: yield* hide(), weave: yield* weave(), felt: yield* felt() };
     const std = (o, tx) => textured(new THREE.MeshStandardMaterial(o), { tex: T.hide, joins: true, ...tx });
     const phys = (o, tx) => textured(new THREE.MeshPhysicalMaterial({ clearcoat: BARE, ...o }), { tex: T.felt, size: 0.03, amount: 0, ...tx });
@@ -584,6 +586,7 @@ export class Cabin {
     this.sew(M);
     yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
     S.traverse((m) => (m.material === M.chrome || m.material === M.thread) && (m.castShadow = false)); // too thin for a shadow anyone sees
+    if (SMALL) joins(S);
     // half of the dashboard's corners were worked out for the mirror, which looks the other way
     const room = new THREE.Box3();
     for (const m of S.children) if (m.isMesh && !this.hideRear.includes(m) && room.setFromObject(m).min.x > -0.04) this.hideRear.push(m);
