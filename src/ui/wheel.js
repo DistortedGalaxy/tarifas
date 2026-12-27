@@ -1,7 +1,7 @@
 // The page where whoever has a steering wheel shows us which pedal and which button is which: they choose a line and press the thing. What is pressed lights up here, so one sees at once that it works.
 import { cap, el } from './bits.js';
 
-const LINES = [['gas', 'Γκάζι'], ['brake', 'Φρένο'], ['up', 'Ταχύτητα πάνω'], ['down', 'Ταχύτητα κάτω']];
+const LINES = [['gas', 'Γκάζι'], ['brake', 'Φρένο'], ['up', 'Ταχύτητα πάνω'], ['down', 'Ταχύτητα κάτω'], ['horn', 'Κόρνα']];
 const PLACES = [['1', '1'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5'], ['r', 'R']];
 const LEAST = 0.02;
 
