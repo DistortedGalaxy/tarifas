@@ -82,12 +82,14 @@ test('who comes for the first time after somebody at the same address was cut of
   assert.deepEqual(await wait(), ['b 40', 'e 40']);
   const [code] = await give({ kind: 'friend', name: 'x', hours: 24 });
   await claim(code, E);
-  assert.deepEqual(await wait(), ['b 40'], 'whoever has a pass is known');
-  const other = (n: number) => `00000000-0000-4000-9000-00000000000${n}`;
-  await first(other(1), '1.1.1.1', -100), await first(other(2), '1.1.1.1', -100), await first(other(3), '1.1.1.1', -10);
-  assert.deepEqual(await wait(), ['3 40', 'b 40'], 'four were there before. Who has come since then says nothing about the address: one can open many windows');
-  await first(other(4), '1.1.1.1', -100);
-  assert.deepEqual(await wait(), [], 'five were there before: strangers share it');
+  assert.deepEqual(await wait(), ['b 40', 'e 40'], 'a pass changes nothing: whoever was cut off may have had two codes');
+  for (const n of [1, 2, 3, 4, 5]) {
+    const id = `00000000-0000-4000-9000-00000000000${n}`;
+    await first(id, '1.1.1.1', -100), await rows(sql`insert into players (id) values (${id}) returning id`), await rows(sql`insert into sessions (id, player_id) values (${id}, ${id}) returning id`);
+    assert.deepEqual(await wait(), ['b 40', 'e 40'], 'their own other browsers do not make strangers of them, nor does whoever has only looked in');
+    await rows(sql`insert into rides (id, session_id, player_id, outcome) values (${id}, ${id}, ${id}, 'paid') returning id`);
+  }
+  assert.deepEqual(await wait(), [], 'five others play there: strangers share it');
   await rows(sql`delete from talks returning id`);
 });
 test('it is gone after 30 days, but of whoever is kept out only when that ends', async () => {

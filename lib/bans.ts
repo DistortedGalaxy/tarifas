@@ -3,7 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { home } from './guard';
-import { GOOD, type Settings, hold, settled } from './settings';
+import { type Settings, hold, settled } from './settings';
 
 export const DAYS = 30;
 const MOST = 12, LAST = 5; // others, and addresses, that a player's card has room for
@@ -39,14 +39,15 @@ export async function forget(player: string) {
   if (!(await banned(player))) await rows(sql`delete from addresses where player_id = ${player}`);
 }
 
+/** How many others with a finished ride came from the address `a.ip`. ids: whom not to count, because it is about them. */
+const strangers = (ids: ReturnType<typeof sql.param>) => sql`(select count(*) from addresses o where o.ip = a.ip and not o.player_id = any (${ids}::uuid[]) and exists (select 1 from rides r where r.player_id = o.player_id and r.outcome = 'paid'))`;
 /** The addresses that let nobody new into the city, because somebody who is kept out was there in the last 30 days, and until when each of them does. */
 export async function shut(now = Date.now()): Promise<Map<string, number>> {
   const { banned: list } = await settled(), out = await kept(now), ids = sql.param(`{${out.join(',')}}`);
   if (!out.length) return new Map();
   const l = await rows<{ ip: string; id: string; last: number }>(sql`
     select a.ip, a.player_id as id, (extract(epoch from a.last_at) * 1000)::float8 as last from addresses a
-    where a.player_id = any (${ids}::uuid[]) and a.last_at > now() - ${DAYS}::int * interval '1 day' and ${CROWD}::int > (
-      select count(*) from addresses b where b.ip = a.ip and not b.player_id = any (${ids}::uuid[]) and exists (select 1 from rides r where r.player_id = b.player_id and r.outcome = 'paid'))`);
+    where a.player_id = any (${ids}::uuid[]) and a.last_at > now() - ${DAYS}::int * interval '1 day' and ${CROWD}::int > ${strangers(ids)}`);
   const until = new Map<string, number>();
   for (const a of l) until.set(a.ip, Math.max(until.get(a.ip) || 0, Math.min(list[a.id], a.last + DAYS * 86400e3)));
   return until;
@@ -55,16 +56,15 @@ export async function shut(now = Date.now()): Promise<Map<string, number>> {
 export const played = async (player: string) => (await rows(sql`select 1 as yes from rides where player_id = ${player} and outcome = 'paid' union all select 1 from moves where from_id = ${player} and used_at is not null limit 1`)).length > 0;
 
 /** Who has come here for the first time after somebody at the same address was cut off the wireless by a strike, and until when they only listen: for as long as that lasts, LATER at most. It is often the same person in another browser, but it may be anybody in the house, so they have no strike and are told nothing about it.
- * quiet: who is off the air at this moment. It is worked out anew each time and written down nowhere: when the strike is taken back they may speak. Not where CROWD or more had been before that, with or without a ride, and not whoever has a pass. Whoever has come from another device (lib/moves.ts), or has lost their cookie and still has their progress (lib/saves.ts), is as old as they were. */
+ * quiet: who is off the air at this moment. It is worked out anew each time and written down nowhere: when the strike is taken back they may speak. Not where strangers share the address (CROWD). A pass changes nothing: the first one whom this was made for had a second code. Whoever has come from another device (lib/moves.ts), or has lost their cookie and still has their progress (lib/saves.ts), is as old as they were. */
 export async function newcomers(quiet: Settings['quiet'], now = Date.now()): Promise<Map<string, number>> {
-  const ids = Object.keys(quiet).filter((id) => quiet[id] > now);
-  if (!ids.length) return new Map();
+  const off = Object.keys(quiet).filter((id) => quiet[id] > now), ids = sql.param(`{${off.join(',')}}`);
+  if (!off.length) return new Map();
   const l = await rows<{ id: string; until: number }>(sql`
     select b.player_id as id, (extract(epoch from max(least(t.back, f.first + make_interval(mins => ${LATER})))) * 1000)::float8 as until
     from talks t join addresses a on a.player_id = t.player_id and a.first_at <= t.at and a.last_at > t.at - interval '1 day' join addresses b on b.ip = a.ip
     cross join lateral (select least(min(first_at), (select created_at from players where id = b.player_id), (select created_at from saves where player_id = b.player_id)) as first from addresses where player_id = b.player_id) f
-    where t.player_id = any (${sql.param(`{${ids.join(',')}}`)}::uuid[]) and t.strike is not null and t.counts and t.back > now() and f.first > t.at
-      and ${CROWD}::int > (select count(*) from addresses c where c.ip = a.ip and c.first_at <= t.at) and not exists (select from passes where player_id = b.player_id and ${GOOD})
+    where t.player_id = any (${ids}::uuid[]) and t.strike is not null and t.counts and t.back > now() and f.first > t.at and ${CROWD}::int > ${strangers(ids)}
     group by b.player_id`);
   return new Map(l.flatMap((p) => (p.until > now ? [[p.id, p.until] as const] : [])));
 }
