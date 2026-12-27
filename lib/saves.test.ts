@@ -24,14 +24,14 @@ class Browser {
   async open() {
     this.use();
     this.playing = false;
-    this.page = new Client({ still: () => !this.playing, onTake: (moved: boolean) => this.told.push(moved ? 'moved' : 'took'), onMoved: () => this.told.push('gone') }, async (data: object) => {
+    this.page = new Client({ still: () => !this.playing, onTake: (why: string) => this.told.push(why === 'save' ? 'took' : why), onMoved: () => this.told.push('gone') }, async (data: object) => {
       const q = JSON.parse(JSON.stringify(data)); // as it goes over the line
       this.sent.push({ keys: Object.keys({ ...q.items, ...q.streets }), open: q.open });
       if (!this.line) throw new Error('offline');
       const s = S.Save.parse(q);
       if (!this.who && !s.v.length && !Object.values({ ...s.items, ...s.streets }).some(Boolean)) return {};
       const id = this.who ?? randomUUID(), is = await S.save(id, s); // as app/play/[what]/route.ts
-      if (is.v) this.who = id;
+      if (is.who || is.v) this.who = is.who || id;
       if (!this.hears) throw new Error('closed');
       return JSON.parse(JSON.stringify(is));
     });
@@ -155,11 +155,36 @@ test('what somebody had before a new game stays with us for two weeks, and the m
   assert.deepEqual([(await kept(b.who!)).items, await had()], [{ tarifas: state(0, 0) }, { tarifas: state(90, 13), 'tarifas-bought': '{"has":["gps"]}' }]);
   await b.set('tarifas', state(9, 1)).bring(), await b.set('tarifas', state(0, 0)).bring(), assert.equal(JSON.parse((await had())!.tarifas).done, 13); // and again
   await b.open(), assert.deepEqual([b.money, b.told], [0, []], 'nobody gets it by themselves');
+  const { at: _, ...was } = (await S.before(b.who!))!;
+  assert.deepEqual([was, await S.restore(randomUUID()), await S.restore(b.who!)], [{ money: 90, done: 13 }, false, true]);
+  await b.open(), assert.deepEqual([b.money, b.told, b.all.get('tarifas-bought')], [90, ['took'], '{"has":["gps"]}'], 'somebody has given it back');
+  await S.restore(b.who!), await b.open(), assert.equal(b.money, 0), b.told = [];
   await (await db()).update(saves).set({ beforeAt: new Date(Date.now() - 15 * 86400e3) }), await prune(), assert.equal(await had(), null);
+});
+test('a new game is one with us as well, also if the page was closed before it could say so', async () => {
+  const b = await new Browser().set('tarifas', state(87, 12)).set('tarifas-bought', '{"has":["gps"]}').open();
+  b.line = false, await b.set('tarifas', state(0, 0)).set('tarifas-bought', '{"has":[]}').bring({ leaves: true });
+  b.line = true, await b.open();
+  assert.deepEqual([b.money, b.told, await money(b.who!), JSON.parse((await kept(b.who!)).before!.tarifas).money], [0, [], 0, 87]);
 });
 test('a row that is gone comes back whole', async () => {
   const b = await new Browser().set('tarifas', state(33)).set('tarifas-bought', '{"has":["dog"]}').open();
   await (await db()).delete(saves);
   await b.set('tarifas', state(34)).bring();
   assert.deepEqual([await money(b.who!), Object.keys((await kept(b.who!)).items)], [34, ['tarifas', 'tarifas-bought']]);
+});
+test('what has come from another device is there without pressing again, if only the answer was lost', async () => {
+  const { ask, take } = await import('./moves'), { Moves } = await import('../src/game/moves.js');
+  const a = await new Browser().set('tarifas', state(90, 9)).open(), b = await new Browser().set('tarifas', state(15, 2)).open(), is = await ask(a.who!);
+  assert.ok(is.is === 'ok');
+  const over = (arrives: boolean) => new Moves(b.page, async (q: { code: string }) => { if (arrives) await take(q.code, b.who!); throw new Error('closed'); });
+  b.use();
+  assert.deepEqual(await over(false).take(is.code), { is: 'failed' });
+  await b.set('tarifas', state(17, 3)).bring();
+  assert.deepEqual([b.money, b.told, await money(b.who!)], [17, [], 17], 'it never got there, and all is as it was');
+  assert.deepEqual(await over(true).take(is.code), { is: 'failed' });
+  await b.bring();
+  assert.deepEqual([b.money, b.told, await money(b.who!)], [90, ['took'], 90]);
+  await (await b.open()).set('tarifas', state(95, 10)).bring();
+  assert.deepEqual([b.money, await money(b.who!)], [95, 95], 'and what they earn from then on counts');
 });

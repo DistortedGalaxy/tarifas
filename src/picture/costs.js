@@ -1,11 +1,17 @@
 // What a slow phone spends its time on. None of them says how long its card takes, and a guess from the number of triangles was wrong: on the evening of 26 Dec 2026 they had a fifth fewer to draw and were no faster.
 // So a phone tries it: for a dozen pictures it leaves one thing out that nobody misses for a second, or draws one thing once more where nobody sees it, then a dozen as always, and so on.
 // The difference is what that thing costs there. It goes into the log (`costs`), and tells us what to take out of the picture.
+import * as THREE from 'three';
 
 /** Drawn once more, by themselves. none: a picture of the street with nothing in it, which has to be taken off all the others. rest: houses, shops, signs, hills and whatever is in none of them. */
 export const APART = ['none', 'ground', 'trees', 'cars', 'people', 'rest'];
-/** `shadows` and `mirror` are left out, the others are done twice: all of the street in a picture so small that only its corners take time, the cab, the haze and dark corners of the street, and all that comes after the cab. */
-export const PARTS = [...APART, 'small', 'cab', 'air', 'finish', 'shadows', 'mirror'];
+/** What nobody has told us about so far, and so comes first. small: all of the street in a picture so small that only its corners take time. calls: the same, with one triangle for each call. mips: the smaller copies of the street's picture. sent: as many numbers as all cars
+    and people need in every picture, sent off for nothing (a card may still be drawing with those of the picture before, and then has to make room or wait). glow: only that of what comes after the cab. */
+export const FIRST = ['small', 'calls', 'mips', 'sent', 'glow'];
+/** All that is drawn in a picture of its own. */
+export const ALONE = [...APART, 'small', 'calls', 'sent'];
+/** `shadows` and `mirror` are left out, the others are done twice: the cab, the haze and dark corners of the street, and all that comes after the cab. */
+export const PARTS = [...FIRST, ...APART, 'cab', 'air', 'finish', 'shadows', 'mirror'];
 const TURN = 12, LATE = 3; // pictures: until every shadow and the mirror have had their turn (view.js), and how far the card may be behind
 const SIDES = [0, 1, 1, 0, 0, 1]; // as always, with it: so that a street which gets fuller, or a phone that gets warmer, counts as much for the one as for the other
 const PAUSE = 9e3; // ms between two parts, and before the first
@@ -29,7 +35,7 @@ const shuffled = (all, chance) => all.map((v) => [chance(), v]).sort((a, b) => a
 
 export class Costs {
   /** tell({ part, ms, page, calls, tris }): each as always and with it, tris in thousands. begins(part): just before the first picture, ends: after the last, whatever came of it. known: parts that this phone has told us about before. */
-  constructor({ tell, begins, ends, known = [], chance = Math.random, parts = shuffled(PARTS.filter((p) => !known.includes(p)), chance).slice(0, VISIT) }) {
+  constructor({ tell, begins, ends, known = [], chance = Math.random, parts = [FIRST, PARTS.filter((p) => !FIRST.includes(p))].flatMap((all) => shuffled(all.filter((p) => !known.includes(p)), chance)).slice(0, VISIT) }) {
     Object.assign(this, { tell, begins, ends, parts, wait: PAUSE, now: null });
   }
   /** Something is being tried, so nothing of the time that it takes says how fast this phone is. */
@@ -70,9 +76,9 @@ export class Costs {
   }
 }
 
-const FIRST = 10; // of the layers of three.js, one for each part of the street
+const LAYER = 10; // the first of the layers of three.js, one for each part of the street
 /** The layer to look at for a part. */
-export const layerOf = (part) => FIRST + APART.indexOf(part);
+export const layerOf = (part) => LAYER + APART.indexOf(part);
 /** Puts whatever the camera sees in the street into the layer of its part, on top of those it is in. of: materials by part. always: what hides a part of the picture stays with each of them. */
 export function sort(scene, camera, of, always = []) {
   const layer = new Map(Object.entries(of).flatMap(([part, all]) => all.map((m) => [m, layerOf(part)])));
@@ -80,4 +86,34 @@ export function sort(scene, camera, of, always = []) {
     if (o.isLight || always.includes(o)) APART.forEach((part) => o.layers.enable(layerOf(part))); // with other lights every shader would be another one
     else if (o.material && o.layers.test(camera.layers)) o.layers.enable(layer.get([o.material].flat()[0]) ?? layerOf('rest'));
   });
+}
+
+/** Until what it returns is called, everything is drawn with its first triangle alone, once. */
+export function single(gl) {
+  const { drawElements, drawArrays, drawElementsInstanced, drawArraysInstanced } = gl;
+  gl.drawElements = (mode, n, type, at) => drawElements.call(gl, mode, Math.min(n, 3), type, at);
+  gl.drawArrays = (mode, at, n) => drawArrays.call(gl, mode, at, Math.min(n, 3));
+  gl.drawElementsInstanced = (mode, n, type, at) => drawElementsInstanced.call(gl, mode, Math.min(n, 3), type, at, 1);
+  gl.drawArraysInstanced = (mode, at, n) => drawArraysInstanced.call(gl, mode, at, Math.min(n, 3), 1);
+  return () => ['drawElements', 'drawArrays', 'drawElementsInstanced', 'drawArraysInstanced'].forEach((k) => delete gl[k]);
+}
+
+const ROWS = 200, SETS = 12, KINDS = 3; // about what eight kinds of cars and two of people come to: 36 lists, 3 KB each
+/** Numbers for the card that change in every picture, and three calls that need them but draw nothing. */
+export function sendings() {
+  const names = Array.from({ length: SETS }, (_, k) => `n${k}`), all = new THREE.Group(), lists = [];
+  const material = new THREE.ShaderMaterial({
+    depthTest: false, depthWrite: false,
+    vertexShader: `attribute vec4 ${names.join()}; void main(){ gl_Position = vec4(3., 3., 3., 1.) + (${names.join(' + ')}) * 1e-6; }`, // outside of the picture
+    fragmentShader: 'void main(){ gl_FragColor = vec4(0.); }',
+  });
+  for (let k = 0; k < KINDS; k++) {
+    const geometry = new THREE.InstancedBufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3));
+    geometry.instanceCount = ROWS;
+    for (const n of names) geometry.setAttribute(n, new THREE.InstancedBufferAttribute(new Float32Array(ROWS * 4), 4).setUsage(THREE.DynamicDrawUsage)), lists.push(geometry.attributes[n]);
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.frustumCulled = false;
+    all.add(mesh);
+  }
+  return { all, change: () => lists.forEach((l) => (l.needsUpdate = true)), dispose: () => (material.dispose(), all.children.forEach((m) => m.geometry.dispose())) };
 }

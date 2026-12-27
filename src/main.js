@@ -60,6 +60,7 @@ import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
 import { allowed } from './allow.js';
 import { Record } from './game/record.js';
+import { Moves } from './game/moves.js';
 import { Save } from './game/save.js';
 import { Costs, SLOW, told } from './picture/costs.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, SLOWLY, steps, warmUp } from './warm.js';
@@ -126,8 +127,9 @@ hud.menu((again) => enter(again), was);
 if (goesOn) void hud.mn.press(true);
 let onWay = () => !!hud.mn?.going; // on the road or in the queue, or on the way there
 // what they have, of which our server keeps the copy that counts. If that is another one than here, the page has read the wrong one and starts over: hardly ever, and before anybody drives
-const save = new Save({ still: () => !!hud.mn, onTake: (moved) => restart(moved ? 'moved' : 'save', onWay()), onMoved: () => restart('moved') });
+const save = new Save({ still: () => !!hud.mn, onTake: (why) => restart(why, onWay()), onMoved: () => restart('moved') });
 void save.begin();
+hud.moves = new Moves(save);
 /** Somebody chooses the graphics, or leaves them to us again. What stands in the streets is made for one level: for another the page starts over, and they go on where they were. */
 const picture = { hold: () => false, keep() {} }; // hold(on): the level stays as it is, only from now on with all that belongs to it, or again with as much as goes. keep(): the shift, as it is now. Both further down, once there is a game
 hud.onGraphics = (to) => {
@@ -280,6 +282,8 @@ if (REAL_CARS) await vehicles.load();
 await inSteps(vehicles.build());
 city.parked = (...a) => vehicles.parked(...a);
 city.lods.push(...vehicles.parkedLods(scene, Q.near));
+const bikes = vehicles.standing(scene, Q.near);
+if (bikes) city.lods.push(bikes), (city.parkedBikes = (...a) => vehicles.parkedBikes(...a));
 await breathe();
 shaders();
 const traffic = new Traffic(scene, city, nav, vehicles, clock, Q.traffic, Q.cars, 120, camera);
@@ -627,7 +631,8 @@ hud.options.switches = () => {
     ...(extra?.switches || []),
   ];
 };
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
+const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
@@ -676,6 +681,7 @@ addEventListener('keydown', (e) => {
   }
   if (e.code === 'KeyN') nextStation();
   if (/^(Digit|Numpad)0$/.test(e.code)) silence(); // beside the minus
+  if (e.code === 'KeyV') toggleWindow();
   if (e.code === 'KeyF') light();
   if (e.code === 'KeyJ') sip();
   if (/^(Digit|Numpad)5$/.test(e.code)) moutza?.ask(); // one for each finger
@@ -717,6 +723,8 @@ const onIt = (it, { clientX, clientY }, more = 0) => {
   return it.at(((clientX - left) / width) * 2 - 1, 1 - ((clientY - top) / height) * 2, [(more * 2) / width, (more * 2) / height]);
 };
 const onGps = (e, more) => onIt(own.gps, e, more), onLights = (e, more) => onIt(own.dress, e, STRIP[more ? 1 : 0]);
+/** The driver's window goes down and up with a finger on it, but not where the thumb steers. A mouse turns the head there, and has a key. */
+const onPane = (e) => e.pointerType !== 'mouse' && onIt(smoke, e);
 const presses = (e, more) => (onGps(e, more) ? (pressGps(), true) : onLights(e, more) && own.dim());
 const pressGps = () => own.press() && (tips.used('gps'), canvas.title && over(true));
 const over = (on, strip) => {
@@ -730,7 +738,7 @@ canvas.addEventListener('pointerdown', (e) => {
   if (!gaze.free) hold(canvas, e);
 });
 canvas.addEventListener('pointerup', (e) => {
-  if (drag && drag.far < 6 && !gaze.free && presses(e, e.pointerType === 'mouse' ? 0 : FINGER)) rest();
+  if (drag && drag.far < 6 && !gaze.free && (presses(e, e.pointerType === 'mouse' ? 0 : FINGER) || (onPane(e) && toggleWindow()))) rest();
   else if (playing && drag && drag.far < 6 && e.pointerType === 'mouse') setLook(!gaze.free), over(false);
   else if (!gaze.free) rest();
   drag = null;

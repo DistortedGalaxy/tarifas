@@ -45,7 +45,7 @@ export default async function Page() {
             <div><dt>Stripe, από κάθε πληρωμή</dt><dd>{euro(FEE.each)} και {percent(FEE.part)}</dd></div>
             <div><dt>Claude και φωνή</dt><dd>από τη χρήση, με τις τιμές του καταλόγου</dd></div>
             <div><dt>Πακέτο της ElevenLabs, από τις 25 Δεκεμβρίου 2026</dt><dd>{PLAN.month} $ τον μήνα</dd></div>
-            <div><dt>Διακομιστής, από τις 26 Δεκεμβρίου 2026</dt><dd>{SERVER.month} $ τον μήνα <span className="soft">πριν {SERVER.was} $</span></dd></div>
+            <div><dt>Διακομιστής, από τις 27 Δεκεμβρίου 2026</dt><dd>{SERVER[0].month} $ τον μήνα <span className="soft">πριν {SERVER[1].month} $</span></dd></div>
             <div><dt>Αντίγραφα ασφαλείας, από τις 25 Δεκεμβρίου 2026</dt><dd>{COPIES.month} $ τον μήνα</dd></div>
             <div><dt>Ένα ευρώ μετράει για</dt><dd>{RATE.toLocaleString('el')} $</dd></div>
           </dl>

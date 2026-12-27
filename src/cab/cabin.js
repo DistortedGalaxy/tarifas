@@ -15,7 +15,8 @@ import { Dirt } from './dirt.js';
 import * as clay from './clay/index.js';
 import { buildHands, clothe, Fingers } from './fingers.js';
 import { FOREARM, WRIST } from './hands.js';
-import { BARE, canvas, curve, felt, frame, hide, lerp, oval, pane, panel, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
+import { BARE, canvas, compiled, curve, felt, frame, hide, lerp, oval, pane, panel, puff, rbox, sheer, skin, sm, sown, stuff, sweep, textured, tube, V, weave } from './kit.js';
+import { COAT, furs, SHIRT } from './fur.js';
 import { packing } from './pack.js';
 import { paintMaterial } from './paint.js';
 import { MERCEDES, SKODA, badge } from '../actors/makes.js';
@@ -143,7 +144,7 @@ export class Cabin {
       seatSide: std({ color: 0x262524, roughness: 0.62 }, { size: 0.04, amount: 0.4 }),
       thread: stuff({ color: 0x9b9488, roughness: 0.9 }),
       belt: std({ color: 0x1a1b1d, roughness: 0.7 }, { tex: T.weave, size: 0.028, amount: 0.4 }),
-      sleeve: std({ color: 0x5e6670, roughness: 0.96 }, { tex: T.weave, size: 0.03, amount: 0.5 }),
+      sleeve: std({ color: SHIRT, roughness: 0.96 }, { tex: T.weave, size: 0.03, amount: 0.5 }),
       jeans: std({ color: 0x262e3b, roughness: 0.98 }, { tex: T.weave, size: 0.03, amount: 0.6 }),
       paint: paintMaterial(view, this.camera),
       cowl: std({ color: 0x1b1c1e, roughness: 0.72 }, { tex: T.felt, size: 0.03, amount: 0.2 }),
@@ -573,14 +574,15 @@ export class Cabin {
     eye.position.y = -0.142;
     eye.rotation.y = -Math.PI / 2 - 0.3;
     this.charm.add(eye);
-    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]]; // so few that world/lean.js leaves them alone: its rings lie closer together than what it may move
-    add(puff(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), stuff({ color: 0x0c2a9c, roughness: 0.05, clearcoat: 1 }), 0, 0, 0, eye);
+    const glaze = LIGHT ? smooth : (o) => stuff({ clearcoat: 1, ...o }); // one call for all four of it, or two layers of gloss
+    const [fine, rough] = LIGHT ? [[24, 6], [18, 8]] : [[48, 28], [32, 12]], disc = (...a) => Object.assign(puff(...a), { userData: { whole: LIGHT } }); // world/lean.js is to leave them alone: its rings lie closer together than what it may move
+    add(disc(0.0165, 0.0165, 0.0042, 0.9, 1, ...fine), glaze({ color: 0x0c2a9c, roughness: 0.05 }), 0, 0, 0, eye);
     [[0.0108, 0xf4f6f8, 0.0032], [0.0074, 0x58aee6, 0.0038], [0.0038, 0x05060a, 0.0043]].forEach(([r, c0, z]) =>
-      add(puff(r, r, 0.0012, 0.9, 1, ...rough), stuff({ color: c0, roughness: 0.06, clearcoat: 1 }), 0, 0, z, eye));
+      add(disc(r, r, 0.0012, 0.9, 1, ...rough), glaze({ color: c0, roughness: 0.06 }), 0, 0, z, eye));
     this.swing = { a: 0, va: 0, b: 0, vb: 0 };
 
     this.sew(M);
-    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)]);
+    yield* packing([S, col, wheel, grip, cup, ...this.hands, ...this.needles, mir, this.charm, ...this.hideRear.filter((o) => o.isGroup && o !== mir && o !== this.charm)], LIGHT);
     S.traverse((m) => (m.material === M.chrome || m.material === M.thread) && (m.castShadow = false)); // too thin for a shadow anyone sees
     // half of the dashboard's corners were worked out for the mirror, which looks the other way
     const room = new THREE.Box3();
@@ -594,6 +596,21 @@ export class Cabin {
   /** Whose hands are on the wheel. */
   dress(woman) {
     void this.hold.clothe(this.hands, woman);
+    this.mat.sleeve.color.set(woman ? COAT : SHIRT);
+    void this.trim(woman);
+  }
+
+  /** Fur on her coat. It has a shader of its own, so a man's cab never makes any, and those who go without the new hands (HANDS in level.js) without this too. */
+  async trim(woman) {
+    if (this.hold !== FLESH) return;
+    this.woman = woman;
+    if (woman && !this.furs) {
+      this.furs = furs();
+      await compiled(this.view, this, this.furs);
+      this.furs.forEach((f, k) => ((this.sleeves[k].fur = f), this.scene.add(f)));
+      this.poseArms();
+    }
+    for (const f of this.furs ?? []) f.visible = this.woman;
   }
 
   /** A line of short thread stitches lying on a surface; sewn all together at the end. */
@@ -878,7 +895,7 @@ export class Cabin {
     t.needsUpdate = true;
   }
 
-  /** st: { name, fm }, for the cassette { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
+  /** st: { name, fm }, for the cassette and what has no frequency { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
   drawRadio(st, state, volume = 7) {
     this.volume.rotation.z = 2.4 - volume * 0.48;
     const { g, t } = this.radio;

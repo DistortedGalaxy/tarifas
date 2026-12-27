@@ -59,6 +59,8 @@ export async function lay(t: Tx, player: string | null, all: Own[], now: number,
 /** Whatever is good now is good for so many minutes more. What waits behind another one moves with it, and keeps its own hours. */
 export const longer = (t: Tx, minutes: number, now: number) => t.update(passes).set({ until: sql`${passes.until} + ${minutes}::int * interval '1 minute'` }).where(and(isNull(passes.refundedAt), gt(passes.until, new Date(now))));
 
+/** Under which name it is counted in `usage` that a pass goes to another browser by its code, day by day and for each by itself (claim() in lib/pay.ts). Nothing in it says who, but the id of a payment opens the pass, so nobody gets to see it. */
+export const MOVED = 'moved:';
 /** The one whose code the menu shows, «για άλλη συσκευή». It stands for everything they have: whoever types it in somewhere else has all of it there. The last that was paid for, or else the last. */
 export const main = (all: Own[]) => all.findLast((p) => p.paid) || all.at(-1)!;
 

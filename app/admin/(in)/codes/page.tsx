@@ -37,7 +37,7 @@ function Row({ c, edits }: { c: Code; edits: boolean }) {
       <td><b className="key">{!c.code ? 'Χωρίς κωδικό' : edits ? shown(c.code) : HIDDEN}</b></td>
       <td><span className={`kind ${c.kind}`}>{KINDS[c.kind] || c.kind}</span>{c.fine && <span className="kind fine">{NAME}</span>}</td>
       <td>{name}<span className="soft small">{time(c.at)}</span>{c.player && <span className="small"><Who id={c.player}>Ο παίκτης</Who></span>}</td>
-      <td>{state(c)}</td>
+      <td>{state(c)}{c.moved > 0 && <span className="soft small">Άλλαξε συσκευή {c.moved === 1 ? 'μία φορά' : `${c.moved} φορές${c.most > 1 ? `, ως ${c.most} τη μέρα` : ''}`}</span>}</td>
       <td className="n">{c.said}</td>
       <td className="n">{c.cost < NEAR ? '–' : (c.cost).toLocaleString('el', { style: 'currency', currency: 'EUR' })}</td>
       <td className={c.profit <= -NEAR ? 'n bad' : 'n'}>{Math.abs(c.profit) < NEAR ? '–' : <b>{signed(c.profit)}</b>}</td>
