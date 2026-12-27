@@ -143,7 +143,7 @@ const SOON = 40; // seconds: a tram that comes before a queue has had its green
 const SQUEEZE = 8; // seconds that somebody has to get past another who waited for them just as they did
 const RING = 45; // seconds: when they still wait for each other after that there are more than two of them, in a ring, and it no longer matters whose turn it is
 const HELD = 3; // seconds that somebody who stands in one junction leaves the next one to those whose turn it is
-const ROUND = 185; // metres: round less than that is a roundabout, or a square like one
+const ROUND = 185, SQUARE = 300; // metres: round less than that is a roundabout, or a square like one. A longer one has to be one street all the way round, or half of the blocks of the city would be one
 const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
@@ -1036,13 +1036,16 @@ export class Flow {
   /** The streets of the small roundabout that a street is a part of, or null. */
   ring(e) {
     if (e.ring !== undefined) return e.ring;
-    let best = null, least = ROUND;
+    let best = null, least = ROUND, name = null;
     const go = (n, len, on) => {
       if (len > least) return;
       if (n === e.a) return void ((best = on), (least = len));
-      for (const { e: o, dir, to } of this.nav.nodes[n].out) if (o.one && o.main && dir > 0 && !on.includes(o)) go(to, len + o.len, [...on, o]);
+      for (const { e: o, dir, to } of this.nav.nodes[n].out) if (o.one && o.main && dir > 0 && !on.includes(o) && (name === null || o.name === name)) go(to, len + o.len, [...on, o]);
     };
-    if (e.one && e.main) go(e.b, e.len, [e]);
+    if (e.one && e.main) {
+      go(e.b, e.len, [e]);
+      if (!best && e.name) (least = SQUARE), (name = e.name), go(e.b, e.len, [e]);
+    }
     return (e.ring = best?.length > 2 ? best : null);
   }
   /** How much longer than c a street between two junctions has to be for it to wait in there. Where four of them make a ring, all four are hardly ever free at the same time:
