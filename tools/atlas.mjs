@@ -3,7 +3,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads';
-import { inPublic } from './whole.mjs';
+import { inPublic, says } from './whole.mjs';
 
 const buffer = (b) => b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
 
@@ -27,6 +27,8 @@ export async function places(sheets) {
   const of = new Map(sheets.flatMap((from) => readdirSync(inPublic(`${from}/c`)).map((f) => [f, [from, ...f.split(/[_.]/, 2).map(Number)]]))), all = [...of.values()], n = Math.min(availableParallelism(), 8), kinds = {}; // what both sheets of Athens have is drawn from the second, see `sheet` in city.js
   const parts = await Promise.all(Array.from({ length: n }, (_, k) => new Promise((ok, no) => new Worker(new URL(import.meta.url), { workerData: all.filter((_, i) => i % n === k) }).once('message', ok).once('error', no))));
   for (const r of parts.flat()) for (const [kind, l] of Object.entries(r)) (kinds[kind] ??= new Map(), l.forEach(([x, z, name]) => kinds[kind].set(`${Math.round(x)} ${Math.round(z)}`, [Math.round(x), Math.round(z), name])));
+  const { FUEL } = await says('fuel-map.js');
+  if (FUEL) kinds.fuel = new Map(FUEL.map(([x, z]) => [`${x} ${z}`, [Math.round(x), Math.round(z), '']])); // no shops: they have a plot of their own
   return Object.fromEntries(Object.entries(kinds).map(([kind, l]) => [kind, [...l.values()].sort((a, b) => a[0] - b[0] || a[1] - b[1])]));
 }
 /** The same as it is sent: x in steps, z, and the names, one to a line. */
