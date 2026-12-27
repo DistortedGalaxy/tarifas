@@ -14,8 +14,9 @@ const STATE = [
   { name: 'ΤΡΙΤΟ', fm: '90.9', url: ERT + 'trito' },
   { name: 'ZEPPELIN', fm: '106.7', url: ERT + 'zeppelin' },
   { name: 'ΕΡΑ ΣΠΟΡ', fm: '101.8', url: ERT + 'erasport' },
+  { name: 'ME GUSTA', by: 'radiomegusta.com', url: 'https://radiomegusta.com/radio/stream/radiomegusta' }, // on the internet alone, so it has no frequency. They asked for it on 27 Dec 2026
   // «Τουμπελέκι», recorded in Athens on 22 May 1931. Kostas Bezos, who called himself A. Kostis, wrote it, sang it and played the guitar. He died in 1943
-  { name: 'ΚΑΣΕΤΑ', by: 'Α. Κωστής, 1931', url: '/cab/cassette.mp3' },
+  { name: 'ΚΑΣΕΤΑ', by: 'Α. Κωστής, 1931', url: '/cab/cassette.mp3', tape: true },
 ];
 /** The dial of this city, from src/cities/<id>/talk.js. One of STATE stands there by its name, or with the frequency that it has there. */
 export const STATIONS = TALK.radio.map((st) => (st.url ? st : { ...STATE.find((s) => s.name === (st.name ?? st)), ...(st.fm && { fm: st.fm }) }));
@@ -270,7 +271,7 @@ export class Sound {
     const a = (this.live = new Audio());
     a.preload = 'none';
     a.src = st.url;
-    if (st.by) (a.loop = true), (a.currentTime = this.wound || 0);
+    if (st.tape) (a.loop = true), (a.currentTime = this.wound || 0);
     a.volume = this.level();
     a.muted = this.silent;
     const fail = () => a === this.live && this.dial(tell);
