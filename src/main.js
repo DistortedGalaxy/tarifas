@@ -21,6 +21,7 @@ import { Cabin, EYE } from './cab/cabin.js';
 import * as flesh from './cab/flesh.js';
 import { driver } from './game/driver.js';
 import { Car } from './cab/drive.js';
+import { Turning } from './cab/turning.js';
 import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
 import { Nav } from './game/nav.js';
@@ -671,7 +672,7 @@ pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
 pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ? (fares.answers.now ? 'Digit2' : hud.tuner ? 'Digit0' : null) : null);
 const OVER = -Math.PI; // over the right shoulder: the driver sits on the left
-const gaze = { yaw: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 };
+const gaze = { yaw: 0, to: 0, pitch: -0.06, ty: 0, tp: -0.06, glance: 0 }, turning = new Turning(); // to: where the mouse, a key or somebody beside the cab has it, yaw: that and the turn
 let playing = false, wasReady = false;
 picture.keep = () => playing && last.keep();
 hud.graphics.now = () => ({ level: about, share: view.scale / view.pace.most, short: view.scale < 0.95, fps: playing && 1000 / stats.ms });
@@ -1091,12 +1092,11 @@ function tick(dt, now, real = dt) {
   weather.update(dt, car, sky);
   sky.set(clock.hour, weather.cover);
 
-  // driver's eyes
-  const turnIn = THREE.MathUtils.clamp(-car.steer * 0.42, -0.24, 0.24);
-  // eyes drift back to the road once the car moves and the mouse rests
+  // driver's eyes: they drift back to the road once the car moves and the mouse rests
   if (gaze.free && (idle += dt) > 2.2 && Math.abs(car.v) > 4) (gaze.ty -= gaze.ty * Math.min(1, dt * 1.6)), (gaze.tp += (-0.06 - gaze.tp) * Math.min(1, dt * 1.6));
-  const byHand = drag || gaze.free || gaze.stick, wantYaw = gaze.glance ? gaze.glance : byHand ? gaze.ty + turnIn * Math.max(0, 1 - Math.abs(gaze.ty) * 3) : turnIn + towards(street.shows);
-  gaze.yaw += (wantYaw - gaze.yaw) * Math.min(1, dt * (gaze.free ? 22 : gaze.glance || drag || gaze.stick ? 9 : 4));
+  const byHand = drag || gaze.free || gaze.stick, want = gaze.glance ? gaze.glance : byHand ? gaze.ty : towards(street.shows);
+  gaze.to += (want - gaze.to) * Math.min(1, dt * (gaze.free ? 22 : gaze.glance || drag || gaze.stick ? 9 : 4));
+  gaze.yaw = gaze.to + turning.update(dt, car) * Math.max(0, 1 - Math.abs(gaze.to) * 3); // whoever looks to the side is not looking where the cab goes
   gaze.pitch += (gaze.tp - gaze.pitch) * Math.min(1, dt * (gaze.free ? 22 : 9));
   look(dt, now, car, gaze);
   better.update(dt, hud.mn?.shown === 'fine');
