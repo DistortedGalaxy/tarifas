@@ -147,6 +147,22 @@ test('an admin is «Κέντρο» wherever the number of a cab would be, and ca
   assert.deepEqual(look(7), ['Ταξί 7', false, 'Μιλάει το ταξί 7']);
   assert.deepEqual(look(BASE), ['Κέντρο', true, 'Μιλάει το κέντρο']);
 });
+test('whoever was muted stands in the menu, and one press there lets them be heard again', () => {
+  const said = [], heard = [], used = [], toasts = [], g = { hud: { toast: (t) => toasts.push(t) }, others: { mute: (...a) => heard.push(a) }, record: { use: (u) => used.push(u) } };
+  const w = Object.setPrototypeOf({ on: true, theirs: 21, muted: new Set(), show() {}, seat: { line: { say: (m) => said.push(m) } }, g }, Wireless.prototype);
+  assert.deepEqual(w.switches, []);
+  w.mute(), assert.deepEqual([said, w.switches], [[], []], 'it asks once more first');
+  w.mute(), assert.match(toasts[0], /ταξί 21 .*μενού/);
+  const [s] = w.switches;
+  assert.deepEqual([s.name, s.now(), w.switches.length], ['Σίγαση στο ταξί 21', true, 1]);
+  s.turn(), assert.deepEqual([s.now(), w.switches], [false, []]);
+  s.turn(), assert.equal(s.now(), true, 'and while the menu is open, back again');
+  assert.deepEqual(said, [true, false, true].map((on) => ({ t: 'mute', licence: 21, on })));
+  assert.deepEqual([heard, used], [[[21, true], [21, false], [21, true]], ['air mute', 'air unmute']]);
+  w.on = false, assert.deepEqual(w.switches, [], 'with the wireless closed there is nobody to hear');
+  w.on = true, (w.click = () => {}), w.hear({ t: 'air', licence: 9 }), assert.equal(w.switches.length, 1);
+  w.hear({ t: 'air', licence: 21 }), assert.deepEqual(w.switches, [], 'whoever is heard is not muted: the city has forgotten it, or it is another driver');
+});
 test('the button says how many would hear it, and nothing as long as nobody knows', () => {
   const look = (ears, more = {}) => {
     const parts = {}, part = (q) => (parts[q] ??= {}), w = { e: { dataset: {}, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { ears, number: 23, air() {} }, g: { fares: { done: 1 } }, ...more };
@@ -171,6 +187,21 @@ test('who may only listen for now sees it on the button, and reads one line when
   w.on = false, w.asked = true, assert.deepEqual(look(), [undefined, 'κλειστός']);
   w.on = true, w.seat.only = undefined, assert.deepEqual(look(), [undefined, 'ταξί 23 · 12 ακούν']);
 });
+test('whoever has held the key for nothing reads why they have to wait, and a microphone that gives nothing at all lets go by itself', async () => {
+  const toasts = [], sent = [];
+  let piece, w;
+  const talk = { state: 'idle', mic: { node: {}, flush: async () => {} }, air: (to) => (piece = to), another: async () => false }, hold = async (level, secs) => {
+    await w.press(), w.hear({ t: 'air', licence: 3 });
+    for (let i = 0; i < secs * 10; i++) piece?.({ pcm: new Int16Array(1600), level });
+    await new Promise((ok) => setTimeout(ok, 170));
+  };
+  w = Object.setPrototypeOf({ on: true, theirs: null, kept: [], show() {}, click() {}, spoken() {}, seat: { number: 3, started: true, line: { say: (m) => sent.push(m.t), sound() {}, send() {} } }, g: { sound: {}, hud: { toast: (t) => toasts.push(t) }, record: { use() {}, note() {} }, fares: { talk } } }, Wireless.prototype), (w.send = () => {});
+  await hold(0.2, 6), assert.ok(w.mine), await w.release();
+  await hold(0, 3), assert.ok(w.mine), await w.release();
+  await hold(0, 5), assert.equal(w.mine, false);
+  w.asking = true, w.hear({ t: 'busy', mum: 28 }), w.hear({ t: 'busy', mum: 1 }), w.hear({ t: 'busy' });
+  assert.deepEqual([sent.join(' '), toasts], ['talk over talk over talk over', [...Array(2).fill('Το μικρόφωνό σας δεν δίνει ήχο. Δεν σας άκουσε κανείς.'), 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε 28 δευτερόλεπτα, για να μιλήσουν και οι άλλοι.', 'Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ένα δευτερόλεπτο, για να μιλήσουν και οι άλλοι.', 'Μιλάει άλλος. Περιμένετε να τελειώσει.']]);
+});
 test('the button stays as wide as it was when somebody comes on: a finger on its way there finds neither ✕ nor «Σίγαση»', () => {
   const wide = [], part = () => ({}), e = { dataset: {}, style: { setProperty: (name, v) => wide.push(name + ' ' + v) }, querySelector: part };
   const w = Object.setPrototypeOf({ e, on: true, key: { offsetWidth: 123, querySelector: part }, hush() {}, seat: { ears: 12, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype);
@@ -181,7 +212,7 @@ test('the button stays as wide as it was when somebody comes on: a finger on its
 });
 test('«Σίγαση» asks once more, and forgets it when somebody else speaks', () => {
   const said = [], parts = {}, part = (q) => (parts[q] ??= {}), text = () => parts['.mute'].textContent;
-  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
+  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, theirs: 7, muted: new Set(), key: { querySelector: part }, hush() {}, seat: { air() {}, line: { say: (m) => said.push(m) } }, g: { fares: { done: 1 }, record: { use() {} }, hud: { toast() {} } } }, Wireless.prototype);
   w.show(), assert.equal(text(), 'Σίγαση');
   w.mute(), assert.deepEqual([text(), said], ['Σίγαση στο 7;', []]);
   w.theirs = null, w.show(), (w.theirs = 7), w.show(), assert.equal(text(), 'Σίγαση');
@@ -286,11 +317,13 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
 test('a strike says for how long, what it was for and what the next one brings', () => {
   const said = [], signs = [], w = { drop() {}, scold: (text) => signs.push(text), g: { record: { use() {} }, hud: { toast: (text) => said.push(text) } } };
   w.hear = Wireless.prototype.hear;
-  for (const [secs, next] of [[300, 3600], [3600, 86400], [86400, 86400]]) w.hear({ t: 'quiet', secs, next, kind: 'attack' });
+  for (const [secs, next, more] of [[300, 3600], [3600, 86400], [86400, 86400], [300, 3600, { soon: 86400, within: 120 }], [86400, 86400, { again: true }]]) w.hear({ t: 'quiet', secs, next, kind: 'attack', ...more });
   assert.deepEqual([signs, said], [[
     'Για 5 λεπτά ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: μία ώρα.',
     'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: 24 ώρες.',
     'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη.',
+    'Για 5 λεπτά ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: μία ώρα. Αν γίνει στα πρώτα 2 λεπτά αφού επιστρέψετε: 24 ώρες.',
+    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη, μόλις επιστρέψατε.',
   ], []]);
   const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
   for (const kind of kinds) signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind }), assert.match(signs[0], /Λόγος: [α-ωά-ώ ]+\. Την/, kind); // each one that the referee knows has its word here
@@ -302,8 +335,10 @@ test('a strike says for how long, what it was for and what the next one brings',
   assert.deepEqual(said.map((s) => s.match(/για ([^.]+)\./)[1]), ['7 μέρες', '24 ώρες', '10 λεπτά']);
   w.hear({ t: 'quiet', secs: 600, mutes: true });
   assert.match(said.pop(), /^Δέκα συνάδελφοι .* για 10 λεπτά\. Ακούτε/); // or they look for what they have said wrong
+  w.hear({ t: 'quiet', secs: 600, ai: true });
+  assert.match(said.pop(), /^Το AI .* για 10 λεπτά\. Δεν σας ανέφερε κανείς\. Ακούτε/); // nor for who has reported them
   w.hear({ t: 'quiet', secs: 70 * 365 * 86400 });
-  assert.match(said.pop(), /ασύρματο\. Ακούτε/); // for good: nobody counts the days
+  assert.match(said.pop(), /κλειστός\. Ακούτε/); // for good: nobody counts the days
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
 });
