@@ -278,7 +278,7 @@ const radio = [
   { name: 'ROCK RADIO', fm: '104.7', url: 'https://s9.yesstreaming.net:2199/proxy/anyhowmo/stream' },
   { name: 'IMAGINE', fm: '89.7', url: 'https://imagine897.radioca.st/stream' },
   { name: 'LIBERO', fm: '107.4', url: 'https://radio.libero.fm:10750/live' },
-  'ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ME GUSTA', 'ΚΑΣΕΤΑ',
+  'ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ME GUSTA', 'LAKKA SOULI', 'MUST X', 'ΚΑΣΕΤΑ',
 ];
 
 /** Where passengers want to go: [as they say it, in English, the street where a cab stops, how it is found on the map if not by its name]. Where that is in metres, the map says (tools/known.mjs does it for Athens).
