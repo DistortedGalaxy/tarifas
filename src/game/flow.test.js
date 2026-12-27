@@ -591,14 +591,15 @@ test('where a street has a lane more for those who turn off, the others have a l
 test('whoever stands before a junction and gets their turn sets off, and does not lose it while the foot comes off the brake', () => {
   // they had to begin to wait all over again, and so the first car of a lane could stand at a light for a whole green, with all the others behind it
   let given = [], lost = 0, all = 0;
-  const once = (flow) => { const may = flow.mayEnter; flow.mayEnter = (c, T, dist, chain, next) => { const had = flow.boxes.get(T.node)?.has(c), yes = may.call(flow, c, T, dist, chain, next); if (yes && !had && c.v < 0.05 && c.stood > 5) given.push([c, T.node]); return yes; }; return flow; };
+  const wants = new Map(); // who has a foot on the pedal: whoever still has somebody in front of them asks as well, and need not keep it
+  const once = (flow) => { const may = flow.mayEnter, move = flow.move; flow.move = (c, P, dt, a, ...more) => { wants.set(c, a > 0.05); return move.call(flow, c, P, dt, a, ...more); }; flow.mayEnter = (c, T, dist, chain, next) => { const had = flow.boxes.get(T.node)?.has(c), yes = may.call(flow, c, T, dist, chain, next); if (yes && !had && c.v < 0.05 && c.stood > 5) given.push([c, T.node]); return yes; }; return flow; };
   let watched = null;
   stand(0, 0, 18, 120, (flow) => {
     if (flow !== watched) once((watched = flow));
-    for (const [c, node] of given) if (flow.nav.nodes[node].deg > 2) all++, lost += !flow.boxes.get(node)?.has(c);
+    for (const [c, node] of given) if (flow.nav.nodes[node].deg > 2 && wants.get(c)) all++, lost += !flow.boxes.get(node)?.has(c);
     given = [];
   });
-  assert.ok(all > 100, `${all}`), assert.ok(lost < all * 0.2, `${lost} of ${all}`);
+  assert.ok(all > 80, `${all}`), assert.ok(lost < all * 0.1, `${lost} of ${all}`);
 });
 test('hardly anybody turns left at lights across the other half of an avenue, where there is no room to wait for a gap', () => {
   const flow = new Flow(nav, USUAL), way = (o, l) => { const [, , x, z] = nav.at(o.e, 0.1, o.dir), [, , dx, dz] = nav.at(l.e, l.e.len - 0.1, l.dir); return dx * x + dz * z > 0.75 ? 'on' : dx * z - dz * x < 0 ? 'left' : 'right'; };
@@ -654,4 +655,20 @@ test('whoever drives fast along an avenue has cars ahead of them as well', { tim
   };
   const still = count(0), fast = count(25);
   assert.ok(still > 8 && fast > still * 0.5, `${still.toFixed(1)} ahead of somebody who stands, ${fast.toFixed(1)} at 90 km/h`);
+});
+test('two who drive side by side at the same speed make a way for a cab that comes up behind them, and for nobody else', () => {
+  const apart = (mine, behind = 14) => { // how many metres are between the two after eight seconds, more than there were, and who is ahead: above 0 it is the left one
+    const { flow, two: [c] } = pair([0], 0, 11), e = c.route[0].e, o = flow.make(flow.lane(e, 1, 1 - c.route[0].k), c.s + 1, { think: 0 }), cab = { x: 0, z: 0, h: 0, v: 12, has: 0, want: 0 };
+    flow.plan(o), flow.add(o), (o.v = 11);
+    for (const p of [c, o]) p.eager = 11 / p.route[0].v;
+    const [left, right] = c.route[0].k ? [o, c] : [c, o], follows = mine === 'left' ? left : right, was = left.s - right.s;
+    for (let k = 0; k < 80; k++) {
+      (cab.x = follows.x - behind - follows.len / 2), (cab.z = follows.z), (cab.v = follows.v), (flow.time += 0.1), (flow.cabs = [cab]), flow.step(0.1, [cab], 0);
+      assert.ok(!touch(c, o) && left.v > 7 && right.v > 7, 'nobody brakes for it');
+    }
+    assert.ok(left.route[left.i].k === 0 && right.route[right.i].k === 1, 'and nobody changes lanes in front of it');
+    return left.s - right.s - was;
+  };
+  for (const lane of ['left', 'right']) assert.ok(apart(lane) > 12, `a cab in the ${lane} lane: ${apart(lane).toFixed(1)} m`);
+  assert.ok(Math.abs(apart('left', 60)) < 2, 'nobody is behind them');
 });
