@@ -2,7 +2,7 @@
 // Sizes are those of a picture 1080 across. What must be read stays clear of what TikTok puts there: 130 at the top, 370 at the bottom, 140 on the right.
 import { SWAP } from '../game/remarks.js';
 import { euro } from '../ui/bits.js';
-import { Route } from './route.js';
+import { PAPER, Route } from './route.js';
 
 const TEXT = 'Commissioner, "Helvetica Neue", Arial, sans-serif', PRINT = 'ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace';
 const INK = '#1b1a17', CAB = '#f2b008', BLUE = '#123f94', SHADE = 'rgba(18,18,22,.78)';
@@ -26,18 +26,20 @@ export class Paint {
     this.paper = this.receipt(paper);
     this.card = this.sheet(1080, 1920, (g) => this.last(g));
   }
-  /** A page of its own, drawn in the sizes of a wide picture. */
-  sheet(w, h, draw) {
-    const { k } = this, c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * k), height: Math.ceil(h * k) }), g = c.getContext('2d');
+  /** A page of its own, drawn in the sizes of a wide picture. how: for its canvas. */
+  sheet(w, h, draw, how) {
+    const { k } = this, c = Object.assign(document.createElement('canvas'), { width: Math.ceil(w * k), height: Math.ceil(h * k) }), g = c.getContext('2d', how);
     g.scale(k, k);
     g.textBaseline = 'alphabetic';
     draw(g);
     return c;
   }
-  /** The map: only once its streets are here. route: see route.js. */
+  /** The map: only once its streets are here. route: see route.js. It is drawn without the graphics card, as the game's own is on computers (WITHOUT in hud.js): a card under Linux gave back an empty sheet, and
+      the pen ran over the passenger's face (27 Dec 2026). bare: nothing is on it all the same. */
   unfold(route, nav, sea) {
     this.route = route;
-    this.map = this.sheet(1080, 1920, (g) => route.map(g, nav, sea));
+    this.map = this.sheet(1080, 1920, (g) => route.map(g, nav, sea), { willReadFrequently: true });
+    this.bare = !this.map.getContext('2d').getImageData(0, 0, 1, 1).data[3];
   }
   put(g, sheet, x, y) {
     g.drawImage(sheet, Math.round(x * this.k), Math.round(y * this.k));
@@ -124,6 +126,7 @@ export class Paint {
   over(g, t, film) {
     if (t >= film.end) return g.drawImage(this.card, 0, 0, this.w, this.h);
     if (film.map !== null && t >= film.map) {
+      (g.fillStyle = PAPER), g.fillRect(0, 0, this.w, this.h); // whatever becomes of the map, the way is never drawn over the street
       g.drawImage(this.map, 0, 0, this.w, this.h);
       g.save(), g.scale(this.k, this.k);
       this.route.line(g, Route.at(t, film));
