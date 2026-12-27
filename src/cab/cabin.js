@@ -925,11 +925,12 @@ export class Cabin {
   }
 
   /** The needles move every frame; the printed face is redrawn only when its text changes. */
-  drawDials(speed, rpm, fuel, flags) {
+  drawDials(speed, rpm, tank, flags) {
     const a0 = Math.PI * 0.75, span = Math.PI * 1.5;
     this.needles[0].rotation.z = -(a0 + span * Math.min(rpm / 7, 1));
     this.needles[1].rotation.z = -(a0 + span * Math.min(speed / 200, 1));
-    if (flags.gear + flags.clock !== this.infoKey) (this.infoKey = flags.gear + flags.clock), this.drawInfo(flags), this.watch.set(flags.clock);
+    const { shown, low, finer } = tank, info = [flags.gear, flags.clock, Math.round(shown * 40), low, finer].join();
+    if (info !== this.infoKey) (this.infoKey = info), this.drawInfo(flags, shown, low, finer), this.watch.set(flags.clock);
     const key = '' + flags.lights + flags.brake;
     if (key === this.dialKey) return;
     this.dialKey = key;
@@ -991,12 +992,12 @@ export class Cabin {
       g.font = '700 32px Arial';
       g.fillText('P', W / 2 + 43, 132);
     }
-    void fuel;
     t.needsUpdate = true;
   }
 
-  drawInfo({ gear, clock }) {
-    const { g, t } = this.info;
+  /** The gear, the clock, and how much petrol there is, from 0 to 1: a bar beside a pump, which is the lamp as well. low: that is on. finer: there is some of the finer sort in it. */
+  drawInfo({ gear, clock }, fuel, low, finer) {
+    const { g, t } = this.info, text = (s, x, y, font, colour) => ((g.font = `${font} "Helvetica Neue", Arial`), (g.fillStyle = colour), g.fillText(s, x, y));
     g.clearRect(0, 0, 172, 268);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
@@ -1004,14 +1005,18 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    g.fillStyle = '#e9f1f5';
-    g.font = '600 88px "Helvetica Neue", Arial';
-    g.fillText(gear, 86, 72);
-    g.font = '500 44px "Helvetica Neue", Arial';
-    g.fillText(clock, 86, 164);
-    g.fillStyle = '#87939a';
-    g.font = '500 26px "Helvetica Neue", Arial';
-    g.fillText(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 228);
+    text(gear, 86, 60, '600 80px', '#e9f1f5');
+    text(clock, 86, 134, '500 44px', '#e9f1f5');
+    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 178, '500 24px', '#87939a');
+    const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
+    g.fillStyle = g.strokeStyle = ink;
+    g.fillRect(16, 212, 19, 32), g.fillRect(12, 244, 27, 4);
+    g.fillStyle = '#0b1116', g.fillRect(20, 217, 11, 9);
+    g.lineWidth = 3, g.beginPath(), g.moveTo(35, 230), g.lineTo(40, 230), g.lineTo(40, 240), g.lineTo(45, 240), g.lineTo(45, 221), g.lineTo(39, 215), g.stroke();
+    g.fillStyle = '#263138', g.fillRect(56, 218, 102, 20);
+    g.fillStyle = ink, g.fillRect(56, 218, 102 * fuel, 20);
+    g.fillStyle = '#0b1116';
+    for (const k of [1, 2, 3]) g.fillRect(56 + k * 25.5 - 1, 218, 2, 20);
     t.needsUpdate = true;
   }
 

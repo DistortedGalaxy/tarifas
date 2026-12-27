@@ -46,6 +46,7 @@ import { Pad } from './ui/pad.js';
 import { buy } from './ui/pay.js';
 import { Clock } from './game/clock.js';
 import { HINT } from './game/coffee.js';
+import { Petrol } from './game/petrol.js';
 import { Licence } from './game/licence.js';
 import { identify } from './game/line.js';
 import { OnAir } from './game/onair.js';
@@ -387,7 +388,9 @@ if (params.get('drive') === 'octavia') void import('./cab/octavia.js').then(({ t
 const game = { record, updates, top, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
+const petrol = (game.petrol = new Petrol(game, ROADS.fuel, CITY.id));
 map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
+map.pumps = () => (petrol.low ? petrol.all : []); // and so it is for whoever does not need any
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
 record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
 record.loads = () => ({ files: arriving.names, asked: city.workers.reduce((n, w) => n + w.asked.size, 0) }); // asked: squares that are being built
@@ -997,7 +1000,7 @@ function look(dt, now, car, gaze) {
       if (on) hud.street(nav.names[on.e.name]);
     }
     const h = Math.floor(clock.hour), m = Math.floor((clock.hour % 1) * 60);
-    cabin.drawDials(Math.abs(car.v) * 3.6, car.rpm, 0.7, { gear: car.v < -0.3 ? 'R' : 'D' + car.gear, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, lights, brake: input.hand });
+    cabin.drawDials(Math.abs(car.v) * 3.6, car.rpm, petrol, { gear: car.v < -0.3 ? 'R' : 'D' + car.gear, clock: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, lights, brake: input.hand });
   }
   headlights.update(car, lights ? Math.max(U.night.value, 0.1) : 0);
 }
@@ -1067,6 +1070,7 @@ function tick(dt, now, real = dt) {
   metro.trains.update(car.x, car.z, traffic.time);
   if (playing && !hud.card?.holds) fares.update(dt), map.here || (tips.update(dt), pedals(tips.blocked(dt, input.gas, input.brake)), updates.update(dt, game), follow.update(dt, game, updates.on), top.update(dt, game, updates.on || follow.on));
   if (playing) last.update(dt), known.update(dt), record.tick(real, Math.abs(car.v) * dt);
+  petrol.update(dt, Math.abs(car.v) * dt, playing);
   if (shop.paying) record.input = performance.now();
   people.update(dt, car, weather.rain);
   flash.update(dt, now, car);
@@ -1126,7 +1130,7 @@ clearInterval(paving); // from now on the pictures do it
 
 if (DEBUG) {
   // Debug handle for testing from the console.
-  window.dbg = { set, took, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
+  window.dbg = { set, took, petrol, better, own, bought, shop, others, trams, metro, licence, door, first, follow, updates, top, last, was, smoke, freddo, dial, moutza, record, tips, THREE, renderer, scene, camera, view, city, nav, car, traffic, people, weather, gleam, sky, cabin, fares, clock, input, keys, stats, U, tick, frame, paints: [TAXI, paintOf(40), paintOf(3)], gaze, sound, map, landmarks, street, pieces, south, start: enter, go };
 }
 
 shaders();

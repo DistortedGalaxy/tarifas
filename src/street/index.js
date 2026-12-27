@@ -34,6 +34,7 @@ import { Coffee, coffeeModels } from './coffee.js';
 import { cigarbox, Kiosk } from './kiosk.js';
 import { palmModel, Palms } from './palms.js';
 import { Piatsa, piatsaModels } from './piatsa.js';
+import { petrolModels, Pumps } from './petrol.js';
 import { Onward } from './onward.js';
 import { CITY } from '#here';
 import { onwards, SIGNS } from '../cities/signs.js';
@@ -56,7 +57,7 @@ export class Street {
     this.today();
     const to = onwards(CITY.id, document.documentElement.dataset.cities), print = printSheet(to.map(({ id, km }) => ({ ...SIGNS[id], km })));
     yield;
-    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
+    this.things = new Things(g.scene, streetMaterial(g.mats, print), { ...(yield* models(g.city.lamp.head)), fir: fir(), ...(LOOK.life.xmas.nutcrackers.length && { nutcracker: nutcracker() }), ...(LOOK.life.shore && shoreModels()), ...(yield* guardModels()), ...(yield* checkModels()), tray: tray(), cone: cone(), doorLamp: doorLamp(), bottle: bottle(), mop: mop(), flatcap: flatcap(), ...grannyModels(), ...grillModels(), ...coffeeModels(), cigarbox: cigarbox(), ...onwardModels(to), ...piatsaModels(), ...petrolModels(), palm: palmModel(hand) }, Math.round((LOOK.life.terraces ? 1500 : 1100) * this.k), g.vehicles.blobMat, g.city);
     yield;
     this.puffs = new Puffs(g.scene, g.sky, 190);
     this.folk = new Folk(g.scene, g.people, this.k);
@@ -90,6 +91,7 @@ export class Street {
     this.palms = new Palms(this);
     this.onward = new Onward(this, to);
     this.piatsa = new Piatsa(this);
+    this.pumps = new Pumps(this);
     yield;
     if (LOOK.life.evzones) this.evzones = new Evzones(this, [yield* evzone(true), yield* evzone(false)]);
     yield;
@@ -114,7 +116,7 @@ export class Street {
   /** Call when the driver has told a story; a little later the city proves it. Unknown themes are ignored. */
   omen(theme) { return this.omens.tell(theme); }
   /** Who shows the driver something at the window: main.js turns the head a little. */
-  get shows() { return this.seller.shows || this.nuts.shows || this.souvlaki.shows || this.coffee.shows || this.kiosk.shows; }
+  get shows() { return this.seller.shows || this.nuts.shows || this.souvlaki.shows || this.coffee.shows || this.kiosk.shows || this.pumps.shows; }
   /** near: 1 beside the cab, towards 0 far away. */
   shout(who, near = 1) { return !this.g.sound.listening && this.g.sound.say(...SHOUTS[who], near); }
 
@@ -132,6 +134,7 @@ export class Street {
     this.souvlaki.update(dt, playing);
     this.coffee.update(dt, playing);
     this.kiosk.update(dt, playing);
+    this.pumps.update(dt, playing);
     this.waits.update(playing);
     this.fireworks?.update(playing);
     this.wheels.update(playing ? dt : 0);

@@ -1,0 +1,94 @@
+// Petrol: that a tank lasts as long and costs as much as it should, that the price swings as it should, and that nobody gets anything for nothing.
+import assert from 'node:assert/strict';
+import { beforeEach, test } from 'node:test';
+
+const kept = {};
+globalThis.localStorage ??= { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
+const { AVERAGE, CAN, FINER, fill, full, HIGHEST, LASTS, LOW, LOWEST, metres, Petrol, price, REFUSED, rescue, TANK, worded } = await import('./petrol.js'), { Bought, bought } = await import('./bought.js'), { FUEL } = await import('../cities/athens/fuel-map.js');
+
+const START = Date.UTC(2026, 11, 27), HOUR = 3600e3, EARNS = 28.25, DRIVES = 25.7; // euros and kilometres in an hour of play (get_economy and the shifts, 27 Dec 2026)
+const euros = (v) => Math.round(v * 100) / 100;
+/** A cab with so much in its tank, and what is kept of it. */
+function cab(fuel = 1, { finer = 0, money = 100, ...more } = {}) {
+  Object.assign(bought, { fuel, finer });
+  const toasts = [], notes = [], paid = [], fares = { money, hush: -5, talk: {}, state: 'free', spend: (v) => (paid.push(v), (fares.money = euros(fares.money - v))), ...more };
+  const g = { car: { x: FUEL[0][0] + 300, z: FUEL[0][1], v: 0 }, clock: { now: START }, hud: { toast: (t) => toasts.push(t) }, fares, nav: { called: () => 'Λιοσίων' }, record: { note: (...n) => notes.push(n) } };
+  const p = new Petrol(g, FUEL, 'athens');
+  return { p, g, toasts, notes, paid, fares, drive: (km) => { for (let m = 0; m < km * 1000; m += 10) p.update(0.7, 10, true); } };
+}
+beforeEach(() => bought.clear());
+
+test('a tank lasts about three hours of play and costs about a third of what the average driver earns in them', () => {
+  assert.ok(LASTS / DRIVES > 2.7 && LASTS / DRIVES < 3.3, `${LASTS / DRIVES} hours`);
+  assert.ok(Math.abs((TANK * AVERAGE) / EARNS - 1) < 0.1, `${TANK * AVERAGE} euros`);
+  const { p, drive } = cab();
+  drive(LASTS - 0.5), assert.ok(!p.dry && p.low), drive(1), assert.ok(p.dry);
+  p.update(1, 0, true), assert.equal(p.g.car.dry, true);
+});
+test('whoever stands still, or has not begun, burns nothing', () => {
+  const { p } = cab(0.5);
+  for (let k = 0; k < 1000; k++) p.update(1, 0, true), p.update(1, 20, false);
+  assert.equal(bought.fuel, 0.5);
+});
+test('the price swings between 1.40 and 2.30 round what petrol costs today, and is the same for everybody in a city', () => {
+  for (const city of ['athens', 'thessaloniki']) {
+    const all = Array.from({ length: 6 * 24 * 200 }, (_, k) => price(START + k * 600e3, city)), mean = all.reduce((a, b) => a + b) / all.length, sorted = [...all].sort((a, b) => a - b), at = (q) => sorted[Math.floor(q * (all.length - 1))];
+    assert.ok(Math.abs(mean - AVERAGE) < 0.04, `${city}: ${mean}`);
+    assert.ok(at(0) >= LOWEST && at(1) <= HIGHEST && at(0.05) < 1.56 && at(0.95) > 2.13, `${city}: ${[0, 0.05, 0.95, 1].map(at)}`);
+    // it moves while somebody plays: within two hours it is another one
+    let moves = 0;
+    for (let k = 12; k < all.length; k += 12) { const now = all.slice(k - 12, k + 1); moves += Math.max(...now) - Math.min(...now); }
+    assert.ok(moves / (all.length / 12) > 0.2, `${moves / (all.length / 12)}`);
+    assert.equal(price(START + 1, city), price(START + 599e3, city));
+  }
+  assert.notEqual(price(START, 'athens'), price(START, 'thessaloniki'));
+  for (let k = 0; k < 50; k++) { const a = price(START + k * HOUR, 'athens'), b = price(START + k * HOUR, 'athens', true); assert.ok(Math.abs(b / a - FINER) < 0.006 && /9$/.test(a.toFixed(3)) && /9$/.test(b.toFixed(3)), `${a} ${b}`); }
+});
+test('they fill it up, or put in as much as there is money for', () => {
+  assert.deepEqual(fill(0.4, 100, 2), { part: 0.6, euros: 18, short: false });
+  const { part, euros, short } = fill(0.4, 9, 2);
+  assert.ok(short && euros === 9 && Math.abs(part - 0.3) < 1e-9);
+  assert.ok(full(0.96) && !full(0.93));
+});
+test('on the road it costs double, whoever has less gives all of it, and nobody is left standing', () => {
+  assert.deepEqual(rescue(100, 2), { part: 1, euros: 60, short: false });
+  assert.deepEqual(rescue(45, 2), { part: 0.75, euros: 45, short: true });
+  assert.deepEqual(rescue(3, 2), { part: CAN, euros: 3, short: true });
+  assert.deepEqual(rescue(0, 2), { part: CAN, euros: 0, short: true });
+});
+test('the finer one lasts for exactly as many litres as were paid for, also in a tank that was nearly full', () => {
+  const { p, g, drive, paid } = cab(1 - 1 / TANK), one = fill(bought.fuel, 100, p.price(true));
+  assert.equal(one.euros, euros(p.price(true)), 'one litre');
+  p.take(one, true, 'filled');
+  assert.ok(Math.abs(bought.finer - 1 / TANK) < 1e-9 && bought.fuel === 1 && paid.length === 1);
+  drive(LASTS / TANK - 0.1), assert.equal(g.car.finer, true);
+  drive(0.2), assert.equal(g.car.finer, false);
+  assert.ok(Math.abs(bought.fuel - (1 - 1 / TANK)) < 0.002, 'and it was that litre that was burnt');
+  p.take(fill(1, 100, 2), true, 'filled'), assert.equal(bought.finer, 0, 'nothing into a full one');
+});
+test('a driver hears twice that it runs low, once each, and where to go', () => {
+  const { toasts, notes, drive } = cab(LOW + 0.01);
+  drive(0.5), assert.equal(toasts.length, 0);
+  drive(5), assert.equal(toasts.length, 1);
+  assert.match(toasts[0], /^Άναψε το λαμπάκι της βενζίνης\. Πρατήριο: Λιοσίων, 400 μ\.$/);
+  drive(LASTS * LOW - 5.5), assert.equal(toasts.length, 2), assert.match(toasts[1], /^Τελειώνει/);
+  assert.deepEqual(notes.map(([what, { low }]) => [what, low]), [['petrol', 1], ['petrol', 2]]);
+  assert.deepEqual([metres(20), metres(640), metres(1240)], ['100 μ.', '600 μ.', '1,2 χλμ.']);
+});
+test('what is in the tank stays there from one shift to the next, and is full for whoever drove before there was any', () => {
+  const { drive } = cab(0.7, { finer: 0.2 });
+  drive(LASTS / 10);
+  const next = new Bought();
+  assert.ok(Math.abs(next.fuel - 0.6) < 0.03 && Math.abs(next.finer - 0.1) < 0.03, `${next.fuel}, ${next.finer}`);
+  localStorage.setItem('tarifas-bought', JSON.stringify({ has: ['gps'] }));
+  const old = new Bought();
+  assert.deepEqual([old.fuel, old.finer, old.has.has('gps')], [1, 0, true]);
+  for (const fuel of [-1, 7, 'x', null]) localStorage.setItem('tarifas-bought', JSON.stringify({ has: [], fuel, finer: 3 })), assert.deepEqual([new Bought().fuel, new Bought().finer], [1, 0], String(fuel));
+});
+test('at the window they can say it as well', () => {
+  for (const s of ['ναι', 'Γέμισέ το', 'απλή', 'την απλή παρακαλώ', '95', 'φουλ']) assert.equal(worded(s), true, s);
+  for (const s of ['premium', 'Την πρέμιουμ', 'εκατό οκτάνια', 'βάλε την ακριβή']) assert.equal(worded(s), false, s);
+  for (const s of ['όχι', 'όχι ευχαριστώ', 'δεν θέλω premium']) assert.equal(worded(s), REFUSED, s);
+  assert.equal(worded('όχι premium, απλή'), true);
+  assert.equal(worded('τι καιρό θα κάνει αύριο στην Αθήνα'), undefined);
+});

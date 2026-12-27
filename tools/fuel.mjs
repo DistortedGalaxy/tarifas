@@ -19,7 +19,8 @@ const Q = 50;
 
 const { graph, places, stops } = whole();
 export const nav = new Nav().read(graph, places).serve(stops);
-const town = new Town(), shuts = new Set(closing(nav).map((e) => e.i));
+export const town = new Town();
+const shuts = new Set(closing(nav).map((e) => e.i));
 const centre = makeHeight(readHeights(inPublic('map/height.bin')), CENTRE), south = SOUTH && makeHeight(readHeights(inPublic('south/height.bin')), SOUTH);
 const H = (x, z) => (south && !central(x, z) ? south : centre)(x, z);
 
@@ -48,6 +49,7 @@ function free(x, z, dx, dz, long, deep, e) {
   for (const a of [x0, x1]) for (const c of [z0, z1]) pieces.add(`${Math.floor((a - X0) / CHUNK)}_${Math.floor((c - Z0) / CHUNK)}`);
   const u = (a, c) => (a - x) * dx + (c - z) * dz, v = (a, c) => (a - x) * rx + (c - z) * rz, spots = [];
   for (let a = 1; a < long; a += 2) for (let c = 0.9; c < deep; c += 2) spots.push(at(a, c));
+  if (town.poles.some((p) => u(p.x, p.z) > -0.4 && u(p.x, p.z) < long + 0.4 && v(p.x, p.z) > -0.6 && v(p.x, p.z) < deep + 0.3)) return false; // the wooden ones, with their wires
   // no other street runs through it
   for (const { e: o, k } of nav.hash.query(x0 - 12, z0 - 12, x1 + 12, z1 + 12)) if (o !== e && !(o.up && Math.abs(liftAt(o, o.len / 2)) > 4)) { const A = o.pts[k - 1], B = o.pts[k], n = Math.ceil(Math.hypot(B[0] - A[0], B[1] - A[1])); for (let t = 0; t <= n; t++) { const a = A[0] + ((B[0] - A[0]) * t) / n, c = A[1] + ((B[1] - A[1]) * t) / n, U = u(a, c), V = v(a, c); if (U > -o.hw - 1 && U < long + o.hw + 1 && V > -0.5 && V < deep + o.hw + 0.4) return false; } }
   for (const k of pieces) {

@@ -1,0 +1,245 @@
+// Whoever works at a petrol station and comes to a cab that has stopped at the pumps, whoever comes with a can to one that has none left, and the red digits on the posts with the prices.
+// What it costs and how long it lasts: game/petrol.js. The stations themselves: world/station.js.
+import { look } from '../actors/people.js';
+import { bought } from '../game/bought.js';
+import { HIS } from '../game/cast.js';
+import { fill, full, LEAST, REFUSED, rescue, RIDER, SAY, worded } from '../game/petrol.js';
+import { beside, OWNERS } from '../game/stations.js';
+import { euro } from '../ui/bits.js';
+import { DIGIT, ROWS, STROKES, TOTEM } from '../world/totem.js';
+import { Kit } from './kit.js';
+import { Seller } from './seller.js';
+
+const PACE = 2.3, AGAIN = 90; // m/s; seconds until somebody who still stands there and has not answered is asked again
+const DOOR = [0.75, 0.5, 0.33], INSIDE = 0.45; // metres before the wall of the shop to where he turns, the first where there is room, and behind it to where he begins
+const PATIENCE = 30; // seconds that he waits for an answer
+const LEFT = [[1.1, -1.45], [1.9, -1.5], [0.3, -1.5], [1.1, -1.35]], RIGHT = [[1.9, 1.55], [2.5, 1.65], [0.9, 1.55], [1.9, 1.35]]; // where he stands to be seen from the wheel: metres ahead of the middle of the cab and to its right
+const ALONE = 5, LATE = 14; // seconds: after that he does without somebody for whom there is no way to the cab, at the pumps and on the road
+const LIT = 130, SEEN = 150; // metres from the cab within which a post has its digits
+
+/** A can of petrol, carried in both hands. */
+export function can() {
+  const k = new Kit();
+  return k.box(0.16, 0.32, 0.27, 0, -0.17, 0, 0xa3201a, { rough: 0.45 }).box(0.13, 0.025, 0.24, 0, 0.15, 0, 0xa3201a, { rough: 0.45 }).box(0.165, 0.015, 0.275, 0, -0.02, 0, 0x7e1813, { rough: 0.5 }).box(0.03, 0.03, 0.17, 0, 0.2, -0.02, 0xa3201a, { rough: 0.45 }).tube([0, 0.16, 0.09], [0, 0.22, 0.11], 0.024, 0.02, 0x17181a, { rough: 0.5 }, 6).done();
+}
+/** The digits from 0 to 9, each in one piece, upright and looking towards +x; and the point. */
+export function digits() {
+  const { w, h, thick: t } = DIGIT, red = [0xff2a12, { rough: 0.6, glow: 11.6 }], at = [[0, h / 2, 1], [0, 0, 1], [0, -h / 2, 1], [1, h / 4, 0], [-1, h / 4, 0], [1, -h / 4, 0], [-1, -h / 4, 0]];
+  const one = (s) => { const k = new Kit(); at.forEach(([side, y, lies], i) => +s[i] && k.sheet(lies ? w - t * 0.6 : t, lies ? t : h / 2 - t * 0.6, 0, y - (lies ? t : h / 2 - t * 0.6) / 2, (side * w) / 2, ...red)); return k.done(); };
+  return { ...Object.fromEntries(STROKES.map((s, d) => [`led${d}`, one(s)])), ledDot: new Kit().sheet(t * 1.1, t * 1.1, 0, -t * 0.55, 0, ...red).done() };
+}
+export const petrolModels = () => ({ can: can(), ...digits() });
+
+/** Shown on the posts near the cab, on both sides of each, and changed when the price does. */
+class Posts {
+  constructor(street) {
+    this.st = street;
+    this.on = new Map(); // station: { shown, its digits }
+    this.wait = 0;
+  }
+  update(dt) {
+    if ((this.wait -= dt) > 0) return;
+    this.wait = 0.5;
+    const { petrol, car } = this.st.g, now = [petrol.price(), petrol.price(true)].map((v) => v.toFixed(3)), shown = now.join();
+    for (const s of petrol.all) {
+      const far = Math.hypot(s.x - car.x, s.z - car.z), has = this.on.get(s);
+      if (has && (far > SEEN || has.shown !== shown)) has.its.forEach((it) => this.st.things.drop(it)), this.on.delete(s);
+      if (far < LIT && !this.on.has(s)) this.on.set(s, { shown, its: this.put(s, now) });
+    }
+  }
+  put(s, prices) {
+    const { things, g: { city } } = this.st, [u, v] = s.post, [x, z] = s.at(u, v), y = city.H(x, z) + 0.14 + TOTEM.y, its = [], { step, from, h } = DIGIT;
+    for (const e of [-1, 1]) {
+      const a = s.a + (e < 0 ? Math.PI : 0), out = TOTEM.thick + 0.03, c = Math.cos(a), n = Math.sin(a);
+      // seen from before it, left is where -across is: whoever looks at it looks against `a`
+      const put = (name, across, up) => its.push(things.put(name, x + c * out + n * across, y + up, z + n * out - c * across, a, { far: SEEN }));
+      prices.forEach((p, row) => {
+        [...p.replace('.', '')].forEach((d, k) => put(`led${d}`, from + k * step + (k ? 0.06 : 0), ROWS[row]));
+        put('ledDot', from + step / 2 + 0.03, ROWS[row] - h / 2);
+      });
+    }
+    return its;
+  }
+}
+
+/** What the one at the pumps and the one with the can have in common. */
+class Hand extends Seller {
+  constructor(street, name) {
+    super(street, { pace: PACE, says: SAY, who: name });
+    this.voice = HIS[0];
+  }
+  /** Who it is: in the overalls of the station, everywhere another one. */
+  make(col) {
+    const { fares, sound } = this.g, l = look();
+    l.top.set(col), l.legs.set(col), (l.size = 0.98 + 0.04 * Math.random());
+    (l.kind[0] = 1.02 + 0.07 * Math.random()), (l.kind[1] = l.kind[2] = l.kind[3] = 0);
+    this.voice = HIS.find((v) => v !== fares.ride?.p.voice) || HIS[0];
+    sound.preload(this.lines, this.voice);
+    return { h: 0, look: l, phase: 0, stride: 0, wave: 0, umbrella: false, v: 0, on: false };
+  }
+  /** What a passenger thinks of it, once in a ride. */
+  rider(what, mood) {
+    const { fares } = this.g, R = fares.ride;
+    if (!R || R[`petrol_${what}`]) return;
+    (R[`petrol_${what}`] = true), (R.mood -= mood);
+    const [el, en] = RIDER[what][Math.floor(Math.random() * RIDER[what].length)];
+    fares.tell([[el, en]]);
+  }
+  met() {}
+  refused() {}
+  sold() {}
+  dress() {}
+}
+
+export class Attendant extends Hand {
+  constructor(street) {
+    super(street, 'Βενζινάς');
+    this.pump = this.served = null; // the station where the cab stands, and the one where it has been served
+    this.stands = 0;
+  }
+  get lines() { return ['ask', 'full', 'broke'].flatMap((k) => SAY[k]); }
+  update(dt, playing) {
+    const { car, petrol } = this.g;
+    if (this.served && ((this.since += dt), !beside(this.served, car.x, car.z) || (this.since > AGAIN && (this.unheard || petrol.dry)))) this.served = null;
+    this.stands = this.still > 0.7 ? this.stands + dt : 0;
+    super.update(dt, playing);
+  }
+  may() {
+    const { car, fares, petrol } = this.g;
+    this.wait = 0.3;
+    const s = petrol.next.s;
+    if (!beside(s, car.x, car.z) || this.served === s || this.engaged || /boarding|paying|leaving/.test(fares.state)) return false;
+    this.pump = s;
+    return true;
+  }
+  /** Out of the shop, round the pumps and to a window. If there is no way, he calls out from there: nobody drives off without petrol because of a badly parked van. */
+  come() {
+    const s = this.pump, [u0, u1, v0] = s.shop, d = (u0 + u1) / 2, from = s.at(d, v0 + INSIDE), outs = DOOR.map((o) => s.at(d, v0 - o)), out = outs.find((p) => this.free(...p) && !this.under(...p)), found = out && this.route(s, out);
+    if (!found && this.stands < ALONE) return void (this.wait = 0.5);
+    if (found) {
+      const [x, z] = from, him = Object.assign(this.make(OWNERS[s.look][1]), { x, z, h: s.a - Math.PI / 2, way: [out, ...found], home: [...found.slice(0, -1).reverse(), out, from] });
+      this.who.push(him), this.g.people.actors.push(him);
+    } else this.make(OWNERS[s.look][1]);
+    this.go('come');
+  }
+  /** The shortest way round the island and the cab: [places], the last of them at a window. */
+  route(s, out) {
+    const local = [...LEFT, ...RIGHT].map((p) => this.at(...p)), round = [[-5.7, 1.5], [5.7, 1.5], [-5.7, -1.5], [5.7, -1.5], [-5.7, 0], [5.7, 0]].map((p) => s.at(...p)), about = [[3.2, -1.7], [3.2, 1.7], [-3.2, -1.7], [-3.2, 1.7]].map((p) => this.at(...p));
+    const all = [out, ...round, ...about, ...local].filter((p, i) => !i || (this.free(...p) && !this.under(...p))), far = all.map((_, i) => (i ? Infinity : 0)), by = [], done = new Set(), last = new Set(local);
+    const open = ([x0, z0], [x1, z1]) => { const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.4); for (let k = 1; k <= n; k++) if (this.under(x0 + ((x1 - x0) * k) / n, z0 + ((z1 - z0) * k) / n)) return false; return this.along([x0, z0], [x1, z1]); };
+    for (;;) {
+      let i = -1;
+      all.forEach((_, k) => { if (!done.has(k) && far[k] < Infinity && (i < 0 || far[k] < far[i])) i = k; });
+      if (i < 0) return null;
+      if (last.has(all[i])) { const way = []; for (let k = i; k; k = by[k]) way.unshift(all[k]); return way; }
+      done.add(i);
+      all.forEach((p, k) => { const d = far[i] + Math.hypot(p[0] - all[i][0], p[1] - all[i][1]); if (!done.has(k) && d < far[k] && open(all[i], p)) (far[k] = d), (by[k] = i); });
+    }
+  }
+  play(dt, v, playing) {
+    const { fares, petrol } = this.g, S = this.step, drove = v > 0.9 || !playing;
+    this.t += dt;
+    if (drove && S !== 'go') {
+      if (S === 'ask') this.note({ left: true });
+      return this.leave();
+    }
+    if (S === 'come' && (!this.who[0]?.way.length || this.t > 16)) {
+      if (fares.hush > 0.6 || fares.asking || fares.talk.busy) return void (this.t > 30 && this.leave()); // not into the words of the passenger
+      this.serve();
+    } else if (S === 'ask') fares.hush = Math.max(fares.hush, 0.6);
+    else if (S === 'fill' && petrol.shown >= bought.fuel - 0.004) this.say(this.last), this.rider('stop', 0), this.go('bye');
+    else if (S === 'bye' && this.t > 3) this.leave();
+  }
+  serve() {
+    const { fares, petrol } = this.g, no = full(bought.fuel) ? 'full' : fares.money < LEAST && 'broke';
+    (this.served = this.pump), (this.since = 0), (this.unheard = false);
+    if (no) return this.say(no), this.note({ no }), this.go('bye');
+    this.offers = [false, true].map((finer) => fill(bought.fuel, fares.money, petrol.price(finer)));
+    this.g.sound.preload(['cheap', 'plain', 'dear', 'finer', 'short'].flatMap((k) => SAY[k]), this.voice);
+    this.say('ask'), this.go('ask');
+    this.asked = fares.answers.ask({ to: 'petrol', says: ['Απλή', 'Premium'].map((n, i) => `${n}${this.offers[i].short ? ' με όσα έχω' : ''}, ${euro(this.offers[i].euros)}`), silent: null, secs: PATIENCE, window: true, again: () => this.say('ask'), hears: worded, give: (i) => this.answer(i) });
+  }
+  /** 0: the plain one, 1: the finer one, anything else: neither. */
+  answer(i) {
+    if (i !== 0 && i !== 1) return (this.unheard = i !== REFUSED), this.note({ no: this.unheard ? 'silence' : 'no' }), this.leave();
+    const { petrol } = this.g, sold = this.offers[i];
+    this.clink();
+    this.last = petrol.word(sold, !!i);
+    petrol.take(sold, !!i, 'filled');
+    const [him] = this.who, side = him && Math.sign(this.beside(him)) || 1, back = this.at(-1.7, side * 1.5);
+    if (him && this.free(...back) && this.along([him.x, him.z], back)) him.way = [back], him.home.unshift(this.at(1.1, side * 1.5)); // to the filler cap: one sees him in the mirror
+    this.go('fill');
+  }
+  /** How far to the right of the cab somebody stands. */
+  beside({ x, z }) { const { car } = this.g; return (z - car.z) * Math.cos(car.h) - (x - car.x) * Math.sin(car.h); }
+  clink() { if (this.who.length) super.clink(); }
+  get shows() { return this.step === 'ask' && this.still > 0.3 ? this.who[0] : null; }
+  note(what) { this.g.record.note('petrol', what); }
+  leave() {
+    this.g.fares.answers.drop(this.asked);
+    const [him] = this.who;
+    if (!him) return this.clear();
+    (him.way = [...him.home]), (him.off = true);
+    this.go('go');
+  }
+}
+
+/** Whoever has run dry waits for him, and for nothing else. */
+export class Rescue extends Hand {
+  from = [-9, -12, -7];
+  constructor(street) { super(street, 'Ο άνθρωπος με το μπιτόνι'); }
+  get lines() { return [...SAY.can, ...SAY.empty]; }
+  update(dt, playing) {
+    const { petrol } = this.g;
+    this.dry = petrol.dry && playing ? (this.dry || 0) + dt : 0;
+    if (petrol.dry && playing) this.rider('dry', 1);
+    super.update(dt, playing);
+  }
+  may() {
+    this.wait = 0.3;
+    const { petrol, car, fares } = this.g;
+    return petrol.dry && !/boarding|paying/.test(fares.state) && !(beside(petrol.next.s, car.x, car.z) && fares.money >= LEAST); // who has rolled up to the pumps with the last drop gets it there
+  }
+  come() {
+    const found = this.way();
+    if (!found && this.dry < LATE) return void (this.wait = 0.4);
+    const him = this.make(0x34404a);
+    if (found) {
+      const { way, to: [slot] } = found, [x, z] = way[0];
+      Object.assign(him, { x, z, way: [...way.slice(1), slot], home: [...way].reverse(), can: this.st.things.put('can', x, -50, z, 0, { far: 70 }) });
+      this.who.push(him), this.g.people.actors.push(him);
+      this.hold(him, true);
+    }
+    this.go('come');
+  }
+  play(dt) {
+    const { fares, petrol } = this.g, S = this.step;
+    this.t += dt;
+    if (S === 'come' && (!this.who[0]?.way.length || this.t > LATE)) {
+      if ((fares.hush > 0.6 || fares.talk.busy) && this.t < LATE + 8) return;
+      const sold = rescue(fares.money, petrol.price());
+      this.say(sold.short ? 'empty' : 'can'), petrol.take(sold, false, 'dry'), this.go('bye');
+    } else if (S === 'bye' && this.t > 3.5) this.who.length ? this.leave() : this.clear();
+  }
+  get shows() { return this.step === 'bye' && this.t < 3 && this.still > 0.3 ? this.who[0] : null; }
+  dress(k) {
+    const c = Math.cos(k.h), s = Math.sin(k.h), z = k.look.size;
+    if (k.can) this.st.things.set(Object.assign(k.can, { x: k.x + c * 0.47 * z, y: k.y + 1.02 * z, z: k.z + s * 0.47 * z, h: k.h }));
+  }
+  clear() {
+    for (const k of this.who) this.st.things.drop(k.can);
+    super.clear();
+  }
+}
+
+export class Pumps {
+  constructor(street) {
+    this.posts = new Posts(street);
+    this.attendant = new Attendant(street);
+    this.rescue = new Rescue(street);
+  }
+  get shows() { return this.attendant.shows || this.rescue.shows; }
+  update(dt, playing) {
+    this.posts.update(dt), this.attendant.update(dt, playing), this.rescue.update(dt, playing);
+  }
+}
