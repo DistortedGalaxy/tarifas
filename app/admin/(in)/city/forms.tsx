@@ -19,15 +19,15 @@ export function Licences({ city, now, most, says }: { city: string; now: number;
         <button type="button" aria-label="Μία ακόμα" onClick={() => to(n + 1)}>+</button>
       </div>
       {n !== now && <button className="go" disabled={busy}>Αποθήκευση</button>}
-      <small className={told?.error ? 'bad' : undefined} role="status">{told?.error || (n !== now ? `Τώρα είναι ${now}. Από 1 ως ${most}: όσοι οδηγούν ήδη συνεχίζουν.` : says)}</small>
+      <small className={told?.error ? 'bad' : undefined} role="status">{told?.error || (n !== now ? `Τώρα είναι ${now}, το πολύ ${most}. Όσοι οδηγούν ήδη συνεχίζουν.` : says)}</small>
     </form>
   );
 }
 const TO: Record<Doors, string> = { off: 'Κανείς', pass: 'Μόνο με πάσο', all: 'Όλοι' };
 const MEANS: Record<Doors, string> = {
   off: 'Τη βλέπετε μόνο εσείς, σε αυτόν τον browser. Κανείς άλλος δεν μαθαίνει ότι υπάρχει.',
-  pass: 'Την πινακίδα της τη βλέπουν όλοι στην αρχική σελίδα, αλλά οδηγούν μόνο όσοι έχουν πάσο ή δωρεάν κωδικό. Οι άλλοι βλέπουν στην είσοδο το κουμπί για να πάρουν ένα.',
-  all: 'Στην αρχική σελίδα όλων υπάρχει η πινακίδα που οδηγεί εκεί.',
+  pass: 'Τη βλέπουν όλοι στην αρχική σελίδα, αλλά οδηγούν μόνο όσοι έχουν πάσο ή δωρεάν κωδικό.',
+  all: 'Τη βλέπουν όλοι στην αρχική σελίδα και μπορούν να μπουν.',
 };
 const SURE: Record<Doors, (name: string) => string> = { off: (name) => `Να κλείσει η πόλη ${name}; Όσοι οδηγούν ήδη εκεί συνεχίζουν ως το τέλος της βάρδιας.`, pass: (name) => `Να μπαίνουν στην πόλη ${name} μόνο όσοι έχουν πάσο;`, all: (name) => `Να ανοίξει η πόλη ${name} σε όλους;` };
 /** Who gets into a city that is not the first one: nobody, whoever has a pass, everybody. Each step asks once more, because all players see it at once. members: its city server gives no licences without a pass, which stays so when it closes again. */

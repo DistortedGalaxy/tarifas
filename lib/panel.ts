@@ -120,7 +120,7 @@ export async function giveCodes({ kind, name, hours, fine, n }: { kind: string; 
 export async function license(n: number, city: string = FIRST): Promise<Told> {
   if (!(Number.isInteger(n) && n >= 1 && n <= MOST)) return { error: `Γράψτε έναν αριθμό από 1 ως ${MOST}.` };
   await settle({ licences: n }, city);
-  return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες.` };
+  return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες συνολικά.` };
 }
 /** Not before there is a server for it: nobody would get a licence. */
 export async function openCity(id: Id, to: Doors): Promise<Told> {
