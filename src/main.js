@@ -25,7 +25,7 @@ import { CELL, CENTRE, SOUTH } from '../tools/geo.mjs';
 import { heads, South } from './south.js';
 import { Nav } from './game/nav.js';
 import { Pieces } from './game/pieces.js';
-import { bought, called } from './game/bought.js';
+import { PRICES, bought, called } from './game/bought.js';
 import { Fares } from './game/fares.js';
 import { status } from './game/talk.js';
 import { able } from './clip/able.js';
@@ -35,6 +35,7 @@ import { Traffic } from './actors/traffic.js';
 import { Others } from './actors/others.js';
 import { People } from './actors/people.js';
 import { GAVE_UP, TOO_MUCH } from './ui/graphics.js';
+import { Atlas } from './ui/atlas.js';
 import { Hud, PaperMap } from './ui/hud.js';
 import { Door } from './ui/door.js';
 import { APPLE, BELOW, choose, chosen, earn, FEW, FILMS, found, goesOn, HANDS, holds, LEAN, LEVEL, LEVELS, LIGHT, lower, meant, noFilm, PROVED, REAL_CARS, restart, restarted, shed, SMALL, spent, TRIAL, without, yields } from './level.js';
@@ -404,6 +405,14 @@ const dial = (cabin.tuning = new Dial(game, cross.fingers)); // the hand on the 
 const moutza = (game.moutza = new Moutza(game, smoke.fingers, cross.fingers)); // the open palm, on 5
 const better = new Better(game, view); // the finer cab, for those with the pass
 const own = new Own(game, view); // and what the driver has bought for it
+new Atlas(root, map, { // the map with every shop: for those who have bought it, and for as long as the finer pass runs
+  price: PRICES.atlas,
+  get has() { return bought.has.has('atlas') || better.due; },
+  get ready() { return fares.done > 0; }, // first they learn what the map is
+  get money() { return fares.money; },
+  buy() { const ok = fares.buy('atlas', called('atlas')); if (ok) record.note('atlas', { yes: true }); return ok; },
+  use: () => record.use('atlas'),
+});
 hud.stats(fares);
 fares.talk.ready.then(() => hud.talks(fares.talk.can));
 let ear; // for something an admin can switch on, and only then

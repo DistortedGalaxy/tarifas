@@ -3,10 +3,10 @@
 import { load } from '../files.js';
 import { el, FONT } from './bits.js';
 
-/** What there is on it, the rarest first: what it is called, its colour, and its sign on a page of 24 by 24. */
+/** What there is on it, the rarest first: what it is called, its colour, and its sign on a page of 24 by 24. soon: nobody sells it yet, so the offer does not promise it. */
 export const KINDS = {
-  fuel: { word: 'Βενζίνη', ink: '#5a3d8f', sign: 'M6.4 6.2a1 1 0 0 1 1-1h5.2a1 1 0 0 1 1 1v4.3h.9a1.7 1.7 0 0 1 1.7 1.7v3.1a.5.5 0 0 0 1 0v-5L15.3 8.2l.9-.9 2.3 2.4v5.6a1.8 1.8 0 0 1-3.6 0v-3h-1.3v5.3h1v1.3H5.4v-1.3h1zM8 6.9v3h4v-3z' },
-  pie: { word: 'Μπουγάτσα', ink: '#b5730b', sign: 'M5.5 9.3 9.2 5.8h9.6l-3.7 3.5zM5.5 10.6h9.6v2h-9.6zM5.5 13.7h9.6v2h-9.6zM16.3 10.3l3-2.9v2l-3 2.9zM16.3 13.4l3-2.9v2l-3 2.9zM5.5 16.8h9.6v1.5h-9.6zM16.3 16.5l3-2.9v1.5l-3 2.9z' },
+  fuel: { soon: true, word: 'Βενζίνη', ink: '#5a3d8f', sign: 'M6.4 6.2a1 1 0 0 1 1-1h5.2a1 1 0 0 1 1 1v4.3h.9a1.7 1.7 0 0 1 1.7 1.7v3.1a.5.5 0 0 0 1 0v-5L15.3 8.2l.9-.9 2.3 2.4v5.6a1.8 1.8 0 0 1-3.6 0v-3h-1.3v5.3h1v1.3H5.4v-1.3h1zM8 6.9v3h4v-3z' },
+  pie: { soon: true, word: 'Μπουγάτσα', ink: '#b5730b', sign: 'M5.5 9.3 9.2 5.8h9.6l-3.7 3.5zM5.5 10.6h9.6v2h-9.6zM5.5 13.7h9.6v2h-9.6zM16.3 10.3l3-2.9v2l-3 2.9zM16.3 13.4l3-2.9v2l-3 2.9zM5.5 16.8h9.6v1.5h-9.6zM16.3 16.5l3-2.9v1.5l-3 2.9z' },
   kiosk: { word: 'Περίπτερο', ink: '#17766b', sign: 'M7.2 5.2h9.6l2.4 4.6H4.8zM6.3 11h11.4v7.6H6.3zM8.2 12.6v2.6h7.6v-2.6z' },
   souvlaki: { word: 'Σουβλάκι', ink: '#b8371a', sign: 'M11.4 3.6h1.2v2.3h3.9a.9.9 0 0 1 .9 1.1l-.4 1.6H7l-.4-1.6a.9.9 0 0 1 .9-1.1h3.9zM7.4 9.7h9.2l-.7 2.8H8.1zM8.4 13.6h7.2l-.5 2a1.6 1.6 0 0 1-1.5 1.2h-1v3.6h-1.2v-3.6h-1a1.6 1.6 0 0 1-1.5-1.2z' },
   coffee: { word: 'Καφές', ink: '#6b4226', sign: 'M7.9 9.6h8.2l-.9 9.1H8.8zM7.2 7.4h9.6v1.3H7.2zM11.5 6.6V5.1l4-1.7.6 1.2-3.1 1.3v.7z' },
@@ -78,14 +78,14 @@ export function laid(places, { x, z, k }, [W, H], boxes, gap) {
 
 export class Atlas {
   only = null; // the kind that somebody has picked
-  /** map: the paper map of this driver. shop: { has, price, money, ready, buy() }, what it costs and whether they have it. */
+  /** map: the paper map of this driver. shop: { has, ready, price, money, buy(), use() }, whether they have it, whether it is offered to them, what it costs and what they have. */
   constructor(root, map, shop) {
     Object.assign(this, { map, shop });
     this.legend = el('div', 'legend');
     this.legend.setAttribute('role', 'group');
     this.legend.setAttribute('aria-label', 'Τι δείχνει ο χάρτης');
     this.offer = el('button', 'atlas');
-    this.offer.onclick = () => shop.buy() && this.show();
+    this.offer.onclick = () => shop.buy() && (map.draw(), this.show());
     root.append(this.legend, this.offer);
     map.atlas = this;
   }
@@ -97,7 +97,7 @@ export class Atlas {
     offer.hidden = shop.has || !shop.ready || !!map.here;
     const short = shop.price - shop.money;
     offer.disabled = short > 0;
-    if (!offer.hidden) offer.innerHTML = `<span>${Object.keys(KINDS).map(picture).join('')}</span><b>Αναλυτικός χάρτης</b><i>${short > 0 ? `Σας λείπουν ${Math.ceil(short)} €` : 'Όλα τα μαγαζιά όπου αγοράζετε κάτι'}</i><u>${shop.price} €</u>`;
+    if (!offer.hidden) offer.innerHTML = `<span>${Object.keys(KINDS).filter((kind) => !KINDS[kind].soon).reverse().map(picture).join('')}</span><b>Αναλυτικός χάρτης</b><i>Όλα τα μαγαζιά όπου ψωνίζετε. ${short > 0 ? `Σας λείπουν ${Math.ceil(short)} €.` : 'Πληρώνεται από τις κούρσες σας.'}</i><u>${shop.price} €</u>`;
   }
   async fetch() {
     this.coming ??= load('pieces/atlas.json', 'json').then(unpack).catch(() => (this.coming = null)); // the next time it is opened it tries again
@@ -107,7 +107,7 @@ export class Atlas {
     const has = new Set(places.map((p) => p.kind));
     this.legend.replaceChildren(...Object.keys(KINDS).filter((kind) => has.has(kind)).reverse().map((kind) => {
       const b = el('button', '', `${picture(kind)}<span>${KINDS[kind].word}</span>`);
-      b.onclick = () => this.pick(kind);
+      b.onclick = (e) => { if (e.detail) b.blur(); this.shop.use(); this.pick(kind); }; // the keys belong to the cab: Space talks to the passenger
       b.dataset.kind = kind;
       return b;
     }));
@@ -118,7 +118,15 @@ export class Atlas {
   pick(kind) {
     this.only = this.only === kind ? null : kind;
     for (const b of this.legend.children) b.setAttribute('aria-pressed', String(b.dataset.kind === this.only));
-    if (this.map.open) this.map.draw();
+    if (!this.map.open) return;
+    if (this.only) this.reach();
+    this.map.draw();
+  }
+  /** None of these in sight: the map goes as far away as it takes to see the nearest. */
+  reach() {
+    const { map: { view, c }, only } = this, w = c.clientWidth / 2 - 30, h = c.clientHeight / 2 - 90;
+    const k = this.places.reduce((most, p) => (p.kind === only ? Math.max(most, Math.min(w / Math.abs(p.x - view.x), h / Math.abs(p.z - view.z))) : most), 0);
+    if (k < view.k) this.map.zoom(k / view.k);
   }
   /** boxes: the names that are on the paper already. */
   draw(g, view, [W, H], boxes) {
