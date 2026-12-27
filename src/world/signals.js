@@ -24,12 +24,10 @@ export class Signals {
     this.arm = mesh(g.arm, mats.metal);
     this.head = mesh(g.head, mats.lamps, MOST * 2);
     this.head.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MOST * 6).fill(1), 3);
-    // lens order in the geometry: red, amber, green
-    this.lens = g.lens.map((geo) => {
-      const m = mesh(geo, new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST * 2);
-      m.setColorAt(0, ON[0]);
-      return m;
-    });
+    // three for each head, and all of them one call: red, amber, green
+    this.lens = mesh(g.lens, new THREE.MeshBasicMaterial({ color: 0xffffff }), MOST * 6);
+    this.lens.setColorAt(0, ON[0]);
+    this.lensAt = g.lensAt;
     for (const m of [this.post, this.mast, this.arm]) casts(m, CLOSE | MIDDLE);
     casts(this.head, CLOSE);
     this.key = '';
@@ -40,13 +38,14 @@ export class Signals {
     this.full = all.length > MOST;
     this.at = [x, z];
     if (this.full) all.sort((a, b) => Math.hypot(a[0] - x, a[2] - z) - Math.hypot(b[0] - x, b[2] - z)).length = MOST;
-    const m = new THREE.Matrix4(), long = new THREE.Matrix4(), kinds = new Map();
+    const m = new THREE.Matrix4(), long = new THREE.Matrix4(), one = new THREE.Matrix4(), kinds = new Map(), drawn = [this.post, this.mast, this.arm, this.head, this.lens];
     const add = (mesh, m) => mesh.setMatrixAt(mesh.count++, m);
-    for (const q of [this.post, this.mast, this.arm, this.head, ...this.lens]) q.count = 0;
+    for (const q of drawn) q.count = 0;
     this.shows = []; // which of the kinds below every head shows
     this.heads = []; // and where it hangs: x, y, z, which way it looks, and the ground under it
     const head = (kind) => {
-      for (const q of [this.head, ...this.lens]) add(q, m);
+      add(this.head, m);
+      for (const y of this.lensAt) add(this.lens, one.copy(m).setPosition(m.elements[12], m.elements[13] + y, m.elements[14]));
       this.shows.push(kind);
       this.heads.push([m.elements[12], m.elements[13], m.elements[14], facing, foot]);
     };
@@ -62,7 +61,7 @@ export class Signals {
       m.setPosition(px - Math.sin(a) * (arm - 0.1), y + this.lift, pz + Math.cos(a) * (arm - 0.1));
       head(kind);
     }
-    for (const q of [this.post, this.mast, this.arm, this.head, ...this.lens]) q.instanceMatrix.needsUpdate = true;
+    for (const q of drawn) q.instanceMatrix.needsUpdate = true;
     this.kinds = [...kinds.keys()].map((k) => [k >> 2, k & 3]);
     this.last = null;
   }
@@ -78,14 +77,13 @@ export class Signals {
     const key = [...this.city.signals.keys()].join();
     if (key !== this.key || (this.full && Math.hypot(x - this.at[0], z - this.at[1]) > 30)) (this.key = key), this.build(x, z);
     if (!this.kinds?.length) return;
-    for (const q of this.lens) q.material.color.setScalar(0.4 + 0.6 * U.night.value); // as bright as at night they would be white by day
+    this.lens.material.color.setScalar(0.4 + 0.6 * U.night.value); // as bright as at night they would be white by day
     const now = (this.now = this.kinds.map(([cl, ph]) => lightState(cl, ph, time))), said = now.join('');
     if (said === this.last) return;
     this.last = said;
-    for (let k = 0; k < 3; k++) {
-      const st = 2 - k; // lens 0 is red (state 2)
-      this.shows.forEach((kind, i) => this.lens[k].setColorAt(i, now[kind] === st ? ON[st] : OFF[st]));
-      this.lens[k].instanceColor.needsUpdate = true;
-    }
+    this.shows.forEach((kind, i) => {
+      for (let st = 0; st < 3; st++) this.lens.setColorAt(i * 3 + 2 - st, now[kind] === st ? ON[st] : OFF[st]); // the first is red (state 2)
+    });
+    this.lens.instanceColor.needsUpdate = true;
   }
 }

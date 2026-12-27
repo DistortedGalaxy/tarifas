@@ -7,7 +7,8 @@ import { MOVED, PARTS } from './kit.js';
 import { also, gone } from './pack.js';
 
 const ALL = 28, EACH = 29; // layers: what the driver sees, and what the mirror does
-const NONE = new THREE.Matrix4().makeScale(0, 0, 0), REST = new THREE.Matrix4();
+const NONE = new THREE.Matrix4().makeScale(0, 0, 0), REST = new THREE.Matrix4(), AWAY = PARTS.value.length - 1; // the last place is nowhere: for what is hidden by itself, such as a hand that has let go of the wheel
+PARTS.value[AWAY].copy(NONE);
 
 /** Those that could be drawn together, by what they wear. */
 function lots(scene) {
@@ -35,7 +36,7 @@ export function joined(scene, eyes, mirror) {
     m.updateWorldMatrix(true, false);
     if (m.parent === scene && m.matrixWorld.equals(REST)) return 0;
     const o = m.matrix.equals(REST) ? m.parent : m; // pack() leaves them where their group is
-    if (!parts.has(o) && parts.size < PARTS.value.length - 1) parts.set(o, parts.size + 1);
+    if (!parts.has(o) && parts.size < AWAY - 1) parts.set(o, parts.size + 1);
     return parts.get(o);
   };
   for (const lot of lots(scene)) {
@@ -55,21 +56,29 @@ export function joined(scene, eyes, mirror) {
     one.userData.loose = true;
     one.layers.set(ALL);
     let from = 0;
-    for (const [m] of of) also(m.geometry, g, from), (from += m.geometry.attributes.position.count), m.geometry.dispose(), was.push([m, m.parent]);
+    for (const [m, k] of of) {
+      const { count } = m.geometry.attributes.position;
+      also(m.geometry, g, from), m.geometry.dispose(), was.push({ m, k, parent: m.parent, at: g.attributes.aPart, from, count, shown: true });
+      from += count;
+    }
     scene.add(one), made.push(one);
   }
   eyes.layers.enable(ALL), mirror.layers.enable(EACH);
   const apart = (scene.userData.apart = () => {
     for (const m of made) gone(m.geometry), m.geometry.dispose(), m.removeFromParent();
-    for (const [m] of was) m.layers.set(0);
+    for (const { m } of was) m.layers.set(0);
     scene.onBeforeRender = () => {};
     scene.userData.apart = null;
   });
   scene.onBeforeRender = (r, _, camera) => {
     if (camera !== eyes) return;
-    for (const [m, parent] of was) {
-      if (m.parent !== parent || !m.visible) return apart(); // somebody has taken it away: from now on each is drawn by itself again
+    for (const w of was) {
+      const { m, k, parent, at, from, count } = w;
+      if (m.parent !== parent) return apart(); // somebody has taken it away: from now on each is drawn by itself again
       if (m.layers.mask & 1) m.layers.set(EACH);
+      if (m.visible === w.shown) continue;
+      w.shown = m.visible;
+      at.array.fill(w.shown ? k : AWAY, from, from + count), at.addUpdateRange(from, count), (at.needsUpdate = true);
     }
     for (const [o, k] of parts) {
       let q = o;

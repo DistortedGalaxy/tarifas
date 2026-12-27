@@ -2,16 +2,14 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { atOnce } from '../breathe.js';
-import { GRAIN, lined, textured, wear, worn } from './kit.js';
+import { BARE, GRAIN, lined, textured, wear, worn } from './kit.js';
 
-/** One material for all that differ only in what `worn` writes into the corners. */
-const shared = new Map();
+/** Two materials for all that differ only in what `worn` writes into the corners: one of them has lacquer. */
+const shared = [];
 const common = (m) => {
-  const grain = GRAIN.get(m);
-  if (!grain) return m;
-  const key = grain.tex.uuid + grain.dust;
-  if (!shared.has(key)) shared.set(key, textured(new THREE.MeshStandardMaterial(), grain));
-  return shared.get(key);
+  if (!GRAIN.has(m)) return m;
+  const k = +(m.clearcoat > BARE);
+  return (shared[k] ??= textured(k ? new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.05 }) : new THREE.MeshStandardMaterial(), {}));
 };
 /** Where the corners are that came from each of them: [shape, first, how many]. */
 const places = new Map();
@@ -22,6 +20,13 @@ export const again = (m) => places.get(m)?.forEach(([g, from, count]) => wear(g,
 export const also = (g, to, at) => { for (const all of places.values()) for (const [h, from, count] of [...all]) if (h === g) all.push([to, from + at, count]); };
 export const gone = (to) => { for (const [m, all] of places) places.set(m, all.filter(([h]) => h !== to)); };
 
+/** A part that somebody bends, so it is never joined: one call, but with the material of the others, which is two thirds of what a call costs. */
+const alone = (m) => {
+  const was = m.material, wears = common(was);
+  if (wears === was || Object.keys(m.geometry.attributes).some((k) => !/^(position|normal|uv)$/.test(k))) return;
+  worn(m.geometry, was), (m.material = wears);
+  places.set(was, [...(places.get(was) ?? []), [m.geometry, 0, m.geometry.attributes.position.count]]);
+};
 /** roots: groups that move on their own; parts are joined inside each of them, never across. one: also front and back of the car, for a card to which a call costs more than what it draws. */
 export const pack = (roots, one) => atOnce(packing(roots, one));
 export function* packing(roots, one = false) {
@@ -33,7 +38,8 @@ export function* packing(roots, one = false) {
       for (const c of o.children) if (!stop.has(c)) yield* walk(c), take(c), yield;
     }
     const take = (c) => {
-      if (!c.isMesh || c.isInstancedMesh || c.userData.loose || c.children.length) return;
+      if (!c.isMesh || c.isInstancedMesh || c.children.length) return;
+      if (c.userData.loose) return alone(c);
       const g = c.geometry.clone().applyMatrix4(rel.multiplyMatrices(inv, c.matrixWorld));
       for (const k of Object.keys(g.attributes)) if (!/^(position|normal|uv)$/.test(k)) return;
       if (!g.index) g.setIndex(Array.from({ length: g.attributes.position.count }, (_, i) => i));
