@@ -78,7 +78,7 @@ export type ToPlayer =
   | { t: 'warn'; secs: number | null } // null: never mind
   | { t: 'out'; why: Out; until?: number } // until: an admin keeps them out until then
   | { t: 'ticket'; ticket: string }
-  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind; channel?: Channel } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there
+  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind; channel?: Channel; roomy?: true } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. roomy: you keep singing or chattering on the first, and on the second there is room for it
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
@@ -99,6 +99,7 @@ type Person = {
   channel: Channel; two: boolean; vain: number; gave: boolean; // which one they are on, on both of which they are muted, cut off and counted alike. two: their page knows that there may be two, and how to wait for a turn (turns.ts). vain: when they last wanted to speak and could not, because somebody else did. gave: they have let somebody go first, and have not spoken since
   radio: boolean; muted: Set<string>; spoke: number; late: number; // whether they want to hear it, whom not, when they last finished speaking, and how uneven that came in: the longest pause lately, in milliseconds
   mum: number; // how many times in a row they have held the key for nothing
+  roomy?: true; // they have read in this shift that the second channel has room for songs and chatter
   rules?: number; // to which rules of the wireless they have agreed, says their page. A page from before the night of 26 Dec 2026 does not say it
   ears: number; // how many others would hear them, as we last said, or -1
   only: Only | undefined; // whether they may only listen, as we last said
@@ -322,7 +323,7 @@ export class City {
   take(id: string) {
     const p = this.people.get(id), now = this.io.now();
     if (p?.state !== 'offer') return;
-    Object.assign(p, { state: 'drive', started: now, touched: now, warned: 0, at: null, trip: null, jumps: 0, ticketAt: 0, paying: false, busy: 0 }); // the first word from the page says where it is
+    Object.assign(p, { state: 'drive', roomy: undefined, started: now, touched: now, warned: 0, at: null, trip: null, jumps: 0, ticketAt: 0, paying: false, busy: 0 }); // the first word from the page says where it is
     this.io.send(id, { t: 'seat', licence: p.licence });
     this.settle();
   }
@@ -773,6 +774,13 @@ export class City {
     const news = this.reports.heard(said, text);
     if (news?.star) this.io.send(p.id, { ...this.set(p.id), told: { what: news.what, ears: p.ears } });
     return !!news?.star;
+  }
+  /** They keep singing or chattering on the first channel (`idle` in lib/moderate.ts): once in a shift they read that there is room for it on the second. Nothing else comes of it. */
+  roomy(id: string) {
+    const p = this.people.get(id);
+    if (!p?.radio || !p.two || p.roomy || p.state !== 'drive' || !this.second || p.channel === 2) return;
+    p.roomy = true;
+    this.io.send(id, { ...this.set(id), roomy: true });
   }
   /** Says it to all who hear this one. */
   private tune(m: ToPlayer, air: Air) {

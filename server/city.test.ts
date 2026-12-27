@@ -1163,6 +1163,14 @@ test('an admin speaks on both channels at once', () => {
   assert.deepEqual([[...'abcd'].map((id) => c.last(id, 'air')?.licence), c.heard, c.got.d.at(-1), c.spoken.map((s) => s.channel)], [[BASE, BASE, BASE, BASE], ['abcd'], { t: 'busy' }, [1, 2]]);
   c.city.over(BASE), assert.deepEqual([c.city.speaks(1), c.city.speaks(2), c.spoken.at(-1)?.channel], [null, null, 0]);
 });
+test('whoever sings on the first channel hears once in a shift that there is room on the second, while there is one', () => {
+  const c = talkers('abcdef'), roomy = (id: string) => c.got[id].filter((m) => m.t === 'set' && 'roomy' in m).length;
+  c.city.roomy('a'), assert.equal(roomy('a'), 0, 'there is only one');
+  c.chat('abcdef', 290, 1), assert.ok(c.city.two);
+  c.city.channel('b', 2);
+  for (const id of ['a', 'a', 'b', 'nobody']) c.city.roomy(id);
+  assert.deepEqual([roomy('a'), roomy('b'), roomy('c'), c.on('a')], [1, 0, 0, 1], 'only they, only once, and they stay where they are');
+});
 test('an admin closes the second channel at once, or the whole of it', () => {
   const c = talkers('abc');
   c.city.change({ ...c.city.settings, second: 'on' }), c.wait(1), c.city.channel('c', 2), c.city.talk('a'), c.city.sound('a', SOME), c.city.talk('c'), c.city.sound('c', SOME);

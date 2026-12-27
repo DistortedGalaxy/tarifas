@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { type Used, type Who, bill as billed } from './prices';
-import { DOUBTS, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
+import { DOUBTS, IDLE, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, idle, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
@@ -193,6 +193,8 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     young: (said: Heard, again: string, before: Heard[]) => (spent('guard-age', 1), large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' })),
     /** Whether several go for one: whom, and in which of these lines. */
     pack: (talk: Heard[]) => (spent('guard-pack', 1), large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' })),
+    /** Which of their last lines are songs or chatter, if somebody keeps at it on the first channel while there is a second one. */
+    idle: (talk: Parameters<typeof talked>[0]) => (spent('air-idle', 1), large<{ lines: number[] }>({ rules: idle(there()), content: talked(talk), schema: IDLE, what: 'idle' })),
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=${SPEAKS}&output_format=${format}&language_code=${english ? 'en' : 'el'}`);

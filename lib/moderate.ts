@@ -36,6 +36,8 @@ const HUNTED = 600_000; // after several have gone for somebody: so long what th
 const LATE = 120_000; // when something was wrong for a while: a warning that comes later than this is about nothing any more
 const LEAST = 0.4; // seconds: a slip of the finger
 const SLOWEST = 6; // seconds: one word in so long is as good as none. What writes them down hears one in a noise now and then
+export const LOOSE = 0.4; // how much a line is in role (lib/thanks.ts): from here down it may be a song or chatter ...
+const OFTEN = 5, STEADY = 120_000; // ... and whoever says so many of those in ten minutes, over so long at least, may hear that there is a second channel for it. Claude decides
 export const NOISE = 2; // seconds: what is longer and has no word in it is written down as well if it is recorded. Somebody may have shouted, or played something
 
 export type Kind = Exclude<Ruling['verdict'], 'none'>;
@@ -49,10 +51,10 @@ export type Strike = { secs: number; next: number; soon?: number; within?: numbe
 export type Young = { secs: number; young: true; who: string }; // who: the short name that /admin has for them, to be written to us if it is a mistake
 /** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
 export type Alarm = 'young' | 'pack' | 'contact';
-/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
-type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; row?: string; strike?: Kind; twice?: true };
-/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack'>; told: (id: string, s: Strike | Young, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; now?: () => number };
+/** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. loose: it may be a song or chatter. id: null if it was an admin. row: where it is written down. strike: what it was one for, twice if as the second insult. */
+type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; loose?: boolean; row?: string; strike?: Kind; twice?: true };
+/** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. two: whether there are two channels right now. roomy: they keep singing or chattering on the first, and there is room for that on the second. */
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'young' | 'pack' | 'idle'>; told: (id: string, s: Strike | Young, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; two?: () => boolean; roomy?: (id: string) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true };
 
@@ -62,6 +64,8 @@ export const grave = (doubt: number | null, small: Ruling['verdict'] | null) => 
 /** Whether whoever is on a channel has heard this. While there are two, what is said on the other one is no part of a talk. What somebody has said themselves counts wherever it was, and the base is heard on both. */
 const near = (l: Line, channel: Channel | 0) => !channel || !l.channel || l.channel === channel;
 
+/** Whether these are enough of somebody's n lines. */
+export const constant = (lines: number[], n: number) => { const those = new Set(lines.filter((l) => l > 0 && l <= n)).size; return those >= OFTEN && those >= n * 0.7; };
 /** How the reason begins when somebody was cut off with others. */
 const PACKED = 'Πολλοί εναντίον ενός.';
 /** What stands beside a line that is no strike. While `guard` only watches it says so: nobody was cut off. */
@@ -76,6 +80,7 @@ export class Moderator {
   private children = new Map<string, number>(); // who has said that they are one, and when
   private ages = new Map<string, Line>(); // the last line in which each of them may have said that they are under 18
   private hunted = new Map<string, number>(); // whom several have gone for, and until when that counts for them
+  private idled = new Map<string, number>(); // when Claude was last asked whether somebody keeps singing or chattering
   private asked = new Map<Channel | 0, { at: number; who: Set<string | null> }>(); // when Claude was last asked whether that is happening on a channel, and who had said hard words
   constructor(private o: Outside) {}
   heard(s: Spoken): Promise<void> {
@@ -132,7 +137,7 @@ export class Moderator {
     if (text && now - at > LATE) trouble = 'Άργησε, και δεν ελέγχθηκε.';
     else if (text) [r, child] = await Promise.all([this.rule(line, before, thanks === 'on', again, guard === 'on').catch((e) => ((trouble = why(e)), r)), guard === 'off' ? null : this.child(line, before, again).catch((e) => (console.warn('[wireless] age:', why(e)), null))]);
     const kind = r.verdict === 'none' ? null : r.verdict, had = kind ? await strikes(id) : [], counts = !kind || !((await settled()).quiet[id] > at); // what they said before they were cut off for the last one is still the same outburst
-    const role = kind ? null : r.role, told = !kind && !!text && thanks === 'on' && !!this.o.report?.({ id, licence, at }, text); // whoever attacks somebody is not thanked for the traffic report that came with it
+    const role = kind ? null : r.role, told = !kind && !!text && channel !== 2 && thanks === 'on' && !!this.o.report?.({ id, licence, at }, text); // whoever attacks somebody is not thanked for the traffic report that came with it. News of the street belong on the first channel, where the work is: on the second they bring nothing and mark nothing
     const good = told ? { outcome: 'told' as const, first: false } : role !== null && role >= ENOUGH ? await due(id, at) : null;
     const [kept] = await rows<{ id: string }>(sql`
       insert into talks (city, channel, player_id, licence, at, secs, text, strike, why, counts, trouble, role, thanks) select ${city}, ${channel}::int, id, ${licence}::int, ${then}, ${secs}::real, ${text}, ${kind ?? (child !== null && guard === 'on' ? 'young' : null)}, ${kind ? r.why : child === null ? '' : noted(guard, child)}, ${kind || child === null ? counts : false}, ${trouble}, ${role}::real, ${good && good.outcome}
@@ -141,10 +146,11 @@ export class Moderator {
     if (agreed) await tape(kept.id, at, agreed, pieces).catch((e) => console.warn('[wireless] tape:', why(e)));
     if (good?.outcome === 'sent') this.o.thank?.(id);
     if (role !== null || told) await tally(good && good.outcome, !!good?.first);
-    Object.assign(line, { row: kept.id, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
+    Object.assign(line, { row: kept.id, loose: role !== null && role < LOOSE && text.split(' ').length > 2, ...(kind && { strike: kind }), ...(r.twice && { twice: true }) });
     if (kind && counts) await this.off(line, had, { kind, ...(r.twice && { twice: true }) });
     if (guard === 'on') await this.keep(line, child !== null);
     if (guard !== 'off' && line.hard >= HARD) await this.pack(line, guard === 'on').catch((e) => console.warn('[wireless] pack:', why(e)));
+    if (!kind && child === null) await this.idle(line).catch((e) => console.warn('[wireless] idle:', why(e)));
   }
   /** Takes them off the air for what they have said. had: the strikes that they had before, the last one first. */
   private async off(said: Line, had: Had[], how: Pick<Strike, 'kind' | 'twice' | 'pack'>) {
@@ -154,6 +160,17 @@ export class Moderator {
     await quieten(id, until); // the city hears of it at once, and if they speak at this moment it ends there
     await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
     this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how }, said.channel || 1);
+  }
+  /** Whether they keep singing or chattering on the first channel while there is a second one. Then they read once, in a friendly way, that there is room for it there. It is no strike and nothing else comes of it, and nobody writes it down.
+   *  Nobody is to read it by mistake (the owner, 27 Dec 2026), so most of what they have said lately has to be loose before Claude is asked, and then Claude names each line. */
+  private async idle(said: Line) {
+    if (!said.loose || said.channel === 2 || !this.o.two?.()) return;
+    const id = said.id!, talk = this.lines.filter((l) => l.channel !== 2 && l.at <= said.at && said.at - l.at < TWICE), own = talk.filter((l) => l.id === id), loose = own.filter((l) => l.loose);
+    for (const [who, at] of this.idled) if (said.at - at >= TWICE) this.idled.delete(who);
+    if (loose.length < OFTEN || loose.length < own.length * 0.7 || said.at - loose[0].at < STEADY || this.idled.has(id)) return;
+    this.idled.set(id, said.at);
+    const { lines } = await this.o.ears.idle(talk.map((l) => ({ licence: l.licence, text: l.text, mine: l.id === id })));
+    if (constant(lines, own.length)) this.o.roomy?.(id);
   }
   /** Why, if they have just said that they are a child, and null if not. */
   private async child(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
