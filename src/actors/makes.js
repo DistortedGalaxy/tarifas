@@ -110,14 +110,20 @@ export function badges(x, y) {
   MAKES.forEach((_, i) => badge(x, i, (i + 0.5) * SIDE, y + NAMES * SIDE + SIDE / 2, SIDE * 0.45));
 }
 
-/** For the cars of one shape. rows: of the whole picture, of which the badges are the last but one. */
-export const MAKES_GLSL = (kind, rows, width) => /* glsl */ `
-  ${table('makeAt', MODELS[kind].map((m) => m.make), 5)} ${table('wordAt', MODELS[kind].map((m) => WORDS.indexOf(m.model)), 8)}
+/** Where the makes of one shape begin in the list of all, and how many there are to choose from. Those of the first shape begin with two that only cabs and the police drive. */
+export const rangeOf = (kind) => { const own = kind ? 0 : 2; return [MODELS.slice(0, kind).flat().length + own, MODELS[kind].length - own]; };
+/** uMakes: rangeOf the shape. */
+export const MAKE_OF = /* glsl */ `
+  uniform ivec2 uMakes;
+  ${table('makeAt', MODELS.flat().map((m) => m.make), 5)} ${table('wordAt', MODELS.flat().map((m) => WORDS.indexOf(m.model)), 8)}
   ivec2 makeOf(float no, bool fine){
-    int id = int(no + .5);
-    int k = ${kind ? '' : `id >= ${MANY} ? id < ${POLICE * MANY} && fine ? 1 : 0 : `}${kind ? 0 : 2} + int(((uint(id + 1) * 0x9e3779b1u) >> 16u) % ${MODELS[kind].length - (kind ? 0 : 2)}u);
+    int id = int(no + .5), k = uMakes.x + int(((uint(id + 1) * 0x9e3779b1u) >> 16u) % uint(uMakes.y));
+    if (uMakes.x == 2 && id >= ${MANY}) k = id < ${POLICE * MANY} && fine ? 1 : 0;
     return ivec2(makeAt(k), wordAt(k));
-  }
+  }`;
+
+/** rows: of the whole picture, of which the badges are the last but one. */
+export const MAKES_GLSL = (rows, width) => /* glsl */ `
   // u: from 0 to 1 across what is asked for. A colour, and how much of it there is
   vec4 stuck(sampler2D map, vec2 at, vec2 size, vec2 u, vec2 dx, vec2 dy){
     if (abs(u.x - .5) > .5 || abs(u.y - .5) > .5) return vec4(0.);

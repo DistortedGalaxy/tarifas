@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { test } from 'node:test';
-import { MERCEDES, MODELS, REAL, SKODA, file, made, painter, realOf } from './makes.js';
+import { MERCEDES, MODELS, REAL, SKODA, file, made, painter, rangeOf, realOf } from './makes.js';
 import { CAB, POLICE, plate } from './plates.js';
 
 test('cabs are a Skoda Octavia, and the finer ones a Mercedes', () => {
@@ -16,6 +16,14 @@ test('every model there is drives about, and all of them have a make', () => {
     assert.ok(all.every((m) => m.make >= 0 && m.model));
     const seen = new Set(Array.from({ length: 1024 }, (_, no) => made(kind, no)));
     assert.deepEqual(all.filter((m) => !seen.has(m)), kind ? [] : all.slice(0, 2));
+  });
+});
+test('the card finds the same make in the list of all shapes', () => {
+  const all = MODELS.flat();
+  MODELS.forEach((own, kind) => {
+    const [from, many] = rangeOf(kind);
+    assert.equal(from === 2, kind === 0); // how the shader knows that cabs and the police are among them
+    for (let no = 0; no < 300; no++) assert.equal(all[from + ((Math.imul(no + 1, 0x9e3779b1) >>> 16) % many)], made(kind, no));
   });
 });
 test('a real car wears only its own colours, the common ones more often', () => {
