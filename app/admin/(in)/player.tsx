@@ -171,7 +171,7 @@ function About({ p, many: towns, none, small, again }: { p: Player; many: boolea
       </dl>
       {p.passes.length > 0 && <section className="pay">
         <h3>Πάσα{Math.abs(p.profit) >= 0.005 && <i className={p.profit < 0 ? 'down' : 'up'} title="Ό,τι μένει από όσα πλήρωσε μετά τον ΦΠΑ και τη Stripe, χωρίς το κόστος των απαντήσεων. Εκτίμηση.">{p.profit < 0 ? 'ζημιά' : 'κέρδος'} {signed(p.profit)}</i>}</h3>
-        <ul>{p.passes.slice(0, SHOWN).map((c, i) => <Owned key={i} c={c} now={now} />)}</ul>
+        <ul>{p.passes.slice(0, SHOWN).map((c, i) => <Owned key={i} c={c} all={p.passes} now={now} />)}</ul>
         {p.passes.length > SHOWN && <p className="soft small">Και {many(p.passes.length - SHOWN, 'παλιότερο', 'παλιότερα')}.</p>}
       </section>}
       {played > 1 && <section className="lately">
@@ -223,15 +223,15 @@ function Before({ id, done }: { id: string; done: () => void }) {
   };
   return is ? <span role="status">{is}</span> : <button type="button" className="plain" onClick={go}>Δώστε τα πίσω</button>;
 }
-/** One of their passes: what it is, what it left, since when and until when, and how much of its time is still to come. */
-function Owned({ c, now }: { c: Pass; now: number }) {
-  const good = c.is === 'good' && c.until !== null, what = [c.kind === 'paid' ? cents(c.cents / 100) : KINDS[c.kind], c.fine ? NAME : c.kind === 'paid' && 'Απλό', SPANS[c.hours as keyof typeof SPANS] || `${c.hours} ώρες`].filter(Boolean).join(' · ');
+/** One of their passes: what it is, what it left, since when and until when, and how much of its time is still to come. Its own hours begin when those before it are over (lib/hours.ts), so what is left of a month can be two. */
+function Owned({ c, all, now }: { c: Pass; all: Pass[]; now: number }) {
+  const good = c.is === 'good' && c.until !== null, first = good ? all.filter((o) => o.is === 'good' && o.until! < c.until!) : [], what = [c.kind === 'paid' ? cents(c.cents / 100) : KINDS[c.kind], c.fine ? NAME : c.kind === 'paid' && 'Απλό', SPANS[c.hours as keyof typeof SPANS] || `${c.hours} ώρες`].filter(Boolean).join(' · ');
   const is = c.is === 'gone' ? (c.kind === 'paid' ? 'τα χρήματα γύρισαν πίσω' : 'τον πήρατε πίσω') : c.is === 'new' ? 'δεν έχει χρησιμοποιηθεί' : good ? `ως ${when(c.until!)}` : `έληξε ${when(c.until!)}`;
   return (
     <li className={good ? undefined : 'off'}>
       <b>{what}</b>{Math.abs(c.profit) >= 0.005 && <i className={c.profit < 0 ? 'minus' : undefined}>{signed(c.profit)}</i>}
-      <small>{c.kind !== 'paid' && c.name ? `${c.name}, ` : ''}{date(c.at)}, {is}{c.said > 0 && ` · ${many(c.said, 'απάντηση', 'απαντήσεις')}, κόστος ${cents(c.cost)}`}</small>
-      {good && <><Gauge part={(c.until! - now) / (c.hours * 3600e3)} /><small>Μένουν {lasts(c.until! - now)}.</small></>}
+      <small>{c.kind === 'paid' ? 'αγορά ' : c.name ? `${c.name}, ` : ''}{when(c.at)} · {is}{c.said > 0 && ` · ${many(c.said, 'απάντηση', 'απαντήσεις')}, κόστος ${cents(c.cost)}`}</small>
+      {good && <><Gauge part={(c.until! - now) / (c.hours * 3600e3)} /><small>Μένουν {lasts(c.until! - now)}{first.length > 0 && `, μαζί με ${lasts(Math.max(...first.map((o) => o.until!)) - now)} από ${first.length > 1 ? 'τα προηγούμενα πάσα' : 'το προηγούμενο πάσο'}`}.</small></>}
     </li>
   );
 }
