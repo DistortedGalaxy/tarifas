@@ -41,7 +41,7 @@ import { LATEST, type Message, PAGE, conversations, messages } from './insta';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
-import { CUTS, DOUBT, KEEP, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
+import { CUTS, DOUBT, KEEP, KNOWN, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, FEE, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
@@ -209,7 +209,7 @@ export const TOOLS: Record<string, Tool> = {
           by_day: { columns: ['day', 'spoke', 'of them had spoken on a day before', 'times', 'minutes_of_dialogue'], rows: air.days.filter((d) => air.since && d.day >= when(air.since)!.slice(0, 10)).map((d) => [d.day, d.people, d.back, d.times, d.minutes]) },
           last_24_hours: { columns: ['from', 'spoke', 'times'], rows: air.hours.filter((h) => h.times).map((h) => [when(h.at), h.people, h.times]) },
           strikes: {
-            means: `Given by AI, see read_wireless. drivers: different ones. then for what, together all that count. not_counted: too soon after another one, or taken back by an admin. Of who got them nothing is known after ${SPAN} days`,
+            means: `Given by AI, see read_wireless. drivers: different ones. then for what, together all that count. not_counted: too soon after another one, or taken back by an admin. Of who got them nothing is known after ${KNOWN} days`,
             by_day: { columns: ['day', 'strikes', 'drivers', ...FOR, 'not_counted'], rows: bad.days.filter((d) => bad.since && d.day >= bad.since).map((d) => [d.day, d.n, d.drivers, ...FOR.map((k) => d.of[k]), d.void]) },
             last_24_hours: { columns: ['from', 'strikes', 'drivers'], rows: bad.hours.filter((h) => h.n).map((h) => [when(h.at), h.n, h.drivers]) },
           },
@@ -687,7 +687,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_wireless: tool({
     title: 'What drivers said on the radio', reads: true,
-    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${SPAN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street, a jam or passengers at a taxi rank). recorded: an admin can hear that line in the panel. Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
+    about: `What drivers said to each other in the last ${KEEP} hours, and what an admin said to all of them from the panel (speaker: admin), word for word as speech recognition wrote it, the latest first and 100 at a time (search_wireless finds something in it); the strikes that AI gave in the last ${KNOWN} days, with the reason, also by driver, and how many got another one after their first; who may not speak now; who was thanked for talking like a real cabbie; and how much is said, in each city and by the quarter of an hour. in_role: how much a line sounds like one, from 0 to 1. thanks: what came of it from ${ENOUGH} on: sent, soon (thanked less than ${APART} minutes before), most (${DAILY} times today already) or told (a star instead, for being the first to tell of a check, a closed street, a jam or passengers at a taxi rank). recorded: an admin can hear that line in the panel. Something is written down only while change_settings has wireless_moderation on, and after ${KEEP} hours the words are deleted: do not keep them elsewhere.`,
     takes: z.strictObject({ driver: Driver.optional().describe('Only this one, by the short name'), city: In, page: Page }),
     async run({ driver: name, city, page }) {
       const player = name && (await speaker(name)), [w, t, days, lines, by, run] = await Promise.all([wireless(), transcript({ page, player, city }), thanked(), quarters({ player, city }), chatter(), everywhere()]);
