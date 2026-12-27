@@ -7,7 +7,7 @@ import { plain } from './out.js';
 import { raised } from './decks.js';
 import { open } from './workshop.js';
 
-const OFTEN = 1 / 5; // of all who wait at the kerb, until this player has met them all (the owner's choice)
+export const OFTEN = 1 / 10; // of all who wait at the kerb, until this player has met them all. One in five while there were three of them; with eight in Athens the owner wants them rarer
 const MET = 'tarifas-guests'; // kept in the browser, for all cities together: each comes once
 const REACH = [3300, 5500], MORE = 150; // metres to where they go, as the crow flies, for a beginner and for the others; and what the cab may still come closer while they wait
 const FIRST = 13, LEAST = 15, MOST = 50, SEIZED = 8; // seconds until the first thing they say on the way, and between two: spread over the way that is left. What waits for its moment may follow sooner
