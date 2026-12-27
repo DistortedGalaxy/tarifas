@@ -1,6 +1,6 @@
 // Keeps the drivers' wireless bearable, while an admin has this switched on (moderate in lib/settings.ts). Whatever somebody has said is written down, Jev says whether it could be anything, and if so Claude decides whether it is a strike: first the small one, and then the large one has the last word.
 // Swear words are none: it is about attacks on others, hatred, extreme obscenity, and contacts asked for or given out (lib/talk/referee.ts). An everyday insult for another driver passes once, and is one the second time within ten minutes. Every strike takes them off the air at once, the next one in the same week for longer. The city server runs this (server/index.ts), and /admin/wireless shows it.
-// Two things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, and several who go for one driver get a strike together, also for lines that would pass one by one.
+// Three things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, several who go for one driver get a strike together, also for lines that would pass one by one, and one sexual line to somebody under 18 is a strike, however mild.
 // What an admin says from the base is written down between their lines, because they answer it, and judged by nobody.
 // The words are deleted after 48 hours, whether this is on or not, and they are in no copy of the database (deploy/backup.sh). The sound is not kept at all, unless an admin has that switched on as well (lib/tapes.ts): then it goes with them.
 import { FIRST } from '../src/cities/signs.js';
@@ -10,7 +10,7 @@ import { both } from './bans';
 import { rows } from './db';
 import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
-import { APART as QUIET, type Guard, HARD, JOINS, READ, WITHIN, childish, crowded, hunters } from './shield';
+import { APART as QUIET, EVENING, type Guard, HARD, JOINS, READ, WITHIN, childish, crowded, hunters, minor, youths } from './shield';
 import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { type Heard, ROLE, type Ruling, second } from './talk/referee';
@@ -69,6 +69,7 @@ export class Moderator {
   private order: Promise<unknown> = Promise.resolve();
   private turns = new Map<string, Promise<void>>(); // the last thing that each of them has said, for as long as it takes. In a quarrel one waited for the lines of all the others
   private children = new Map<string, number>(); // who has said that they are one, and when
+  private ages = new Map<string, Line>(); // the last line in which each of them may have said that they are under 18
   private hunted = new Map<string, number>(); // whom several have gone for, and until when that counts for them
   private asked = { at: 0, who: new Set<string | null>() }; // when Claude was last asked whether that is happening, and who had said hard words
   constructor(private o: Outside) {}
@@ -86,17 +87,20 @@ export class Moderator {
   private note({ id, licence, at }: Spoken, text: string): { line: Line; before: Line[] } {
     const recent = this.lines.filter((l) => at - l.at < TWICE), line: Line = { id: licence === BASE ? null : id, licence, text, at, rude: false, hard: 0 };
     if (text) this.lines = [...recent, line];
+    for (const [who, l] of this.ages) if (at - l.at > EVENING) this.ages.delete(who);
+    if (line.id && minor(text, at, recent.map((l) => ({ text: l.text, at: l.at, own: l.id === id })))) this.ages.set(id, line);
     return { line, before: recent.filter((l) => at - l.at < TALK).slice(-LINES) };
   }
-  /** Whether it is a strike. Without Jev Claude hears all of it. Before anybody is cut off it is written down once more, without a hint of what to expect, and the large one decides on both: nobody gets a strike for a word that was misheard. role: how much it sounds like a real cabbie, if we want to know and Jev has said. twice: it is none by itself, but their second insult. */
-  private async rule(said: Line, before: Heard[], cabbies: boolean, again: () => Promise<string>): Promise<Ruled> {
+  /** Whether it is a strike. Without Jev Claude hears all of it. Before anybody is cut off it is written down once more, without a hint of what to expect, and the large one decides on both: nobody gets a strike for a word that was misheard. role: how much it sounds like a real cabbie, if we want to know and Jev has said. twice: it is none by itself, but their second insult. shields: it matters whether somebody there may be under 18. Then Claude hears all of it as well: a hint has no word that Jev would notice. */
+  private async rule(said: Line, before: Line[], cabbies: boolean, again: () => Promise<string>, shields: boolean): Promise<Ruled> {
     const { ears } = this.o, none = { verdict: 'none', why: '' } as const;
     const jev = await ears.doubt(said.text, cabbies).catch((e) => console.warn('[wireless] Jev:', why(e).slice(0, 40))); // no more of it: it could have the words in it
     const role = jev?.role ?? null, doubt = jev ? Math.max(...Object.values(jev.doubt)) : null, hunted = (this.hunted.get(said.id!) ?? 0) > said.at;
     said.hard = jev?.doubt.attack ?? 0;
-    if (doubt !== null && doubt < DOUBT) return { ...none, role };
-    if (grave(doubt, grave(doubt, null) ? null : (await ears.referee(said, before)).verdict)) {
-      const text = await again(), r = text ? await ears.appeal(said, text, before, hunted) : none;
+    const young = shields ? youths(said, this.lines.filter((l) => l.at <= said.at && said.at - l.at < TWICE), [...this.ages.values()]) : null, heard = young ? [...new Set([...young, ...before])].sort((a, b) => a.at - b.at) : before;
+    if (doubt !== null && doubt < DOUBT && !young) return { ...none, role };
+    if (grave(doubt, grave(doubt, null) ? null : (await ears.referee(said, heard, !!young)).verdict)) {
+      const text = await again(), r = text ? await ears.appeal(said, text, heard, hunted, !!young) : none;
       if (r.verdict !== 'none') return { ...r, role };
     }
     const insult = jev && jev.doubt.attack >= RUDE && !hunted ? await this.insulted(said, again) : null;
@@ -121,7 +125,7 @@ export class Moderator {
     let r: Ruled = { verdict: 'none', why: '', role: null }, written: Promise<string> | undefined, child: string | null = null;
     const again = () => (written ??= this.o.ears.words(file, secs, { terms: [] }));
     if (text && now - at > LATE) trouble = 'Άργησε, και δεν ελέγχθηκε.';
-    else if (text) [r, child] = await Promise.all([this.rule(line, before, thanks === 'on', again).catch((e) => ((trouble = why(e)), r)), guard === 'off' ? null : this.child(line, before, again).catch((e) => (console.warn('[wireless] age:', why(e)), null))]);
+    else if (text) [r, child] = await Promise.all([this.rule(line, before, thanks === 'on', again, guard === 'on').catch((e) => ((trouble = why(e)), r)), guard === 'off' ? null : this.child(line, before, again).catch((e) => (console.warn('[wireless] age:', why(e)), null))]);
     const kind = r.verdict === 'none' ? null : r.verdict, had = kind ? await strikes(id) : [], counts = !kind || !((await settled()).quiet[id] > at); // what they said before they were cut off for the last one is still the same outburst
     const role = kind ? null : r.role, told = !kind && !!text && thanks === 'on' && !!this.o.report?.({ id, licence, at }, text); // whoever attacks somebody is not thanked for the traffic report that came with it
     const good = told ? { outcome: 'told' as const, first: false } : role !== null && role >= ENOUGH ? await due(id, at) : null;

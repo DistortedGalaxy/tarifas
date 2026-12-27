@@ -1,7 +1,7 @@
 // What the words alone find of the two things that lib/shield.ts looks for. All of these lines are made up. Whether Claude judges them well is tried with try_moderation (lib/mcp.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { childish, crowded, hunters } from './shield';
+import { EVENING, childish, crowded, hunters, minor, youths } from './shield';
 import { numbered } from './talk/referee';
 
 const T = 1e12, after = (question: string, secs = 5, own = false) => [{ text: question, at: T - secs * 1000, own }];
@@ -22,6 +22,22 @@ test('16 and 17 may speak, and whoever says only that they are a minor may be th
 test('most numbers are no age, and most schools are a place', () => {
   for (const t of ['Είμαι το 13.', 'είμαι με το 15', 'Είμαι 5 λεπτά μακριά', 'είμαι 10 μέτρα από σένα', 'είμαι 7 στενά πιο κάτω', 'δεν είμαι 10 λεπτά μακριά', 'κάτω από 15 ευρώ δεν πάω', 'Είμαι 45 χρονών', 'είμαι 18', 'είμαι 25 χρόνια ταρίφας', 'Προς 14, πού είσαι;', 'Στις 12:30 τελειώνω', 'Πάω Δημοτικό Θέατρο Πειραιά', 'είμαι στο δημοτικό στάδιο', 'Βγήκε κόσμος από το λύκειο εδώ', 'Έκανα 13 κούρσες', 'έβγαλα 15 ευρώ', 'Έχω 4,8 αστέρια', 'καλησπέρα σε όλους'])
     assert.ok(!childish(t, T, []), t);
+});
+test('somebody may have said that they are under 18', () => {
+  for (const t of ['Είμαι 16.', 'είμαι 17 χρονών και οδηγώ καλύτερα από σένα', 'Είμαι δεκαεφτά', 'δεκαέξι χρονών', 'είμαι ανήλικος, τι να κάνω', 'δεν είμαι ακόμα 18', 'είμαι κάτω από 18', 'γεννήθηκα το 2010', 'δευτέρα λυκείου πάω', 'πάω λύκειο', 'έχω αύριο σχολείο', "I'm 17", 'Είμαι 13.'])
+    assert.ok(minor(t, T, []), t);
+  assert.equal(minor('16', T, after('Πόσο χρονών είσαι;')), true);
+  for (const t of ['Είμαι το 16.', 'είμαι 17 λεπτά μακριά', 'Είμαι 45 χρονών', 'είμαι 18', 'έβγαλα 16 ευρώ', 'πελάτης για το λύκειο', 'καλησπέρα', '16'])
+    assert.ok(!minor(t, T, []), t);
+});
+test('who may be under 18 is told by what they said, while they are there, or by how others treat them, and never by what the speaker says of themselves', () => {
+  const l = (id: string | null, text: string, at = T) => ({ id, text, at }), said = l('a', 'έλα'), age = l('b', 'είμαι 16', T - EVENING / 2), here = l('b', 'ναι');
+  assert.deepEqual([youths(said, [here, said], [age]), youths(said, [said], [age]), youths(said, [here, said], [l('b', 'είμαι 16', T - EVENING)]), youths({ ...said, id: 'b' }, [here], [age])], [[age], null, null, null]);
+  for (const t of ['πού είναι ο μικρός;', 'Μικρέ, έλα εδώ', 'Δεν έχεις σχολείο αύριο;', 'Τόσο πιτσιρικάς και οδηγάς;', 'είσαι μωρό ακόμα']) {
+    const other = l('c', t);
+    assert.deepEqual([youths(said, [other, said], []), youths(other, [other], [])], [[other], []], t);
+  }
+  for (const t of ['Μωρό μου, τι κίνηση', 'Πελάτης για το λύκειο', 'η γειτονιά είναι μικρή', 'μικρός δρόμος', 'πάω στο Δημοτικό Θέατρο']) assert.equal(youths(said, [l('c', t), said], []), null, t);
 });
 test('three different ones have to be hard, one of them may only laugh along, and all of them against the same', () => {
   const l = (id: string | null, licence: number | string, hard = 0.3) => ({ id, licence, hard }), a = l('a', 1), b = l('b', 2), c = l('c', 3), d = l('d', 5), base = l(null, 'base');
