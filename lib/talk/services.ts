@@ -180,11 +180,11 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       const a = await jev({ said }, { ...DOUBTS, ...(cabbies && { role: ROLE, game: game(there()) }) }, 3000);
       return { doubt: { attack: a.attack.noul, hate: a.hate.noul, filth: a.filth.noul, contact: a.contact.noul }, role: a.role && a.game ? (a.role.noul + 1 - a.game.noul) / 2 : null };
     },
-    /** Whether it could be a strike. before: what was said just before it. */
-    referee: (said: Heard, before: Heard[]) => small<Ruling>({ rules: sieve(there()), content: asked(said, before), schema: RULING, what: 'ruling' }),
+    /** Whether it could be a strike. before: what was said just before it. youth: somebody else there may be under 18 (lib/shield.ts). */
+    referee: (said: Heard, before: Heard[], youth = false) => (youth && spent('guard-youth', 1), small<Ruling>({ rules: sieve(there()), content: asked(said, before, undefined, false, youth), schema: RULING, what: 'ruling' })),
     /** Whether it is one: the large one has the last word. again: the same recording, written down once more. If the large one does not answer the small one has to do. */
-    appeal(said: Heard, again: string, before: Heard[], hunted = false) {
-      const f = { rules: appeal(there()), content: asked(said, before, again, hunted), schema: RULING, what: 'appeal' };
+    appeal(said: Heard, again: string, before: Heard[], hunted = false, youth = false) {
+      const f = { rules: appeal(there()), content: asked(said, before, again, hunted, youth), schema: RULING, what: 'appeal' };
       return large<Ruling>(f).catch(() => small<Ruling>(f));
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */

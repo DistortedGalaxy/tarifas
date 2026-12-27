@@ -1,4 +1,4 @@
-// What looks after the weaker one on the wireless, besides the strikes for a single line (lib/moderate.ts): children, and one driver whom several go for together. The words here cost nothing and only find what the large Claude is then asked about (`young` and `pack` in lib/talk/referee.ts): it decides.
+// What looks after the weaker one on the wireless, besides the strikes for a single line (lib/moderate.ts): children, one driver whom several go for together, and whoever is under 18 when somebody says something sexual to them. The words here cost nothing and only find what the large Claude is then asked about (`young`, `pack` and `appeal` in lib/talk/referee.ts): it decides.
 import { bare } from './find';
 
 export const GUARDS = ['off', 'watch', 'on'] as const; // watch: it only writes down what it would have done, and no driver notices
@@ -23,6 +23,27 @@ export function childish(text: string, at: number, before: { text: string; at: n
   const t = bare(text).replace(/\s+/g, ' ').trim();
   if (OWN.some((r) => r.test(t))) return true;
   return ONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text)));
+}
+
+// Sexual talk to somebody under 18: one line of one driver is enough. While somebody may be that young Claude hears every line, first the small one, and is told so (YOUTH in lib/talk/referee.ts). Jev alone let 2 of 8 made-up ones of 27 Dec 2026 pass, because no word in them was rude.
+const TEEN = `(?:16|17|δεκα?εξι|δεκαξι|δεκαε[φπ]τα|sixteen|seventeen)`;
+const MINOR = [
+  said(`${WORD}(?:ειμαι|εκλεισα|κλεινω|γινομαι|εγινα|i ?'?m|i am)(?: (?!το |ταξι |με )\\S+){0,2}? ${TEEN}${END}${NO}`), said(`${WORD}${TEEN}${END} (?:και μισο )?(?:χρον|ετων|years)`), said(`${WORD}${TEEN}${END} (?:ειμαι|εγω)${END}`),
+  said('(?:δεν ειμαι (?:ακομα |ουτε |ουτε καν )?|κατω (?:απο|των) (?:τα |των )?|(?:κλεινω|γινομαι) (?:\\S+ ){0,2}?)(?:18|δεκαο[χκ]τω)' + END + NO), said('(?:ειμαι|i ?\'?m|i am) (?:\\S+ ){0,2}?(?:ανηλικ|μαθητ|minor|underage)'),
+  said('(?:παω|πηγαινω|ειμαι|τελειωνω|εχω)(?: \\S+){0,4}? (?:λυκει|σχολει)'), said('(?:πρωτη|δευτερα|τριτη) λυκειου'), said('(?:γεννη\\S*|ειμαι) (?:\\S+ ){0,2}?(?:το |του )?20(?:09|10)'),
+], ALONE = said(`${WORD}(?:${TEEN}${END}|λυκειο|σχολειο)`);
+/** Whether somebody may have said that they are under 18. before: as for `childish`. */
+export function minor(text: string, at: number, before: { text: string; at: number; own: boolean }[]) {
+  const t = bare(text).replace(/\s+/g, ' ').trim();
+  return childish(text, at, before) || MINOR.some((r) => r.test(t)) || (ALONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text))));
+}
+const CALLED = said('(?<!\\p{L})(?:μικρε|ο μικροσ|η μικρη|μικρ(?:ουλ|ουτσ)\\S*|πιτσιρικ\\S*|πιτσιριγκ\\S*|παιδακι|αγορακι|κοριτσακι|μπεμπη\\S*|νιανιαρ\\S*|μπομπιρα\\S*|ανηλικ\\S*|εφηβ\\S*|(?:εχεισ|πασ|εισαι)(?: \\S+){0,3}? (?:μωρο|μαθητ|σχολει|δημοτικ|γυμνασι|λυκει)\\S*|τετοια ηλικια|η μαμα σου|στη μαμα|kid|minor|underage)(?!\\p{L})'); // how somebody is treated whose voice is young
+export const EVENING = 3 * 3600_000; // milliseconds for which it counts what somebody has said of their age, while they still talk
+const FEW = 3; // such lines of each kind that Claude gets
+/** By which lines somebody other than the speaker may be under 18, or null if there is nothing of the kind. Empty: by this one itself. lines: of the last minutes. ages: what somebody has said of their own age, also longer ago. */
+export function youths<L extends { id: string | null; text: string; at: number }>(said: L, lines: L[], ages: L[]): L[] | null {
+  const told = ages.filter((a) => a.id !== said.id && said.at - a.at < EVENING && lines.some((l) => l.id === a.id)), called = lines.filter((l) => l !== said && !told.includes(l) && CALLED.test(bare(l.text)));
+  return told.length || called.length || CALLED.test(bare(said.text)) ? [...told.slice(-FEW), ...called.slice(-FEW)] : null;
 }
 
 export const HARD = 0.1; // of Jev's for an attack: what may be a word against somebody. A strike begins far above
