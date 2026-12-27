@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CSMShader } from 'three/examples/jsm/csm/CSMShader.js';
-import { ShaderChunk } from 'three';
-import { FIRST, oneSun, PER_DOT, RINGS } from './sun.js';
+import { ShaderChunk, ShaderLib } from 'three';
+import { FIRST, oneSun, PER_DOT, RINGS, shadeFirst } from './sun.js';
 
 const fading = (text) => { const from = text.indexOf('defined( CSM_FADE )'); return text.slice(from, text.indexOf('#elif defined (USE_SHADOWMAP)', from)); };
 
@@ -40,4 +40,14 @@ test('a phone looks into the shadows before anything else, for each dot, and the
   assert.ok(!pars.includes('varying vec4 vDirectionalShadowCoord') && pars.includes('uniform mat4 directionalShadowMatrix'));
   assert.equal(PER_DOT.vertex('#include <shadowmap_pars_vertex>|#include <worldpos_vertex>|#include <shadowmap_vertex>'), '|#include <worldpos_vertex>|');
   assert.throws(() => PER_DOT.pars('void main() {}'));
+});
+
+test('the cab looks into its own shadow first too', () => {
+  for (const begin of [ShaderChunk.lights_fragment_begin, oneSun(CSMShader.lights_fragment_begin, true)]) {
+    const text = shadeFirst(ShaderLib.physical.fragmentShader, begin), at = text.indexOf('sunThrough = getShadow(');
+    assert.ok(at > 0 && at < text.indexOf('vec4 diffuseColor'));
+    assert.equal(text.match(/directLight\.color \*= sunThrough;/g).length, 1);
+    assert.equal(text.match(/#if/g).length - ShaderLib.physical.fragmentShader.match(/#if/g).length - begin.match(/#if/g).length, 1);
+  }
+  assert.throws(() => shadeFirst(ShaderLib.physical.fragmentShader, 'void main() {}'));
 });
