@@ -878,7 +878,7 @@ export class Cabin {
     t.needsUpdate = true;
   }
 
-  /** st: { name, fm }, for the cassette { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
+  /** st: { name, fm }, for the cassette and what has no frequency { name, by }, or null; state 'tuning' while the stream is on its way, 'ad' during an advert. volume: from 0 to 10, on the display and on its knob. */
   drawRadio(st, state, volume = 7) {
     this.volume.rotation.z = 2.4 - volume * 0.48;
     const { g, t } = this.radio;

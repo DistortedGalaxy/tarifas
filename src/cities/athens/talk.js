@@ -138,6 +138,7 @@ const radio = [
   { name: 'ΣΠΟΡ FM', fm: '94.6', url: 'https://sportfm.live24.gr/sportfm7712' },
   'ΕΡΑ ΣΠΟΡ',
   { name: 'ΣΚΑΪ', fm: '100.3', url: 'https://skai.live24.gr/skai1003' },
+  'ME GUSTA',
   'ΚΑΣΕΤΑ',
 ];
 
