@@ -145,6 +145,7 @@ const RING = 45; // seconds: when they still wait for each other after that ther
 const HELD = 3; // seconds that somebody who stands in one junction leaves the next one to those whose turn it is
 const ROUND = 185, SQUARE = 300; // metres: round less than that is a roundabout, or a square like one. A longer one has to be one street all the way round, or half of the blocks of the city would be one
 const LEAVE = 12; // so much more somebody in one likes a street that leads out of it
+const HALVES = 20, ACROSS = 0.08; // metres between the two halves of an avenue, and how many of the usual cars turn left across the other half at lights. It has green as well and there is no room to wait in between, so each of them stops every lane of it: most go another way
 const ENOUGH = 20; // seconds, and up to ten more, until somebody who cannot get into a street has had enough of it and takes another
 const EASE = 2.5; // m/s2: how hard one brakes to get some room again behind somebody who is no slower
 const AHEAD = 0.7; // seconds: where a cab will be by then is in the way already
@@ -491,6 +492,7 @@ export class Flow {
       const end = c.free ? m.n - 1 : m.hi, deep = !turn ? 9 : Math.max(1, Math.min(m.hi - m.lo + 1, ways.some((q) => q > -2 && q !== turn) ? (hi - lo + 1) >> 1 : 9));
       if (turn && rank[turn] >= deep) w *= 0.01;
       if (dot < -0.45) w *= 0.02; // hardly anybody doubles back
+      if (turn < 0 && L.e.cls <= 2 && o.e.len < HALVES && (L.sig || L.e.len < HALVES)) w *= ACROSS;
       if (big && o.e.cls > 3 && o.e.hw < 3.4) w *= 0.05;
       // which lane there, and whether it is full: people know where the queues are
       const part = !turn && fork?.get(o.e);

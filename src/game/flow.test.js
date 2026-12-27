@@ -579,6 +579,18 @@ test('where a street has a lane more for those who turn off, the others have a l
   aside.sort((a, b) => Math.abs(a) - Math.abs(b));
   assert.ok(Math.abs(aside[Math.floor(aside.length * 0.9)]) < 1.6, `${aside.slice(-20)}`);
 });
+test('hardly anybody turns left at lights across the other half of an avenue, where there is no room to wait for a gap', () => {
+  const flow = new Flow(nav, USUAL), way = (o, l) => { const [, , x, z] = nav.at(o.e, 0.1, o.dir), [, , dx, dz] = nav.at(l.e, l.e.len - 0.1, l.dir); return dx * x + dz * z > 0.75 ? 'on' : dx * z - dz * x < 0 ? 'left' : 'right'; };
+  let places = 0, left = 0, all = 0;
+  for (const { e, dir, node } of nav.stops) {
+    const { n, lo } = flow.lanes(e, dir), outs = nav.nodes[node].out.filter((o) => o.e !== e && o.e.main && o.e.cls < 5 && flow.lanes(o.e, o.dir).n), to = (w) => outs.filter((o) => way(o, { e, dir }) === w);
+    if (!n || e.cls > 2 || !to('on').length || !to('left').some((o) => o.e.len < 20)) continue;
+    places++;
+    for (let i = 0; i < 40; i++) { const next = flow.after(flow.lane(e, dir, lo), { kind: 0 }); all++, left += !!next && next.e.len < 20 && way(next, { e, dir }) === 'left'; }
+  }
+  assert.ok(places > 10, `${places}`), assert.ok(left > 0 && left < all * 0.12, `${left} of ${all} at ${places} places`);
+});
+
 test('in a street with two directions no motorcycle gets past a queue on the side of the others', () => {
   let some = 0;
   const flow = new Flow(nav, 0);
