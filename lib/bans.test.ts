@@ -74,7 +74,11 @@ test('who comes for the first time after somebody at the same address was cut of
   assert.deepEqual(await wait(), [], 'they have been here before, from somewhere else');
   await rows(sql`delete from addresses where ip = '3.3.3.3' returning ip`), await rows(sql`insert into players (id, created_at) values (${B}, ${at(-500)}::timestamptz) on conflict (id) do update set created_at = excluded.created_at returning id`);
   assert.deepEqual(await wait(), [], 'or before addresses were kept');
-  await rows(sql`update players set created_at = now() where id = ${B} returning id`), await first(E, '1.1.1.1', -5);
+  await rows(sql`update players set created_at = now() where id = ${B} returning id`), await rows(sql`insert into saves (player_id, v, created_at) values (${B}, ${B}, ${at(-500)}::timestamptz) returning v`);
+  assert.deepEqual(await wait(), [], 'or their cookie is gone, and their progress is not');
+  await rows(sql`delete from saves returning v`), await first(A, '2.2.2.2', -15);
+  assert.deepEqual(await wait(), ['b 40'], 'nobody where that driver only went to after the cut');
+  await first(E, '1.1.1.1', -5);
   assert.deepEqual(await wait(), ['b 40', 'e 40']);
   const [code] = await give({ kind: 'friend', name: 'x', hours: 24 });
   await claim(code, E);
