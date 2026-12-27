@@ -50,3 +50,24 @@ test('parts of many materials with the same grain become one, and each keeps its
   near(at(aTone, 47), [...metal.color.toArray(), 0.2], 1e-5), near(at(aFeel, 24), [0.3, 1, 0.4, 0.25], 1 / 255);
   for (const i of [23, 48]) near(at(aTone, i), [...dark.color.toArray(), 0.5], 1e-5);
 });
+
+test('corners that no triangle needs any more are left out, and the parts keep their places and still take a new colour', async () => {
+  const { dense } = await import('../world/lean.js');
+  const tex = new THREE.Texture(), root = new THREE.Group(), made = (color) => textured(new THREE.MeshStandardMaterial({ color, roughness: 1 }), { tex, joins: true, size: 0.02 });
+  const [red, green, blue] = [0xff0000, 0x00ff00, 0x0000ff].map(made);
+  root.add(...[red, green, blue, green].map((m, k) => new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1).translate(k * 5, 0, 0), m)));
+  pack([root]);
+  const [{ geometry: g }] = root.children, seen = () => Array.from(g.index.array, (i) => ['position', 'normal', 'aTone', 'aFeel'].flatMap((k) => Array.from({ length: g.attributes[k].itemSize }, (_, c) => g.attributes[k].getComponent(i, c))));
+  g.setIndex([...g.index.array].filter((_, k) => Math.floor(k / 6) % 3 === 0)); // two sides of each box stay
+  const before = seen();
+  dense(g);
+  assert.equal(g.attributes.position.count, 32);
+  assert.ok(g.attributes.aTone.normalized && g.attributes.aTone.array instanceof Uint16Array);
+  assert.deepEqual(seen(), before);
+  green.color.set(0xffffff), again(green);
+  for (let i = 0; i < 32; i++) {
+    const box = Math.round(g.attributes.position.getX(i) / 5), to = [[1, 0, 0], [1, 1, 1], [0, 0, 1], [1, 1, 1]][box];
+    assert.deepEqual([g.attributes.aTone.getX(i), g.attributes.aTone.getY(i), g.attributes.aTone.getZ(i)], to);
+  }
+  dense(g), assert.equal(g.attributes.position.count, 32);
+});

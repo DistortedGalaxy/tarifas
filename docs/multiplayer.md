@@ -76,7 +76,7 @@ One droplet, Docker Compose, four containers, and twice as many of `web` and `ci
 Each city has a server of its own, which knows only that one: `CITY_ID=thessaloniki npm run city`. Nobody in one can see, hear or bump into anybody in another. There is one database, one web and one address for all of them.
 
 - **An own one each:** the streets and cars, the queue, the free licences and who may speak on the radio (settings `licences` and `speak`, for others than Athens under `licences@thessaloniki`), the radio between drivers, the breaks of the car radio, the numbers minute by minute.
-- **The same everywhere:** players, money, stars, rank, passes and codes, who is banned or off the radio, all other settings, posters, adverts, and the news (`updates`) and questions of passengers (`prompts`) that have no `city`. News with one are for whoever drives or waits there, and for whoever has driven there in the last week, in whichever city they are, or only for whoever had driven there before they went out (`past`): each city server asks the database who of its people that is (`drove` and `isFor` in `lib/updates.ts`).
+- **The same everywhere:** players, money, stars, rank, passes and codes, who is banned or off the radio, all other settings, posters, and the adverts on the radio (`radio_ads`), the news (`updates`) and the questions of passengers (`prompts`) that have no `city`. News with one are for whoever drives or waits there, and for whoever has driven there in the last week, in whichever city they are, or only for whoever had driven there before they went out (`past`): each city server asks the database who of its people that is (`drove` and `isFor` in `lib/updates.ts`).
 - **In the database** `sessions`, `waits`, `airings` and `talks` say in which `city`. Minute by minute Athens writes to `crowd`, `afar` and `box`, all others to `towns` (`server/past.ts`), and `about` in `lib/crowd.ts` finds the right one.
 - **Addresses:** the game in Athens is `/`, in Thessaloniki `/thessaloniki`. Their city servers are at `/city` and `/city/thessaloniki`, at home on ports 5181 and 5191 (`doorOf` in `src/cities/signs.js`).
 - **From one to the other** leads a road sign in the street outside the first page (`src/street/onward.js`: the post and the board; `.signs` in `src/ui/style.css`: the link that lies on it). As long as the menu is there the link is all one sees of the board, so that it can sway; the menu puts it there before the street has loaded (`sketch()`), with a post drawn into the first picture. It belongs to the first page alone: once somebody drives, nothing of it is left in the street. `/ath` and `/skg` (`app/to`) open the game in one of them, with whatever else the address says; one that is not open yet is the ordinary start page.
@@ -254,7 +254,7 @@ In Greek it is **ο ασύρματος**. «Ραδιόφωνο» is already the 
 
 ## Adverts on the car's radio
 
-The one with the music. An admin uploads a recording in `/admin/radio`, says how often it plays and switches it on, or plays it at once by hand.
+The one with the music. An admin uploads a recording in `/admin/radio`, says how often it plays and switches it on, or plays it at once by hand. It plays in every city, or only in the one that they choose.
 
 - **Everybody hears the same one at the same moment.** The page says when its radio is on (`dial`); one turned down to nothing is off, so nothing is played to it or counted. `server/adverts.ts` picks the advert and tells those pages 6 seconds before its first word, so that they can fetch it. Who turns the radio on in the middle hears the rest.
 - **The page does the rest** (`src/game/onair.js`): the station goes down within a second, the advert plays, and the station comes back.
@@ -320,6 +320,14 @@ Above all that the map: the paper one of the game (`src/ui/overview.js`) with ev
 Whether the drivers talk to each other is on the first page (`talk` in `lib/events.ts`): how many different ones spoke, by day and by hour, how many of them on more than one day, and how many minutes had two or more in them. Nobody writes down what they say.
 
 One new table, `settings (key, value)`. A change reaches the city server at once through Postgres `LISTEN`.
+
+**Messages on Instagram** (`lib/insta.ts`, since 27 December 2026): `list_instagram_messages` and `read_instagram_messages` show an admin's Claude who has written to our account in private, and what. There is no page for it, nothing is kept here, and nothing here can answer: that is done in the app. It is Meta's own way in, the «Instagram API with Instagram login». An app there that serves only an account of our own needs no review by Meta.
+
+1. In the Instagram app, once: Settings, Messages and story replies, Message controls, Connected tools: «Allow access to messages» on. The account has to be a professional one.
+2. At developers.facebook.com/apps make an app with the use case «Manage messaging & content on Instagram». Under «API setup with Instagram login», «Generate access tokens»: add the account, log in as it, and copy the token.
+3. On the server it is `INSTAGRAM_TOKEN` in `/srv/env`. The next release reads it. As with every change of that file, the cities change over once with it.
+
+The token is good for 60 days and is exchanged for a fresh one about once a week, whenever somebody reads. The fresh one is in the table `settings`, sealed with `SESSION_SECRET` (`lib/seal.ts`), because the nightly copy has that table too. If nobody reads for 60 days, or with another `SESSION_SECRET` after the first 60, it takes a new one by hand: the tools then say so. Instagram gives out the last 20 messages of a conversation, and leaves out requests in which nothing has happened for 30 days.
 
 ## Off Vercel
 

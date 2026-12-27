@@ -85,9 +85,9 @@ export async function onAir(city: string = FIRST): Promise<OnAir | null> {
     return null;
   }
 }
-/** Plays an advert on every radio that is on, now, in all cities. Null: there is none by that name any more. Throws when the city does not answer. */
+/** Plays an advert on every radio that is on, now, in all cities that hear it. Null: there is none by that name any more. Throws when none of those that answer has it, and one does not: it may be for that one alone. */
 export async function broadcast(id: string): Promise<{ radios: number; secs: number } | null> {
-  const some = (await tell<{ out: { radios: number; secs: number } | null }>('/city/ad', id)).flatMap(({ out }) => out || []);
+  const some = (await tell<{ out: { radios: number; secs: number } | null }>('/city/ad', id, (r) => !!r.out)).flatMap(({ out }) => out || []);
   return some.length ? { radios: some.reduce((n, r) => n + r.radios, 0), secs: some[0].secs } : null;
 }
 /** left: who has a licence and has not touched anything for three minutes, or whose line is cut. */

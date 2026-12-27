@@ -295,6 +295,7 @@ export const radioAds = pgTable('radio_ads', {
   gain: real().notNull().default(1), // makes it as loud as the others
   hash: text().notNull(), // of the recording: its address changes with it
   sound: bytes().notNull(),
+  city: text('only_in'), // only heard there. Null: in every city. Not called `city` as in `airings`: the version before joins the two and asks for `city`, without saying whose
   createdAt: now('created_at'),
   updatedAt: now('updated_at'),
 }, (t) => [index('radio_ads_hash').on(t.hash)]);
