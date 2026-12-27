@@ -62,6 +62,10 @@ test('cables hang clear of lorries, go to a few houses, and a piece without its 
   }
   assert.ok(few.W.length < phone.W.length / 2 && phone.W.length < fine.W.length, `${few.W.length} ${phone.W.length} ${fine.W.length}`);
   assert.ok(few.n <= 6 && few.n <= phone.n && phone.n < fine.n, `${few.n} ${phone.n} ${fine.n}`);
+  // where a pole was taken away, the cables of its row go on
+  again.fell(0, 0, (x) => x === 43);
+  const less = draw(false, true);
+  assert.equal(again.polesIn(0, 0).length, 2), assert.ok(less.n < few.n), assert.equal(less.W.length, few.W.length);
 });
 
 test('on roofs that wait the columns stand within the walls, seldom in the centre, and phones have few', () => {

@@ -5,6 +5,8 @@ import { X0, Z0, CHUNK } from '../../tools/geo.mjs';
 import { beside, church, forsaken, lived, PICTURES, scaffold, within } from './houses.js';
 import { LampLight } from './lamplight.js';
 import { housePictures } from './pictures.js';
+import { aside } from './seen.js';
+import { SEEN } from '../cities/athens/street-facts.js';
 
 const text = (p) => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
 // the worker without a page: its files come from the disk, and its canvas swallows everything
@@ -176,4 +178,16 @@ test('the lamps, cars, bins and traffic lights that one sees from afar are those
     stood += bins;
   }
   assert.ok(stood > 10);
+});
+
+test('what photographs say of a house reaches its walls, and no other house and no roof', async () => {
+  const [i, j] = [14, 24], { m } = await piece(i, j), facts = new Map(SEEN[`${i}_${j}`]), codes = new Set([...facts.values()].map((c) => aside(c).join())), got = new Set();
+  for (let v = 0; v < m.pos.length / 3; v++) {
+    const [, style, flag] = m.info.slice(v * 4, v * 4 + 4), extra = [style & ~7, flag & ~7].join();
+    assert.ok((style & 7) < 8 && (flag & 7) < 5);
+    if (extra !== '0,0') assert.ok(codes.has(extra), extra), got.add(extra);
+  }
+  assert.deepEqual([...got].sort(), [...codes].filter((c) => c !== '0,0').sort());
+  const plain = (await piece(24, 32)).m;
+  for (let v = 0; v < plain.pos.length / 3; v++) assert.ok(plain.info[v * 4 + 1] < 8 && plain.info[v * 4 + 2] < 8);
 });

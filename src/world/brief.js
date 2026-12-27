@@ -33,10 +33,12 @@ export function dullBeam(text) {
 }
 
 /** What replaces map_fragment on the walls: all that `building` in materials.js does there, without the depth of windows, the rooms behind them, bare bricks and joints between slabs. shops: where their pictures begin. own: the colours of a kind of houses that only this city has.
-    First comes what is behind the panes, and is forgotten again; then the wall; and the light from round here last. */
+    First comes what is behind the panes, and is forgotten again; then the wall; and the light from round here last.
+    Two things that photographs say of a house (seen.js) are left to chance here, the colour of its shutters and what is sprayed on it, and whether a wall is a measured one (199.5: portrait.js) is asked anew each time:
+    otherwise a Mali-G52 has 214 numbers to put away and to fetch for each dot, and not 158. */
 export const wall = (shops, own = '') => /* glsl */ `
         fGlow = vec3(0.);
-        int style = int(vInfo.y + .5), flag = int(vInfo.z + .5);
+        int style = styleOf(vInfo), flag = flagOf(vInfo); ivec4 known = seenOf(vInfo); // seen.js
         float seed = vInfo.x;
         vec4 big = texture2D(tNoise, vec2(vWP.x + vWP.z, vWP.y * .6) * .031 + seed * .17), wm;
         if (flag >= 3) {
@@ -53,7 +55,7 @@ export const wall = (shops, own = '') => /* glsl */ `
           }
         } else {
           vec2 cell = floor(vB), f = fract(vB), gx = dFdx(vB), gy = dFdy(vB);
-          int layer = pickLayer(cell, seed, style, flag, vInfo.w, int(vTint.w * .25));
+          int layer = fitting(pickLayer(cell, seed, style, flag, vInfo.w, int(vTint.w * .25)), known);
           vec4 t = textureGrad(tFacade, vec3(f, float(layer)), gx, gy), m = textureGrad(tFacadeMat, vec3(f, float(layer)), gx, gy);
           fCave = 1. - clamp((textureLod(tFacadeMat, vec3(f, float(layer)), 5.6).a - m.a) * 2.4, 0., .6);
           float plaster = smoothstep(.6, .9, t.a);
@@ -98,7 +100,8 @@ export const wall = (shops, own = '') => /* glsl */ `
             float h = h21(vec2(seed, 38.));
             tint = h < .3 ? vec3(.72, .34, .19) : h < .5 ? vec3(.93, .91, .86) : h < .75 ? vec3(.36, .52, .47) : vec3(.83, .60, .26);
           }
-          float age = layer == 23 || style == 1 && vBal.w > .5 && vBal.w < 1.5 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.) * (style == 4 ? .3 : 1.);
+          float age = layer == 23 || style == 1 && vBal.w > .5 && vBal.w < 1.5 ? 1. : clamp(pow(h21(vec2(seed, 31.)), 4.2 - 2.3 * rough) * mix(.66, 1.18, rough), 0., 1.) * (style == 4 || vBal.w > 199.5 ? .3 : 1.);
+          float worn = vWare.w > vWare.x && (flag == 0 || vB.y > 1.001) ? vWare.w / 255. : 0.; age = max(age, worn);
           vec2 q = vec2(dot(vWP, T), vWP.y), nn = m.xy * 2. - 1.;
           float streak = texture2D(tNoise, vec2(q.x, q.y * .06) * .11 + seed).g, damp = uWet * clamp(.35 + .9 * streak - .5 * f.y + .5 * smoothstep(.3, 0., vB.y), 0., 1.) * plaster;
           vec3 col = t.rgb * mix(vec3(1.), tint, plaster);
@@ -108,6 +111,7 @@ export const wall = (shops, own = '') => /* glsl */ `
             float pick = h21(vec2(seed, 71.)), c = h21(vec2(seed, 24.));
             int face = style == 1 || style == 4 ? (pick < .6 ? 3 : 2) : style == 3 || style == 5 ? 6 : pick < .44 ? 0 : pick < .66 ? 1 : pick < .86 ? 2 : 3, part = int(vTint.w * .25);
             if (flag == 0 && style != 1 && style != 4 && h21(vec2(seed, 23.)) < .45) face = 6;
+            if (vBal.w > 199.5) face = 0;
             bool clad = style == 7 || vB.y < 1. && flag == 1 && style != 1 && style != 4 && vInfo.w > 1. && h21(vec2(seed, 22.)) < (part == 2 || part == 9 ? .95 : .42);
             if (clad) face = style == 7 ? 7 : c < .08 ? 9 : c < .52 ? 8 : c < .6 ? 10 : 7;
             vec3 ph = shot(face, q, dFdx(q), dFdy(q), wm);
@@ -120,6 +124,7 @@ export const wall = (shops, own = '') => /* glsl */ `
           float grime = (1. + .12 * big.r - .2 * age - (.02 + .3 * age) * smoothstep(.5, .8, streak) * plaster) * (1. - .17 * plaster * (.1 + .8 * age)) * mix(.72, 1., smoothstep(-.02, .35, vB.y));
           if (flag == 0) grime *= .94 + .1 * big.g;
           if (cell.x >= vBal.x && cell.x < vBal.y) grime *= (cell.y + 1. < vInfo.w ? 1. - .4 * smoothstep(.35, 1., f.y) : 1.) * (cell.y >= 1. ? .92 : 1.);
+          grime *= 1. - .5 * worn * plaster * smoothstep(.36, .62, big.r * .6 + streak * .4);
           if (layer == 8) { float hue = h21(cell + seed * 5.1); col = hue < .3 ? col : hue < .55 ? col.brg : hue < .8 ? col.gbr : col.bgr; }
           // tags, pieces and posters: the same ones, at the same places, as on every other level
           if (vB.y > 0. && vB.y < 1. && vInfo.w > 1. && style != 7 && style != 3 && style != 4 && fPane < .5 && (layer == 14 || layer == 8 || layer == 0 || flag == 0 || int(vTint.w * .25) == 1)) {
