@@ -21,16 +21,16 @@ export const decked = (ms) => {
   const { m, d } = dayAt(ms);
   return m === 12 || (m === 1 && d < 8);
 };
-/** The tree, the lights over the streets and the children: from Christmas Eve to Epiphany. */
+/** The tree and the lights over the streets: from Christmas Eve to Epiphany. The children come on three days of it: carol. */
 export const christmas = (ms) => {
   const { m, d } = dayAt(ms);
   return (m === 12 && d >= 24) || (m === 1 && d < 7);
 };
-/** Which carol the children sing today, if any. */
+const EVES = { '12-24': 'birth', '12-31': 'year', '1-5': 'light' };
+/** Which carol the children sing today, or null: they come on the three eves, each with its own song, and on no other day. */
 export function carol(ms) {
   const { m, d } = dayAt(ms);
-  if (m === 12) return d === 31 ? 'year' : d >= 24 ? 'birth' : null;
-  return m !== 1 ? null : d === 1 ? 'year' : d === 5 || d === 6 ? 'light' : null;
+  return EVES[`${m}-${d}`] ?? null;
 }
 
 /** The midnight between two years that is nearest. */
