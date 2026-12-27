@@ -76,6 +76,9 @@ const BIKES = [
   'GS', 'R 1200', 'MT', 'CFMOTO', 'CARGO 125', 'ECO', 'DAYTONA', 'DY125RS', 'RS', 'ADV', '350', 'HONDA', 'ASTREA', 'GRAND', 'CB500X', 'INNOVA', 'PCX', 'SH MODE', 'ESP', 'SH', '150I', 'ESP+', 'SH300I', 'PGM-FI', 'TRANSALP', 'RALLYTOURING', 'VISION', 'P', 'BEVERLY', 'S', 'LIBERTY', 'PIAGGIO', 'MEDLEY', 'V-STROM', 'CITYCOM.300I', 'SYM', 'JET 14 EVO', 'SYMPHONY SR', 'SYMPHONY ST', '125', 'VESPA', 'GTS SUPER', 'CRYPTON', 'YAMAHA', 'CRYPTON X', '135', 'MT-07', 'NMAX', 'TMAX', '530', 'XMAX', 'ZONTES', '368G',
 ];
 export const WORDS = [...new Set([...MAKES, ...MODELS.flat().map((m) => m.model), ...MORE, ...BIKES])];
+/** The names as the files of the cars count them. Those were made (tools/cars.mjs) before there were motorbikes, whose four makes have stood in the way since: from `from` on a name is `by` places further back in WORDS. */
+export const SHIFT = { from: MAKES.indexOf('HONDA'), by: 4 };
+export const CAR_WORDS = WORDS.filter((_, i) => i < SHIFT.from || i >= SHIFT.from + SHIFT.by);
 const WIDE = 11, LOW = 36, SIDE = 72; // names in a row, how high they are, and a badge
 /** Rows of 72 pixels that all of it takes: the names, two lines to a row, and the badges below them. */
 const NAMES = Math.ceil(WORDS.length / WIDE / 2);

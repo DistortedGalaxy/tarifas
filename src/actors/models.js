@@ -4,7 +4,7 @@ import { CITY } from '#here';
 import { PEEL } from '../world/grain.js';
 import { U } from '../world/materials.js';
 import { AMBER } from './coat.js';
-import { KIND, MAKES_GLSL, PLAIN, file, painter } from './makes.js';
+import { KIND, MAKES_GLSL, PLAIN, SHIFT, file, painter } from './makes.js';
 import { PLATE_GLSL, UNMOUNT } from './plates.js';
 import { share } from './share.js';
 import { FINER, RUBBER, TURNS, WHEEL, WHEEL_GLSL } from './sway.js';
@@ -231,7 +231,8 @@ export function coat(mats, sign, SIGNS) {
           #endif
         } else if (kind == ${KIND.badge} || kind == ${KIND.name}) {
           vec2 b = vLin.xy, bx = dFdx(b), by = dFdy(b);
-          vec4 on = kind == ${KIND.badge} ? badgeOf(tSign, int(vColor.g * 64. + .5), vColor.r, b, bx, by) : nameOf(tSign, int(vColor.g * 256. + .5), vec2(vColor.r, vColor.r * .19), b, bx, by);
+          int word = int(vColor.g * 256. + .5); // as the files count them
+          vec4 on = kind == ${KIND.badge} ? badgeOf(tSign, int(vColor.g * 64. + .5), vColor.r, b, bx, by) : nameOf(tSign, word < ${SHIFT.from} ? word : word + ${SHIFT.by}, vec2(vColor.r, vColor.r * .19), b, bx, by);
           // chrome cannot be seen on a light car, unless it mirrors something dark
           vec3 under = kind == ${KIND.badge} && p.x > 0. ? vec3(.02) : vPaint, metal = on.rgb * (dot(under, vec3(.3, .6, .1)) > .3 ? .1 : .62);
           if (on.a < .4) discard;

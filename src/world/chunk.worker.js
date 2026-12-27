@@ -33,6 +33,7 @@ import * as lowly from './lowly.js';
 import * as plots from './plots.js';
 import { waiting, waits } from './unfinished.js';
 import { poles, polesIn, ready } from './poles.js';
+import { wireAt } from './wires.js';
 import { gone, leaning, RISE, up } from './halfup.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
 import { kept as reserved } from '../game/bays.js';
@@ -1683,7 +1684,8 @@ function detail(c, i, j) {
   wires.set(more, WR.length);
   for (let k = 0; k < WR.length; k += 3) {
     wires[k] = WR[k] * Q;
-    wires[k + 1] = H(ox + WR[k] * Q, oz + WR[k + 1] * Q) + WR[k + 2] / 10;
+    const x = ox + WR[k] * Q, z = oz + WR[k + 1] * Q;
+    wires[k + 1] = H(x, z) + wireAt(x, z, WR[k + 2] / 10);
     wires[k + 2] = WR[k + 1] * Q;
   }
   roofNames(P, c.list, L);

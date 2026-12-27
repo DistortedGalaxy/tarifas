@@ -48,7 +48,7 @@ export class Chestnuts extends Seller {
     const { man } = this.fire, path = this.path(this.fire);
     if (!path) return void (this.wait = 1.2);
     const him = { x: man.x, z: man.z, h: man.h, look: man.look, phase: 0, stride: 0, wave: 0, umbrella: false, v: 0, on: false, way: [...path], home: [...path.slice(0, -1).reverse(), [man.x, man.z]] };
-    man.off = true; // it is he who walks now
+    man.away = true; // it is he who walks now
     him.cones = [-1, 1].map((side) => Object.assign(this.st.things.put('cone', him.x, -50, him.z, 0, { far: 50 }) || {}, { side }));
     this.voice = SHOUTS.chestnut[1];
     this.g.sound.preload([...SAY.nuts, ...SAY.nuts_sold], this.voice);
@@ -79,7 +79,7 @@ export class Chestnuts extends Seller {
     for (const it of k.cones) if (it.id !== undefined) Object.assign(it, { x: k.x + (c * u - s * w * it.side) * z, y: k.y + (y + sink(k)) * z, z: k.z + (s * u + c * w * it.side) * z, h: k.h }), things.set(it);
   }
   clear() {
-    if (this.fire) this.fire.man.off = false;
+    if (this.fire) this.fire.man.away = false;
     for (const k of this.who) k.cones.forEach((it) => this.st.things.drop(it));
     super.clear();
   }

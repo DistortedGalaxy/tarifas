@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { packed, rows, squares, standing, DOOR, NEXT, REACH } from '../../tools/poles.mjs';
+import { bridged, packed, rows, squares, standing, DOOR, NEXT, REACH } from '../../tools/poles.mjs';
 import { everything } from '../../tools/dividers.mjs';
 import { pointInRing } from '../../tools/geo.mjs';
 import { onStreet } from '../game/decks.js';
@@ -30,6 +30,10 @@ test('they stand at the kerb, look at their street, and no cable is too long', (
     if (next) { const l = Math.hypot(next[0] - x, next[1] - z); assert.ok(l > NEXT && l <= REACH + 0.2, `${l} m`); }
   }
   assert.ok(away < 9, `${away} look away`);
+});
+
+test('no cable goes through a bridge, where it would lie on the road up there', () => {
+  assert.deepEqual(all.filter((p) => p.next && bridged(nav, [p.x, p.z], p.next)).map((p) => [p.x, p.z]), []);
 });
 
 test('none stands before a front door, in a house or through a balcony', () => {

@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { PLACE } from './cities/index.mjs';
 import { CHUNK, Hash, X0, Z0, fromSteps, pointInRing, rnd } from './geo.mjs';
 import { liftAt, onStreet } from '../src/game/decks.js';
+import { DECK_WALL } from './decks.mjs';
 import { chains, everything } from './dividers.mjs';
 import { block, OUTS, TIE, WIDER } from '../src/world/poles.js';
 import * as works from '../src/world/works.js';
@@ -19,6 +20,7 @@ export const APART = 33, REACH = 47, NEXT = 12; // metres from one to the next, 
 const TRY = [0, 2, -2, 4, -4, 6, -6, 8, -8, 10], KERB = 0.32, CORNER = 7, THICK = 0.2; // metres: where else along the street, from the kerb, from a street that crosses, half a pole and some air
 const CLEAR = 0.45, HIGH = 5.4; // how far cables stay from the walls of houses that are higher than this
 const LEDGE = 0.15; // and from balconies
+const OVER = 0.5; // metres: over a road that is higher up than this no cable goes. It hangs five metres above the ground, and a bridge is as high
 const BESIDE = [[0, 0], [0, 0.5], [0.3, 0], [-0.3, 0]]; // metres along the street and away from it: where no house and no balcony is
 export const DOOR = [0.9, 4];
 const RAIL = 2.4; // metres that stay free to each side of a front door and before it, and from the middle of a tram's track
@@ -78,6 +80,16 @@ function plan(style, levels, seed, l) {
   return { n, b0, b1, door };
 }
 
+/** Whether a cable from a to b would go through a bridge, or low over the way up to one. */
+export function bridged(nav, a, b) {
+  const l = hypot(b[0] - a[0], b[1] - a[1]);
+  for (let d = 0; d <= l; d += 0.5) {
+    const x = a[0] + ((b[0] - a[0]) * d) / l, z = a[1] + ((b[1] - a[1]) * d) / l;
+    if (nav.decks?.near(x, z)?.some((e) => { const [far, s] = onStreet(e, x, z); return far < e.hw + DECK_WALL && liftAt(e, s) > OVER; })) return true;
+  }
+  return false;
+}
+
 /** The rows: { side, out, at: [[x, z], ...] } in metres, each pole tied to the one before it. side: 1 if the street is to the left of who goes along them (x east, z south), else -1. out: how far towards
     the street the cables hang, one of OUTS: in narrow streets they are held clear of the balconies. And the ties: { tie: true, at: [[x, z], [x, z]] }, a cable from the end of one row to a pole of another. */
 export function rows(nav, { things, houses, doors, here }) {
@@ -117,6 +129,7 @@ export function rows(nav, { things, houses, doors, here }) {
         if (!e || liftAt(e[0], 0) || liftAt(e[0], e[0].len)) continue;
         const [q, x, z, dx, dz] = e, o = q.hw + KERB, p = [x - dz * side * o, z + dx * side * o], [all, other] = near(...p, own);
         if (!here(...p) || all < KERB - 0.1 || other < CORNER || !free(...p, THICK) || !PLACE.poles(...p, q.cls) || BESIDE.some(([u, v]) => inside(p[0] + dx * u - dz * side * v, p[1] + dz * u + dx * side * v))) continue;
+        if (row.length && bridged(nav, row.at(-1), p)) end(); // on the other side of a bridge another row begins
         if (row.length) {
           const k = hypot(p[0] - row.at(-1)[0], p[1] - row.at(-1)[1]) > REACH ? -1 : OUTS.findIndex((o, k) => k >= far && open(row.at(-1), p, o * side));
           if (k < 0) continue;
@@ -137,7 +150,7 @@ export function rows(nav, { things, houses, doors, here }) {
     if (tied.has(p)) continue;
     const from = [p[0] - q[0], p[1] - q[1]], l = hypot(...from);
     const [best] = [...stand.query(p[0] - REACH, p[1] - REACH, p[0] + REACH, p[1] + REACH)].filter(([o, of]) => of !== r && !tied.has(o))
-      .map(([o]) => ({ o, d: hypot(o[0] - p[0], o[1] - p[1]) })).filter(({ o, d }) => d < REACH && ((o[0] - p[0]) * from[0] + (o[1] - p[1]) * from[1]) / (d * l) > -0.35).sort((a, b) => a.d - b.d).filter(({ o }, k) => k < 5 && open(p, o)); // not back along itself
+      .map(([o]) => ({ o, d: hypot(o[0] - p[0], o[1] - p[1]) })).filter(({ o, d }) => d < REACH && ((o[0] - p[0]) * from[0] + (o[1] - p[1]) * from[1]) / (d * l) > -0.35).sort((a, b) => a.d - b.d).filter(({ o }, k) => k < 5 && open(p, o) && !bridged(nav, p, o)); // not back along itself
     if (best) tied.add(p).add(best.o), out.push({ tie: true, side: 1, at: [p, best.o] });
   }
   return out;

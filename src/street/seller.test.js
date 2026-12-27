@@ -112,7 +112,7 @@ test('cars stop for him as for anybody else on the road', () => {
 /** The same street with a fire on its right pavement, u metres ahead of the cab, and the man behind it. */
 function pavement(more, u = 1.5) {
   const s = street({ red: 0, ...more }), { car, st } = s, c = Math.cos(car.h), n = Math.sin(car.h), at = (a, b) => ({ x: car.x + c * a - n * b, z: car.z + n * a + c * b });
-  const fire = { ...at(u, 3.1), h: car.h - Math.PI / 2, man: { ...at(u - 0.1, 3.82), h: car.h - Math.PI / 2, look: look(), off: false } };
+  const fire = { ...at(u, 3.1), h: car.h - Math.PI / 2, man: { ...at(u - 0.1, 3.82), h: car.h - Math.PI / 2, look: look(), away: false } };
   st.places = { fires: [fire], clear: (x, z, r) => Math.hypot(x - fire.x, z - fire.z) > 0.95 + r };
   s.seller = st.nuts = new Chestnuts(st), (s.seller.shift = 500);
   const go = (secs, v = 0) => { for (let i = 0; i < secs * 20; i++) (car.v = v), (car.x += c * v * 0.05), (car.z += n * v * 0.05), (s.f.hush -= 0.05), s.f.answers.update(0.05), s.seller.update(0.05, true); };
@@ -121,16 +121,16 @@ function pavement(more, u = 1.5) {
 test('whoever stops beside a fire has him come over with a cone, and he is back at it afterwards', () => {
   const s = pavement(), { man } = s.fire;
   s.go(2);
-  assert.equal(man.off, false);
+  assert.equal(man.away, false);
   s.go(5);
-  assert.deepEqual([s.seller.step, man.off, s.put.size], ['ask', true, 2]);
+  assert.deepEqual([s.seller.step, man.away, s.put.size], ['ask', true, 2]);
   const [u, v] = s.where(s.seller.who[0]);
   assert.ok(Math.hypot(u - 1.9, v - 1.55) < 0.4, `${u.toFixed(2)} ahead, ${v.toFixed(2)} to the right`);
   assert.deepEqual([s.heard, s.seen.at(-1)], [['Καστανάς: Δύο ευρώ τα έξι. Το ένα βγαίνει πάντα χαλασμένο.', SHOUTS.chestnut[1]], ['Ένα χωνάκι, 2 €', 'Όχι, ευχαριστώ']]);
   assert.equal(s.f.answers.give(0, 'key'), true);
   assert.deepEqual([s.f.money, bought.nuts, bought.bad, s.toasts, s.notes, s.put.size], [18, 6, true, ['Κάστανα: −2 €'], [['seller', { ware: 'nuts', yes: true }]], 1]);
   s.go(12);
-  assert.deepEqual([s.seller.who, s.seller.step, man.off, s.put.size, s.g.people.actors, s.st.folk.hold.who.size], [[], null, false, 0, [], 0]);
+  assert.deepEqual([s.seller.who, s.seller.step, man.away, s.put.size, s.g.people.actors, s.st.folk.hold.who.size], [[], null, false, 0, [], 0]);
   s.go(60);
   assert.equal(s.notes.length, 1, 'there are some in the cab');
 });
@@ -152,7 +152,7 @@ test('he finds the way between those who have parked, from as far as he can be h
   s.go(14);
   assert.deepEqual([s.seller.step, s.where(s.seller.who[0])[1] > 0], ['ask', true]);
   s.f.answers.give(1, 'key'), s.go(20);
-  assert.deepEqual([s.seller.step, s.fire.man.off, bought.nos], [null, false, { nuts: 1 }], 'and back, and the street seller has heard no no');
+  assert.deepEqual([s.seller.step, s.fire.man.away, bought.nos], [null, false, { nuts: 1 }], 'and back, and the street seller has heard no no');
 });
 test('what kept him from a cab at a red light is counted for the log', () => {
   const s = street(), w = new Waits(s.st), red = (secs) => { for (let i = 0; i < secs * 20; i++) s.go(0.05), w.update(true); }, on = () => { s.go(3, 5), w.update(true), (s.f.red = () => false), w.update(true), (s.f.red = () => true); while (s.seller.step) s.go(0.5); };
