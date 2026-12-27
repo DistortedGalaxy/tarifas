@@ -1236,7 +1236,7 @@ function signsMesh(c, ox, oz, P, shops) {
       for (const [q, side] of [[8, 1], [4, -1]]) SQUARE.forEach(([a, b], k) => (glow[glow.length - q + k] = held(side * 0.78 + a * 0.72, h - 2.41 + b * 0.18)));
     });
   }
-  for (const b of [yards.boards, metro.boards, ...fromSites('boards')].flatMap((f) => f((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit);
+  for (const b of [yards.boards, metro.boards, ...fromSites('boards')].flatMap((f) => f((ox - X0) / CHUNK, (oz - Z0) / CHUNK, H))) b.gap ? both(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, SQUARE, b.gap) : flat(want(b.key, b.w, b.h, b.draw), b.x, b.y, b.z, b.r, b.hw, b.hh, b.lit, b.pts);
   for (const s of shops) {
     if (s.cinema) {
       marquee(P, L, s, want, flat);
