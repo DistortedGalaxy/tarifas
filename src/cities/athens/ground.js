@@ -16,6 +16,7 @@ import { RIM } from './rim-map.js';
 import { portraitsOf } from './portraits/index.js';
 import { SEEN } from './street-facts.js';
 import * as seafront from './seafront.js';
+import { TUNNELS } from './tunnels.js';
 import * as works from './works-map.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { STREETS } from './lines-map.js';
@@ -23,6 +24,7 @@ import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
 
 export default {
+  tunnels: TUNNELS,
   /** Taxi ranks, where nobody parks (tools/stands.mjs). */
   stands: STANDS,
   /** Petrol stations (tools/fuel.mjs, src/world/station.js). */
