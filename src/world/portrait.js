@@ -63,7 +63,7 @@ export function tend(c, size, fell) {
       if (x < 0 || z < 0 || x >= size || z >= size) continue; // the next piece has it
       const place = [Math.round(x / Q), Math.round(z / Q)], heading = (turn = 0) => Math.round((Math.atan2(r[1], r[0]) - (turn * Math.PI) / 180) * 1000), add = (list, ...one) => Int16Array.from([...(list || []), ...place, ...one]);
       if (what === 'kiosk') c.kiosks = [...(c.kiosks || []), [...place, heading(more[1]), Math.round((more[0] ?? 2.8) * 100)]];
-      else if (what in TREES) c.s.trees = add(c.s.trees, TREES[what], Math.round((more[0] ?? 1) * 100));
+      else if (what in TREES) (c.s.trees = add(c.s.trees, TREES[what], Math.round((more[0] ?? 1) * 100))), (c.rooted ??= new Set()).add(place.join()); // seen in a photograph, so no other kind may take its place
       else if (what in THINGS) c.s.stuff = add(c.s.stuff, heading((more[0] ?? 0) + (what === 'bench' ? 180 : 0)), THINGS[what]); // the back of a bench is to the right of its heading, which is the street
     }
   }

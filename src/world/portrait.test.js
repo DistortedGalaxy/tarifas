@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { CORNERS, portraitsOf } from '../cities/athens/portraits/index.js';
 import { build, forced, glows, pose, tend, UNLIT, walls, write } from './portrait.js';
 
@@ -102,9 +103,19 @@ test('and it can put there what the photographs show: a kiosk, trees, a bench', 
   const c = { ox: 0, oz: 0, kiosks: [], portraits: { street: [{ ...house().portrait, frames: { N: { wall: 0 } }, at: [100, 100], street: [['kiosk', 'N', 2, 4, 3], ['palm', 'N', 5, 3, 0.8], ['bench', 'N', 6, 1, 90], ['clear', 'N', 5, 3, 2]] }] }, s: {} };
   tend(c, 250, () => {});
   assert.deepEqual([[...c.s.trees], [...c.s.stuff], c.kiosks], [[5250, 4850, 4, 80], [5200, 4950, -1571, 5], [[5400, 4800, 3142, 300]]]);
+  assert.ok(c.rooted.has('5250,4850'), 'the map may turn its own mulberries into other trees, not these');
   tend({ ...c, portraits: { street: c.portraits.street.map((p) => ({ ...p, at: [300, 100] })) } }, 250, () => {}), assert.equal(c.kiosks.length, 1);
   const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
   for (const [, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
+});
+
+test('a piece of the map with a planted tree can be built, and a mulberry stays a mulberry', async () => {
+  const has = (piece) => Object.values(piece).some((p) => p.street?.some(([what]) => what === 'mulberry')), [key, piece] = files.flatMap(([, , of]) => Object.entries(of)).find(([, piece]) => has(piece)) || [];
+  if (!key) return;
+  const [i, j] = key.split('_').map(Number), c = { ox: X0 + i * CHUNK, oz: Z0 + j * CHUNK, s: {}, portraits: { street: Object.values(piece).filter((p) => p.street).map((p) => ({ ...p, street: p.street.filter(([what]) => what === 'mulberry') })) } };
+  tend(c, CHUNK, () => {});
+  const { r, error } = await ask({ type: 'base', i, j }); assert.ok(!error, error);
+  for (let k = 0; k < c.s.trees.length; k += 4) assert.ok(Array.from({ length: r.trees[1].length / 16 }, (_, n) => n * 16).some((n) => Math.hypot(r.trees[1][n + 12] - c.s.trees[k] / 50, r.trees[1][n + 14] - c.s.trees[k + 1] / 50) < 0.1), key);
 });
 
 test('round pillars, corners and canopies come of one line, and look round', () => {
