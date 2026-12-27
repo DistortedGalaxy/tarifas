@@ -49,6 +49,13 @@ test('a motorbike that did not come leaves its place on the pavement to another,
     }
   }
 });
+test('every number in their shader is one that a graphics card can read', async () => {
+  const { Bikes } = await import('./bikes.js');
+  let s;
+  new Bikes([]).coat({ lit: (name, material, change) => change((s = { uniforms: {}, vertexShader: '#include <common>\n#include <begin_vertex>', fragmentShader: '#include <common>\n#include <color_fragment>' })) }, null, { rows: 40, width: 1024 });
+  assert.match(s.fragmentShader, /badgeOf/);
+  assert.doesNotMatch(s.vertexShader + s.fragmentShader, /Infinity|NaN|undefined/);
+});
 test('no part of a motorbike is taken for the gap between two doors, or its wheels would come off', async () => {
   globalThis.fetch = async (url) => new Response(readFileSync(new URL(`../../public/${String(url).replace(/^.*?cars/, 'cars').replace(/\?.*/, '')}`, import.meta.url)));
   const { first } = await import('./models.js');

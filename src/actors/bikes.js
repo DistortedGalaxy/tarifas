@@ -68,7 +68,7 @@ export class Bikes {
           float fR, fCoat; vec3 fE;
           ${PLATE_GLSL}
           ${BIKE_PLATE_GLSL}
-          ${MAKES_GLSL(0, SIGNS.rows, SIGNS.width)}`)
+          ${MAKES_GLSL(SIGNS.rows, SIGNS.width)}`)
         .replace('#include <color_fragment>', `
           int kind = int(vSurf.z + .5);
           vec3 base = vTone; fR = vSurf.y; fCoat = vSurf.x; fE = vec3(0.);
