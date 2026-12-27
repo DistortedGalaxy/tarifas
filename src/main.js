@@ -295,7 +295,7 @@ view.onThin = () => {
 };
 view.onLevel = (to, why) => record.note('level', { to, why });
 /** A slow phone finds out what its time goes into and tells us, each thing once: picture/costs.js. */
-const costs = SMALL && (view.costs = new Costs({
+const costs = !SMALL ? null : (view.costs = new Costs({
   known: told(),
   begins(part) {
     const { ground, paint, leaves, bark } = mats, { material, steel, coat, blobMat } = vehicles;
@@ -818,9 +818,11 @@ async function go(spot, place) {
 }
 /** again: the old shift goes on. Otherwise a new one starts from nothing. */
 function begin(again) {
+  if (!again && was) record.note('anew', { rides: fares.done, euros: Math.round(fares.money), secs: was.secs, had: bought.lasting }); // it is gone for good, and they may ask where to
+  const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
   playing = true;
   if (!touch) void sound.relay?.load(); // the indicators have keys only
   if (again && was.spot) goOn();
