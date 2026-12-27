@@ -1,10 +1,16 @@
 // The pages over the street: the menu, and a pass that is bought in the middle of a shift, the same as on the first page. Meanwhile the cab stands and the passenger waits, and afterwards the ride goes on with somebody who hears what one says.
+import { CITY } from '#here';
+import { career } from '../ui/career.js';
 import { codePage } from '../ui/code.js';
 import { gives } from '../ui/move.js';
 import { news } from '../ui/news.js';
 import { top } from '../ui/top.js';
 import { buy } from '../ui/pay.js';
 import { Sheets } from '../ui/sheet.js';
+import { SIGNS } from '../cities/signs.js';
+import { STAYS, bought, called } from './bought.js';
+import { ODD, deeds } from './deeds.js';
+import { AWAY, GUESTS, NAMES } from './guests.js';
 
 const HELD = 1e3; // milliseconds on the gas or at full lock before that closes the page: whoever has just been driving still taps the keys, and one tap used to close what they had wanted to read
 const GLANCE = 2.5; // seconds: closed sooner than that nobody has read it
@@ -33,16 +39,36 @@ export class Shop {
     });
     return card;
   }
-  /** The menu of the game (ui/options.js), out of the button for it. can: what the server says to whoever could have a pass, or nothing. home(): back to the first page. */
-  menu(from, { can, home }) {
+  /** The menu of the game (ui/options.js), out of the button for it. can: what the server says to whoever could have a pass, or nothing. home(): back to the first page. secs(): for how long they have driven, in all. */
+  menu(from, { can, home, secs }) {
     this.hold();
     this.opened = null;
-    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread, top: this.g.top.last && ((b) => this.top(b)), move: (b) => this.move(b) }));
+    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread, career: (b) => this.career(b, secs), top: this.g.top.last && ((b) => this.top(b)), move: (b) => this.move(b) }));
   }
   /** What is new in the game, out of the menu. The ride waits for this as well. */
   news(from) {
     const { hud, updates } = this.g, e = news(this.sheets, from, (ids) => updates.read(ids));
     hud.onUse?.('menu news');
+    e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    this.quiet(e);
+  }
+  /** What they have done so far, out of the menu. */
+  career(from, secs) {
+    const { hud, fares, record, streets } = this.g, { met } = fares.rare;
+    const look = () => {
+      const { rank, next, good, level } = fares, has = bought.lasting, { from: here } = level;
+      return {
+        secs: secs(), rides: fares.done, rating: fares.stars.length ? fares.rating : 0, rank: { el: fares.titled, next, share: next && ((good - here) / (next.fares + good - here)).toFixed(3) },
+        guests: { met, left: NAMES.filter((id) => !met.includes(id) && !AWAY.includes(id)).map((id) => ({ id, at: !GUESTS[id].goes[CITY.id]?.length && `Στην ${SIGNS[Object.keys(GUESTS[id].goes)[0]].is}` })) },
+        did: deeds.list, odd: [deeds.odd, ODD.length], cab: { has: has.map(called), left: STAYS.length - has.length }, streets: streets.ready && streets.n > 0 && { n: streets.n, of: streets.of, city: SIGNS[CITY.id].is },
+      };
+    };
+    const e = career(this.sheets, from, { look, names: (id) => GUESTS[id].person.name, onMail: () => hud.onUse?.('career mail'), ask: async () => {
+      const is = await record.career({ done: fares.done, deeds: !deeds.whole });
+      if (is?.did) deeds.join(is.did);
+      return is;
+    } });
+    hud.onUse?.('menu career');
     e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
     this.quiet(e);
   }
