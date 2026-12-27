@@ -81,14 +81,18 @@ export default {
   tall: /^(Αθηνάς|Σταδίου|Πανεπιστημίου|Ακαδημίας|Πατησίων|Βασιλίσσης (Σοφίας|Αμαλίας|Όλγας)|Βασιλέως Κωνσταντίνου|Αλεξάνδρας)$/,
   /** Roads whose two ways go up on the same bridge, with room between them on the map (tools/bridges.mjs). */
   joined: ['Περιφερειακή Δραπετσώνας'],
-  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), or a hedge (16), where OpenStreetMap or photographs have one nearly all the way.
-      fits: only where the island is wide enough, so that the lanes stay where they are. bare: where on it nothing grows. */
+  /** Streets of the south that are bridges from one end to the other, though nothing passes under most of them (tools/viaducts.mjs), by the place halfway along each: Ηετιώνεια Ακτή above the port of Piraeus, with its slip roads. Photographs show it. */
+  viaducts: [[-9500.6, 3489.3], [-9501.1, 3482], [-9863.4, 3578.1], [-9913.4, 3585], [-9847.8, 3584.4], [-9917.4, 3610.2], [-9912.8, 3592.6], [-9841.7, 3558.4]],
+  /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), a hedge (16), where OpenStreetMap or photographs have one nearly all the way, or a wall of concrete (32).
+      fits: only where the island is wide enough, so that the lanes stay where they are. bare: where on it nothing stands. */
   divided: [
     { name: /^Ανδρέα Συγγρού$/, kind: 1 },
     { name: /^(Λεωφόρος |Ακτή |Παλαιά |Παλαιά Λεωφόρος )?Ποσειδώνος$/, kind: 0 },
     { name: /^Βουλιαγμένης$/, kind: 0 },
     { name: /^Πειραιώς$/, kind: 0 },
     { name: /^Περιφερειακή Δραπετσώνας$/, kind: 0 },
+    { name: /^Ηετιώνεια Ακτή$/, kind: 32, bare: (x) => x > -8800 }, // on the bridge and through the underpass, and steel from there to the church, as photographs show
+    { name: /^Ηετιώνεια Ακτή$/, kind: 0, bare: (x) => x < -8800 },
     { name: /^Αλίμου$/, kind: 16 },
     { name: /^Αμφιθέας$/, kind: 16 },
     { name: /^Ελευθερίας$/, kind: 16 },
