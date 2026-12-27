@@ -279,10 +279,10 @@ export class Cabin {
     this.dialMat = stuff({ color: 0x3a3a3a, roughness: 0.55, map: this.dial.t, emissive: 0xffffff, emissiveMap: this.dial.t, emissiveIntensity: 0.6 });
     add(new THREE.PlaneGeometry(0.336, 0.14), this.dialMat, 0, 0, 0, cl).castShadow = false;
     // The small screen between the dials is a picture of its own. Its clock moves on every second, and the dials are 5 MB to send to the graphics card.
-    this.info = canvas(172, 268);
+    this.info = canvas(236, 410);
     this.infoMat = this.dialMat.clone();
     this.infoMat.map = this.infoMat.emissiveMap = this.info.t;
-    add(panel((172 / 1536) * 0.336, (268 / 640) * 0.14, (12 / 1536) * 0.336), this.infoMat, 0, (-10 / 640) * 0.14, 0.0004, cl).castShadow = false;
+    add(panel((236 / 1536) * 0.336, (410 / 640) * 0.14, (12 / 1536) * 0.336), this.infoMat, 0, (-50 / 640) * 0.14, 0.0004, cl).castShadow = false;
     const needleMat = sheer({ color: 0xd22a10, roughness: 0.4, emissive: 0xff3a12, emissiveIntensity: 0.5 });
     this.needleMat = needleMat;
     this.needles = [-0.0875, 0.0875].map((x) => {
@@ -996,28 +996,26 @@ export class Cabin {
     t.needsUpdate = true;
   }
 
-  /** The gear, the clock, and how much petrol there is, from 0 to 1: a bar beside a pump, which is the lamp as well. low: that is on. finer: there is some of the finer sort in it. */
+  /** The gear, the clock, and how much petrol there is, from 0 to 1: a bar under a pump, which is the lamp as well, both as large as there is room between the dials: on a phone the whole screen is two fingers wide. low: that is on. finer: there is some of the finer sort in it. */
   drawInfo({ gear, clock }, fuel, low, finer) {
     const { g, t } = this.info, text = (s, x, y, font, colour) => ((g.font = `${font} "Helvetica Neue", Arial`), (g.fillStyle = colour), g.fillText(s, x, y));
-    g.clearRect(0, 0, 172, 268);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
-    g.fillStyle = '#0b1116';
-    g.beginPath();
-    g.roundRect(0, 0, 172, 268, 12);
-    g.fill();
-    text(gear, 86, 54, '600 76px', '#e9f1f5');
-    text(clock, 86, 120, '500 44px', '#e9f1f5');
-    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
-    const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
+    g.fillStyle = '#0b1116', g.fillRect(0, 0, 236, 410);
+    text(gear, 118, 46, '600 76px', '#e9f1f5');
+    text(clock, 118, 110, '500 46px', '#e9f1f5');
+    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 118, 147, '500 24px', '#87939a');
+    const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#dfe6ea';
+    g.save(), g.translate(56, -248), g.scale(2.15, 2.15);
     g.fillStyle = g.strokeStyle = ink;
     g.fillRect(14, 196, 26, 42), g.fillRect(9, 240, 36, 6);
     g.fillStyle = '#0b1116', g.fillRect(19, 202, 16, 12);
     g.lineWidth = 4, g.beginPath(), g.moveTo(40, 220), g.lineTo(46, 220), g.lineTo(46, 234), g.lineTo(53, 234), g.lineTo(53, 208), g.lineTo(44, 199), g.stroke();
-    g.fillStyle = '#263138', g.fillRect(64, 204, 98, 32);
-    g.fillStyle = ink, g.fillRect(64, 204, 98 * fuel, 32);
+    g.restore();
+    g.fillStyle = '#2b3740', g.fillRect(14, 304, 208, 84);
+    g.fillStyle = ink, g.fillRect(14, 304, 208 * fuel, 84);
     g.fillStyle = '#0b1116';
-    for (const k of [1, 2, 3]) g.fillRect(64 + k * 24.5 - 1.5, 204, 3, 32);
+    for (const k of [1, 2, 3]) g.fillRect(14 + k * 52 - 3, 304, 6, 84);
     t.needsUpdate = true;
   }
 
