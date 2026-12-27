@@ -11,6 +11,7 @@ const IN = 0.3; // metres from the kerb to the middle of all of them
 const HOW = { rail: { from: 1.2, to: 17.2, step: 2, long: 2 }, hoops: { from: 1, to: 11, step: 2, long: 1.15 }, posts: { from: 0.7, to: 10, step: 1.9, long: 0 } }; // metres from the corner; `long` of each `step` is taken
 const IRON = 0x1f2321, PIPE = 0x4a4f50, HIGH = { rail: 0.92, hoops: 0.8 };
 const BOLLARD = 6, REACH = [0.95, 0.95, 0.7, 0.6, 0.4, 0.9, 0.7, 0.35, 0.4]; // by the numbers of `stuff` in tools/chunk-worker.mjs: how much room each needs
+const OPEN = 4; // metres: so much stays free on each side of the middle of a block, for whoever wants a cab in a short one
 const STATION = 26, RANK = 7, HALT = 9; // metres: where cars drive in, and where people get in
 
 /** Everything that something at the kerb would stand in the way of, or in: [x, z, how far round it]. */
@@ -41,8 +42,8 @@ export function edges(c) {
     for (let i = 0, j; i < what.length; i = j) {
       for (j = i + 1; j < what.length && what[j] === what[i]; ) j++;
       const run = all.slice(first + i, first + j), name = EDGES[what[i]], long = run.reduce((n, s) => n + s.l, 0), end = run.at(-1);
-      if (!name || long < 6) continue;
-      const { from, to, step, long: takes } = HOW[name], most = min(to, long / 2);
+      if (!name || long < 10) continue;
+      const { from, to, step, long: takes } = HOW[name], most = min(to, long / 2 - OPEN);
       /** So many metres along the kerb, back from it. */
       const at = (d) => { let k = 0; while (k + 1 < run.length && d > run[k].l) d -= run[k++].l; const s = run[k]; return [s.ax + s.dx * d - s.nx * IN, s.az + s.dz * d - s.nz * IN]; };
       for (const [corner, back] of [[!rim(run[0].ax, run[0].az), false], [!rim(end.ax + end.dx * end.l, end.az + end.dz * end.l), true]]) for (let d = from; corner && d + takes <= most; d += step) {

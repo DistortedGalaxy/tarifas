@@ -51,6 +51,15 @@ export function flags(e, l) {
   if (between(e)) f |= BIT.lanes;
   return f;
 }
+/** Does a bridge or an underpass run under or over its kerbs, or is it one? A railing there would also stop whoever drives above or below it. */
+function sunken(nav, e) {
+  if (e.up) return true;
+  for (let s = 0; s <= e.len; s += 2) for (const side of [-1, 1]) {
+    const [x, z, u, v] = nav.at(e, s, 1), o = (e.hw + 0.3) * side, hit = nav.nearest(x - v * o, z + u * o, 12, (q) => q.up);
+    if (hit && hit.d < hit.e.hw + 0.8) return true;
+  }
+  return false;
+}
 /** Decimetres from the middle of an avenue with two directions to the line between the two lanes of each, for the map has none there. 0: there are no two, or a bus lane with a line of its own. */
 export const between = (e) => (!e.one && e.cls <= 1 && !e.bus && e.fwd.length === 2 ? round((e.fwd[0] + e.fwd[1]) * 5) : 0);
 
@@ -69,7 +78,7 @@ export function streets(nav) {
   const known = new Set([...notes.keys(), ...(PLACE.avenues || []).flatMap((a) => a.names)]);
   for (const e of nav.edges) {
     if (!e || e.cls > 5 || !known.has(nav.names[e.name]?.[0])) continue;
-    const f = flags(e, look(nav, e, notes)), what = [f, round(e.hw * 10), between(e)];
+    const l = look(nav, e, notes), f = flags(e, sunken(nav, e) ? { ...l, edge: undefined } : l), what = [f, round(e.hw * 10), between(e)];
     if (!(f & ~(BIT.lanes | BIT.wear | (BIT.wear * 2))) && !(e.cls <= 3 && f)) continue;
     const key = (n) => `${n} ${e.name} ${what}`, before = ends.get(key(e.a));
     if (before) before.pts.push(...e.pts.slice(1)), ends.delete(key(e.a)), ends.set(key(e.b), before);

@@ -39,3 +39,15 @@ test('each is a line that a cab runs into, and a handful of flat shapes', () => 
   for (const { c } of some) { assert.equal(walls(c).length, c.edges.length); build(P, c, () => 0, false), (all += c.edges.length); }
   assert.ok(all > 300 && quads < all * 17, `${all} ${quads}`);
 });
+
+test('none stands over an underpass or under a bridge, where it would stop whoever drives above or below it', () => {
+  const raised = nav.edges.filter((e) => e?.up).flatMap((e) => Array.from({ length: Math.ceil(e.len / 3) }, (_, k) => [...nav.at(e, k * 3, 1), e.hw]));
+  const beside = [...town.files.keys()].filter((key) => { const [i, j] = key.split('_').map(Number), x = X0 + i * CHUNK, z = Z0 + j * CHUNK; return raised.some(([a, b]) => a > x && b > z && a < x + CHUNK && b < z + CHUNK); });
+  let n = 0;
+  for (const key of beside) {
+    const [i, j] = key.split('_').map(Number), c = open(town.files.get(key)[0]);
+    (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK), edges(c);
+    for (const [ax, az, bx, bz] of c.edges) { n++; const x = c.ox + (ax + bx) / 2, z = c.oz + (az + bz) / 2; for (const [a, b, u, v, hw] of raised) assert.ok(Math.abs((x - a) * u + (z - b) * v) > 1.6 || Math.abs((z - b) * u - (x - a) * v) > hw, `${key} ${x.toFixed(1)}, ${z.toFixed(1)}`); }
+  }
+  assert.ok(beside.length > 50 && n > 20, `${beside.length} ${n}`);
+});
