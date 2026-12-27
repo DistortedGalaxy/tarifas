@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { type Cab, City, FLAG, T, telling, type ToPlayer, type Word } from './city';
 import { LAST } from '../lib/settings';
 import type { Spoken } from '../lib/moderate';
-import { MINOR } from '../lib/terms';
+import { EXTREME, MINOR } from '../lib/terms';
 import { SPAWNS, spawn } from './spawns';
 import { FLAG as PALM } from '../src/actors/others.js';
 import { BASE, TAPED } from '../src/game/wire.js';
@@ -949,6 +949,8 @@ test('whoever presses the key while the AI has them off the air hears that it wa
   assert.deepEqual(why(c), { t: 'quiet', secs: 86400 });
   c.city.change({ ...rules, quiet: { a: MINOR } });
   assert.deepEqual(why(c), { t: 'quiet', secs: Math.ceil((MINOR - from - 60_000) / 1000), young: true, who: 'a' }, 'who has said that they are a child sees the kind sign again, with where to write');
+  c.city.change({ ...rules, quiet: { a: EXTREME } });
+  assert.deepEqual(why(c), { t: 'quiet', secs: Math.ceil((EXTREME - from - 60_000) / 1000), extreme: true, ai: true, who: 'a' }, 'and who is gone for extremism reads that');
   const { ai, ...older } = c.city.save();
   open(3).city.load(older); // the one before does not know of it
 });
@@ -978,6 +980,10 @@ test('the others at the wheel who have the radio on read that somebody was cut a
   assert.deepEqual(told(), {}, 'of a child nobody hears');
   c.city.struck('b', 300, 'hate');
   assert.deepEqual(told(), { a: ['hate'], c: ['hate'] }, 'and it does not take the place of the next one');
+  c.city.struck('b', 70 * 365 * 86400, 'extreme'), c.city.struck('b', 70 * 365 * 86400, 'extreme');
+  assert.deepEqual(told(), { a: ['extreme'], c: ['extreme'] }, 'that somebody is gone for good for extremism they read all the same');
+  c.skip(60_000), c.city.struck('b', 70 * 365 * 86400, 'extreme'), c.skip(540_000), c.city.struck('b', 300, 'hate');
+  assert.deepEqual(told(), { a: ['extreme', 'hate'], c: ['extreme', 'hate'] }, 'a minute later again, and the others keep their own ten minutes');
 });
 test('an admin takes one driver off the air, or all of them, at once', () => {
   const c = radio();

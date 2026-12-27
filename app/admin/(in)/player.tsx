@@ -6,7 +6,7 @@ import { Fragment, type ReactNode, useCallback, useEffect, useRef, useState } fr
 import { KINDS, SPANS } from '@/lib/kinds';
 import type { Pass, Player } from '@/lib/player';
 import { FIRST, SIGNS } from '@/src/cities/signs.js';
-import { EVER, MINOR, TERMS, type Term, until } from '@/lib/terms';
+import { EVER, EXTREME, MINOR, TERMS, type Term, until } from '@/lib/terms';
 import { NAME } from '@/src/game/fine.js';
 import { STAYS, called } from '@/src/game/bought.js';
 import { ban, bringBack, expel, giveThings, silence } from '../actions';
@@ -18,7 +18,7 @@ import { Way } from './wireless/way';
 
 type Asked = { id?: string; licence?: number | null; city?: string; sought?: boolean }; // sought: somebody typed it, so there may never have been such a player
 const OPEN = 'player', EVERY = 10_000; // milliseconds between two looks at somebody whose card is open
-const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }), ends = (t: number) => (t === MINOR ? 'για πάντα, επειδή είπε ότι είναι παιδί' : t >= EVER ? 'για πάντα' : `ως ${when(t)}`), date = (t: number) => at(t, { day: 'numeric', month: 'short' });
+const when = (t: number) => at(t, { day: 'numeric', month: 'short', ...CLOCK }), ends = (t: number) => (t === MINOR ? 'για πάντα, επειδή είπε ότι είναι παιδί' : t === EXTREME ? 'για πάντα, για εξτρεμισμό' : t >= EVER ? 'για πάντα' : `ως ${when(t)}`), date = (t: number) => at(t, { day: 'numeric', month: 'short' });
 /** Euros that came or went, with their sign. */
 const signed = (v: number) => (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('el', { style: 'currency', currency: 'EUR', signDisplay: 'exceptZero' });
 /** So long, in the largest of minutes, hours and days that says it. */

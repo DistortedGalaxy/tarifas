@@ -19,7 +19,7 @@ import { towns as channels } from './towns';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
 const LAST = 6;
-const FOR: Record<(typeof KINDS)[number], [string, string]> = { attack: ['επίθεση', 'επιθέσεις'], hate: ['μίσος', 'μίσος'], filth: ['χυδαιότητα', 'χυδαιότητες'], contact: ['στοιχεία', 'στοιχεία'], young: ['παιδί', 'παιδιά'] };
+const FOR: Record<(typeof KINDS)[number], [string, string]> = { attack: ['επίθεση', 'επιθέσεις'], hate: ['μίσος', 'μίσος'], filth: ['χυδαιότητα', 'χυδαιότητες'], contact: ['στοιχεία', 'στοιχεία'], extreme: ['εξτρεμισμός', 'εξτρεμισμός'], young: ['παιδί', 'παιδιά'] };
 const drivers = (n: number) => `${n1(n)} ${n === 1 ? 'οδηγός' : 'οδηγοί'}`, part = (n: number, of: number) => (of ? `${n1(Math.round((n / of) * 100))}%` : '0%');
 /** The date of a moment, as in the lists by day. */
 const day = (t: number) => new Date(t).toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' });
@@ -28,7 +28,7 @@ export const what = (d: Omit<Given['days'][number], 'day'>) => [d.drivers && dri
 
 const hour = (h: number) => `${at(h, CLOCK)}–${at(h + 3600e3, CLOCK)}`;
 /** Those of several hours as one. How many drivers they were is left out: the same one may be in more than one hour. */
-const together = (list: Given['days']) => list.reduce((a, b) => ({ n: a.n + b.n, drivers: 0, void: a.void + b.void, of: Object.fromEntries(KINDS.map((k) => [k, a.of[k] + b.of[k]])) as typeof a.of }), { n: 0, drivers: 0, void: 0, of: { attack: 0, hate: 0, filth: 0, contact: 0, young: 0 } });
+const together = (list: Given['days']) => list.reduce((a, b) => ({ n: a.n + b.n, drivers: 0, void: a.void + b.void, of: Object.fromEntries(KINDS.map((k) => [k, a.of[k] + b.of[k]])) as typeof a.of }), { n: 0, drivers: 0, void: 0, of: { attack: 0, hate: 0, filth: 0, contact: 0, extreme: 0, young: 0 } });
 
 /** The wireless as a whole: what is on the air in each city and channel, who may speak there, whether the drivers talk to each other and come back to it, and how often somebody had to be cut off. */
 export default async function Page({ searchParams }: PageProps<'/admin/wireless'>) {
