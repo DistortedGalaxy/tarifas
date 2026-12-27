@@ -120,6 +120,7 @@ export class Cabin {
     this.camera.rotation.order = 'YXZ';
     view.cabin = S;
     view.cabinCamera = this.camera;
+    this.eaters = []; // what the driver eats, once there is any (own.js)
     this.hideRear = []; // glass and mirrors: not drawn in the mirror's own picture
 
     PARTS.on = SMALL;
@@ -1017,7 +1018,7 @@ export class Cabin {
 
   /** The right hand is off the wheel. */
   get rightBusy() {
-    return !!(this.crosser?.on || this.drinker?.on || this.eater?.on || this.tuning?.on || this.palms?.[1].on);
+    return !!(this.crosser?.on || this.drinker?.on || this.eaters.some((e) => e.on) || this.tuning?.on || this.palms?.[1].on);
   }
   get leftBusy() {
     return !!(this.smoker?.on || this.palms?.[0].on);

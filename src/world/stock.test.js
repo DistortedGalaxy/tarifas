@@ -25,6 +25,7 @@ test('every place on the map is one in the street, and none is missing', async (
     assert.ok(!error, error);
     const cafes = sort(at(r.cafes)), coffee = sort(quick[k].coffee);
     assert.deepEqual(sort(quick[k].souvlaki), sort(at(r.hatches)));
+    assert.deepEqual(sort(quick[k].pie), sort(at(r.pies)));
     assert.ok(coffee.every((c) => cafes.includes(c)), `${i} ${j}: nobody brings coffee there`);
     n += coffee.length + r.hatches.length / 4;
   }
@@ -32,5 +33,5 @@ test('every place on the map is one in the street, and none is missing', async (
 });
 test('a shop with the name of something else is not on it, though somebody may bring a coffee out', () => {
   assert.deepEqual(['ZARA', 'Lidl', 'Coffee Lab', 'Mikel', undefined].map((name) => plain({ name })), [false, false, true, true, true]);
-  assert.deepEqual(stock([], [[3, 4]], 100, 200), { coffee: [], souvlaki: [], kiosk: [[103, 204, '']] });
+  assert.deepEqual(stock([], [[3, 4]], 100, 200), { coffee: [], souvlaki: [], pie: [], kiosk: [[103, 204, '']] });
 });

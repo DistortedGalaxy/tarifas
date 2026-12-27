@@ -1,5 +1,5 @@
 // Somebody who comes to the driver's window while the cab stands still and nobody has anything important to say, and goes again: children with carols in kalanta.js,
-// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, in coffee.js whoever makes the coffee, and in kiosk.js whoever sits in the kiosk. They belong to this cab alone, like the people who hail it.
+// a street seller in seller.js, in washer.js the one who washes windscreens, in chestnuts.js and souvlaki.js those who leave their fire for a cab that has stopped beside it, in bougatsa.js whoever sells that, in coffee.js whoever makes the coffee, and in kiosk.js whoever sits in the kiosk. They belong to this cab alone, like the people who hail it.
 import { walk } from '../actors/gait.js';
 import { means } from '../game/answers.js';
 import { ALONE, beware } from '../game/carols.js';
@@ -28,13 +28,13 @@ export class Caller {
   }
   /** What else the driver has to do, or '': a question to answer, something to read or in the hand, somebody else at the window. Not that the passenger talks, that a turn is near or that there is a hint in the corner. */
   get engaged() {
-    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, souvlaki, coffee, kiosk, washer, police } = this.st;
+    const { car, fares, hud, map, cabin, nav } = this.g, { kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer, police } = this.st;
     if (hud.full || map.open) return 'reads';
     if (fares.talk.busy) return 'talks';
     if (fares.asking || fares.ride?.waiting) return 'is asked';
     if (cabin.smoker?.on || cabin.rightBusy) return 'hand';
     if (police?.holds) return 'police';
-    if ([kalanta, seller, nuts, souvlaki, coffee, kiosk, washer].some((c) => c && c !== this && c.step)) return 'somebody there';
+    if ([kalanta, seller, nuts, bougatsa, souvlaki, coffee, kiosk, washer].some((c) => c && c !== this && c.step)) return 'somebody there';
     return nav.shut.on.length && nav.shut.has(nav.nearest(car.x, car.z, 20)?.e) ? 'march' : ''; // nor against its drum
   }
   /** What has to do with whether anybody may come now. */
@@ -103,15 +103,17 @@ export class Caller {
     if (right < 3.4) add(KERB.map(([u, d]) => [u, right + d]), [from, right + v + 0.2], [1.6, right + v + 0.2]);
     return this.clearest(ways);
   }
-  /** From a place on the pavement beside the cab along it, through between two parked cars and up to the window on that side: [places], or null if there is no way. */
+  /** From a place on the pavement beside the cab along it, through between two parked cars and up to the window on that side: [places], or null if there is no way. If something stands on the pavement they go straight over to the cars and along those. */
   across({ x, z }) {
     const { car } = this.g, c = Math.cos(car.h), s = Math.sin(car.h), dx = x - car.x, dz = z - car.z, u = dx * c + dz * s, v = dz * c - dx * s, side = Math.sign(v) || 1;
     const over = [...OVER].sort((a, b) => Math.abs(a - 1.9) + Math.abs(a - u) * 0.6 - Math.abs(b - 1.9) - Math.abs(b - u) * 0.6), ways = [];
-    for (const in_ of [0.35, 0.9]) for (const o of over) ways.push([side > 0 ? RIGHT : LEFT, [[o, v - side * in_], [o, side * 1.75]]]);
-    const found = this.clearest(ways.map(([slots, way]) => [[slots.find((p) => this.free(...this.at(...p))) || slots[0]], way]));
+    const slots = side > 0 ? RIGHT : LEFT, to = [slots.find((p) => this.free(...this.at(...p))) || slots[0]];
+    for (const in_ of [0.35, 0.9]) for (const o of over) ways.push([to, [[o, v - side * in_], [o, side * 1.75]]]);
+    for (const o of over) ways.push([to, [[o, side * 1.75]]]);
+    const found = this.clearest(ways, [x, z]);
     return found && [...found.way, found.to[0]];
   }
-  /** The doors of a kind (cafes, hatches, and the middle of the kiosks: chunk.worker.js) within so many metres, the nearest first: [{ x, z, and which way the wall looks: nx, nz }]. */
+  /** The doors of a kind (cafes, hatches, pies, and the middle of the kiosks: chunk.worker.js) within so many metres, the nearest first: [{ x, z, and which way the wall looks: nx, nz }]. */
   doors(kind, near) {
     const { city, car } = this.g, out = [];
     for (const { detail, d } of city.around(car.x, car.z, near)) {
@@ -132,10 +134,10 @@ export class Caller {
     return null;
   }
   outOf({ x, z, nx, nz }) {
-    const { nav } = this.g, at = (o) => [x + nx * o, z + nz * o], from = at(-INSIDE);
-    for (const o of OUT) {
-      const out = at(o), path = !this.under(...out) && nav.offRoad(...out) && this.free(...out) && this.across({ x: out[0], z: out[1] });
-      if (path && this.along(out, path[0])) return { from, way: [out, ...path], home: [...path.slice(0, -1).reverse(), out, from] };
+    const { nav } = this.g, at = (o) => [x + nx * o, z + nz * o], from = at(-INSIDE), outs = OUT.map(at), paved = outs.some((p) => nav.offRoad(...p)); // in a narrow street there may be no pavement at all: then they look before they step out
+    for (const out of outs) {
+      const path = !this.under(...out) && (paved ? nav.offRoad(...out) : this.calm([out])) && this.free(...out) && this.across({ x: out[0], z: out[1] });
+      if (path) return { from, way: [out, ...path], home: [...path.slice(0, -1).reverse(), out, from] };
     }
     return null;
   }
@@ -149,11 +151,11 @@ export class Caller {
     const { car } = this.g, c = Math.cos(car.h), s = Math.sin(car.h), dx = x - car.x, dz = z - car.z;
     return Math.abs(dx * c + dz * s) < 2.75 && Math.abs(dz * c - dx * s) < 1.3; // as in beware()
   }
-  /** The first of these ways that nobody and nothing blocks. Each: [where they stand in the end, the places on the way there], seen from the cab. */
-  clearest(ways) {
+  /** The first of these ways that nobody and nothing blocks. Each: [where they stand in the end, the places on the way there], seen from the cab. start: where they are now, if that has to be reachable from there. */
+  clearest(ways, start) {
     for (const [slots, way] of ways) {
       const at = [...way, slots[0]].map((p) => this.at(...p)), to = slots.map((p) => this.at(...p));
-      if (to.every((p) => this.free(...p)) && at.every((p, i) => !i || this.along(at[i - 1], p)) && this.calm(at.slice(1))) return { way: at.slice(0, -1), to };
+      if (to.every((p) => this.free(...p)) && at.every((p, i) => (i ? this.along(at[i - 1], p) : !start || this.along(start, p))) && this.calm(at.slice(Math.min(1, way.length - 1)))) return { way: at.slice(0, -1), to };
     }
     return null;
   }
