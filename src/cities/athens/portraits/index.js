@@ -346,6 +346,10 @@ export const CORNERS = {
   'acharnon-tychis': [['16_12'], () => import('./acharnon-tychis.js')],
   'aiolou-kolokotroni': [['15_25', '15_26'], () => import('./aiolou-kolokotroni.js')],
   'pasitelous-krisila': [['21_30', '22_30'], () => import('./pasitelous-krisila.js')],
+  'peiraios-pyrgou': [['0_34'], () => import('./peiraios-pyrgou.js')],
+  'peiraios-dimitsanas': [['1_33', '1_34', '2_34'], () => import('./peiraios-dimitsanas.js')],
+  'peiraios-makedonias': [['4_30'], () => import('./peiraios-makedonias.js')],
+  'peiraios-agriniou': [['3_31'], () => import('./peiraios-agriniou.js')],
   'eleytherias-psaromiligkou': [['13_25', '13_24'], () => import('./eleytherias-psaromiligkou.js')],
   'kifisias-arkadias': [['28_20', '28_21'], () => import('./kifisias-arkadias.js')],
   'eyripidou-sachtouri': [['13_24'], () => import('./eyripidou-sachtouri.js')],
@@ -390,6 +394,7 @@ export const CORNERS = {
   'mpousgou-vraila': [['19_19'], () => import('./mpousgou-vraila.js')],
   'voulis-nikodimou': [['17_27', '16_27'], () => import('./voulis-nikodimou.js')],
   'ippokratous-arachovis': [['18_23', '19_23'], () => import('./ippokratous-arachovis.js')],
+  'thessalonikis-dryopon': [['9_30', '8_30'], () => import('./thessalonikis-dryopon.js')],
   'peiraios-aigiidon': [['7_28'], () => import('./peiraios-aigiidon.js')],
   'ypatias-mitropoleos': [['16_26', '16_27'], () => import('./ypatias-mitropoleos.js')],
   'mpenaki-arachovis': [['18_22'], () => import('./mpenaki-arachovis.js')],
@@ -401,6 +406,7 @@ export const CORNERS = {
   'panormou-achaias': [['27_19'], () => import('./panormou-achaias.js')],
   'ippokratous-didotou': [['18_23'], () => import('./ippokratous-didotou.js')],
   'liosion-atalantis': [['13_16'], () => import('./liosion-atalantis.js')],
+  'ierarchon-kyklopon': [['9_30'], () => import('./ierarchon-kyklopon.js')],
   'ikarieon-persefonis': [['9_25'], () => import('./ikarieon-persefonis.js')],
   'nikis-nikodimou': [['17_27'], () => import('./nikis-nikodimou.js')],
   'liosion-sozopoleos': [['13_15', '13_16'], () => import('./liosion-sozopoleos.js')],
@@ -424,6 +430,8 @@ export const CORNERS = {
   'kifisias-ilidos': [['28_20'], () => import('./kifisias-ilidos.js')],
   'kifisias-messinias': [['28_20'], () => import('./kifisias-messinias.js')],
   'panormou-alfeiou': [['26_20'], () => import('./panormou-alfeiou.js')],
+  'peiraios-andrianopoulou': [['1_34'], () => import('./peiraios-andrianopoulou.js')],
+  'peiraios-georgiou': [['4_30'], () => import('./peiraios-georgiou.js')],
 };
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here. */
 export async function portraitsOf(piece) {
