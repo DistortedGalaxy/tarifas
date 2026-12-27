@@ -13,7 +13,7 @@ const LONG = 1000, AGAIN = 6; // ms: no phone that one can play on takes so long
 export const VISIT = 4; // parts at every visit: for a while of each it is slower than it need be
 
 export const SLOW = 42; // ms: a phone that takes less for a picture has nothing to tell us
-const STORE = 'tarifas-costs';
+const STORE = 'tarifas-costs-2'; // the first ones were told on whatever level the phone was on its way down
 /** The parts that this phone has told us about, with this one. */
 export function told(part) {
   try {

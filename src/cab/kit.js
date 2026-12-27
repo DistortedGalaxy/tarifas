@@ -274,7 +274,7 @@ export function lined(g) {
     all.set(array), all.set(k === 'normal' ? array.map((v) => -v) : array, array.length);
     out.setAttribute(k, new THREE.BufferAttribute(all, itemSize));
   }
-  out.userData = { shape: g, both };
+  out.userData = { shape: g, both, lined };
   return out.setIndex(new THREE.BufferAttribute(both(g.index?.array ?? Array.from({ length: n }, (_, i) => i)), 1));
 }
 /** One small shape in many places as a single thing. An InstancedMesh would need a shader of its own. */

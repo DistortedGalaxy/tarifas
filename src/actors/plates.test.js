@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { CAB, MANY, PLATE_GLSL, POLICE, PRIVATE, mount, plate, read, table } from './plates.js';
-import { MAKES_GLSL } from './makes.js';
+import { MAKE_OF, MAKES_GLSL } from './makes.js';
 
 test('each sort of car has plates of its own form', () => {
   for (let i = 0; i < 3000; i++) {
@@ -32,5 +32,5 @@ test('a list for a shader gives back every number in it, and no shader of a car 
     const at = new Function('i', `return ((${words.replace(/u\b/g, '')}) >>> ((i % ${each}) * ${wide})) & ${mask}`);
     assert.deepEqual(list.map((_, i) => at(i)), list);
   }
-  for (const glsl of [PLATE_GLSL, ...[0, 1, 2, 3].map((k) => MAKES_GLSL(k, 40, 1024))]) assert.doesNotMatch(glsl, /\w\[/);
+  for (const glsl of [PLATE_GLSL, MAKE_OF, MAKES_GLSL(40, 1024)]) assert.doesNotMatch(glsl, /\w\[/);
 });
