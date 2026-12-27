@@ -38,7 +38,7 @@ const LEAST = 0.4; // seconds: a slip of the finger
 const SLOWEST = 6; // seconds: one word in so long is as good as none. What writes them down hears one in a noise now and then
 export const LOOSE = 0.4; // how much a line is in role (lib/thanks.ts): from here down it may be a song or chatter ...
 const OFTEN = 5, STEADY = 120_000; // ... and whoever says so many of those in ten minutes, over so long at least, may hear that there is a second channel for it. Claude decides
-const LAX = 0.5, WHILE = 300_000, APART = 300_000; // several who chat with each other sound a little more like cabbies than one who does nothing else: on average below LAX. We look so far back, and Claude is asked at most once in so long
+const LAX = 0.6, WHILE = 300_000, APART = 300_000; // several who chat with each other greet and tell of the road in between, and what makes no sense counts 0.5: on average below LAX. We look so far back, and Claude is asked at most once in so long
 export const NOISE = 2; // seconds: what is longer and has no word in it is written down as well if it is recorded. Somebody may have shouted, or played something
 
 export type Kind = Exclude<Ruling['verdict'], 'none'>;
