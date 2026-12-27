@@ -945,6 +945,12 @@ export class Flow {
     const nodes = this.nav.nodes, open = !ahead || hit.s < (nodes[hit.e.a].hw || 0) + 2 || hit.s > hit.e.len - (nodes[hit.e.b].hw || 0) - 2;
     const L = ahead || c.route[c.i], more = c.hw - 0.9, aside = 1.45 + c.hw;
     const off = L.lane ? this.off(L) : 0, h = c.way, cs = Math.cos(h), sn = Math.sin(h);
+    // is there a gap in front of the one that stands, or is it in a queue itself? Then whoever goes round it finds no way back into the lane, and stands in that of the others
+    const nose = (cab.x - c.x) * cs + (cab.z - c.z) * sn + (cab.halt ? cab.len : 4.6) / 2;
+    if (this.around(cab.x, cab.z).some((o) => {
+      const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn - nose + o.len / 2;
+      return o !== c && o !== cab && o.v < 1 && !(o.halt > PULL) && u > 0 && u < c.len + o.len + 1.5 && Math.abs(dz * cs - dx * sn + c.side) < c.hw + o.hw && !apart(o, c);
+    })) return null;
     // in the open space of a junction there is always some room
     const [lo, hi] = !L.lane || open ? [-4, 4] : L.dir > 0 ? L.e.free : [-L.e.free[1], -L.e.free[0]];
     for (const to of [at - aside, at + aside]) {
