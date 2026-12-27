@@ -60,7 +60,7 @@ test('its name and the displays of its pumps are read from outside', () => {
   for (const s of [...all.slice(0, 6), ...all.slice(-6)]) {
     const i = Math.floor((s.x - X0) / CHUNK), j = Math.floor((s.z - Z0) / CHUNK), seen = {}, [, , front] = s.shop;
     for (const { key, x, z, r: [a, b] } of site.boards(i, j, () => 0)) {
-      if (key === 'fuel post') continue; // the only one that is painted on both sides
+      if (/post|mast/.test(key)) continue; // the only ones that are painted on both sides
       const [u, v] = s.of(X0 + i * CHUNK + x, Z0 + j * CHUNK + z), [U, V] = s.of(s.x - b, s.z + a); // U, V: where whoever reads it stands. r is their right hand
       const [p, q] = key === 'fuel side' ? [Math.sign(u), 0] : /shop|hut/.test(key) ? [0, v < front ? -1 : 1] : [0, Math.sign(v)];
       assert.ok(U * p + V * q > 0.99, `${key} at ${u.toFixed(1)}, ${v.toFixed(1)}`), (seen[key] = (seen[key] || 0) + 1);

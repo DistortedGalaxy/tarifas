@@ -7,7 +7,7 @@ import { bound, here, lay, meets } from './grounds.js';
 import { PICTURES } from './houses.js';
 import { type } from './letters.js';
 import { shapes } from './sites.js';
-import { CREAM, paintBand, paintTotem, TEAL, TOTEM } from './totem.js';
+import { CREAM, MAST, paintBand, paintMast, paintTotem, TEAL, TOTEM } from './totem.js';
 
 const KERB = 0.14, PLAIN = 0, GLOBE = 14, UP = [0, 1, 0];
 const ISLAND = [4.7, 0.6], PUMP = [0.42, 0.27, 1.72], POST = 4.15; // half as long and wide as the island is; half as wide and deep as a pump is, and how high; where the posts of the roof stand
@@ -26,7 +26,7 @@ export function stations(list = []) {
   function tend(c) {
     for (const s of near(c.ox, c.oz)) {
       if (!s.front) lay(c, c.ox, c.oz, 'lot', ['walk', 'ped', 'grass', 'forest', 'ground', 'rock', 'pitch'], s.plot);
-      for (const [kind, m] of [['trees', s.front ? 0.5 : 1.6], ['stuff', s.front ? 0.3 : 0.8], ['lamps', 0], ['cars', 2.6]]) {
+      for (const [kind, m] of [['trees', s.front ? 2.5 : 1.6], ['stuff', s.front ? 0.3 : 0.8], ['lamps', 0], ['cars', 2.6]]) {
         const S = c.s[kind];
         if (S) c.s[kind] = S.filter((_, k) => { const q = k - (k % 4); return (kind === 'lamps' && S[q + 3] === 2) || !within(s, c.ox + S[q] / 50, c.oz + S[q + 1] / 50, m); });
       }
@@ -47,6 +47,7 @@ export function stations(list = []) {
       for (const u of s.pumps) box(u - PUMP[0], u + PUMP[0], -PUMP[1], PUMP[1], 0.16, 0.16 + PUMP[2], WHITE), box(u - PUMP[0] - 0.02, u + PUMP[0] + 0.02, -PUMP[1] - 0.02, PUMP[1] + 0.02, 0.16 + PUMP[2], 0.4 + PUMP[2], col);
       const [tu, tv] = s.post, ty = low(tu, tv), { hw, hh, y: up, thick: t } = TOTEM;
       box(tu - t, tu + t, tv - hw, tv + hw, ty - 0.3, ty + up - hh, col), box(tu - t, tu + t, tv - hw, tv + hw, ty + up - hh, ty + up + hh, col);
+      if (!s.front) box(tu - 0.09, tu + 0.09, tv - 0.09, tv + 0.09, ty + up + hh, ty + MAST.y - MAST.hh, STEEL), box(tu - MAST.thick, tu + MAST.thick, tv - MAST.hw, tv + MAST.hw, ty + MAST.y - MAST.hh, ty + MAST.y + MAST.hh, col);
       if (s.front) continue; // the house behind has the rest: garage.js
       for (const u of [-POST, POST]) box(u - 0.16, u + 0.16, -0.16, 0.16, 0, high, WHITE);
       box(-L, L, -W, W, high, high + thick, col, 0xd8d5cc);
@@ -125,6 +126,7 @@ export function stations(list = []) {
       const put = (key, w, h, draw, u, v, up, r, hw, hh, lit, gap) => { const [x, z] = s.at(u, v); out.push({ key: `fuel ${key}`, w, h, draw, x: x - ox, y: y + up, z: z - oz, r, hw, hh, lit, gap }); };
       const [tu, tv] = s.post, ty = H(...s.at(tu, tv)) + KERB - y;
       put('post', 224, 448, (g) => paintTotem(g, 224, 448, TEAL, CREAM), tu, tv, ty + TOTEM.y, [-n, c], TOTEM.hw, TOTEM.hh, 0.45, TOTEM.thick + 0.012);
+      if (!s.front) put('mast', 256, 118, (g) => paintMast(g, 256, 118), tu, tv, ty + MAST.y, [-n, c], MAST.hw, MAST.hh, 0.9, MAST.thick + 0.012);
       for (const e of [-1, 1]) for (const u of s.pumps) put('pump', 96, 64, (g) => { g.fillStyle = '#0d1512', g.fillRect(0, 0, 96, 64), g.fillStyle = '#8fd0a0', g.textAlign = 'right', g.font = type('tech', 20), g.fillText('0,00 €', 90, 25), g.fillText('0,00 ΛΙΤ', 90, 53); }, u, e * (PUMP[1] + 0.02), 1.45, [e * R[0], e * R[1]], 0.31, 0.2, 0.7);
       if (s.front) continue;
       for (const e of [-1, 1]) {
