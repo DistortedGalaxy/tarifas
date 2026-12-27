@@ -1,7 +1,7 @@
 // The petrol stations: a roof on two posts over a row of pumps, a shop behind them or a hut beside them, and at the end of the plot the post with the prices (totem.js). Real places (tools/fuel.mjs), but nobody's brand.
 // Like grounds.js it is laid over the pieces of the map as they come in and needs nothing of its own to be drawn: what one sees from afar goes into the mesh of the houses, the rest into the props and the signs.
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
-import { OWNERS, plan, PUMPS } from '../game/stations.js';
+import { BRAND, plan, PUMPS } from '../game/stations.js';
 import { bound, here, lay, meets } from './grounds.js';
 import { PICTURES } from './houses.js';
 import { type } from './letters.js';
@@ -12,7 +12,7 @@ const KERB = 0.14, PLAIN = 0, GLOBE = 14, UP = [0, 1, 0];
 const ISLAND = [4.7, 0.6], PUMP = [2.35, 0.42, 0.27, 1.72], POST = 4.15; // half as long and wide as the island is; where along it a pump stands, half as wide and deep, and how high; where the posts of the roof stand
 const ROOF = [7.6, 4.5, 4.55, 0.82]; // half as long and wide, how high it is, and how thick
 const STEEL = 0xb9bdbf, WHITE = 0xefece4, DARK = 0x24272a, STONE = 0xc9c5ba, GLASS = 0x2b3a42;
-const CREAM = '#f1ead8', BRANDS = /(^|[^\p{L}])(bp|shell|eko|εκο|avin|aegean|revoil|jetoil|elin|ελιν|cyclon|eteka|silk ?oil|kaoil|argo|coral)([^\p{L}]|$)/iu;
+const CREAM = '#f1ead8', TEAL = `#${BRAND.paint.toString(16)}`, BRANDS = /(^|[^\p{L}])(bp|shell|eko|εκο|avin|aegean|revoil|jetoil|elin|ελιν|cyclon|eteka|silk ?oil|kaoil|argo|coral)([^\p{L}]|$)/iu;
 
 /** One of the `sites` of a city, see src/cities/<id>/ground.js. */
 export function stations(list = []) {
@@ -37,7 +37,7 @@ export function stations(list = []) {
 
   function draw(i, j, H, fine, quad) {
     for (const s of own(i, j)) {
-      const y = H(s.x, s.z) + KERB, { at, turn, box } = shapes(s.x, y, s.z, s.a, quad), [, col] = OWNERS[s.look], [L, W, high, thick] = ROOF, low = (u, v) => H(...s.at(u, v)) + KERB - y;
+      const y = H(s.x, s.z) + KERB, { at, turn, box } = shapes(s.x, y, s.z, s.a, quad), col = BRAND.paint, [L, W, high, thick] = ROOF, low = (u, v) => H(...s.at(u, v)) + KERB - y;
       const [u0, u1, v0, v1] = s.shop, g = Math.min(low(u0, v0), low(u1, v0), low(u0, v1), low(u1, v1)) - 0.2, top = Math.max(low(u0, v0), low(u1, v0)) + 3.15;
       box(-ISLAND[0], ISLAND[0], -ISLAND[1], ISLAND[1], -0.5, 0.16, STONE);
       for (const u of [-POST, POST]) box(u - 0.16, u + 0.16, -0.16, 0.16, 0, high, WHITE);
@@ -57,7 +57,7 @@ export function stations(list = []) {
     const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, glows = [], spots = [];
     for (const s of own(i, j)) {
       const y0 = H(s.x, s.z) + KERB, c = Math.cos(s.a), n = Math.sin(s.a), R = [c, n], F = [-n, c]; // along the street, and away from it
-      const at = (u, v, up) => { const [x, z] = s.at(u, v); return [x - ox, y0 + up, z - oz]; }, on = (u, v) => H(...s.at(u, v)) + KERB - y0, [, col] = OWNERS[s.look];
+      const at = (u, v, up) => { const [x, z] = s.at(u, v); return [x - ox, y0 + up, z - oz]; }, on = (u, v) => H(...s.at(u, v)) + KERB - y0, col = BRAND.paint;
       const box = (u, v, up, hu, hv, h, col, layer = PLAIN) => P.box(at(u, v, up), R, F, hu, hv, h, layer, col);
       // under the roof: two rows of lamps, and the light they throw on the ground
       const [L, W, high] = ROOF;
@@ -110,19 +110,24 @@ export function stations(list = []) {
   function boards(i, j, H) {
     const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK, out = [];
     for (const s of own(i, j)) {
-      const y = H(s.x, s.z) + KERB, c = Math.cos(s.a), n = Math.sin(s.a), R = [c, n], [name, , col] = OWNERS[s.look], [L, W, high, thick] = ROOF, k = s.look;
+      const y = H(s.x, s.z) + KERB, c = Math.cos(s.a), n = Math.sin(s.a), R = [c, n], [L, W, high, thick] = ROOF;
       /** r: the right hand of whoever reads it; e: along the street or against it. */
       const put = (key, w, h, draw, u, v, up, r, hw, hh, lit, gap) => { const [x, z] = s.at(u, v); out.push({ key: `fuel ${key}`, w, h, draw, x: x - ox, y: y + up, z: z - oz, r, hw, hh, lit, gap }); };
-      const band = (g, W, H, text) => { g.fillStyle = col, g.fillRect(0, 0, W, H), g.fillStyle = CREAM, g.fillRect(0, H * 0.78, W, H * 0.09), g.textAlign = 'center', g.font = type('slab', H * 0.56), text.forEach((t, q) => g.fillText(t, (W * (q + 0.5)) / text.length, H * 0.62, W / text.length - 20)); };
+      // the name, and behind it, smaller, what they promise
+      const band = (g, W, H, says = '') => {
+        g.fillStyle = TEAL, g.fillRect(0, 0, W, H), g.fillStyle = CREAM, g.fillRect(0, H * 0.8, W, H * 0.08);
+        const big = type('slab', H * 0.64), small = type('plain', H * 0.4), wide = (font, t) => ((g.font = font), g.measureText(t).width), a = wide(big, BRAND.name), gap = says && H * 0.7, x = (W - a - gap - wide(small, says)) / 2;
+        (g.textAlign = 'left'), (g.font = big), g.fillText(BRAND.name, x, H * 0.66), (g.font = small), g.fillText(says, x + a + gap, H * 0.6);
+      };
       for (const e of [-1, 1]) {
-        put(`band ${k}`, 1024, 56, (g) => band(g, 1024, 56, [name]), 0, e * (W + 0.012), high + thick / 2, [-e * R[0], -e * R[1]], L, thick / 2, 0.42);
-        put(`side ${k}`, 512, 48, (g) => band(g, 512, 48, ['ΒΕΝΖΙΝΗ']), e * (L + 0.012), 0, high + thick / 2, [-e * -n, -e * c], W, thick / 2, 0.42);
-        for (const u of [-PUMP[0], PUMP[0]]) put('pump', 96, 64, (g) => { g.fillStyle = '#0d1512', g.fillRect(0, 0, 96, 64), g.fillStyle = '#8fd0a0', g.textAlign = 'right', g.font = type('tech', 20), g.fillText('0,00 €', 90, 25), g.fillText('0,00 ΛΙΤ', 90, 53); }, u, e * (PUMP[2] + 0.02), 1.45, [-e * R[0], -e * R[1]], 0.31, 0.2, 0.7);
+        put('band', 1024, 56, (g) => band(g, 1024, 56, BRAND.says), 0, e * (W + 0.012), high + thick / 2, [e * R[0], e * R[1]], L, thick / 2, 0.42);
+        put('side', 512, 48, (g) => band(g, 512, 48), e * (L + 0.012), 0, high + thick / 2, [-e * -n, -e * c], W, thick / 2, 0.42);
+        for (const u of [-PUMP[0], PUMP[0]]) put('pump', 96, 64, (g) => { g.fillStyle = '#0d1512', g.fillRect(0, 0, 96, 64), g.fillStyle = '#8fd0a0', g.textAlign = 'right', g.font = type('tech', 20), g.fillText('0,00 €', 90, 25), g.fillText('0,00 ΛΙΤ', 90, 53); }, u, e * (PUMP[2] + 0.02), 1.45, [e * R[0], e * R[1]], 0.31, 0.2, 0.7);
       }
       const [u0, u1, v0] = s.shop, g = Math.max(H(...s.at(u0, v0)), H(...s.at(u1, v0))) + KERB - y;
       put(s.hut ? 'hut' : 'shop', 512, 40, (g) => { g.fillStyle = CREAM, g.fillRect(0, 0, 512, 40), g.fillStyle = '#22262a', g.textAlign = 'center', g.font = type('plain', 25), g.fillText(s.hut ? 'ΤΑΜΕΙΟ' : 'ΛΑΔΙΑ · ΠΑΓΟΣ · ΚΑΦΕΣ · ΑΕΡΑΣ ΔΩΡΕΑΝ', 256, 29, 492); }, (u0 + u1) / 2, v0 - 0.515, g + 3.36, [-R[0], -R[1]], Math.min(2.75, (u1 - u0) / 2), s.hut ? 0.09 : 0.17, 0.3);
       const [tu, tv] = s.post, ty = H(...s.at(tu, tv)) + KERB - y;
-      put(`post ${k}`, 160, 300, (g) => paintTotem(g, 160, 300, col, CREAM), tu, tv, ty + TOTEM.y, [-n, c], TOTEM.hw, TOTEM.hh, 0.45, TOTEM.thick + 0.012);
+      put('post', 224, 448, (g) => paintTotem(g, 224, 448, TEAL, CREAM), tu, tv, ty + TOTEM.y, [-n, c], TOTEM.hw, TOTEM.hh, 0.45, TOTEM.thick + 0.012);
     }
     return out;
   }

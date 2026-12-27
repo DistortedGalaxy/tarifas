@@ -561,17 +561,6 @@ function rank(g, a, b, k) {
   g.fillText(word ? 'ΤΑΞΙ' : 'Τ', a, b + 0.5);
 }
 
-/** A petrol station: a pump on red, with its hose. */
-function pumps(g, a, b, k) {
-  const z = k > 0.3 ? 1.25 : k > 0.1 ? 1 : 0.8, at = (x, y, w, h) => g.fillRect(a + x * z, b + y * z, w * z, h * z);
-  g.fillStyle = '#b3261e', g.strokeStyle = '#f7f1e1', g.lineWidth = 1.5;
-  g.beginPath(), g.roundRect(a - 9 * z, b - 9 * z, 18 * z, 18 * z, 3), g.fill(), g.stroke();
-  g.fillStyle = g.strokeStyle = '#fff';
-  at(-5, -5.5, 6, 10.5), at(-6, 4.5, 8, 1.5);
-  g.beginPath(), g.moveTo(a + 1 * z, b), g.lineTo(a + 3 * z, b), g.lineTo(a + 3 * z, b + 3.5 * z), g.lineTo(a + 5 * z, b + 3.5 * z), g.lineTo(a + 5 * z, b - 2.5 * z), g.lineTo(a + 3 * z, b - 5 * z), g.stroke();
-  g.fillStyle = '#b3261e', at(-3.7, -4.2, 3.4, 3);
-}
-
 /** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
     from: { x, z, el }, mark: { x, z, el } where the passenger goes, here: { x, z, h } you, as long as the first page is open. */
 export class PaperMap {
@@ -801,7 +790,6 @@ export class PaperMap {
     this.turned = this.nav.shut.turn;
     const { X, Z } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
     for (const s of this.ranks?.() || []) rank(g, X(s.x), Z(s.z), k);
-    for (const s of this.pumps?.() || []) pumps(g, X(s.x), Z(s.z), k);
     for (const { mid, title } of this.nav.shut.on) this.label(g, title, X(mid.x), Z(mid.z) - 24, '#b3261e');
     this.led = this.guide?.routes;
     if (this.guide) this.way(g, X, Z);

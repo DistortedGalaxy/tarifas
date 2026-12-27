@@ -390,7 +390,6 @@ const known = (game.streets = map.known = new Streets(game));
 const fares = (game.fares = new Fares(game));
 const petrol = (game.petrol = new Petrol(game, ROADS.fuel, CITY.id));
 map.ranks = () => (fares.done ? STANDS : []); // for whoever is new to it the map is full enough
-map.pumps = () => (petrol.low ? petrol.all : []); // and so it is for whoever does not need any
 record.full = () => ({ ...onCard(), squares: city.chunks.size, cars: traffic.cars.length, others: others.near.length, x: Math.round(car.x), z: Math.round(car.z) });
 record.look = () => ({ ...fares.now, ...(began === Infinity && { stage, ...silent(), ...stood.tell() }) });
 record.loads = () => ({ files: arriving.names, asked: city.workers.reduce((n, w) => n + w.asked.size, 0) }); // asked: squares that are being built

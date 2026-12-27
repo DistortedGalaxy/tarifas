@@ -40,3 +40,15 @@ test('it takes away what stood there, and nothing else', () => {
   site.tend(c);
   assert.deepEqual([c.s.trees.length, c.s.cars.length, c.shops.map((q) => q[4])], [4, 4, ['Κάβα']]);
 });
+test('its name and the displays of its pumps are read from outside', () => {
+  for (const s of all.slice(0, 6)) {
+    const i = Math.floor((s.x - X0) / CHUNK), j = Math.floor((s.z - Z0) / CHUNK), seen = {}, [, , front] = s.shop;
+    for (const { key, x, z, r: [a, b] } of site.boards(i, j, () => 0)) {
+      if (key === 'fuel post') continue; // the only one that is painted on both sides
+      const [u, v] = s.of(X0 + i * CHUNK + x, Z0 + j * CHUNK + z), [U, V] = s.of(s.x - b, s.z + a); // U, V: where whoever reads it stands. r is their right hand
+      const [p, q] = key === 'fuel side' ? [Math.sign(u), 0] : /shop|hut/.test(key) ? [0, v < front ? -1 : 1] : [0, Math.sign(v)];
+      assert.ok(U * p + V * q > 0.99, `${key} at ${u.toFixed(1)}, ${v.toFixed(1)}`), (seen[key] = (seen[key] || 0) + 1);
+    }
+    assert.deepEqual([seen['fuel band'], seen['fuel side'], seen['fuel pump']], [2, 2, 4]);
+  }
+});

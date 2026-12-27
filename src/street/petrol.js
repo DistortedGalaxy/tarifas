@@ -5,7 +5,7 @@ import { look } from '../actors/people.js';
 import { bought } from '../game/bought.js';
 import { HIS } from '../game/cast.js';
 import { fill, full, LEAST, REFUSED, rescue, RIDER, SAY, worded } from '../game/petrol.js';
-import { beside, OWNERS } from '../game/stations.js';
+import { beside, BRAND } from '../game/stations.js';
 import { euro } from '../ui/bits.js';
 import { DIGIT, ROWS, STROKES, TOTEM } from '../world/totem.js';
 import { Kit } from './kit.js';
@@ -123,9 +123,9 @@ export class Attendant extends Hand {
     const s = this.pump, [u0, u1, v0] = s.shop, d = (u0 + u1) / 2, from = s.at(d, v0 + INSIDE), outs = DOOR.map((o) => s.at(d, v0 - o)), out = outs.find((p) => this.free(...p) && !this.under(...p)), found = out && this.route(s, out);
     if (!found && this.stands < ALONE) return void (this.wait = 0.5);
     if (found) {
-      const [x, z] = from, him = Object.assign(this.make(OWNERS[s.look][1]), { x, z, h: s.a - Math.PI / 2, way: [out, ...found], home: [...found.slice(0, -1).reverse(), out, from] });
+      const [x, z] = from, him = Object.assign(this.make(BRAND.paint), { x, z, h: s.a - Math.PI / 2, way: [out, ...found], home: [...found.slice(0, -1).reverse(), out, from] });
       this.who.push(him), this.g.people.actors.push(him);
-    } else this.make(OWNERS[s.look][1]);
+    } else this.make(BRAND.paint);
     this.go('come');
   }
   /** The shortest way round the island and the cab: [places], the last of them at a window. */
