@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
-import { MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, type Local, type Person, type Question, type Said } from './ask';
+import { LOST, MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, type Local, type Person, type Question, type Said } from './ask';
 import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
@@ -31,7 +31,8 @@ const ONCE = { model: MODEL, betas: ['server-side-fallback-2026-07-01'], fallbac
 export const DRY = /credit|quota|billing|usage limit/i;
 
 export type Verdict = { absurd: number; real: number; taxi: number; funny: number; mean: boolean; title: string; remark: string };
-export type Quick = { theme?: string | null; way?: string | null; mood?: string | null; firm?: boolean; follow?: string | null; sure?: boolean; reply?: boolean; marks?: { absurd: number; real: number; taxi: number; mean: boolean }; error?: string };
+/** maybe: it could be about the way, but nobody can be sure. lost: how sure Jev was, for the log. */
+export type Quick = { theme?: string | null; way?: string | null; maybe?: boolean; lost?: number; mood?: string | null; firm?: boolean; follow?: string | null; sure?: boolean; reply?: boolean; marks?: { absurd: number; real: number; taxi: number; mean: boolean }; error?: string };
 export type Voice = ReturnType<Services['voice']>;
 export type Services = ReturnType<typeof services>;
 type Jev = Record<string, { choice: string; confidence: number; score: number; noul: number }>;
@@ -101,9 +102,12 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     async quick(q: Question): Promise<Quick> {
       const said = q.talk.at(-1)!.text, before = q.talk.at(-2)?.text || '';
       const a = await jev({ passenger_said: before, driver_said: said, already_asked: q.asked }, { ...quickAsk(q.at), ...(MAYBE.test(said) && outAsk), ...(q.fresh && noAsk) }, 1400), ten = (s: { score: number }) => Math.round((s.score / 3) * 100) / 10;
+      // The map answers a question about the way, and at length. On 27 Dec 2026 one about the passenger's own life got the way explained, and then the address once more with a «καλησπέρα». So it has to be certain, or have the words for it. Of anything in between the passenger makes what they can, with the map in hand.
+      const lost = a.lost.noul, asks = lost > SURE || (lost > 0.38 && (LOST.test(said) || WHICH.test(said)));
       return {
         theme: a.theme.choice === 'none' ? null : a.theme.choice,
-        way: a.no?.noul > 0.5 ? 'no' : a.out?.noul > 0.5 ? 'out' : a.lost.noul > 0.38 ? (WHICH.test(said) ? 'turn' : a.way.choice) : null,
+        way: a.no?.noul > 0.5 ? 'no' : a.out?.noul > 0.5 ? 'out' : asks ? (WHICH.test(said) ? 'turn' : a.way.choice) : null,
+        maybe: !asks && lost > 0.38, lost: Math.round(lost * 100) / 100,
         mood: a.mood.confidence > (a.mood.choice === 'cold' ? SURE : 0.42) ? a.mood.choice : null,
         firm: a.mood.confidence > SURE, // if not, only a word that suits nearly anything
         follow: a.follow.confidence > 0.45 ? a.follow.choice : null,
