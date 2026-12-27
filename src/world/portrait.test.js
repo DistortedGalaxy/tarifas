@@ -75,6 +75,8 @@ test('a board can lean, and lie on the awning under it', () => {
 // the worker without a page, as in houses.test.js
 const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? (s) => ({ width: s.length * 12 }) : `${String(k)}`.startsWith('create') ? () => ({ addColorStop() {} }) : (t[k] ?? (() => {}))), set: (t, k, v) => ((t[k] = v), true) });
 globalThis.ImageBitmap ??= class {};
+globalThis.location ??= { search: '?q=light' };
+globalThis.matchMedia ??= () => ({ matches: false });
 globalThis.OffscreenCanvas ??= class { getContext() { return ctx; } transferToImageBitmap() { return new ImageBitmap(); } };
 globalThis.fetch = async (u) => new Response(readFileSync(new URL(`../../public${new URL(u, 'http://x').pathname}`, import.meta.url)));
 const { sheet, work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
@@ -231,5 +233,22 @@ test('the signs of a piece find room on one sheet, however many there are', () =
   for (const a of many) {
     assert.ok(a.u + a.w * small <= 2048 && a.v + a.h * small <= tall);
     assert.ok(many.every((b) => a === b || a.u + a.w * small <= b.u || b.u + b.w * small <= a.u || a.v + a.h * small <= b.v || b.v + b.h * small <= a.v), 'no two on top of each other');
+  }
+});
+
+test('a phone paints the signs as small as it shows them, and never more than it has room for', async () => {
+  const Real = globalThis.OffscreenCanvas, made = [], height = () => new Uint8Array(readFileSync(new URL('../../public/map/height.bin', import.meta.url))).buffer;
+  globalThis.OffscreenCanvas = class { constructor(w, h) { made.push([w, h]); } getContext() { return ctx; } transferToImageBitmap() { return new ImageBitmap(); } };
+  const { phone, least } = (await import('../level.js')).LEVELS;
+  try {
+    for (const [paper, wide, high] of [[undefined, 2048, 4096], [[phone.sheet, phone.signs], 1024, 1024], [[least.sheet, 2 * least.sheet], 512, 1024]]) {
+      await ask({ type: 'init', height: height(), look: true, squares: 3, fine: !paper, sheet: paper }), (made.length = 0);
+      const { signs: { uv } } = await piece('detail'), [w, h] = made.at(-1); // those of the shelters come first
+      assert.ok(w === wide && h <= high && h > high / 2, `${made}`);
+      assert.ok(uv.every((v) => v > -1e-6 && v < 1 + 1e-6));
+    }
+  } finally {
+    globalThis.OffscreenCanvas = Real;
+    await ask({ type: 'init', height: height(), look: true, squares: 3, fine: true, sheet: [2048, 4096] });
   }
 });
