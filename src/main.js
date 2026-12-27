@@ -337,6 +337,9 @@ car.len = 4.6;
 const sound = new Sound();
 sound.report = (what, more) => (what === 'fault' ? record.fault(more.where, more.why) : record.note(what, more));
 const map = new PaperMap(root, nav, pieces, car);
+const head = { nod: 0.0035, tilt: 0.004 }; // how far the driver's head goes when the cab brakes and turns, in radians for each m/s²
+let swap; // between today's cab and the one on trial, with I. Only for ?drive=octavia
+if (params.get('drive') === 'octavia') void import('./cab/octavia.js').then(({ trial }) => (swap = trial(car, sound, pad, head))(true));
 
 const game = { record, updates, top, city, nav, pieces, car, traffic, others, people, weather, cabin, sound, hud, clock, map, metro, touch: TOUCH, pad };
 const known = (game.streets = map.known = new Streets(game));
@@ -655,6 +658,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyZ' || e.code === 'KeyX') flash.press(e.code === 'KeyZ' ? -1 : 1, keys.has('KeyZ') && keys.has('KeyX')), flash.side === BOTH && record.use('hazard');
   if (e.code === 'KeyP') void send();
   if (e.code === 'KeyO') hud.visit();
+  if (e.code === 'KeyI' && swap) hud.toast(swap() ? 'Η νέα οδήγηση' : 'Η σημερινή οδήγηση');
 });
 addEventListener('keyup', (e) => {
   keys.delete(e.code);
@@ -900,7 +904,7 @@ function towards(p) {
 }
 /** Where the driver's eyes are, and all that depends on it. car, gaze: ours, or those of a film (src/clip). */
 function look(dt, now, car, gaze) {
-  eul.set(gaze.pitch - car.accel * 0.0035, -Math.PI / 2 + gaze.yaw, car.lateral * -0.004);
+  eul.set(gaze.pitch - car.accel * head.nod, -Math.PI / 2 + gaze.yaw, car.lateral * -head.tilt);
   local.setFromEuler(eul);
   eye.copy(EYE);
   eye.x += -car.accel * 0.004 - Math.abs(Math.sin(gaze.yaw)) * 0.02;
