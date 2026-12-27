@@ -1005,18 +1005,18 @@ export class Cabin {
     g.beginPath();
     g.roundRect(0, 0, 172, 268, 12);
     g.fill();
-    text(gear, 86, 60, '600 80px', '#e9f1f5');
-    text(clock, 86, 134, '500 44px', '#e9f1f5');
-    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 178, '500 24px', '#87939a');
+    text(gear, 86, 54, '600 76px', '#e9f1f5');
+    text(clock, 86, 120, '500 44px', '#e9f1f5');
+    text(`${(LOOK.degrees?.[new Date().getMonth()] ?? 21.5).toFixed(1).replace('.', ',')} °C`, 86, 160, '500 24px', '#87939a');
     const ink = low ? '#ffb000' : finer ? '#4fd08a' : '#c3ccd1';
     g.fillStyle = g.strokeStyle = ink;
-    g.fillRect(16, 212, 19, 32), g.fillRect(12, 244, 27, 4);
-    g.fillStyle = '#0b1116', g.fillRect(20, 217, 11, 9);
-    g.lineWidth = 3, g.beginPath(), g.moveTo(35, 230), g.lineTo(40, 230), g.lineTo(40, 240), g.lineTo(45, 240), g.lineTo(45, 221), g.lineTo(39, 215), g.stroke();
-    g.fillStyle = '#263138', g.fillRect(56, 218, 102, 20);
-    g.fillStyle = ink, g.fillRect(56, 218, 102 * fuel, 20);
+    g.fillRect(14, 196, 26, 42), g.fillRect(9, 240, 36, 6);
+    g.fillStyle = '#0b1116', g.fillRect(19, 202, 16, 12);
+    g.lineWidth = 4, g.beginPath(), g.moveTo(40, 220), g.lineTo(46, 220), g.lineTo(46, 234), g.lineTo(53, 234), g.lineTo(53, 208), g.lineTo(44, 199), g.stroke();
+    g.fillStyle = '#263138', g.fillRect(64, 204, 98, 32);
+    g.fillStyle = ink, g.fillRect(64, 204, 98 * fuel, 32);
     g.fillStyle = '#0b1116';
-    for (const k of [1, 2, 3]) g.fillRect(56 + k * 25.5 - 1, 218, 2, 20);
+    for (const k of [1, 2, 3]) g.fillRect(64 + k * 24.5 - 1.5, 204, 3, 32);
     t.needsUpdate = true;
   }
 

@@ -135,6 +135,7 @@ export class Car {
       else if (this.v > -7 && !this.dry) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
     if (input.hand) brake = Math.max(brake, 5.2 * mu * (1 - 0.8 * Math.abs(input.steer)));
+    if (this.dry) brake = Math.max(brake, 1); // an engine that turns without burning anything
     if (!gas && !input.brake && speed < 0.35) brake = Math.max(brake, 2.5);
     if (brake) {
       const dv = brake * dt;

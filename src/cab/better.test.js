@@ -123,7 +123,7 @@ test('without any petrol it rolls to a stop, and the pedal does nothing', () => 
   const c = Object.assign(road('plain'), { dry: true });
   c.place(0, 0, 0), (c.v = 14);
   for (let t = 0; t < 60 * 40; t++) c.update(1 / 60, { ...NONE, gas: 1 }, 0, []);
-  assert.ok(Math.abs(c.v) < 0.1 && c.x > 40, `${c.v} m/s after ${c.x} m`);
+  assert.ok(Math.abs(c.v) < 0.1 && c.x > 60 && c.x < 110, `${c.v} m/s after ${c.x} m`);
   const back = Object.assign(road('plain'), { dry: true });
   back.place(0, 0, 0);
   for (let t = 0; t < 60 * 3; t++) back.update(1 / 60, { ...NONE, brake: 1 }, 0, []);

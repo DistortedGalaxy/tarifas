@@ -47,7 +47,7 @@ test('what something cost is the same out of the notes of before and out of thos
   await (await db()).delete(events);
 });
 test('everything there is to buy lies on a shelf, and the ranks are those of the game', () => {
-  assert.deepEqual(Object.values(SHELVES).flat().filter((w) => !['kalanta', 'washer', 'check'].includes(w)).sort(), Object.keys(PRICES).sort());
+  assert.deepEqual(Object.values(SHELVES).flat().filter((w) => !['kalanta', 'washer', 'check', 'petrol', 'premium', 'can'].includes(w)).sort(), Object.keys(PRICES).sort());
   assert.deepEqual(Object.keys(NAMES).sort(), Object.keys(PRICES).sort());
   assert.deepEqual([...readFileSync('src/game/fares.js', 'utf8').matchAll(/^ {2}\{ from: (\d+), el: '([^']+)'/gm)].map(([, from, el]) => [+from, el]), RANKS);
   assert.deepEqual(EDGES, [...EDGES].sort((a, b) => a - b));

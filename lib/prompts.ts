@@ -12,6 +12,7 @@ import { NAMES, lines as guests } from '../src/game/guests.js';
 import { LINES as TREATS, SAY as ROASTED } from '../src/game/chestnuts.js';
 import { SAY as ROLLED } from '../src/game/cigars.js';
 import { SAY as BREWED } from '../src/game/coffee.js';
+import { RIDER as TANKED, SAY as PUMPED } from '../src/game/petrol.js';
 import { LINES as SALES } from '../src/game/dealer.js';
 import { HALT, PUTOUT } from '../src/game/out.js';
 import { LINES } from '../src/game/refuse.js';
@@ -52,6 +53,8 @@ export const LATER: Line[] = [
   ...SMELLS.map(smell),
   ...Object.values(GRILLED).flat().map((el) => greek(el, ['stavros'])), // and the one who sells it: always the same man
   ...Object.values(BREWED).flat().map((el) => greek(el, ['anna'])), // and she who comes out of a café with a freddo
+  ...Object.values(PUMPED).flat().map((el) => greek(el, HIS)), // whoever works at a petrol station, or comes with a can: with the voice that the passenger does not have
+  ...Object.values(TANKED).flat().flatMap(([el, en]) => [greek(el), english(en)]), // and what the passenger says to that
   ...Object.values(ROLLED).flat().map((el) => greek(el, ['miltiadis'])), // and whoever sits in a kiosk and has cigars
   ...MOUTZA_LINES.map((l) => ({ ...greek(l.el), old: 'old' in l })), ...MOUTZA_ABROAD.map(({ en }) => english(en)), // a passenger whose driver gives somebody the open palm
 ];
