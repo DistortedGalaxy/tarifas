@@ -20,7 +20,7 @@ const FIRST = 40, EVERY = 80, STORE = 'tarifas-tips';
 const PRESSED = 9; // seconds that the way to a pass stands there
 const RIDES = 3; // with a keyboard the button for it is there for so many passengers, and then only when they bring something up or the space bar is pressed
 const PUSHED = 1.4, BACK = 3; // seconds of gas that lead nowhere before we say how to back out, and how many times we say it
-const PUSHES = 8, HELP = 25, JAM = 75, ROOM = 8; // seconds of trying to get out of one place, and seconds since the first touch, before somebody helps. In a queue it may just be a red light. Metres: as far as that is one place, for between a tree and a lorry there is room to go back and forth
+const PUSHES = 8, HELP = 25, JAM = 75, ATHWART = 4, ROOM = 8; // seconds of trying to get out of one place, and seconds since the first touch, before somebody helps. In a queue it may just be a red light, but not behind somebody who has stood across our way for ATHWART seconds. Metres: as far as that is one place, for between a tree and a lorry there is room to go back and forth
 const INSIDE = 3; // seconds in a house
 
 export class Tips {
@@ -115,16 +115,17 @@ export class Tips {
     const { car, fares, nav, record } = this.g, by = car.against;
     if (this.trap && Math.hypot(car.x - this.trap.x, car.z - this.trap.z) > ROOM) this.trap = null;
     if (!this.trap && !held && !by) return;
-    const trap = (this.trap ??= { x: car.x, z: car.z, since: 0, tried: 0, solid: null });
+    const trap = (this.trap ??= { x: car.x, z: car.z, since: 0, tried: 0, athwart: 0, solid: null });
     trap.since += dt;
     if (tries) trap.tried += dt;
     if (by) trap.by = by;
     if (by && by !== 'car') trap.solid = by;
+    if (by === 'car' && car.across) trap.athwart += dt;
     if (!(held || by) || !tries || trap.tried < PUSHES || trap.since < HELP || fares?.state === 'boarding' || fares?.state === 'paying') return;
     const jam = trap.by === 'car' && !trap.solid && !nav?.offRoad(car.x, car.z); // nobody queues on the pavement, or against a tree
-    if (jam && trap.since < JAM) return;
+    if (jam && trap.athwart < ATHWART && trap.since < JAM) return;
     const free = this.g.free(jam ? 'car' : trap.solid);
-    record.note('freed', { by: trap.solid || trap.by, free, secs: Math.round(trap.since) });
+    record.note('freed', { by: trap.solid || trap.by, free, secs: Math.round(trap.since), ...(jam && trap.athwart >= ATHWART && { across: true }) });
     if (!free) return void (trap.tried = 0); // and once more in a while
     this.pushedOut(jam ? 'Ένας τροχονόμος σάς έβγαλε από το μποτιλιάρισμα' : undefined);
   }

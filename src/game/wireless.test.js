@@ -67,6 +67,8 @@ test('what nobody can hear now is not kept, to be told all at once later', () =>
   Object.setPrototypeOf(w, Wireless.prototype);
   w.sound('a'), (ctx.state = 'running'), w.sound('b');
   assert.deepEqual(played, ['b']);
+  w.g.sound = {}, w.sound('c'); // before the start button
+  assert.deepEqual(played, ['b']);
 });
 test('the finer copy goes out only if the city asks for it, and never at the cost of what the others hear', () => {
   const sent = [], line = { waiting: 0, send: (b) => sent.push(b) }, w = { on: true, seat: { number: 3, line }, show() {}, g: { hud: {} } };

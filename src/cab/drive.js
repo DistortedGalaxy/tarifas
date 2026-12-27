@@ -105,6 +105,7 @@ export class Car {
     const n = Math.max(1, Math.ceil(dt / 0.012));
     this.hits.length = 0;
     this.against = null; // what the cab leans on, however gently
+    this.across = false; // and whether that is somebody who does not go our way, so that this is no queue
     if (this.blow) this.hits.push(this.blow), (this.blow = null);
     for (let i = 0; i < n; i++) this.step(dt / n, input, wet, movers);
     this.settle(dt);
@@ -191,6 +192,7 @@ export class Car {
   hit(nx, nz, depth, kind, bounce = 0.25, by = null, them = by) {
     const half = by ? 0.5 : 1, was = Math.hypot(this.v, this.side);
     this.against = kind;
+    if (them && Math.cos(them.h - this.h) < 0.5) this.across = true;
     this.x += nx * depth * half;
     this.z += nz * depth * half;
     const c = Math.cos(this.h), s = Math.sin(this.h);

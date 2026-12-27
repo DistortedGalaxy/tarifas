@@ -593,7 +593,7 @@ export default class Wireless {
   /** A tenth of a second of somebody. */
   sound(piece) {
     const { sound } = this.g;
-    if (!this.on || !this.theirs || sound.ctx.state !== 'running') return; // after a call an iPhone waits for the next touch: until then nothing piles up, to be told all at once
+    if (!this.on || !this.theirs || sound.ctx?.state !== 'running') return; // before the start button there is no sound at all, and after a call an iPhone waits for the next touch: until then nothing piles up, to be told all at once
     this.speaker ??= new Speaker(sound.ctx, sound.master);
     this.speaker.play(piece, sound.listening ? 0 : 1); // not into the driver's own microphone
   }
@@ -604,7 +604,7 @@ export default class Wireless {
   /** For the notes: how well somebody was heard ... */
   heard() {
     const { record, sound } = this.g, { holes, silent, need } = this.speaker?.queue || {};
-    record.use(sound.ctx.state === 'running' ? 'air heard' : 'air unheard');
+    record.use(sound.ctx?.state === 'running' ? 'air heard' : 'air unheard');
     if (holes) record.note('rough', { licence: this.theirs, holes, silent: +silent.toFixed(1), late: Math.round(need * 1000) });
   }
   /** ... and how the driver's own words got there. city: the longest pause between two pieces when they arrived. None: the line was cut before we heard. */
