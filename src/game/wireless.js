@@ -123,6 +123,10 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
   .door[data-look=choice] :is(.go, .go:disabled, .also) { flex: 1 1 40%; margin-top: 6px; padding-block: 11px; font-size: 18px; line-height: 24px; }
   .door[data-look=choice] .also { padding-block: 9px; }
 }
+@media (max-height: 340px) { /* the smallest, lying down */
+  .door[data-look=choice] .says { font-size: 13.5px; line-height: 1.24; }
+  .door .agree { padding: 1px 0; }
+}
 /* thank you, for a word between colleagues: the one message that shines. It stands where the others do, and the next one takes its looks away (ui/hud.js) */
 .toast.aside { box-sizing: border-box; padding: 8px 13px; font-size: 13px; font-weight: 500; text-wrap: balance; }
 @media not all and (orientation: landscape) and (max-height: 350px) { .toast.aside { max-width: min(480px, 100% - 28px); } } /* on one line where there is room for it. On the lowest screens the button to talk is beside it (style.css) */
@@ -211,7 +215,7 @@ export const page = ({ touch, pad }) => ({
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
     'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
-    '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα ελέγχει AI.</b> <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
+    '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα διαβάζει AI,</b> για έλεγχο και βελτιώσεις. <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
   ],
   tick: 'Είμαι 18+, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
 });

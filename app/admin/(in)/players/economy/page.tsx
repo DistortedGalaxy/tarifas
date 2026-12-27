@@ -13,7 +13,7 @@ import { tabs } from '../tabs';
 
 export const metadata: Metadata = { title: 'Οικονομία του παιχνιδιού' };
 const KEPT = 'var(--data)', SPENT = 'var(--queue)', LOST = 'var(--bad)'; // everywhere on this page
-const SHELF: Record<Shelf, string> = { gps: 'GPS', garage: 'Συνεργείο', petrol: 'Βενζίνη', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς, πρόστιμα' };
+const SHELF: Record<Shelf, string> = { gps: 'GPS και χάρτης', garage: 'Συνεργείο', petrol: 'Βενζίνη', cab: 'Στολίδια', food: 'Φαγητό, καφές, πούρα', street: 'Κάλαντα, τζαμάς, πρόστιμα' };
 const LOSS: Record<Loss, string> = { crash: 'Τρακαρίσματα', arrow: 'Το βελάκι', asked: 'Ρωτούσαν τον δρόμο', swap: 'Πληρωμή σε είδος' };
 const LASTS: readonly Ware[] = [...SHELVES.gps, ...SHELVES.garage, ...SHELVES.cab]; // what stays in the cab: each is bought once
 const OTHER = { kalanta: 'Κάλαντα', washer: 'Τζαμάς', check: 'Πρόστιμο σε αλκοτέστ', petrol: 'Βενζίνη, απλή', premium: 'Βενζίνη, premium', can: 'Βενζίνη στον δρόμο' };

@@ -101,6 +101,7 @@ kbd { font: 600 12px var(--text); border: 1.5px solid rgba(255,255,255,.75); bor
 .receipt .en { opacity: .65; font-size: 12px; }
 .receipt hr { border: 0; border-top: 1px dashed #8b8879; margin: 9px 0; }
 .receipt div { display: flex; justify-content: space-between; }
+.receipt div span { text-wrap: balance; }
 .receipt div span + span { white-space: nowrap; }
 .receipt .total { font-weight: 700; font-size: 16px; }
 .receipt .stars { font-size: 19px; margin-top: 8px; color: #a87400; }
@@ -435,6 +436,23 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .map.on ~ .spot.on ~ .fold { visibility: hidden; opacity: 0; transition: none; } /* there is another button then */
 .fold:hover { background: #ffc400; color: #16150f; }
 .fold:focus-visible { outline: 3px solid #ffc400; outline-offset: 3px; }
+/* the map with every shop (atlas.js): what is on it, printed on its lower edge, where one picks a kind. And before one has it what it costs, in the same place */
+.legend, .atlas { position: absolute; right: calc(7vw + 20px); bottom: calc(10vh + 20px); visibility: hidden; opacity: 0; transition: opacity .2s; }
+.map.on ~ .legend:not([hidden]), .map.on ~ .atlas:not([hidden]) { visibility: visible; opacity: 1; transition: opacity .3s .2s; }
+.legend { display: flex; background: #fbf6e8; box-shadow: 0 0 0 1.5px #a58e63, 0 6px 22px rgba(60,45,15,.25); }
+.legend button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: #2b2417; font: 700 15px var(--text); cursor: pointer; }
+.legend svg { width: 24px; height: 24px; flex: none; }
+@media (hover: hover) { .legend button:not([aria-pressed=true]):hover { background: #efe4c8; } .atlas:enabled:hover u { background: #fff; } } /* a finger leaves no mouse behind */
+.legend button[aria-pressed=true] { background: #16150f; color: #fff; }
+.legend button:focus-visible, .atlas:focus-visible { outline: 3px solid #ffc400; outline-offset: 2px; }
+.atlas { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 18px; max-width: 400px; padding: 12px 0 12px 18px; border: 0; background: #16150f; color: #f3eee0; text-align: left; font: 500 14px/1.35 var(--text); cursor: pointer; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.atlas span { display: flex; gap: 5px; grid-column: 1; margin-bottom: 5px; }
+.atlas svg { width: 20px; height: 20px; }
+.atlas b { grid-column: 1; font: 900 19px/1.15 var(--text); letter-spacing: -.01em; }
+.atlas i { grid-column: 1; font-style: normal; color: #cfc8b6; }
+.atlas u { grid-area: 1 / 2 / 4 / 3; align-self: stretch; display: grid; place-content: center; margin: -12px 0; padding: 0 18px; background: #ffc400; color: #16150f; font: 900 23px var(--text); text-decoration: none; white-space: nowrap; }
+.atlas:disabled { cursor: default; }
+.atlas:disabled u { background: #3a382f; color: #b9b3a2; }
 /* the first page of a shift: where the cab stands */
 .spot { position: absolute; left: calc(7vw + 22px); top: calc(6vh + 22px); max-width: min(330px, 78vw); padding: 17px 20px 20px; background: #16150f; color: #f3eee0; box-shadow: 0 8px 28px rgba(0,0,0,.35); visibility: hidden; opacity: 0; transition: opacity .2s; }
 .spot.on { visibility: visible; opacity: 1; transition: opacity .3s .25s; }
@@ -630,6 +648,11 @@ body:not(.gps) .with-gps { display: none !important; }
 .touch .playing .map.on ~ .pads { display: none; } /* they would keep a third of the map from the fingers */
 .touch .playing:has(.receipt.on) .prompt { visibility: hidden; } /* first the receipt, then the next passenger */
 .touch .spot, .touch .fold { left: calc(3% + 12px); top: calc(4% + 12px); }
+.touch .legend, .touch .atlas { right: calc(3% + 12px); bottom: calc(4% + 34px); }
+@media (max-width: 620px) {
+  .touch .legend, .touch .atlas { left: calc(3% + 12px); max-width: none; }
+  .legend button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 58px; padding: 0 2px; font-size: 11.5px; }
+}
 @media (max-height: 520px) { .spot { max-width: 230px; padding: 12px 15px 14px; } .spot b { font-size: 23px; } .spot p { font-size: 13.5px; } .spot button { margin-top: 10px; font-size: 17px; } }
 @media (max-height: 520px) {
   .arrow, .touch .arrow { --size: 64px; top: 68px; }

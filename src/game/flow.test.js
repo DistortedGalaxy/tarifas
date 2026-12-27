@@ -349,6 +349,15 @@ test('the second bus stops behind the first one, the third does not, and a car g
     assert.ok(stood[0] > 145 && stood[1] < stood[0] - LENS[BUS] && stood[1] > stood[0] - 20 && !(stood[2] < stood[0] - 20) && stood[3] === undefined, `they stood at ${stood}`);
   }
 });
+test('a car goes round a cab that stands alone, and stays behind one that is in a queue itself: there is no gap in front of it to come back into', () => {
+  const town = lineOf(2, [], 300, 0), flow = new Flow(town, 0), [e] = town.edges, ahead = put(flow, e, 0, 150, 0), c = put(flow, e, 0, 120, 0), cab = { x: 143, z: ahead.z, h: 0, v: 0 };
+  flow.cabs = [cab];
+  const hold = () => (ahead.s = 150, ahead.v = 0);
+  let k = 0;
+  until(flow, 60, () => k++ > 400, '', () => { hold(), assert.ok(c.pass === null && Math.abs(c.side) < 0.4 && c.x < cab.x, `after ${k / 10} s it is ${c.side} m to the side`); });
+  ahead.s = 166; // now there is one
+  until(flow, 40, () => c.x > cab.x + 5 && Math.abs(c.side) < 0.4, 'it does not get past', () => { (ahead.v = 0), assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 })); if (ahead.x < 160) ahead.s = 166; });
+});
 test('two buses do not stand nose to nose on both sides of a narrow street', () => {
   const town = lineOf(2, [[0, 1, 1400, 1400, 36, 1, 'A', ''], [0, -1, 1660, 1660, -36, 1, 'B', '']], 300, 0), flow = new Flow(town, 0), [e] = town.edges;
   for (const [west, east] of [[60, 100], [100, 60], [90, 90], [100, 20]]) {
@@ -579,6 +588,18 @@ test('where a street has a lane more for those who turn off, the others have a l
   aside.sort((a, b) => Math.abs(a) - Math.abs(b));
   assert.ok(Math.abs(aside[Math.floor(aside.length * 0.9)]) < 1.6, `${aside.slice(-20)}`);
 });
+test('hardly anybody turns left at lights across the other half of an avenue, where there is no room to wait for a gap', () => {
+  const flow = new Flow(nav, USUAL), way = (o, l) => { const [, , x, z] = nav.at(o.e, 0.1, o.dir), [, , dx, dz] = nav.at(l.e, l.e.len - 0.1, l.dir); return dx * x + dz * z > 0.75 ? 'on' : dx * z - dz * x < 0 ? 'left' : 'right'; };
+  let places = 0, left = 0, all = 0;
+  for (const { e, dir, node } of nav.stops) {
+    const { n, lo } = flow.lanes(e, dir), outs = nav.nodes[node].out.filter((o) => o.e !== e && o.e.main && o.e.cls < 5 && flow.lanes(o.e, o.dir).n), to = (w) => outs.filter((o) => way(o, { e, dir }) === w);
+    if (!n || e.cls > 2 || !to('on').length || !to('left').some((o) => o.e.len < 20)) continue;
+    places++;
+    for (let i = 0; i < 40; i++) { const next = flow.after(flow.lane(e, dir, lo), { kind: 0 }); all++, left += !!next && next.e.len < 20 && way(next, { e, dir }) === 'left'; }
+  }
+  assert.ok(places > 10, `${places}`), assert.ok(left > 0 && left < all * 0.12, `${left} of ${all} at ${places} places`);
+});
+
 test('in a street with two directions no motorcycle gets past a queue on the side of the others', () => {
   let some = 0;
   const flow = new Flow(nav, 0);

@@ -40,7 +40,7 @@ export class Chestnuts extends Seller {
     const round = [-1, 1].map((k) => [x - s * 1.6 * k, z + c * 1.6 * k]).sort((a, b) => Math.hypot(a[0] - car.x, a[1] - car.z) - Math.hypot(b[0] - car.x, b[1] - car.z));
     for (const by of round) {
       const over = this.across({ x: by[0], z: by[1] });
-      if (over && this.along(by, over[0])) return [by, ...over];
+      if (over) return [by, ...over];
     }
     return null;
   }

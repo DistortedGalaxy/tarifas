@@ -9,6 +9,7 @@ import { bayOf, trade, lookOf, pick, paintBoard, paintBlade, paintCross, paintEn
 import { BAYS, known, SEATS } from './rooms.js';
 import { hatches, sells, spits } from './grills.js';
 import { cafes, pours } from './cafes.js';
+import { stock } from './stock.js';
 import { busStops } from './stops.js';
 import { asTrees, gardens } from './gardens.js';
 import { HEDGE, layer } from './grounds.js';
@@ -45,7 +46,7 @@ import { PICTURES, within, beside, kept, forsaken, homely, aloof, works, flats, 
 const KERB = 0.14;
 const PARISH = [0xf0ebe0, 0xf0ebe0, 0xf0e6cd, 0xe9d8b4, 0xe6cfae, 0xe4c9b4]; // what churches are painted
 const Q = 1 / 50;
-let H, NEW = false, FINE = false, FEW = false, POOR = false; // FINE: a machine with room for more shapes, FEW: one with room for hardly any, POOR: one that could not even draw those in time
+let H, NEW = false, FINE = false, FEW = false, POOR = false, LIST = false; // LIST: nobody draws anything, a tool only asks who sells what (stock.js). FINE: a machine with room for more shapes, FEW: one with room for hardly any, POOR: one that could not even draw those in time
 let SUMMER = false; // whether the open-air cinemas play
 const sites = [...GROUND.sites, stations(GROUND.fuel)], MAST = 24; // metres
 const files = new Map(), levels = new Set(GROUND.levels.split(' ')); // those with bridges or underpasses have been made once more
@@ -63,7 +64,7 @@ const behind = (b, ri, i, w, len, ox, oz) => (ri ? null : shopIn(ROOMS, b.rings[
 async function load(i, j, from = 'map') {
   const k = i + '_' + j, name = `${from === 'map' && levels.has(k) ? 'levels' : from}/c/${k}.bin`;
   if (files.has(name)) return files.get(name);
-  const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), ready(fetched, i, j), sold(fetched, from, i, j)]);
+  const [c, more, , sells] = await Promise.all([fetched(name, 'arrayBuffer', unpack), GROUND.rim[k] && from === 'map' && fetched(`pieces/rim/${k}.bin`, 'arrayBuffer', (b) => new Int16Array(b)), LIST || ready(fetched, i, j), sold(fetched, from, i, j)]);
   if (more) c.s.bld = Int16Array.of(...(c.s.bld || NONE), ...more); // houses that the map was made without: tools/rim.mjs
   (c.gone = GROUND.gone[k]), (c.known = GROUND.known[k]), (c.sold = sells);
   (c.ox = X0 + i * CHUNK), (c.oz = Z0 + j * CHUNK);
@@ -78,7 +79,7 @@ async function load(i, j, from = 'map') {
     last(c, c.ox, c.oz);
     front(c, i, j);
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
-    kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
+    if (!LIST) kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
   files.set(name, c);
   if (files.size > 120) files.delete(files.keys().next().value);
   return c;
@@ -88,10 +89,10 @@ function front(c, i, j) {
   eachBuilding(c).forEach(kept);
   const h = (p) => H(c.ox + p[0], c.oz + p[1]), level = (a, z) => [0.25, 0.5, 0.75].every((t) => Math.abs(h(a) + (h(z) - h(a)) * t - h([a[0] + (z[0] - a[0]) * t, a[1] + (z[1] - a[1]) * t])) < 0.1); // straight enough for one long wall
   const own = (p) => p.map((v, k) => v - (k % 2 ? c.oz : c.ox)), blocks = [...c.kiosks.map(([x, z]) => [x * Q, z * Q, 3.4]), ...(c.halts || []).map(([x, z]) => [x * Q, z * Q, 2.6])];
-  c.plots = NEW ? plots.plots(c.s, eachBuilding(c), { door: doorAt, level, blocks, others: [...yards.walls(i, j), ...metro.walls(i, j), ...fromSites('walls').flatMap((f) => f(i, j))].map((w) => own(w.slice(0, 4))) }) : [];
+  c.plots = NEW && !(LIST && !plots.settled(eachBuilding(c))) ? plots.plots(c.s, eachBuilding(c), { door: doorAt, level, blocks, others: [...yards.walls(i, j), ...metro.walls(i, j), ...fromSites('walls').flatMap((f) => f(i, j))].map((w) => own(w.slice(0, 4))) }) : [];
   c.homes = c.plots.homes;
   c.walled = new Set(c.plots.map((p) => p.house * 64 + p.wall));
-  plots.tend(c, c.ox, c.oz, FINE);
+  if (!LIST) plots.tend(c, c.ox, c.oz, FINE);
 }
 /** How far along its front the door of a house is. */
 const doorAt = (b, len) => { const w = wallPlan(b, 1, len); return w.door ? ((w.door - 0.5) * len) / w.n : -9; };
@@ -1755,6 +1756,7 @@ export async function work(data, post) {
     FINE = !!data.fine;
     FEW = !!data.few;
     POOR = !!data.poor;
+    LIST = !!data.list;
     SQUARES = data.squares || 1;
     SUMMER = !!data.summer;
     if (data.letters) letters = new Promise((ok) => ((written = ok), setTimeout(ok, 6000)));
@@ -1766,6 +1768,7 @@ export async function work(data, post) {
   if (way !== told) arriving.way = told = way;
   try {
     const c = await load(i, j, from);
+    if (type === 'stock') return post({ i, j, type, from, r: stock(fronts(c, c.ox, c.oz), c.kiosks.map(([x, z]) => [x * Q, z * Q]), c.ox, c.oz) }), void (c.list = null);
     if (type !== 'base') [c.numbers] = await Promise.all([numbers(fetched, from, i, j), letters]);
     const r = type === 'base' ? base(c, i, j) : detail(c, i, j);
     c.list = null;
