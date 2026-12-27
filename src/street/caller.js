@@ -14,9 +14,11 @@ const OVER = [2.4, 3.2, 0.8, 4.2, -0.4, -1.8, 5.4, -3.2, 6.8, -4.6, 8.2, -6]; //
 
 const SLIP = [0.9, 2.5, 1.5]; // m/s from which a cab moves and from which it leaves, and metres by which a foot may slip on the gas: nobody goes away for that
 const MEANT = 3.5; // seconds that a cab with a passenger has to stand before it is taken for more than a stop on the way
+const HEARD = 60; // seconds after a passenger has offered something in which they still get a yes for it, spoken or by a button
 const AGAIN = 40; // seconds until anybody may come to the window again when the last one did not get there; else as long as carols.js says (ALONE)
 
 export class Caller {
+  abreast = 1; // how many of them stand at the window, side by side
   from = [-10, -7, -5]; // how far ahead of the middle of the cab they begin, so behind it: what is tried first
   came = 0; // when they were last there, by the street's own clock: whoever has not been for longest may come first
   /** pace: how fast they come, in m/s. */
@@ -39,6 +41,13 @@ export class Caller {
     if (pumps?.attendant !== this && pumps?.attendant?.due) return 'at the pumps'; // whoever stops there wants petrol, not a bougatsa
     return nav.shut.on.length && nav.shut.has(nav.nearest(car.x, car.z, 20)?.e) ? 'march' : ''; // nor against its drum
   }
+  /** Has the passenger something to sell, see workshop.js? They go first: nobody else comes until that has been said and answered, nor when the money for it is promised. */
+  get trades() {
+    const { ride: R } = this.g.fares, own = R?.repair;
+    if (!own) return false;
+    if (own.yes) return own.part !== 'gps'; // that one is paid at once, and the others when they get there
+    return !(own.at && (own.soon || own.yes === false || R.t > own.at + HEARD));
+  }
   /** What has to do with whether anybody may come now. */
   get facts() {
     const { car, fares, hud, weather, clock } = this.g, { first } = fares.g, R = fares.ride, at = (p) => Math.hypot(p.x - car.x, p.z - car.z);
@@ -53,7 +62,7 @@ export class Caller {
   /** Is it the driver who wants to stand here? With a passenger in the back a cab stands at every light and in every queue as well, and then nobody comes out of a shop to it. */
   get meant() {
     const { fares } = this.g, { ride: R } = fares;
-    return !R || (this.still > MEANT && !R.repair && !R.quits && !fares.stuck());
+    return !R || (this.still > MEANT && !this.trades && !R.quits && !fares.stuck());
   }
 
   update(dt, playing) {
@@ -106,7 +115,7 @@ export class Caller {
    *  traffic leaves no room there and the kerb is close, they stay on it and talk through the other window. */
   way(n = this.tries++) {
     // trees, signs and railings stand about: each time another line along the pavement is tried
-    const left = this.kerb(-1), right = this.kerb(1), v = [0.5, 1.3, 2.1][n % 3], from = this.from[Math.floor(n / 3) % 3], ways = [], add = (slots, ...way) => ways.push([slots, way]);
+    const left = this.kerb(-1), right = this.kerb(1), v = [0.5, 1.3, 2.1][n % 3], from = this.from[Math.floor(n / 3) % 3], ways = [], add = (slots, ...way) => ways.push([slots.slice(0, this.abreast), way]);
     if (left < 13) add(WINDOW, [from, -Math.max(2.1, left + v)], [1.7, -Math.max(2.1, left + v)]);
     if (right < 13) for (const u of [3.9, 3.3, -3.4, -4.4]) if (u > from) add(WINDOW, [from, right + v], [u, right + v], [u, -1.7]);
     if (right < 3.4) add(KERB.map(([u, d]) => [u, right + d]), [from, right + v + 0.2], [1.6, right + v + 0.2]);

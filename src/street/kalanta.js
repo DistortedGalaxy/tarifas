@@ -15,14 +15,15 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const VOWEL = { a: [1000, 1650, 3500], e: [690, 2450, 3500], i: [410, 2950, 3900], o: [620, 1180, 3300], u: [450, 1020, 3200] }; // of small mouths
 
 export class Kalanta extends Caller {
+  abreast = 3; // or two of them, see `few`
   constructor(street, xmas) {
     super(street, RUN);
     this.xmas = xmas;
     this.last = +localStorage.getItem(STORE) || 0;
   }
   may() {
-    const { clock: { now }, fares } = this.g;
-    return !fares.ride?.repair && !may({ ...this.facts, carol: carol(now), since: Math.abs(now - this.last) / 1000 });
+    const { now } = this.g.clock;
+    return !this.trades && !may({ ...this.facts, carol: carol(now), since: Math.abs(now - this.last) / 1000 });
   }
 
   // ---------------------------------------------------------------- the visit

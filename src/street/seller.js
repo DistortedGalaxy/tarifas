@@ -69,7 +69,7 @@ export class Seller extends Caller {
   may() {
     const { fares, clock } = this.g;
     this.ware = offers({ money: fares.money, hour: clock.hour });
-    const busy = this.engaged, why = fares.ride?.repair ? 'mechanic' : may({ ...this.facts, busy, ware: this.ware, since: bought.since('seller', clock.now), refused: bought.refused(['seller']), red: fares.red(LONG) });
+    const busy = this.engaged, why = this.trades ? 'mechanic' : may({ ...this.facts, busy, ware: this.ware, since: bought.since('seller', clock.now), refused: bought.refused(['seller']), red: fares.red(LONG) });
     this.why = why === 'busy' ? busy : why; // for waits.js
     return !why;
   }
