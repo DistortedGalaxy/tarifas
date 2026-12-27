@@ -57,6 +57,7 @@ body:not(.touch) .playing:has(> .air:not([hidden])) > .toast { bottom: 84px; } /
 .air .ways kbd { margin: 0 5px 0 3px; }
 .air .ways b { min-width: 27px; padding: 4px 0; border-radius: 3px; color: #b9bec7; line-height: 1.15; text-align: center; }
 .air .ways b.on { background: #ffc400; color: #16150f; }
+.air .ways small { margin-left: 3px; color: #ffc400; font-size: 11px; vertical-align: 3px; } /* so many are there */
 .air .ways em { display: none; margin-left: 6px; font-style: normal; }
 @media (hover: hover) { .air .ways:hover em { display: inline; } .air .ways:hover b { padding: 4px 8px; } } /* what each is for, for whoever points at it. It is no rule: nobody is sent away */
 body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132px; }
@@ -402,7 +403,7 @@ export default class Wireless {
     this.css = document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     const e = (this.e = document.createElement('div'));
     e.className = 'air';
-    e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="ways" hidden><kbd class="for-keys">Tab</kbd><b>1<em>Δουλειά</em></b><b>2<em>Κουβέντα</em></b></button><button class="mute" hidden></button>`;
+    e.innerHTML = `<button class="key">${cap('y', 'C')}<p><span></span><small></small></p><i></i></button><button class="off" aria-label="Κλείστε τον ασύρματο">✕</button><button class="ways" hidden><kbd class="for-keys">Tab</kbd><b>1<em>Δουλειά</em></b><b>2<small></small><em>Κουβέντα</em></b></button><button class="mute" hidden></button>`;
     this.g.hud.root.append(e);
     this.key = e.querySelector('.key');
     this.ways = e.querySelector('.ways');
@@ -659,8 +660,11 @@ export default class Wireless {
     this.channel = now;
     if ((now || 1) !== (was || 1)) this.asking && was && now && this.pressed > this.went ? this.cease() : this.stop(); // whoever spoke there, and we ourselves, unless we have pressed the key since: that is for the new one
     if (!this.on || !this.seat.started) return;
-    if (was && now) record.use('air other');
-    else if (was === 2) hud.toast('Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.', 4), hud.to.classList.add('aside');
+    if (was && now) {
+      record.use('air other');
+      // The line of `learn` waits for a quiet moment, and the switch does not: on the first evening three asked the others within four minutes why there are two
+      if (now === 2 && !this.knows && !hud.to?.classList.contains('on')) (this.knows = true), hud.toast('Το κανάλι 2 είναι για κουβέντα. Τα νέα του δρόμου λέγονται στο 1.', 5), hud.to.classList.add('aside');
+    } else if (was === 2) hud.toast('Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.', 4), hud.to.classList.add('aside');
   }
 
   /** That there are two now: once, and only while there is nothing else to read or to do. Never before the first passenger has paid. */
@@ -766,7 +770,7 @@ export default class Wireless {
   /** What the button says. In the queue a button of the black screen says it. «Ποιο ταξί είμαι;» is what they asked on it: whoever speaks reads there what the others read. */
   show() {
     this.hush();
-    const shut = !this.on && !this.asked, { ears, number, only } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off'), ways = e.querySelector('.ways'), { channel } = this;
+    const shut = !this.on && !this.asked, { ears, number, only, there } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off'), ways = e.querySelector('.ways'), { channel } = this;
     // One thing at a time: somebody new first learns to drive. From then on it says that it is off: with only a number and «12 ακούν» on it they took it for on, and heard nothing.
     // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again: it goes away only for whoever has refused the rules twice
     e.hidden = shut ? !this.g.touch || this.away : !this.on && !this.g.fares.done;
@@ -782,7 +786,7 @@ export default class Wireless {
     this.key.ariaLabel = shut ? 'Ανοίξτε τον ασύρματο' : null;
     off.hidden = this.asked || shut || now === 'mine' || now === 'lit';
     ways.hidden = !this.on || !channel || !this.seat.started || now === 'mine' || now === 'lit' || (channel === 1 && !this.g.fares.done); // somebody new is on the first, like everybody, and does not hear of another one before their first passenger has paid
-    if (!ways.hidden) ways.querySelectorAll('b').forEach((b, i) => b.classList.toggle('on', channel === i + 1)), (ways.ariaLabel = `Κανάλι ${channel} από 2. Αλλάξτε στο ${3 - channel}, για ${channel === 1 ? 'κουβέντα' : 'δουλειά'}`);
+    if (!ways.hidden) ways.querySelectorAll('b').forEach((b, i) => b.classList.toggle('on', channel === i + 1)), (ways.ariaLabel = `Κανάλι ${channel} από 2. Αλλάξτε στο ${3 - channel}, για ${channel === 1 ? 'κουβέντα' : 'δουλειά'}${there ? `. Εκεί ${hearing(there)}` : ''}`), (ways.querySelector('small').textContent = there || ''); // so many are there: two who went one after the other called out to nobody, and came back
     mute.hidden = now !== 'theirs' || this.theirs === BASE;
     if (this.sure !== this.theirs) this.sure = null;
     mute.textContent = this.sure ? `Σίγαση στο ${this.sure};` : 'Σίγαση';

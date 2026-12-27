@@ -8,14 +8,14 @@ globalThis.location = { search: '?q=high', href: 'http://x/', protocol: 'http:',
 const { petrolModels, Pumps } = await import('./petrol.js'), { bought } = await import('../game/bought.js'), { Fares } = await import('../game/fares.js'), { Answers } = await import('../game/answers.js');
 const { AVERAGE, CAN, Petrol, RIDER, SAY, TANK } = await import('../game/petrol.js'), { euro } = await import('../ui/bits.js');
 
-const ROW = [500, -300, 700, 26, 14.5], NARROW = [500, -300, 700, 19, 10.5]; // one with a shop, and one with a hut
+const ROW = [500, -300, 700, 26, 14.5], NARROW = [500, -300, 700, 19, 10.5], PAVED = [500, -300, 700, 10, 4, 1]; // one with a shop, one with a hut, and one on the pavement before a house
 /** A cab at the pumps, u metres along them and v away from the kerb, or beyond the end of the plot. */
 function stop({ row = ROW, u = 0, v = -3, turn = 0, fuel = 0.2, finer = 0, money = 100, clear = () => true, ...fares } = {}) {
   bought.clear(), Object.assign(bought, { fuel, finer });
   const car = { v: 0, len: 4.6, h: row[2] / 1000 + turn }, notes = [], heard = [], seen = [], toasts = [], told = [], put = new Set(), actors = [], f = Object.create(Fares.prototype);
   const g = {
     car, clock: { now: 1.79e12, hour: 14 }, weather: { rain: 0 }, map: {}, cabin: {}, city: { H: () => 0, around: () => [] }, traffic: { cars: [] }, others: { solid: [] }, people: { actors, walkers: [] },
-    nav: { shut: { on: [] }, nearest: () => null, called: () => 'Λιοσίων', offRoad: (x, z) => p.all[0].of(x, z)[1] > -6 }, record: { note: (...m) => m[0] === 'petrol' && notes.push(m[1]) },
+    nav: { shut: { on: [] }, nearest: () => null, called: () => 'Λιοσίων', offRoad: (x, z) => p.all[0].of(x, z)[1] > -p.all[0].kerb }, record: { note: (...m) => m[0] === 'petrol' && notes.push(m[1]) },
     hud: { busy: false, choices: (l) => seen.push(l), runs() {}, subtitle: (line, who) => heard.push([who, line]), toast: (t) => toasts.push(t), stats() {} }, sound: { say() {}, preload() {} }, fares: f,
   };
   Object.assign(f, { g, money, done: 3, state: 'free', hush: -5, queue: [], hail: [], talk: {}, stars: [], red: () => false, stuck: () => false, ride: null, save() {}, tell: (l) => told.push(l[0]), answers: new Answers(f), ...fares });
@@ -24,7 +24,7 @@ function stop({ row = ROW, u = 0, v = -3, turn = 0, fuel = 0.2, finer = 0, money
   p.price = (finer) => (finer ? 2.4 : 2);
   [car.x, car.z] = s.at(u, v);
   // the island, the shop, and what else there is
-  const solid = (x, z, r) => { const [U, V] = s.of(x, z); return (Math.abs(U) < 4.7 + r && Math.abs(V) < 0.6 + r) || (U > a - r && U < b + r && V > c - r && V < d + r); };
+  const solid = (x, z, r) => { const [U, V] = s.of(x, z); if (s.front) return V > s.back - r || s.pumps.some((q) => Math.abs(U - q) < 0.45 + r && Math.abs(V) < 0.3 + r); return (Math.abs(U) < 4.7 + r && Math.abs(V) < 0.6 + r) || (U > a - r && U < b + r && V > c - r && V < d + r); };
   const st = {
     t: 1e3, g, things: { put: (name, x, y, z, h) => { const t = { name, x, y, z, h, id: put.size }; return put.add(t), t; }, set() {}, drop: (t) => put.delete(t) },
     places: { nav: g.nav, clear: (x, z, r) => !solid(x, z, r) && clear(...s.of(x, z)) }, sounds: { once() {} }, folk: { hold: { who: new Set() } },
@@ -45,6 +45,20 @@ test('wherever a cab stands at the pumps, and whichever way it looks, somebody c
     assert.ok(Math.abs(s.side(s.him.who[0])) < 1.8, where);
     assert.deepEqual(last(s.seen), [`Απλή, ${euro(24)}`, `Premium, ${euro(28.8)}`]);
   }
+});
+test('on the pavement he comes out of the house to whoever has pulled in, but not to whoever only waits there with a full tank', () => {
+  for (const v of [-2.1, -2.7]) for (const u of [-3, 0, 3]) for (const turn of [0, 0.1]) {
+    const s = stop({ row: PAVED, u, v, turn }), where = `at ${u}, ${v}, turned by ${turn}`;
+    s.go(1.5), assert.equal(s.him.step, null, 'he takes his time: it may be a light');
+    assert.equal(s.can.engaged, 'at the pumps', 'and no one else comes');
+    s.go(12), assert.equal(s.him.step, 'ask', where), assert.ok(s.him.who.length, `${where}: he is there`);
+    assert.ok(s.side(s.him.who[0]) > 0.8, `${where}: on the side of the pavement`);
+  }
+  const past = stop({ row: PAVED, v: -5.5 });
+  past.go(20), assert.equal(past.him.step, null, 'nor to one in the next lane');
+  const whole = stop({ row: PAVED, v: -2.2, fuel: 0.95 });
+  whole.go(5), assert.deepEqual([whole.him.step, whole.can.engaged], [null, '']);
+  whole.go(12), assert.equal(whole.him.step, 'ask', 'whoever stays wants something');
 });
 test('the tank fills while one watches, he says a word and goes, and does not come again', () => {
   const s = stop();

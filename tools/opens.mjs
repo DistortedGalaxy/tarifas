@@ -17,6 +17,9 @@ const LOOKS = [
   { name: 'computer', width: 320, height: 180, mobile: false, q: 'medium' }, // the lowest that has nothing of what is made for phones and weak cards (SMALL and LEAN in src/level.js)
 ]; // small, as every dot is worked out by the processor
 const [, , only, where] = process.argv, CITIES = Object.keys(SIGNS).filter((id) => !where || id === where);
+// src/apace.js steps in where the bundler's own code asks for a file inside a worker. If that code is another one some day, the workers wait again for one file after another, or for good
+const asks = fs.readdirSync('.next/static/chunks').filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(join('.next/static/chunks', f), 'utf8')).filter((s) => s.includes('NEXT_CHUNK_URLS.pop('));
+if (!asks.length || !asks.every((s) => /TURBOPACK_NEXT_CHUNK_URLS\.push\((\w+)\);try\{importScripts\(\1\)/.test(s))) throw new Error('src/apace.js does not fit the bundler any more');
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), home = fs.mkdtempSync(join(os.tmpdir(), 'opens-'));
 // a database of its own, in which every city is open
 const env = { ...process.env, LOCAL_DB: join(home, 'db'), DATABASE_URL: '', DATABASE_URL_UNPOOLED: '' };
