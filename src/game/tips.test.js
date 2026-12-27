@@ -65,6 +65,17 @@ test('whoever stays stuck is put back on the road, and behind other cars that ta
   tries(25);
   assert.deepEqual([g.freed, g.notes.filter(([n]) => n === 'freed').length], [['tree', 'car'], 2]);
 });
+test('whoever is held by somebody who stands across their way does not wait as long as in a queue', () => {
+  const tries = (across, secs) => {
+    const g = game(), tips = new Tips(g, {});
+    (g.car.against = 'car'), (g.car.across = across);
+    for (let t = 0; t < secs; t += 5) push(tips, 2.5), push(tips, 2.5, 0);
+    return [g.freed, g.notes.filter(([n]) => n === 'freed').map(([, it]) => it.across)];
+  };
+  assert.deepEqual(tries(true, 20), [[], []]);
+  assert.deepEqual(tries(true, 30), [['car'], [true]]);
+  assert.deepEqual(tries(false, 60), [[], []], 'a red light');
+});
 test('but not whoever gets on, if only slowly, or has stopped trying', () => {
   const g = game(), tips = new Tips(g, {});
   for (let n = 0; n < 30; n++) push(tips, 2), (g.car.x += 5);

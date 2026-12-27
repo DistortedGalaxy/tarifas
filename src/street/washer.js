@@ -43,7 +43,7 @@ export class Washer extends Seller {
   }
   may() {
     const { fares, clock } = this.g;
-    return !fares.ride?.repair && !may({ ...this.facts, busy: this.engaged, money: fares.money, since: bought.since('washer', clock.now), refused: bought.refused(['glass']), red: fares.red(LONG) });
+    return !this.trades && !may({ ...this.facts, busy: this.engaged, money: fares.money, since: bought.since('washer', clock.now), refused: bought.refused(['glass']), red: fares.red(LONG) });
   }
   /** From the pavement, but to the front of the cab. */
   way(n = this.tries++) {
