@@ -52,7 +52,7 @@ function Heeded({ h, now }: { h: Heed; now: number }) {
     const says = [h.memory && `η μνήμη είναι ${h.memory}% γεμάτη`, h.swap && `το ${h.swap}% του swap είναι σε χρήση`, h.disk && `ο δίσκος είναι ${h.disk}% γεμάτος`, h.cpu && `οι επεξεργαστές δούλευαν στο ${h.cpu}% το τελευταίο τέταρτο`, h.busy && `ο διακομιστής της πόλης δούλευε το ${h.busy}% του χρόνου`, h.stood && `τα άλλα αυτοκίνητα στάθηκαν για ${n1(h.stood / 1000)} δευτ.`, h.copy && (h.copy < 0 ? 'δεν υπάρχει αντίγραφο της βάσης' : `το τελευταίο αντίγραφο της βάσης είναι ${n1(h.copy)} ωρών`)].filter(Boolean) as string[];
     return line('', '/admin/system', 'Σύστημα', 'Ο διακομιστής θέλει μια ματιά:', `${says.join(', ')}.`);
   }
-  if (h.what === 'queue') return line('', `/admin/city/${h.city}`, SIGNS[h.city].is, `${SIGNS[h.city].is}: η ουρά είναι πάνω από ${QUEUE} ${h.since ? `εδώ και ${long((now - h.since) / 1000)}` : 'εδώ και πάνω από μία μέρα'}.`, `Τώρα περιμένουν ${n1(h.waiting)}, με ${n1(h.licences)} δωρεάν άδειες.`);
+  if (h.what === 'queue') return line('', `/admin/city/${h.city}`, SIGNS[h.city].is, `${SIGNS[h.city].is}: η ουρά είναι πάνω από ${QUEUE} ${h.since ? `εδώ και ${long((now - h.since) / 1000)}` : 'εδώ και πάνω από μία μέρα'}.`, `Τώρα περιμένουν ${n1(h.waiting)}, με ${n1(h.licences)} άδειες συνολικά.`);
   return line('info', '/admin/wireless/strikes', 'Ασύρματος', `${n1(h.strikes)} προειδοποιήσεις στον ασύρματο μέσα σε ${long(Math.max(60, (h.to - h.from) / 1000))},`, `σε ${h.drivers === 1 ? 'έναν οδηγό' : `${n1(h.drivers)} οδηγούς`}, ως τις ${clock(h.to)}.`);
 }
 
@@ -114,14 +114,14 @@ export default async function Page({ searchParams }: PageProps<'/admin'>) {
         <section>
           <header><h2>Πόλεις</h2><span className="soft">τώρα και σήμερα</span><div className="right"><Key of={NAMES.map((name, i) => [name, CROWD[i]])} /></div></header>
           <div className="towns">
-            <div className="names"><span /><span /><span>Οδηγούν</span><span>Στην ουρά</span><span>Δωρεάν άδειες</span><span>Με πάσο</span><span>Παίκτες σήμερα</span><span>Κούρσες σήμερα</span><span>Το τελευταίο 24ωρο</span></div>
+            <div className="names"><span /><span /><span>Οδηγούν</span><span>Στην ουρά</span><span>Άδειες συνολικά</span><span>Με πάσο</span><span>Παίκτες σήμερα</span><span>Κούρσες σήμερα</span><span>Το τελευταίο 24ωρο</span></div>
             {all.list.map((t, k) => {
               const cabs = run.find((r) => r.city === t.id)?.now.drivers.filter((d) => d.at) || [], small = CITIES[t.id].small, list = crowds[k].list, [pill, says] = t.now ? STATE[t.doors] : ['pill bad', 'Δεν απαντάει'];
               return (
                 <Link key={t.id} href={`/admin/city/${t.id}`}>
                   <div className="mini" style={{ '--small': `url(${small.picture})` } as CSSProperties}>{[false, true].map((ride) => dots(cabs.filter((d) => d.ride === ride).map((d) => d.at!), small, 0).map((d, i) => <i key={`${ride} ${i}`} className={ride ? 'ride' : undefined} style={{ left: `${d.x}%`, top: `${d.y}%` }} />))}</div>
                   <div className="who"><span className="sign">{t.is}</span><span className={pill}><i className={t.now ? (t.doors === 'all' ? 'dot' : `dot ${t.doors}`) : 'dot bad'} />{says}</span></div>
-                  <b data-l="Οδηγούν">{t.now ? n1(drive(t)) : '–'}</b><b data-l="Στην ουρά">{t.now ? n1(t.now.waiting) : '–'}</b><b data-l="Δωρεάν άδειες">{t.now && t.doors === 'all' ? n1(t.now.licences) : <span className="soft">–</span>}</b><b data-l="Με πάσο">{t.now ? n1(t.now.paid) : '–'}</b><b data-l="Παίκτες σήμερα">{n1(t.players)}</b><b data-l="Κούρσες σήμερα">{n1(t.rides)}</b>
+                  <b data-l="Οδηγούν">{t.now ? n1(drive(t)) : '–'}</b><b data-l="Στην ουρά">{t.now ? n1(t.now.waiting) : '–'}</b><b data-l="Άδειες συνολικά">{t.now && t.doors === 'all' ? n1(t.now.licences) : <span className="soft">–</span>}</b><b data-l="Με πάσο">{t.now ? n1(t.now.paid) : '–'}</b><b data-l="Παίκτες σήμερα">{n1(t.players)}</b><b data-l="Κούρσες σήμερα">{n1(t.rides)}</b>
                   <Crowd small={`Πόσοι οδηγούσαν και περίμεναν το τελευταίο 24ωρο: ${t.is}`} list={list} when={(m) => clock(m.from)} ends={[0, 48, 95].map((i) => clock(list[i].from))} />
                 </Link>
               );
@@ -129,7 +129,7 @@ export default async function Page({ searchParams }: PageProps<'/admin'>) {
             {all.list.length > 1 && (
               <div className="sum">
                 <span /><div className="who"><b>Όλες μαζί</b>{all.both > 0 && <small>{all.both === 1 ? 'ένας έπαιξε' : `${n1(all.both)} έπαιξαν`} σήμερα σε πάνω από μία</small>}</div>
-                <b data-l="Οδηγούν">{n1(driving)}</b><b data-l="Στην ουρά">{n1(waiting)}</b><b data-l="Δωρεάν άδειες">{n1(sum((t) => (t.now && t.doors === 'all' ? t.now.licences : 0)))}</b><b data-l="Με πάσο">{n1(sum((t) => t.now?.paid || 0))}</b><b data-l="Παίκτες σήμερα">{n1(all.players)}</b><b data-l="Κούρσες σήμερα">{n1(sum((t) => t.rides))}</b><span />
+                <b data-l="Οδηγούν">{n1(driving)}</b><b data-l="Στην ουρά">{n1(waiting)}</b><b data-l="Άδειες συνολικά">{n1(sum((t) => (t.now && t.doors === 'all' ? t.now.licences : 0)))}</b><b data-l="Με πάσο">{n1(sum((t) => t.now?.paid || 0))}</b><b data-l="Παίκτες σήμερα">{n1(all.players)}</b><b data-l="Κούρσες σήμερα">{n1(sum((t) => t.rides))}</b><span />
               </div>
             )}
           </div>
