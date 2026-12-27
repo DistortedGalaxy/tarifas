@@ -10,15 +10,16 @@ import { liftAt } from '../src/game/decks.js';
 import { Way } from '../src/game/way.js';
 import { ROADS } from '#here';
 import { PLACE } from './cities/index.mjs';
+import { AHEAD, LEFT, lanesOf, RIGHT, SHORT } from '../src/game/turns.js';
 import { arrows as leaning } from './delta-signs.mjs';
 import { everything } from './dividers.mjs';
 import { houses } from './more.mjs';
+import { guess } from './lanes.mjs';
 import { inCity, inPublic } from './whole.mjs';
 
 const { abs, atan2, cos, hypot, max, min, round, sin } = Math;
 const ROWS = [3.5, 27]; // metres from the front of the first car that waits back to the middle of an arrow: one just before the lights, one where people choose their lane
-const JUNCTION = 26; // metres: a shorter street between two junctions belongs to them, as between the two sides of an avenue
-export const LEFT = 1, AHEAD = 2, RIGHT = 4;
+const JUNCTION = SHORT;
 
 /** Which ways [x, z] lead out of the junction at a node for whoever comes from the street `from`. */
 function exits(nav, node, from, seen = new Set()) {
@@ -44,10 +45,7 @@ export function arrows(nav) {
       ways |= abs(a) <= 45 ? AHEAD : abs(a) < 150 ? (a > 0 ? RIGHT : LEFT) : 0;
     }
     if (!(ways & (LEFT | RIGHT))) continue; // where all go straight on nobody paints any
-    const kinds = lanes.map((_, k) => {
-      if (ways & AHEAD) return AHEAD | (k === 0 ? ways & LEFT : 0) | (k === n - 1 ? ways & RIGHT : 0);
-      return ways === (LEFT | RIGHT) ? (k < n / 2 ? LEFT : RIGHT) : ways;
-    });
+    const real = lanesOf(e, dir)?.ways.map((w) => w & (LEFT | AHEAD | RIGHT)), kinds = real?.every(Boolean) ? real : guess(n, ways);
     const first = rows.length;
     for (const back of ROWS) {
       const d = s + 3 - back;

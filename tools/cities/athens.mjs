@@ -180,6 +180,13 @@ export default {
     [-312, -1743, 'Πατησίων'], [-288, -1767, ''], [-7380, 3012, 'Δημοσθένους Ομηρίδου Σκυλίτση'], [-708, -1533, 'Αχαρνών'], [1088, 1092, 'Αλκέτου'], // where drivers of the game stood for minutes on 27 Dec 2026: 1259 -> 508, over two minutes 243 -> 51, and 13 % more cars
     [867, 6685, 'Ανεξαρτησίας'], // the junction of Βουλιαγμένης that was still the worst of all: 431 -> 303, over two minutes 68 -> 40, 8 % more cars
   ],
+  /** Where the real lanes of OpenStreetMap have been looked at one by one (x, z, how far around): tools/lanes.mjs. Without this: everywhere. */
+  lanes: [[-124, 926, 60]],
+  /** Junctions where some turn off by an arrow of their own: seconds of a whole round, and all their streets: name, where its first car waits, when it is green, and when those who turn left are.
+      OpenStreetMap knows the lanes and not the seconds: these are those of the traffic model with the fewest waits. */
+  turns: [
+    { round: 74, streets: [['Αρδηττού', -107, 917, [0, 39], [0, 12]], ['Καλλιρόης', -139, 932, [17, 39]], ['Αθανάσιου Διάκου', -132, 901, [44, 69]], ['Βουλιαγμένης', -117, 944, [44, 69]]] },
+  ],
   wild: {
     suburbs: -4800, // west of this are Piraeus and its workshops, where a small empty place is a yard
     port: [[-8600, 3300, 1150], [-9700, 3400, 900], [-10500, 2500, 1300]], // here it is all concrete: x, z, how far around

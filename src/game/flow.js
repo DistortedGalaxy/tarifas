@@ -9,6 +9,7 @@ import { CAB, takes } from './check.js';
 import { Squares } from './squares.js';
 import { STANDS } from './stands.js';
 import { ASKED } from './tram.js';
+import { BUSES as KEPT, exits, lanesOf, SHORT } from './turns.js';
 import { atOnce } from '../breathe.js';
 import { half as parked } from '../world/halfup.js';
 
@@ -256,9 +257,9 @@ export class Flow {
     const against = dir < 0 && e.one, to = dir > 0 ? e.b : e.a, bare = this.bare(e, dir, k), lean = against || this.nav.grown ? null : this.lean(e, dir, k, bare); // on a page the next street may not be there yet
     p = new Piece(lean ? leaning(bare, lean) : bare, { key, e, dir, k, node: to, lane: true, v: e.speed / 3.6, lean });
     const stop = e.stop?.[dir];
-    p.sig = stop ? { s: p.len + this.trim(e, to) - (e.len - stop.s), cl: stop.cl, ph: stop.ph } : null;
+    p.sig = stop ? { s: p.len + this.trim(e, to) - (e.len - stop.s), cl: stop.cl, ph: stop.lights?.[k] ?? stop.ph } : null;
     const N = this.nav.nodes[to];
-    if (against && N.cl && p.len > 14) p.sig = { s: Math.max(p.len - (N.deg > 2 ? 5 : 1.6), 0.5), cl: N.cl, ph: this.nav.phase(N, ...p.at(p.len, [0, 0, 0, 0]).slice(2)) }; // the map knows no lights for those who come the other way. On a short bit nobody can wait: whoever cannot get across both ends of it stays before it
+    if (against && N.cl && p.len > 14) p.sig = { s: Math.max(p.len - (N.deg > 2 ? 5 : 1.6), 0.5), cl: N.cl, ph: this.nav.shown(N.cl, this.nav.phase(N, ...p.at(p.len, [0, 0, 0, 0]).slice(2))) }; // the map knows no lights for those who come the other way. On a short bit nobody can wait: whoever cannot get across both ends of it stays before it
     p.tracks = this.nav.trams?.across(p) ?? null;
     p.shy = this.nav.trams?.beside(p) ?? null;
     p.quays = null; // worked out when a bus first asks
@@ -410,7 +411,7 @@ export class Flow {
     const L = (e.ways ??= {})[dir];
     if (L) return L;
     const n = dir < 0 && e.one ? (e.contra === null ? 0 : 1) : (dir > 0 ? e.fwd : e.bwd).length;
-    const lo = dir > 0 && e.contra !== null ? 1 : 0, own = n > 1 && e.bus & (dir > 0 ? 1 : 2) && !(dir < 0 && e.one) ? n - 1 : -1;
+    const { ways } = lanesOf(e, dir) || {}, lo = Math.max(dir > 0 && e.contra !== null ? 1 : 0, ways ? ways.findIndex((w) => !(w & KEPT)) : 0), own = n > 1 && e.bus & (dir > 0 ? 1 : 2) && !(dir < 0 && e.one) ? n - 1 : -1;
     return (e.ways[dir] = { n, lo, own, hi: Math.max(lo, own < 0 ? n - 1 : own - 1) });
   }
   /** Does a bus fit in there? wired: a trolley, which needs its wires. */
@@ -481,7 +482,7 @@ export class Flow {
     const { nav } = this, { shut } = nav, inside = shut.has(L.e), trapped = this.dead?.[0].has(id(L.e, L.dir)), { n, lo, hi } = this.lanes(L.e, L.dir), top = c.free ? n - 1 : hi; // inside: its own street is closed, and it has to get out of there, trapped: or it leads nowhere but into a closed one
     const [, , dx, dz] = tip(nav, L.e, L.dir, true);
     let best = null, bw = 0;
-    const bend = nav.nodes[L.node].deg <= 2, big = c.kind >= LORRY, rank = { 1: top - L.k, [-1]: L.k - lo }; // how many lanes from the kerb it is, and from the other side
+    const marked = this.marked(L, c), bend = nav.nodes[L.node].deg <= 2, big = c.kind >= LORRY, rank = { 1: top - L.k, [-1]: L.k - lo }; // how many lanes from the kerb it is, and from the other side
     const ways = this.ways(L), fork = ways.fork, round = this.ring(L.e), on = round && nav.at(round[(round.indexOf(L.e) + 1) % round.length], 0.1, 1); // on: where the ring goes on
     // the usual choice first; where that leads nowhere any street will do, and at a dead end one turns round if the street is wide enough
     for (let last = 0; last < 3 && !best; last++) for (const o of nav.nodes[L.node].out) {
@@ -491,10 +492,11 @@ export class Flow {
       const m = this.lanes(o.e, o.dir);
       if (!m.n || (!last && !this.leads(o.e, o.dir) && !(inside && this.outs?.has(id(o.e, o.dir))))) continue;
       const turn = dot > 0.75 || bend ? 0 : Math.sign(cross); // 1 right, -1 left
+      if (marked && last < 2 && !marked.some((w) => w.e === o.e && w.dir === o.dir)) continue; // the arrows in its lane lead somewhere else
       let w = [2.4, 2.2, 1.7, 1.1, 0.45, 0.2][o.e.cls] * (o.e.name === L.e.name ? 2.6 : 1) * (turn ? 1 : 2);
       // as many lanes may turn as there are for them on the other side, though half of them stay for those who go on
       const end = c.free ? m.n - 1 : m.hi, deep = !turn ? 9 : Math.max(1, Math.min(m.hi - m.lo + 1, ways.some((q) => q > -2 && q !== turn) ? (hi - lo + 1) >> 1 : 9));
-      if (turn && rank[turn] >= deep) w *= 0.01;
+      if (turn && !marked && rank[turn] >= deep) w *= 0.01;
       if (dot < -0.45) w *= 0.02; // hardly anybody doubles back
       if (turn < 0 && L.e.cls <= 2 && o.e.len < HALVES && (L.sig || L.e.len < HALVES)) w *= ACROSS;
       if (big && o.e.cls > 3 && o.e.hw < 3.4) w *= 0.05;
@@ -515,7 +517,16 @@ export class Flow {
         k = own >= 0 && own !== null ? own : this.beside(L, o, k, m.lo, end);
       }
       let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
-      if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
+      const many = part ? fork.all : m.hi - m.lo + 1, few = hi - lo + 1;
+      if (!turn && many > few && lanesOf(o.e, o.dir)) {
+        // more lanes from here on, for those who turn off: each of these gets its share of them, and whoever comes takes the emptiest of theirs
+        const at = clamp(L.k, lo, hi) - lo, first = m.lo - (part ? part[0] : 0), from = Math.max(m.lo, first + Math.floor((at * many) / few)), to = Math.min(end, first + Math.ceil(((at + 1) * many) / few) - 1);
+        full = 1;
+        for (let i = from, low = 9; i <= to; i++) {
+          const v = this.full(o.e, o.dir, i), by = v + Math.random() * 0.1;
+          if (by < low) (low = by), (full = v), (q = i);
+        }
+      } else if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
       w *= (0.15 + Math.random()) * (full > 0.7 ? 0.06 : 1 - full);
       if (c.shun === id(o.e, o.dir)) w *= 0.003;
       // or they drive round and round until it is full, and then nobody gets out any more. Where one leaves it straight ahead and stays in it by turning, it is two avenues that cross
@@ -523,6 +534,29 @@ export class Flow {
       if (w > bw) (bw = w), (best = { o, k: q });
     }
     return best && this.lane(best.o.e, best.o.dir, best.k);
+  }
+  /** The streets into which the arrows of its lane let it go on at the end of L: those of L, or of the street before the lights if L is one between the two sides of an avenue. Null where nobody knows of any. */
+  marked(L, c) {
+    const gone = [];
+    let P = L;
+    for (let i = c.route.lastIndexOf(L); ; ) {
+      const known = lanesOf(P.e, P.dir);
+      if (known) {
+        const ways = known.ways[P.k] & 7 || 7, all = this.exits(P.e, P.dir);
+        const on = all.filter((x) => x.way & ways && x.on.length > gone.length && gone.every((g, k) => x.on[k].e === g.e && x.on[k].dir === g.dir)).map((x) => x.on[gone.length]);
+        return on.length ? on : null;
+      }
+      if (i < 2 || P.e.len >= SHORT) return null;
+      gone.unshift(P);
+      P = c.route[(i -= 2)];
+      if (!P?.lane) return null;
+    }
+  }
+  /** All ways out of the junction at the end of a street, see turns.js. */
+  exits(e, dir) {
+    const { grown } = this.nav, of = (e.exits ??= {}); // grown: on a page more of them come in as it drives
+    if (!of[dir] || of[dir].grown !== grown) of[dir] = { grown, all: exits(this.nav, e, dir) };
+    return of[dir].all;
   }
   /** Into lane k of the next street, unless that takes a swerve: then of its lanes lo to hi the one that goes on from L with the least to the side. */
   beside(L, { e, dir }, k, lo, hi) {
