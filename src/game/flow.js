@@ -9,7 +9,7 @@ import { CAB, takes } from './check.js';
 import { Squares } from './squares.js';
 import { STANDS } from './stands.js';
 import { ASKED } from './tram.js';
-import { BUSES as KEPT, exits, lanesOf, SHORT } from './turns.js';
+import { AHEAD as ON, BUSES as KEPT, exits, lanesOf, SHORT } from './turns.js';
 import { atOnce } from '../breathe.js';
 import { half as parked } from '../world/halfup.js';
 
@@ -127,6 +127,7 @@ export const USUAL = 90; // cars around one driver in the centre at an ordinary 
 const CROWD = [1 / 48, 1 / 48, 1 / 60, 1 / 95, 1 / 260];
 const MORE = 1.25; // times as many as belong to them, at most, while those left behind are not gone yet
 const CENTRE = 130; // so many come together around a driver in the centre
+const SPURNED = 0.6; // how much emptier a lane that only turns off has to be than one that goes straight on, for somebody who could take either
 const BUSES = 0.07; // no more of them than this may be buses, or nobody gets through
 
 /** Is it as long as a bus? Those keep to their own streets and lanes. */
@@ -517,13 +518,14 @@ export class Flow {
         k = own >= 0 && own !== null ? own : this.beside(L, o, k, m.lo, end);
       }
       let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
-      const many = part ? fork.all : m.hi - m.lo + 1, few = hi - lo + 1;
+      const many = m.hi - m.lo + 1, few = hi - lo + 1;
       if (!turn && many > few && lanesOf(o.e, o.dir)) {
         // more lanes from here on, for those who turn off: each of these gets its share of them, and whoever comes takes the emptiest of theirs
-        const at = clamp(L.k, lo, hi) - lo, first = m.lo - (part ? part[0] : 0), from = Math.max(m.lo, first + Math.floor((at * many) / few)), to = Math.min(end, first + Math.ceil(((at + 1) * many) / few) - 1);
+        const at = clamp(L.k, lo, hi) - lo, from = m.lo + Math.floor((at * many) / few), to = Math.min(end, m.lo + Math.ceil(((at + 1) * many) / few) - 1);
         full = 1;
+        const { ways } = lanesOf(o.e, o.dir);
         for (let i = from, low = 9; i <= to; i++) {
-          const v = this.full(o.e, o.dir, i), by = v + Math.random() * 0.1;
+          const v = this.full(o.e, o.dir, i), by = v + Math.random() * (ways[i] & ON ? 0.1 : SPURNED);
           if (by < low) (low = by), (full = v), (q = i);
         }
       } else if (!turn && !part && L.k === top) for (let i = Math.max(m.lo, L.k - lo + m.lo); i <= end; i++) if (this.full(o.e, o.dir, i) < full - 0.15) (full = this.full(o.e, o.dir, i)), (q = i); // more lanes from here on: the one at the edge has the choice
