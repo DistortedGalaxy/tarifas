@@ -1,6 +1,6 @@
 // Driving with two thumbs: the left one steers by sliding, see thumb.js, the right one has the pedals.
 // Dragging anywhere else still turns the head. Everything here is only made on devices without a mouse.
-import { ahead, gentle, turned } from './thumb.js';
+import { ahead, gentle, onto, turned } from './thumb.js';
 
 export const TOUCH = matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch');
 /** Whether the phone's own list of apps and people takes this file. */
@@ -38,7 +38,7 @@ const MENU = 'M4 6h16v2.4H4zm0 4.8h16v2.4H4zm0 4.8h16V18H4z';
 const TAP = 300; // milliseconds
 
 export class Touch {
-  /** on: { horn(down), map(), radio(), smoke(), window(), freddo(), palm(), menu(button), wheel(end), tap(event): somebody only touched the place for the thumb, which part of the cab is behind } */
+  /** on: { horn(down), map(), radio(), smoke(), window(), freddo(), palm(), menu(button), wheel(end), slid(): a thumb went from one pedal to the other, tap(event): somebody only touched the place for the thumb, which part of the cab is behind } */
   constructor(root, on) {
     this.gas = this.brake = this.steer = 0;
     const box = document.createElement('div');
@@ -92,10 +92,17 @@ export class Touch {
     });
     // or an iPhone takes a thumb that comes in from the edge for a wish to leave the page
     wheel.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
-    press(box.querySelector('.gas'), () => (this.gas = 1), null, () => (this.gas = 0));
-    press(box.querySelector('.brake'), () => (this.brake = 1), null, () => (this.brake = 0));
-    this.pedal = box.querySelector('.brake');
-    this.right = box.querySelector('.gas');
+    // one thumb has both, and presses the one that it slides onto
+    const pedals = { gas: (this.right = box.querySelector('.gas')), brake: (this.pedal = box.querySelector('.brake')) }, under = {}; // under: which one each finger is on, by where it came down
+    const foot = () => {
+      for (const p in pedals) pedals[p].classList.toggle('down', !!(this[p] = +Object.values(under).includes(p)));
+    };
+    for (const came in pedals) press(pedals[came], () => ((under[came] = came), foot()), (e) => {
+      const to = onto(e.clientX, e.clientY, { gas: pedals.gas.getBoundingClientRect(), brake: pedals.brake.getBoundingClientRect() }, under[came]);
+      if (to === under[came]) return;
+      if (to !== came) on.slid();
+      (under[came] = to), foot();
+    }, () => (delete under[came], foot()));
     const act = (n) => box.querySelector(`[data-do=${n}]`);
     press(act('horn'), () => on.horn(true), null, () => on.horn(false));
     press(act('map'), on.map, null, () => {}); // not on a click: with the other thumb on the wheel or the gas there is none
