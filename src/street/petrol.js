@@ -44,15 +44,17 @@ class Posts {
   update(dt) {
     if ((this.wait -= dt) > 0) return;
     this.wait = 0.5;
-    const { petrol, car } = this.st.g, now = [petrol.price(), petrol.price(true)].map((v) => v.toFixed(3)), shown = now.join();
+    const { petrol, car, city } = this.st.g, now = [petrol.price(), petrol.price(true)].map((v) => v.toFixed(3)), shown = now.join();
     for (const s of petrol.all) {
       const far = Math.hypot(s.x - car.x, s.z - car.z), has = this.on.get(s);
-      if (has && (far > SEEN || has.shown !== shown)) has.its.forEach((it) => this.st.things.drop(it)), this.on.delete(s);
-      if (far < LIT && !this.on.has(s)) this.on.set(s, { shown, its: this.put(s, now) });
+      if (far > SEEN && !has) continue;
+      const y = city.H(...s.at(...s.post)); // the heights of the south may come after the cab
+      if (has && (far > SEEN || has.shown !== shown || has.y !== y)) has.its.forEach((it) => this.st.things.drop(it)), this.on.delete(s);
+      if (far < LIT && !this.on.has(s)) this.on.set(s, { shown, y, its: this.put(s, now, y) });
     }
   }
-  put(s, prices) {
-    const { things, g: { city } } = this.st, [u, v] = s.post, [x, z] = s.at(u, v), y = city.H(x, z) + 0.14 + TOTEM.y, its = [], { step, from, point, h } = DIGIT;
+  put(s, prices, ground) {
+    const { things } = this.st, [x, z] = s.at(...s.post), y = ground + 0.14 + TOTEM.y, its = [], { step, from, point, h } = DIGIT;
     for (const e of [-1, 1]) {
       const a = s.a + (e < 0 ? Math.PI : 0), out = TOTEM.thick + 0.03, c = Math.cos(a), n = Math.sin(a);
       // seen from before it, left is where -across is: whoever looks at it looks against `a`

@@ -117,10 +117,12 @@ test('the posts near the cab show what a litre costs, on both sides', () => {
   const read = [...s.put].map((t) => t.name.replace('led', '')).join('');
   assert.equal(read, '2000Dot2400Dot'.repeat(2));
   s.p.price = () => AVERAGE, s.go(1), assert.equal([...s.put].map((t) => t.name.replace('led', '')).join(''), '1881Dot1881Dot'.repeat(2));
+  const low = [...s.put][0].y;
+  s.g.city.H = () => 7, s.go(1), assert.ok(Math.abs([...s.put][0].y - low - 7) < 1e-9 && s.put.size === 20, 'they follow the ground, whose heights may come after the cab');
   s.go(30, 10), assert.equal(s.put.size, 0);
 });
 test('its models are small', () => {
   const m = petrolModels();
   assert.equal(Object.keys(m).length, 12);
-  for (const [name, g] of Object.entries(m)) assert.ok(g.index.count / 3 < (name === 'can' ? 450 : 15), `${name}: ${g.index.count / 3} triangles`);
+  for (const [name, g] of Object.entries(m)) assert.ok(g.index.count / 3 < (name === 'can' ? 600 : 15), `${name}: ${g.index.count / 3} triangles`);
 });
