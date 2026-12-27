@@ -116,23 +116,18 @@ export async function giveCodes({ kind, name, hours, fine, n }: { kind: string; 
 }
 
 // ---- the city
+/** How many drive there at the same time, with and without a pass. */
 export async function license(n: number, city: string = FIRST): Promise<Told> {
   if (!(Number.isInteger(n) && n >= 1 && n <= MOST)) return { error: `Γράψτε έναν αριθμό από 1 ως ${MOST}.` };
   await settle({ licences: n }, city);
-  return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες.` };
-}
-/** How many drive in a city at the most before those with a pass take from the free licences, and how many of these are left in any case (server/city.ts). */
-export async function roomFor({ full, least }: Partial<Pick<Settings, 'full' | 'least'>>, city: string = FIRST): Promise<Told> {
-  await settle({ ...(full !== undefined && { full }), ...(least !== undefined && { least }) }, city);
-  const s = await settled(city);
-  return { ok: `Πάνω από ${s.full} οδηγούς μαζί, όσοι έχουν πάσο παίρνουν από τις δωρεάν άδειες, αλλά μένουν τουλάχιστον ${Math.min(s.least, s.licences)}.` };
+  return { ok: n === 1 ? 'Η πόλη έχει τώρα 1 άδεια.' : `Η πόλη έχει τώρα ${n} άδειες συνολικά.` };
 }
 /** Not before there is a server for it: nobody would get a licence. */
 export async function openCity(id: Id, to: Doors): Promise<Told> {
   const { open } = await settled(), { is } = SIGNS[id];
   if (id === FIRST) return { error: `Η ${is} είναι πάντα ανοιχτή.` };
   if (to !== 'off' && !(built().includes(id) && (await headcount(id)))) return { error: 'Ο διακομιστής της πόλης δεν απαντάει, οπότε δεν θα έμπαινε κανείς.' };
-  if (to !== 'all') await settle({ members: true }, id); // first: at no moment is it there for all. And a closed one gives no free licences either, or whoever stands at its door would get in the moment it closes
+  if (to !== 'all') await settle({ members: true }, id); // first: at no moment is it there for all. And a closed one gives no licences without a pass either, or whoever stands at its door would get in the moment it closes
   await settle({ open: to === 'off' ? open.filter((o) => o !== id) : [...new Set([...open, id])] });
   if (to === 'all') await settle({ members: false }, id);
   return { ok: to === 'all' ? `Η ${is} άνοιξε για όλους.` : to === 'pass' ? `Η ${is} άνοιξε για όσους έχουν πάσο.` : `Η ${is} έκλεισε. Όσοι οδηγούν εκεί συνεχίζουν ως το τέλος της βάρδιας.` };

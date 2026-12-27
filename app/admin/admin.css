@@ -328,13 +328,14 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .chips a[aria-current] { background: var(--ink); color: #fff; }
 
 /* the cities side by side: a row each, the same numbers under each other */
-.towns > * { display: grid; grid-template-columns: 92px minmax(170px, 1.5fr) repeat(6, minmax(0, 1fr)) minmax(230px, 2fr); gap: 0 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); text-decoration: none; }
+.towns > * { display: grid; grid-template-columns: 92px minmax(170px, 1.5fr) minmax(0, 1.3fr) repeat(4, minmax(0, 1fr)) minmax(230px, 2fr); gap: 0 18px; align-items: center; padding: 12px 0; border-top: 1px solid var(--rule); text-decoration: none; }
 .towns > a:hover { background: linear-gradient(var(--wash), var(--wash)) center / calc(100% + 20px) 100% no-repeat; box-shadow: -10px 0 var(--wash), 10px 0 var(--wash); }
 .towns > .names { padding: 0 0 7px; border-top: 0; align-items: end; font-size: 12px; line-height: 1.25; color: var(--soft); }
 .towns .who { display: grid; gap: 7px; justify-items: start; }
 .towns .who small { font-size: 12px; color: var(--soft); }
 .towns .who .pill { font-size: 12px; padding: 2px 9px; }
 .towns b { font-size: 19px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.towns b small { font-size: 13px; font-weight: 600; color: var(--soft); }
 .towns .sum { padding-bottom: 0; }
 .towns .sum .who b { font-size: 14.5px; }
 .mini { position: relative; aspect-ratio: 1; }
@@ -344,23 +345,22 @@ td .meter { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4p
 .mini i.parked { background: var(--pale); box-shadow: 0 0 0 1px var(--ink); }
 
 /* a city: who is in it, in one row */
-.cap { display: grid; grid-template-columns: 1.5fr minmax(167px, 1.1fr) .9fr .8fr 1.7fr; padding: 0; } /* the second has the number of licences, which cannot be narrower */
+.cap { display: grid; grid-template-columns: 1.4fr minmax(167px, 1.1fr) 1.1fr 1.8fr; padding: 0; } /* the second has the number of licences, which cannot be narrower */
 .cap > div { padding: 14px 18px 16px; border-left: 1px solid var(--rule); min-width: 0; }
 .cap > div:first-child { border-left: 0; }
 .cap > div > span { display: block; font-size: 12.5px; font-weight: 600; color: var(--soft); }
 .cap > div > b { display: block; margin: 2px 0; font-size: 26px; font-weight: 700; line-height: 1.15; font-variant-numeric: tabular-nums; }
-.cap b small { font-size: 14px; font-weight: 600; }
+.cap b small { font-size: 14px; font-weight: 600; color: var(--soft); }
 .cap > div > small, .cap form > small { display: block; font-size: 12px; color: var(--soft); }
 .cap .pick { margin: 5px 0 6px; }
-@media (max-width: 960px) { /* five beside each other have no room next to the rail either */
+@media (max-width: 960px) { /* four beside each other have no room next to the rail either */
   .cap { grid-template-columns: minmax(157px, 1fr) minmax(0, 1fr); }
   .cap > div { border-left: 0; border-top: 1px solid var(--rule); padding: 12px 14px; }
-  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(n+4) { grid-column: span 2; }
+  .cap > div:first-child { grid-column: span 2; border-top: 0; } .cap > div:nth-child(3) { border-left: 1px solid var(--rule); } .cap > div:nth-child(4) { grid-column: span 2; }
   .cap > div > b { font-size: 22px; }
-  .cap > div:nth-child(4) { display: flex; align-items: baseline; justify-content: space-between; } .cap > div:nth-child(4) > b { font-size: 18px; margin: 0; }
 }
 .split { display: flex; gap: 2px; height: 8px; margin: 7px 0 6px; }
-.split i { display: block; min-width: 0; border-radius: 2px; background: var(--data); } .split i + i { background: var(--ink); }
+.split i { display: block; min-width: 0; border-radius: 2px; background: var(--data); } .split i + i { background: var(--ink); } .split i:nth-child(3) { background: #ece8dd; }
 .step { display: flex; align-items: center; width: 129px; margin: 3px 0 4px; border: 1.5px solid var(--ink); border-radius: 8px; overflow: hidden; }
 .step button { width: 34px; height: 36px; border: 0; background: #fff; font-size: 19px; font-weight: 600; cursor: pointer; }
 .step button:hover { background: var(--wash); }

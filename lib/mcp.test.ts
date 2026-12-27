@@ -286,11 +286,11 @@ test('codes', async () => {
   for (const wrong of [{ kind: 'paid' }, { hours: 25 }, { count: 51 }, { for: '' }]) await bad('give_codes', { for: 'x', ...wrong }, /nvalid/);
 });
 test('the city', async () => {
-  const { now } = await good('change_settings', { free_licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
-  assert.deepEqual(now, { free_licences: 9, full_at: 100, free_licences_at_least: 20, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  const { now } = await good('change_settings', { licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
+  assert.deepEqual(now, { licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, business_address: 'Οδός 1, Αθήνα' });
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', {}, /καμία αλλαγή/);
-  await bad('change_settings', { free_licences: 0 }, /nvalid|mall/);
+  await bad('change_settings', { licences: 0 }, /nvalid|mall/);
   const days = async (list: 'quiet' | 'banned') => Object.entries((await settled())[list]).map(([id, t]) => [id, Math.min(366, Math.round((t - Date.now()) / 86400e3))]);
   await good('silence_driver', { driver: '00000000' });
   assert.deepEqual(await days('quiet'), [[ME, 1]]);
@@ -313,18 +313,16 @@ test('the city', async () => {
   await good('expel_driver', { driver: '00000000' });
   assert.deepEqual(out.filter((o) => !o.startsWith('/thessaloniki')), [`/city/out ${ME}`]); // wherever they are: every city there is a map of is told
 });
-test('another city has free licences of its own, and everything else is as in the first', async () => {
-  const { now } = await good('change_settings', { city: 'thessaloniki', free_licences: 31 });
-  assert.deepEqual([now.city, now.open_to, now.free_licences, now.driver_radio], ['thessaloniki', 'nobody', 31, true]);
-  assert.deepEqual([(await settled()).licences, (await settled('thessaloniki')).licences, (await good('get_city', { city: 'thessaloniki' })).settings.free_licences], [9, 31, 31]);
+test('another city has licences of its own, and everything else is as in the first', async () => {
+  const { now } = await good('change_settings', { city: 'thessaloniki', licences: 31 });
+  assert.deepEqual([now.city, now.open_to, now.licences, now.driver_radio], ['thessaloniki', 'nobody', 31, true]);
+  assert.deepEqual([(await settled()).licences, (await settled('thessaloniki')).licences, (await good('get_city', { city: 'thessaloniki' })).settings.licences], [9, 31, 31]);
   assert.equal(now.wireless_mode, 'open'); // the first one is on `paid` since before
-  assert.match((await good('change_settings', { city: 'thessaloniki', full_at: 45, free_licences_at_least: 20 })).ok, /45.*20/);
-  assert.deepEqual((await Promise.all([settled(), settled('thessaloniki')])).map((s) => [s.full, s.least, s.licences]), [[100, 20, 9], [45, 20, 31]]);
-  await bad('change_settings', { full_at: 101 }, /nvalid|big/);
+  await bad('change_settings', { licences: 81 }, /nvalid|big/);
   assert.match((await good('change_settings', { city: 'thessaloniki', wireless_mode: 'closed' })).ok, /Θεσσαλονίκη.*κανένας/);
   assert.deepEqual([(await settled()).speak, (await settled('thessaloniki')).speak, (await good('get_city')).settings.wireless_mode, (await good('get_city', { city: 'thessaloniki' })).settings.wireless_mode], ['paid', 'closed', 'paid', 'closed']);
   await bad('change_settings', { wireless_mode: 'pass' }, /nvalid/), await good('change_settings', { wireless_mode: 'open' });
-  await bad('change_settings', { open_to: 'nobody' }, /πάντα ανοιχτή/), await bad('change_settings', { city: 'nowhere', free_licences: 3 }, /nvalid/);
+  await bad('change_settings', { open_to: 'nobody' }, /πάντα ανοιχτή/), await bad('change_settings', { city: 'nowhere', licences: 3 }, /nvalid/);
 });
 test('a new city is closed, then for those with a pass alone, then for everybody', async () => {
   const to = (open_to: string) => good('change_settings', { city: 'thessaloniki', open_to });
@@ -359,9 +357,9 @@ test('a player is one in all cities, and every city has a taxi 7', async () => {
   assert.equal((await towns()).list[1].now, null); // no server yet: it is there all the same
 });
 test('who connected before a field was there sends it as text, and that counts as what it means', async () => {
-  const { now } = await good('change_settings', { free_licences: '7', wireless_moderation: 'false' });
-  assert.deepEqual([now.free_licences, now.wireless_moderation, (await settled()).moderate], [7, false, false]);
-  for (const wrong of [{ wireless_moderation: 'maybe' }, { free_licences: '0' }, { free_licences: 'true' }, { nothing: 'true' }]) await bad('change_settings', wrong, /nvalid|mall|nrecognized/);
+  const { now } = await good('change_settings', { licences: '7', wireless_moderation: 'false' });
+  assert.deepEqual([now.licences, now.wireless_moderation, (await settled()).moderate], [7, false, false]);
+  for (const wrong of [{ wireless_moderation: 'maybe' }, { licences: '0' }, { licences: 'true' }, { nothing: 'true' }]) await bad('change_settings', wrong, /nvalid|mall|nrecognized/);
   assert.equal((await good('list_questions', { search: '12' })).of, 0); // what is text stays text
   await good('switch_item', { what: 'question', ids: '["lights"]', on: 'true' });
   await good('change_settings', { wireless_moderation: true });
