@@ -104,6 +104,15 @@ test('a recorded word is enough in the middle of a story, and once in a while in
   assert.ok(!enough(q(), { follow: 'then', sure: true, reply: false, marks: { ...marks, absurd: 0.4 } }));
   for (const rhythm of ['odd', 'back'] as const) assert.ok(!enough(q({ rhythm }), { follow: 'then', sure: true, mood: 'wow', reply: false }));
 });
+test('something sensible that asks for nothing gets a word and no line', () => {
+  const plain = { ...marks, absurd: 1 }, talk = said('Σήμερα έχει δουλειά.');
+  for (const rhythm of ['give', 'rest'] as const) {
+    const of = (quick: Quick, more = {}) => enough(q({ rhythm, talk, ...more }), { mood: 'bored', firm: true, reply: true, marks: plain, ...quick });
+    assert.deepEqual([of({}), of({ mood: 'agree' })], [true, true], rhythm);
+    assert.deepEqual([of({ firm: false }), of({ mood: 'wow' }), of({ marks }), of({ marks: undefined }), of({}, { talk: said('Εσείς τι δουλειά κάνετε;') })], [false, false, false, false, false], rhythm);
+  }
+  for (const rhythm of ['ask', 'odd', 'back'] as const) assert.ok(!enough(q({ rhythm, talk }), { mood: 'bored', firm: true, reply: true, marks: plain }), rhythm);
+});
 test('an insult is never answered with a recorded word alone', () => {
   for (const rhythm of ['ask', 'give'] as const) assert.ok(!enough(q({ rhythm }), { mood: 'cold', follow: 'do', sure: true, reply: false }));
 });
@@ -161,6 +170,20 @@ test('the rules of the last word on the wireless stay for an hour too, and each 
   stops = 'refusal'; // what the small one declines the large one gets, for the same purpose
   await S.referee(said, []);
   assert.deepEqual(of('ruling'), { 'for:ruling': 45 + 45 + 1200, 'asked:ruling': 3 });
+});
+test('the map answers only what is surely about the way. In doubt the passenger gets it, and sees for themselves', async (t) => {
+  const none = { choice: 'none', confidence: 0 }, score = { score: 0 };
+  let lost = 0, way = 'place';
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ answers: { theme: none, follow: none, mood: none, way: { choice: way, confidence: 0.5 }, lost: { noul: lost }, answer: { noul: 1 }, absurd: score, real: score, taxi: score } }));
+  const S = services(() => 'key'), of = async (text: string, sure: number) => { lost = sure; const { way, maybe } = await S.quick(q({ talk: said(text) })); return [way, maybe]; };
+  assert.deepEqual([await of('Ποιος ξάδερφος;', 0.5), await of('Ποιος ξάδερφος;', 0.2), await of('Δεν το ξέρω το μέρος.', 0.8)], [[null, true], [null, false], ['place', false]]);
+  assert.deepEqual([await of('Και πού είναι αυτό;', 0.5), await of('Που να σταματήσω;', 0.5), await of('Ο άλλος που μου είπε.', 0.5), await of('Από πού πάμε;', 0.5)], [['place', false], ['place', false], [null, true], ['turn', false]]);
+  const f = fake({ maybe: true, marks });
+  assert.deepEqual([(await run(f.S, q())).line, f.asked], ['Και πλήρωσε;', [undefined, 'Next turns: right']]);
+});
+test('where they go is said once more in their own words, and not as when they got in', async () => {
+  const f = fake({ way: 'again', marks });
+  assert.deepEqual([(await run(f.S, q())).line, f.asked.at(-1)], ['Και πλήρωσε;', 'Next turns: right']);
 });
 test('whether the driver refuses to go there is asked about only while they still can', async (t) => {
   const asked: string[][] = [], choice = { choice: 'none', confidence: 0 }, score = { score: 0 };

@@ -5,6 +5,7 @@ export const el = (tag, cls, html = '') => {
   e.innerHTML = html;
   return e;
 };
+export const FONT = 'Commissioner, "Helvetica Neue", Arial, sans-serif'; // --text of style.css, for what is drawn
 export const esc = (s) => String(s).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
 export const bare = (to) => to.replace(/^(στ[ηο]ν?|στους|στις|στα) /, ''); // a place without its article
 export const euro = (v) => v.toFixed(2).replace('.', ',') + ' €';

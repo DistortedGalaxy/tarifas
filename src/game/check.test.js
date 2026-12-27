@@ -147,6 +147,24 @@ test('a cab hurries them once it stands in the queue, and not while it drives up
   cab.v = 0.5;
   assert.equal(f.waiting(first, L), 1 + CAB);
 });
+test('whoever drives up to it late at night finds somebody waiting in every lane, and sees none of them appear', () => {
+  const { on, lines } = nav.checks;
+  for (const n of [0, 1, 2, 3, 4, 5]) {
+    const o = { ...all[n], id: 4e9 + n }, { e, dir } = o, f = new Flow(nav, 0), me = { h: Math.atan2(o.dz, o.dx), v: 14, here: false }, known = new Set(); // nobody else drives at all
+    nav.checks.lines = new Map([[dir > 0 ? e.i : -1 - e.i, o]]);
+    for (let far = 365; far > 60; far -= 1.4) {
+      Object.assign(me, { x: o.x - o.dx * far, z: o.z - o.dz * far }), (f.time += 0.1), (f.cabs = [me]);
+      f.fill([me], 3);
+      for (const c of f.cars) if (!known.has(c)) known.add(c), assert.ok(!f.watched(c.x, c.z, [me]), `${o.name}: one appears before their eyes`);
+      f.step(0.1, [me], 0);
+    }
+    for (let k = 0; k < f.lanes(e, dir).n; k++) {
+      const L = f.lane(e, dir, k), wait = f.cars.filter((c) => lane(c) === L && c.s < f.before(o, L) && c.v < 1).length;
+      assert.ok(wait > 0 && wait < 4, `${o.name}: ${wait} in lane ${k}`);
+    }
+  }
+  Object.assign(nav.checks, { on, lines });
+});
 test('the longer the queue the faster it goes, and what they say fits on the screen', () => {
   for (let q = 1; q < 9; q++) assert.ok(takes(q, 1) <= takes(q - 1, 1));
   assert.ok(takes(0, 1) > 30 && takes(1, 1) > 15 && takes(CAB, 1) < 5 && takes(9, 1) > 1, 'one alone waits for a queue, and nobody with a driver behind them');

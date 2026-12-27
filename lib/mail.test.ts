@@ -91,5 +91,5 @@ test('it says until when, by the clock of Athens, and its link does not take the
     for (const has of ['AEHK-3479', '48 ώρες με κουβέντα και χωρίς ουρά.', '27 Δεκεμβρίου, 02:50', link('AEHK3479')]) assert.ok(t.includes(has), has);
     assert.doesNotMatch(t, /\?code=|undefined|<img/);
   }
-  assert.ok(fine.text.includes('Ταρίφας Excellence: 7 μέρες με κουβέντα και χωρίς ουρά, με καλύτερο ταξί.'));
+  assert.ok(fine.text.includes('Ταρίφας Excellence: 7 μέρες με κουβέντα και χωρίς ουρά, με καλύτερο ταξί και αναλυτικό χάρτη.'));
 });
