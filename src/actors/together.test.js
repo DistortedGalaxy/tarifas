@@ -29,6 +29,15 @@ test('the card gets what was written, in one list, and never into the one of the
   }
   assert.equal(new Set(used).size, 3);
 });
+test('it takes no more memory than has been needed, and grows with the crowd', () => {
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3)), mesh = new THREE.InstancedMesh(g, new THREE.Material(), 500), send = together(mesh, { instanceMatrix: mesh.instanceMatrix }, true), size = () => mesh.geometry.attributes.instanceMatrix.data.count;
+  for (const [n, room] of [[1, 8], [8, 8], [9, 18], [3, 18], [300, 500], [500, 500]]) for (let turn = 0; turn < 4; turn++) {
+    mesh.setMatrixAt(n - 1, new THREE.Matrix4().makeTranslation(n, turn, 0));
+    send(n);
+    assert.equal(size(), room);
+    assert.deepEqual(read(mesh, 'instanceMatrix', n - 1).slice(12), [n, turn, 0, 1]);
+  }
+});
 test('a finer shape that comes later is worn from the next picture on', () => {
   const { g, mesh, send } = pool(true), finer = new THREE.BufferAttribute(new Float32Array(90), 3);
   send(1);

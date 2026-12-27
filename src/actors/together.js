@@ -10,15 +10,21 @@ export function together(mesh, lists, one) {
     for (const a of Object.values(lists)) a.clearUpdateRanges(), a.addUpdateRange(0, n * a.itemSize), (a.needsUpdate = true);
   };
   const plain = mesh.geometry, names = Object.keys(lists), wide = names.reduce((n, k) => n + lists[k].itemSize, 0), most = mesh.instanceMatrix.count;
-  const make = () => Array.from({ length: TURNS }, () => {
-    const data = new THREE.InstancedInterleavedBuffer(new Float32Array(most * wide), wide).setUsage(THREE.DynamicDrawUsage), own = {};
-    let at = 0;
-    for (const k of names) (own[k] = new THREE.InterleavedBufferAttribute(data, lists[k].itemSize, at)), (at += lists[k].itemSize);
-    return { data, own, g: new THREE.BufferGeometry(), of: null };
-  });
-  let turns = null, turn = 0; // most kinds of cars are not in the street at any one time, and need no room
-  const next = () => {
-    turns ??= make();
+  let turns = null, turn = 0, room = 0; // most kinds of cars are not in the street at any one time, and need none
+  const make = (n) => {
+    // The lists have room for as many as may ever come, and that is a hundred of each kind: here is only what has been needed so far, or four of each would fill the memory of a phone.
+    // All three out of one array: it is sent before anything else is written into it, as the mesh wears the same one until then
+    room = Math.min(most, Math.max(8, n * 2));
+    const all = new Float32Array(room * wide);
+    turns ??= Array.from({ length: TURNS }, () => ({ g: new THREE.BufferGeometry() }));
+    for (const t of turns) {
+      let at = 0;
+      (t.data = new THREE.InstancedInterleavedBuffer(all, wide).setUsage(THREE.DynamicDrawUsage)), (t.own = {}), (t.of = null);
+      for (const k of names) (t.own[k] = new THREE.InterleavedBufferAttribute(t.data, lists[k].itemSize, at)), (at += lists[k].itemSize);
+    }
+  };
+  const next = (n) => {
+    if (n > room) make(n);
     const t = turns[(turn = (turn + 1) % TURNS)];
     // a car may have got a finer shape since (models.js)
     if (t.of !== plain.attributes.position) Object.assign(share(plain, t.g).attributes, t.own), (t.of = plain.attributes.position);
@@ -26,7 +32,7 @@ export function together(mesh, lists, one) {
     return t.data;
   };
   return (n) => {
-    const data = next(), to = data.array;
+    const data = next(n), to = data.array;
     let at = 0;
     for (const k of names) {
       const { array, itemSize: size } = lists[k];
