@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
-import { LOST, MARKS, WHICH, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
+import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, game, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
@@ -24,7 +24,7 @@ export type Writer = keyof typeof WRITERS;
 /** What can be tried with a writer. rules: in place of `passenger`. add: said once more at the very end. thinks: whether it may think first, which only the small one can leave out.
  *  mark: they write a few notes first, and what they say comes after this. Nobody hears the notes, aside gets them. */
 export type Trial = { model?: Writer; effort?: 'low' | 'medium' | 'high'; rules?: string; add?: string; thinks?: boolean; mark?: string; aside?: (notes: string) => void };
-const SURE = 0.6; // of Jev, from 0 to 1
+const SURE = 0.6, CERTAIN = 0.8; // of Jev, from 0 to 1
 const ONCE = { model: MODEL, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } satisfies Partial<Anthropic.Beta.MessageCreateParams>;
 
 /** What the services answer once an account has nothing left. */
@@ -103,10 +103,10 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       const said = q.talk.at(-1)!.text, before = q.talk.at(-2)?.text || '';
       const a = await jev({ passenger_said: before, driver_said: said, already_asked: q.asked }, { ...quickAsk(q.at), ...(MAYBE.test(said) && outAsk), ...(q.fresh && noAsk), ...(q.sells && takeAsk) }, 1400), ten = (s: { score: number }) => Math.round((s.score / 3) * 100) / 10;
       // The map answers a question about the way, and at length. On 27 Dec 2026 one about the passenger's own life got the way explained, and then the address once more with a «καλησπέρα». So it has to be certain, or have the words for it. Of anything in between the passenger makes what they can, with the map in hand.
-      const lost = a.lost.noul, asks = lost > SURE || (lost > 0.38 && (LOST.test(said) || WHICH.test(said)));
+      const lost = a.lost.noul, words = LOST.test(said) || WHICH.test(said), asks = lost > (words || OWN.test(said) ? SURE : CERTAIN) || (lost > 0.38 && words);
       return {
         theme: a.theme.choice === 'none' ? null : a.theme.choice,
-        way: a.take?.noul > SURE ? 'take' : a.no?.noul > 0.5 ? 'no' : a.out?.noul > 0.5 ? 'out' : asks ? (WHICH.test(said) ? 'turn' : a.way.choice) : null,
+        way: a.take?.noul > SURE ? 'take' : a.no?.noul > 0.5 ? 'no' : a.out?.noul > 0.5 ? 'out' : asks ? (WHICH.test(said) ? 'turn' : WHITHER.test(said) ? 'again' : a.way.choice) : null,
         maybe: !asks && lost > 0.38, lost: Math.round(lost * 100) / 100,
         mood: a.mood.confidence > (a.mood.choice === 'cold' ? SURE : 0.42) ? a.mood.choice : null,
         firm: a.mood.confidence > SURE, // if not, only a word that suits nearly anything

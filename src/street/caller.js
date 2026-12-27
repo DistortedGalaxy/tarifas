@@ -12,6 +12,7 @@ const INSIDE = 0.45; // and how far behind that wall they begin, where nobody se
 const CLOSE = 3.6, SILL = [0.12, 0, -0.15, -0.3]; // metres from the cab to a shop out of whose window they can reach it, and from its wall to where they stand then, the first that is not under the cab
 const OVER = [2.4, 3.2, 0.8, 4.2, -0.4, -1.8, 5.4, -3.2, 6.8, -4.6, 8.2, -6]; // how far ahead of the middle of the cab such a one tries to get through between those who have parked
 
+const SLIP = [0.9, 2.5, 1.5]; // m/s from which a cab moves and from which it leaves, and metres by which a foot may slip on the gas: nobody goes away for that
 const MEANT = 3.5; // seconds that a cab with a passenger has to stand before it is taken for more than a stop on the way
 const AGAIN = 40; // seconds until anybody may come to the window again when the last one did not get there; else as long as carols.js says (ALONE)
 
@@ -64,12 +65,19 @@ export class Caller {
   }
   go(step) {
     if (step !== 'go') this.reached = step !== 'come';
+    if (step === 'ask' || step === 'wash') this.stood = { x: this.g.car.x, z: this.g.car.z };
     (this.step = step), (this.t = 0);
   }
   /** They ask the driver something, see game/answers.js. says: the two answers, first the yes. Then `answer(i, late)` gets the one that it is; late: there was none, which is a no. ask: they say it, and once more if they do not understand the driver. yes: words that are one, secs: how long they wait for it, if not as long as most. */
   asks(to, says, ask, yes, secs) {
     ask(), this.go('ask');
     this.asked = this.g.fares.answers.ask({ to, says, silent: 1, secs, window: true, hears: means(yes), again: ask, give: (i, by) => this.answer(i, by === 'silence') });
+  }
+
+  /** Whether the driver goes off and leaves them standing. Until they are at the window it takes less: their way goes close round the cab. v: how fast it is, in m/s. */
+  drives(v) {
+    const [moves, leaves, by] = SLIP, { car } = this.g, { stood, step } = this;
+    return v > moves && (step === 'come' || v > leaves || Math.hypot(car.x - stood.x, car.z - stood.z) > by);
   }
 
   /** A place beside the cab, u metres ahead and v to the right. */

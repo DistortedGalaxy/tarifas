@@ -46,7 +46,7 @@ export class Kalanta extends Caller {
     const { fares, hud } = this.g, S = this.step;
     this.t += dt;
     if (S === 'come' || S === 'ask' || S === 'sing') {
-      const drove = v > 0.9, stop = drove || !playing || fares.state === 'boarding' || fares.state === 'paying' || fares.state === 'leaving';
+      const drove = this.drives(v), stop = drove || !playing || fares.state === 'boarding' || fares.state === 'paying' || fares.state === 'leaving';
       if (stop) return this.hush(), S !== 'come' && drove && this.say('left'), S === 'sing' ? this.note({ yes: true, left: true }) : S === 'ask' && drove && this.note({ yes: false, left: true }), this.leave();
       if (S !== 'come') fares.hush = Math.max(fares.hush, 0.6); // the passenger listens as well
     }
