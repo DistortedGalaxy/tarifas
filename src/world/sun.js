@@ -55,9 +55,26 @@ const ONCE = `#if defined( USE_SHADOWMAP ) && defined( CSM_FADE ) && defined( SH
     }
   `;
 
+/** Where a dot of the street lies in the pictures of the three rings, worked out for the dot, and only for its own ring. three.js does it for every corner and hands the three places on to the dots: that is a third of all that a corner hands on.
+    The cards of phones write that down for every corner before they paint, and the slowest ones (Mali-G52) were found to spend their time on corners and not on dots. */
+export const PER_DOT = {
+  vertex: (text) => text.replace('#include <shadowmap_pars_vertex>', '').replace('#include <shadowmap_vertex>', ''),
+  pars: (text) => swap(text, 'varying vec4 vDirectionalShadowCoord[ NUM_DIR_LIGHT_SHADOWS ];', 'uniform mat4 directionalShadowMatrix[ NUM_DIR_LIGHT_SHADOWS ];'),
+};
+function swap(text, was, now) {
+  if (!text.includes(was)) throw new Error(`three.js: ${was} is gone`);
+  return text.replace(was, now);
+}
+const FOUND = `
+      vec3 dotAt = cameraPosition - (vec4(vViewPosition, 0.) * viewMatrix).xyz, dotUp = vec3(0.);
+      #ifndef FLAT_SHADED
+        dotUp = normalize((vec4(vNormal, 0.) * viewMatrix).xyz);
+      #endif`;
+
 /** The light text of CSM, with the part that adds the rings up replaced. */
-export function oneSun(text) {
+export function oneSun(text, perDot) {
   const from = text.indexOf('#if defined( USE_SHADOWMAP ) && defined( CSM_FADE )'), to = text.indexOf('#elif defined (USE_SHADOWMAP)', from);
   if (from < 0 || to < 0) throw new Error('CSM: its light has changed');
-  return text.slice(0, from) + ONCE + text.slice(to);
+  const once = !perDot ? ONCE : swap(swap(ONCE, 'vDirectionalShadowCoord[ i ]', 'directionalShadowMatrix[ i ] * vec4(dotAt + dotUp * directionalLightShadows[ i ].shadowNormalBias, 1.)'), 'vec2 around[5];', 'vec2 around[5];' + FOUND);
+  return text.slice(0, from) + once + text.slice(to);
 }
