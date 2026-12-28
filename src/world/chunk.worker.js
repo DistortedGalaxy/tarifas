@@ -90,7 +90,7 @@ async function load(i, j, from = 'map') {
     if (c.s.cars) c.s.cars = c.s.cars.constructor.from(roomy(c.s.cars, c.ox, c.oz)); // no bins either where a car would shut a bend
     if (!LIST) kerbs.settle(c, GROUND.shut); // last: it takes the place of cars and bins that others may still have taken away
   files.set(name, c);
-  if (files.size > 120) files.delete(files.keys().next().value);
+  if (files.size > (FINE ? 120 : 24)) files.delete(files.keys().next().value);
   return c;
 }
 /** The front yards (plots.js). After all that changes the ground: they are only where everybody else has left bare ground. */
@@ -1847,9 +1847,10 @@ export async function work(data, post) {
   try {
     const c = await load(i, j, from);
     if (type === 'stock') return post({ i, j, type, from, r: stock(fronts(c, c.ox, c.oz), c.kiosks.map(([x, z]) => [x * Q, z * Q]), c.ox, c.oz) }), void (c.list = null);
-    if (type !== 'base') [c.numbers] = await Promise.all([numbers(fetched, from, i, j), letters]);
+    if (type !== 'base') ([c.numbers] = await Promise.all([numbers(fetched, from, i, j), letters])), (c.list = null); // its houses have been read already, without their numbers
     const r = type === 'base' ? base(c, i, j) : detail(c, i, j);
     c.list = null;
+    if (type === 'detail') for (const [name, of] of files) if (of === c) files.delete(name); // nobody asks for it again before the cab has been away, and with its measured houses it is a megabyte
     post({ i, j, type, from, r }, transfers(r));
   } catch (e) {
     post({ i, j, type, from, error: `${e?.message || e}\n${e?.stack || ''}` }); // Safari's stack does not say what went wrong
