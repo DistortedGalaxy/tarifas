@@ -377,7 +377,7 @@ export class Talk {
     if (!says) return;
     record.note('enough', 'taste');
     this.leave();
-    hud.toast(TASTED, 9);
+    if (this.sipped) hud.toast(TASTED, 9); // or the day has none left, and they never had any
     this.offers(AGAIN);
   }
   /** The month for less, for whoever has driven for two hours and has no pass (lib/passes.ts), or nothing. */

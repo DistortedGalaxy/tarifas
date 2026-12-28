@@ -357,6 +357,11 @@ test('it is over with the ride, and what is left is for the next passenger only 
   t.leave(), (t.f.done = 1), v.board();
   assert.equal(t.plain, true);
 });
+test('when the day has no free answers left before they had one, nobody tells them that they had', () => {
+  const v = newcomer();
+  v.board(), v.t.enough({ message: 'enough', who: 'off' });
+  assert.deepEqual([v.t.plain, v.toasts, v.offers, v.notes.at(-1)], [true, [], ['3,90\u00a0€'], ['enough', 'taste']]);
+});
 test('the other half, and whoever has been paid before, meet what everybody without a pass does', () => {
   const other = newcomer({ pours: false }), old = newcomer({ done: 3 }), none = newcomer({ left: 0 });
   for (const v of [other, old, none]) v.board(), assert.equal(v.t.plain, true);
