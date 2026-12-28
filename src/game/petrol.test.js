@@ -4,7 +4,7 @@ import { beforeEach, test } from 'node:test';
 
 const kept = {};
 globalThis.localStorage ??= { getItem: (k) => kept[k] ?? null, setItem: (k, v) => void (kept[k] = v), removeItem: (k) => void delete kept[k] };
-const { AVERAGE, CAN, FINER, fill, first, full, HIGHEST, LASTS, LOW, LOWEST, metres, Petrol, price, REFUSED, rescue, TANK, worded } = await import('./petrol.js'), { Bought, bought } = await import('./bought.js'), { FUEL } = await import('../cities/athens/fuel-map.js');
+const { AVERAGE, CAN, FINER, fill, first, full, HIGHEST, LASTS, LOW, LOWEST, metres, Petrol, price, REFUSED, rescue, side, TANK, worded } = await import('./petrol.js'), { Bought, bought } = await import('./bought.js'), { FUEL } = await import('../cities/athens/fuel-map.js');
 
 const START = Date.UTC(2026, 11, 27), HOUR = 3600e3, EARNS = 28.25, DRIVES = 25.7; // euros and kilometres in an hour of play (get_economy and the shifts, 27 Dec 2026)
 const euros = (v) => Math.round(v * 100) / 100;
@@ -12,7 +12,7 @@ const euros = (v) => Math.round(v * 100) / 100;
 function cab(fuel = 1, { finer = 0, money = 100, ...more } = {}) {
   Object.assign(bought, { fuel, finer });
   const toasts = [], notes = [], paid = [], fares = { money, hush: -5, talk: {}, state: 'free', spend: (v) => (paid.push(v), (fares.money = euros(fares.money - v))), ...more };
-  const g = { car: { x: FUEL[0][0] + 300, z: FUEL[0][1], v: 0 }, clock: { now: START }, hud: { toast: (t) => toasts.push(t) }, fares, nav: { called: () => 'Λιοσίων' }, record: { note: (...n) => notes.push(n) } };
+  const g = { car: { x: FUEL[0][0] + 300, z: FUEL[0][1], h: 0, v: 0 }, clock: { now: START }, hud: { toast: (t) => toasts.push(t) }, fares, nav: { called: () => 'Λιοσίων' }, record: { note: (...n) => notes.push(n) } };
   const p = new Petrol(g, FUEL, 'athens');
   return { p, g, toasts, notes, paid, fares, drive: (km) => { for (let m = 0; m < km * 1000; m += 10) p.update(0.7, 10, true); } };
 }
@@ -70,10 +70,24 @@ test('a driver hears twice that it runs low, once each, and where to go', () => 
   const { toasts, notes, drive } = cab(LOW + 0.01);
   drive(0.5), assert.equal(toasts.length, 0);
   drive(5), assert.equal(toasts.length, 1);
-  assert.match(toasts[0], /^Άναψε το λαμπάκι της βενζίνης\. Πρατήριο: Λιοσίων, 400 μ\. Σταματήστε στις αντλίες και έρχεται ο βενζινάς\.$/);
-  drive(LASTS * LOW - 5.5), assert.equal(toasts.length, 2), assert.match(toasts[1], /^Τελειώνει.*τα διπλά\.$/);
+  assert.match(toasts[0], /^Άναψε το λαμπάκι της βενζίνης\. Βενζινάδικο: Λιοσίων, 400 μ\. πίσω\. Σταματήστε δίπλα στις αντλίες και έρχεται ο βενζινάς\.$/);
+  drive(LASTS * LOW - 5.5), assert.equal(toasts.length, 2), assert.match(toasts[1], /^Τελειώνει.*400 μ\. πίσω.*στις αντλίες.*τα διπλά\.$/);
   assert.deepEqual(notes.map(([what, { low }]) => [what, low]), [['petrol', 1], ['petrol', 2]]);
   assert.deepEqual([metres(20), metres(640), metres(1240)], ['100 μ.', '600 μ.', '1,2 χλμ.']);
+});
+test('with the lamp on they hear once more how it goes when they come to a station, and only once until they have filled up', () => {
+  const { g, p, toasts } = cab(LOW - 0.01), come = (d) => ((g.car.x = FUEL[0][0] + d), p.update(1, 0, true));
+  come(300), assert.equal(toasts.length, 0, 'it was on already when the page came');
+  come(70), come(80), assert.equal(toasts.length, 1), assert.match(toasts[0], /^Εδώ έχει βενζίνη\. Σταματήστε δίπλα στις αντλίες/);
+  bought.fuel = 0.9, come(70), assert.equal(toasts.length, 1);
+  bought.fuel = LOW - 0.01, come(300), come(70), come(75), assert.equal(toasts.length, 3), assert.match(toasts[1], /Βενζινάδικο/), assert.match(toasts[2], /^Εδώ/);
+});
+test('it says on which side the station is, and that the GPS shows it to whoever has one', () => {
+  const at = (h) => side({ x: 0, z: 0, h }, { x: 100, z: 5 });
+  assert.deepEqual([at(0), at(-Math.PI / 2), at(Math.PI), at(Math.PI / 2)], ['μπροστά', 'δεξιά', 'πίσω', 'αριστερά']);
+  const { toasts, drive } = cab(LOW + 0.01);
+  bought.has.add('gps'), drive(5.5), assert.match(toasts[0], /πίσω, το δείχνει και το GPS\. Σταματήστε/);
+  bought.off = true, assert.equal(bought.guided, false);
 });
 test('what is in the tank stays there from one shift to the next, and is full for whoever drove before there was any', () => {
   const { drive } = cab(0.7, { finer: 0.2 });
