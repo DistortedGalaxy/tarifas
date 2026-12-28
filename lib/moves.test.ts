@@ -101,17 +101,54 @@ test('what was there before is gone, and nothing is added up', async () => {
   const to = await moves_(a.id, b.id);
   assert.deepEqual([await money(to), await money(b.id), await many(rides, to), await many(rides, b.id)], [100, null, 1, 1]); // so the leaderboard does not add them up either
 });
-test('once a day, for both of them', async () => {
-  const a = await driver(40), b = await driver(10), to = await moves_(a.id, b.id), wait = await M.ask(to);
-  assert.ok(wait.is === 'wait' && Math.abs(wait.at - Date.now() - 24 * 3600e3) < 60e3);
-  await S.save(a.id, S.Save.parse({ me: randomUUID(), v: [(await (await db()).select().from(saves).where(eq(saves.playerId, a.id)))[0].v], items: state(5, 1) }));
-  assert.equal(await money(a.id), 5, 'the old device begins anew');
+/** A page of this number that knows what we have, as after any answer of ours. */
+const plays = async (id: string, items: Record<string, string>) => { const [{ v }] = await (await db()).select().from(saves).where(eq(saves.playerId, id)); return S.save(id, S.Save.parse({ me: randomUUID(), v: [v], items })); };
+test('from the phone to the computer and back on the same day, with all that was earned there', async () => {
+  const phone = await driver(40), pc = await driver(10), [x] = await give({ kind: 'gift', name: 'x', hours: 24 });
+  await claim(x, phone.id);
+  const there = await moves_(phone.id, pc.id);
+  await plays(there, state(55, 11));
+  const c = await code(there), seen = await M.look(c, phone.id);
+  assert.deepEqual(seen.is === 'ok' && [seen.has.money, seen.has.pass, seen.mine], [55, true, null]);
+  const back = await moves_(there, phone.id);
+  assert.deepEqual([await money(back), await money(there), await money(phone.id), await many(rides, back), [...(await hold([phone.id, there, back])).keys()]], [55, null, null, 1, [back]]);
+  await plays(back, state(60, 12));
+  assert.equal(await money(back), 60, 'and it goes on');
+  const again = await moves_(back, there); // the computer still has the number from before
+  assert.deepEqual([await money(again), await money(back), await money(there), await many(rides, again)], [60, null, null, 1]);
+});
+test('three times in 24 hours, for both of them', async () => {
+  const a = await driver(40), b = await driver(10), one = await moves_(a.id, b.id), two = await moves_(one, a.id);
+  await rows(sql`update moves set used_at = used_at - interval '5 hours' where to_id = ${one}`);
+  const three = await moves_(two, one), wait = await M.ask(three);
+  assert.ok(wait.is === 'wait' && Math.abs(wait.at - Date.now() - 19 * 3600e3) < 60e3, 'until the first of them is a day old');
+  await plays(two, state(5, 1)); // the device that gave it begins anew
+  assert.equal((await M.ask(two)).is, 'wait');
+  const other = await driver(60), c = await code(other.id);
+  assert.deepEqual([(await M.take(c, three)).is, (await M.look(c, two)).is, await money(three), await money(other.id)], ['wait', 'wait', 40, 60]);
+  await rows(sql`update moves set used_at = used_at - interval '20 hours' where to_id = ${one}`);
+  const four = await moves_(three, two);
+  assert.deepEqual([await money(four), (await M.ask(four)).is], [40, 'wait']);
+});
+test('nor does it help to begin anew each time and give that away', async () => {
+  const a = await driver(40);
+  for (const n of [1, 2, 3]) await moves_(a.id, randomUUID()), await plays(a.id, state(n, 1));
   assert.equal((await M.ask(a.id)).is, 'wait');
-  const other = await driver(60);
-  assert.deepEqual([(await M.take(await code(other.id), to)).is, (await M.look(await code(other.id), a.id)).is], ['wait', 'wait']);
-  await later();
-  const back = await moves_(to, a.id); // and home again
-  assert.deepEqual([await money(back), await money(to), await money(a.id)], [40, null, null]);
+});
+test('an answer that is lost on the way back is found as well, and an old code brings nothing', async () => {
+  const a = await driver(40), b = await driver(10), first = await code(a.id), one = await M.take(first, b.id);
+  assert.ok(one.is === 'ok');
+  const c = await code(one.to), two = await M.take(c, a.id); // the phone does not hear it
+  assert.ok(two.is === 'ok');
+  assert.deepEqual([await M.take(c, a.id), (await M.take(first, one.to)).is, (await M.look(first, one.to)).is], [two, 'over', 'over']);
+  const open = await S.save(a.id, S.Save.parse({ me: randomUUID(), v: [a.me], open: true }));
+  assert.ok(open.who === two.to && JSON.parse(open.take!.tarifas).money === 40);
+});
+test('a ban or a strike right after two moves finds them where they are by now', async () => {
+  const a = await driver(30), one = await moves_(a.id, randomUUID()), two = await moves_(one, a.id), hour = Date.now() + 3600e3;
+  await ban(a.id, hour), await quieten(a.id, hour);
+  const { banned, quiet } = await settled();
+  assert.deepEqual([banned[one], banned[two], quiet[one], quiet[two]], [hour, hour, hour, hour]);
 });
 test('there and back does not make anybody new', async () => {
   const a = await driver(40, { secs: 8000 }), s = await F.invite(randomUUID(), at('9.0.0.1'));
@@ -182,7 +219,9 @@ test('nor is anybody rid of it by deleting only their cookie', async () => {
   await S.save(anew, S.Save.parse({ me, v: [v], open: true }));
   const { banned, quiet } = await settled();
   assert.deepEqual([await money(anew), banned[anew], quiet[anew], (await strikes(anew)).length], [30, hour, hour, 1]);
-  await ban(anew, 0), assert.equal((await M.ask(anew)).is, 'wait', 'nor of the day until the next move');
+  await ban(anew, 0);
+  const one = await moves_(anew, randomUUID()), two = await moves_(one, randomUUID());
+  assert.equal((await M.ask(two)).is, 'wait', 'nor of how often they have moved today');
 });
 test('and what came with a pass from elsewhere stays with whoever has it', async () => {
   const a = await driver(30), bad = randomUUID(), [x] = await give({ kind: 'gift', name: 'x', hours: 24 }), until = Date.now() + 3600e3;

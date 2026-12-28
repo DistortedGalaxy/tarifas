@@ -7,7 +7,7 @@ const LEAST = 0.02;
 
 /** sheets: where it opens, out of the button `from`. pad: the controller (pad.js). note(is): what they have shown us, for the log. */
 export function wheel(sheets, from, pad, note) {
-  const e = sheets.show('helm', from, `<div class="page"><h2>Τιμονιέρα</h2><p>Διαλέξτε μια γραμμή και πατήστε το πεντάλ ή το κουμπί που θέλετε. Ό,τι πατάτε ανάβει εδώ.</p></div>`), page = e.querySelector('.page'), all = {};
+  const e = sheets.show('helm', from, `<div class="page"><h2>Τιμονιέρα</h2><p>Διαλέξτε μια γραμμή και πατήστε το πεντάλ ή το κουμπί που θέλετε. Ό,τι πατάτε ανάβει εδώ.</p><p>Με αυτόματες ταχύτητες το φρένο πάει όπισθεν μόνο αν το πατήσετε δύο φορές γρήγορα, με το ταξί σταματημένο.</p></div>`), page = e.querySelector('.page'), all = {};
   let asks = null;
   const line = (id, name, cls) => {
     const b = (all[id] = el('button', cls, `<span>${name}<small></small></span><i></i>`));

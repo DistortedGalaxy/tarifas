@@ -10,8 +10,8 @@ const MOST = 12, LAST = 5; // others, and addresses, that a player's card has ro
 export const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
 export const LATER = 60; // minutes that somebody new waits for the wireless at most, because somebody else at their address has been cut off
 
-/** This number, and the one under which they go on if they have gone to another device within the last hour (lib/moves.ts): what is decided about them now may be for what they did before. */
-export const both = async (player: string) => [player, ...(await rows<{ id: string }>(sql`select to_id as id from moves where from_id = ${player} and used_at > now() - interval '1 hour'`)).map((l) => l.id)];
+/** This number, and those under which they went on if they have gone to another device within the last hour, or to one after the other (lib/moves.ts): what is decided about them now may be for what they did before. */
+export const both = async (player: string) => (await rows<{ id: string }>(sql`with recursive l (id) as (select ${player}::uuid union select to_id from moves join l on from_id = l.id where used_at > now() - interval '1 hour') select id from l`)).map((l) => l.id);
 /** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without its cookie and its memory, they are somebody else. If they have just gone to another device, it is meant for them there as well. */
 export async function ban(who: string, until: number) {
   for (const one of await both(who)) await hold('banned', one, until);

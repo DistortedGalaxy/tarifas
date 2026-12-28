@@ -4,7 +4,7 @@ import { noise } from '../../tools/grid.mjs';
 import { agrees } from './answers.js';
 import { bought } from './bought.js';
 import { plain } from './out.js';
-import { nearest, plan } from './stations.js';
+import { beside, nearest, plan } from './stations.js';
 
 export const TANK = 15; // litres. Full it costs 28.20 at the average price: a driver keeps 28.25 euros an hour (get_economy, 27 Dec 2026), so three hours are 85, and a third of that is 28
 export const LASTS = 109; // kilometres on one tank: 76 at first, and 30 % less is burnt on each now. 433 shifts of that day drove 25.7 in an hour of play, with all their red lights, so a tank is 4 hours and a quarter, and petrol costs 6.60 euros an hour. By the road and not by the clock, so that whoever waits at a rank burns nothing
@@ -65,6 +65,13 @@ export const RIDER = { // the passenger, if there is one: in Greek and in Englis
 };
 export const metres = (m) => (m < 950 ? `${Math.max(100, Math.round(m / 100) * 100)} μ.` : `${(m / 1000).toFixed(1).replace('.', ',')} χλμ.`);
 
+/** On which side of the cab a place is, in a word. */
+export function side({ x, z, h }, to) {
+  const a = Math.atan2(to.z - z, to.x - x) - h, ahead = Math.cos(a), right = Math.sin(a);
+  return Math.abs(ahead) > Math.abs(right) ? (ahead > 0 ? 'μπροστά' : 'πίσω') : right > 0 ? 'δεξιά' : 'αριστερά';
+}
+
+const HERE = 90; // metres to a station from where the driver is told what to do there
 const LONG = 7200, HALF = 0.5, SPARE = 0.25; // seconds of driving, and of a tank
 /** The first tank of somebody who has driven for so many seconds in all: half a one for whoever has done more than two hours (the owner, 27 Dec 2026), so that they meet a station soon, and a full one for everybody else.
     Petrol was there for half an evening before this was. Who got a full tank then gives back the half that nobody paid for, and keeps enough to reach a station. */
@@ -105,14 +112,23 @@ export class Petrol {
     if (this.kept - bought.fuel > SAVE || this.dry) this.keep();
   }
   keep() { (this.kept = bought.fuel), bought.save(); }
-  /** Twice in a tank, when nothing else is going on: a needle that nobody looks at is no warning. The second time also what it costs to run dry, which many only learnt when it had happened. */
+  /** Twice in a tank, when nothing else is going on: a needle that nobody looks at is no warning. Each time where the nearest station is and how one fills up there, which drivers kept asking each other on 28 Dec 2026; the second time also
+   *  what it costs to run dry, which many only learnt when it had happened. And once more how, when they come to a station with the lamp on: by then the first time is long ago. */
   tell() {
-    const { hud, fares, nav, record } = this.g, step = bought.fuel <= LAST ? 2 : this.low ? 1 : 0;
+    const { hud, fares, nav, record, car } = this.g, step = bought.fuel <= LAST ? 2 : this.low ? 1 : 0;
     if (step < this.told) this.told = step;
-    if (step === this.told || this.dry || hud.busy || fares.hush > 0.6 || fares.talk.busy || /boarding|paying/.test(fares.state)) return;
+    if (!step) this.shownHow = false;
+    if (!step || this.dry || hud.busy || fares.hush > 0.6 || fares.talk.busy || /boarding|paying/.test(fares.state)) return;
+    const { s, metres: far } = this.next;
+    if (step === this.told) {
+      if (this.shownHow || far > HERE || beside(s, car.x, car.z)) return;
+      this.shownHow = true;
+      return void hud.toast('Εδώ έχει βενζίνη. Σταματήστε δίπλα στις αντλίες και έρχεται ο βενζινάς.', 7);
+    }
     this.told = step;
-    const { s, metres: far } = this.next, street = nav.called(s.x, s.z);
-    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Πρατήριο: ${street ? `${street}, ` : ''}${metres(far * 1.2)}${step > 1 ? ' Αν μείνετε στον δρόμο, πληρώνετε τα διπλά.' : ' Σταματήστε στις αντλίες και έρχεται ο βενζινάς.'}`, 8);
+    if (far <= HERE) this.shownHow = true; // it is said now
+    const street = nav.called(s.x, s.z);
+    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Βενζινάδικο: ${street ? `${street}, ` : ''}${metres(far * 1.2)} ${side(car, s)}${bought.guided ? ', το δείχνει και το GPS' : ''}. Σταματήστε δίπλα στις αντλίες και έρχεται ο βενζινάς.${step > 1 ? ' Αν μείνετε στον δρόμο, πληρώνετε τα διπλά.' : ''}`, step > 1 ? 11 : 10);
     record.note('petrol', { low: step, away: Math.round(far) });
   }
   /** What is said when it is done. */
