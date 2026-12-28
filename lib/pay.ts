@@ -14,7 +14,7 @@ import { FINER, HOUR, MOVED, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
 import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, reduced, since, wanted } from './passes';
-import { settled } from './settings';
+import { GOOD, settled } from './settings';
 import { NAME, SITE } from './site';
 import { follow } from './strikes';
 
@@ -53,6 +53,18 @@ export async function soon(player: string): Promise<number | null> {
     exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and (${sql.join(DEALS.map((p) => sql`(cents = ${p.cents} and created_at >= ${new Date(since(p.cents)).toISOString()}::timestamptz)`), sql` or `)}) and refunded_at is null)
       or exists (select from moves where from_id = ${player} and used_at is not null) as had`);
   return had ? null : Math.max(0, DRIVEN - secs);
+}
+/** How many players hold a pass that is good now, bought or given, and whether this one does. Each of them gets into a city at once, so they are who its places have to be enough for. */
+export async function holding(player?: string): Promise<{ all: number; has: boolean }> {
+  const [{ all, has }] = await rows<{ all: number; has: boolean }>(sql`select count(distinct player_id)::int as all, coalesce(bool_or(player_id = ${player ?? null}), false) as has from passes where player_id is not null and ${GOOD}`);
+  return { all, has };
+}
+/** No pass for this player for now: as many hold one as an admin has said there may be (`cap` in lib/settings.ts). Never for somebody who has one and wants more hours: that is nobody new. */
+export async function sold(player: string): Promise<boolean> {
+  const { cap } = await settled();
+  if (!cap) return false;
+  const { all, has } = await holding(player);
+  return !has && all >= cap;
 }
 /** What this player gets of what their page asked for, or null. The month for less is for whoever has it coming. What it costs was the price for everybody before, and pages from then ask for that. */
 export async function gets(player: string, asked: Asked, now = Date.now()): Promise<Pass | null> {
