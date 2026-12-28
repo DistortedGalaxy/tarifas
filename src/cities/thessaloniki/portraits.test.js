@@ -13,5 +13,5 @@ else {
   const { work } = await import('../../world/chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
   await ask({ type: 'init', height: new Uint8Array(readFileSync(inPublic('map/height.bin'))).buffer, look: true, squares: 3, fine: true });
   const { inOrder } = await import('../../world/portraits/checks.js'), { MOVED } = await import('./portraits/moved.js');
-  await inOrder(await import('./portraits/index.js'), MOVED, ask);
+  await inOrder(await import('./portraits/index.js'), MOVED, ask, { more: ['ladadika-axiou park', 'ladadika-votsi music'] }); // a ramp that winds up over its roof, and offices behind a lower front
 }
