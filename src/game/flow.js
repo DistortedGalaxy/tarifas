@@ -569,9 +569,12 @@ export class Flow {
       let q = clamp(k, m.lo, end), full = this.full(o.e, o.dir, q);
       if (!turn && many > few && lanesOf(o.e, o.dir)) {
         // more lanes from here on, for those who turn off: each of these gets its share of them, and whoever comes takes the emptiest of theirs
-        const at = clamp(L.k, lo, hi) - lo, from = m.lo + Math.floor((at * many) / few), to = Math.min(end, m.lo + Math.ceil(((at + 1) * many) / few) - 1);
+        const at = clamp(L.k, lo, hi) - lo, { ways } = lanesOf(o.e, o.dir), none = !ways.some((w) => !w || w & ON), goes = [];
+        for (let i = m.lo; i <= end; i++) if (none || !ways[i] || ways[i] & ON) goes.push(i);
+        // those that go straight on (or all, where the street ends) are shared out, none to two of them, and the ones that turn off belong to whoever drives at that edge
+        const own = goes.length >= few, from = !own ? m.lo + Math.floor((at * many) / few) : at ? goes[Math.floor((at * goes.length) / few)] : m.lo;
+        const to = !own ? Math.min(end, m.lo + Math.ceil(((at + 1) * many) / few) - 1) : at < few - 1 ? goes[Math.floor(((at + 1) * goes.length) / few) - 1] : end;
         full = 1;
-        const { ways } = lanesOf(o.e, o.dir);
         for (let i = from, low = 9; i <= to; i++) {
           const v = this.full(o.e, o.dir, i), by = v + Math.random() * (ways[i] & ON ? 0.1 : SPURNED);
           if (by < low) (low = by), (full = v), (q = i);
@@ -592,11 +595,11 @@ export class Flow {
     for (let { route = [] } = c, i = route.lastIndexOf(L); ; ) {
       const known = lanesOf(P.e, P.dir);
       if (known) {
-        const ways = known.ways[P.k] & 7 || 7, all = this.exits(P.e, P.dir);
-        const on = all.filter((x) => x.way & ways && x.on.length > gone.length && gone.every((g, k) => x.on[k].e === g.e && x.on[k].dir === g.dir)).map((x) => {
+        const ways = known.ways[P.k] & 7 || 7, all = this.exits(P.e, P.dir), { lo, hi } = this.lanes(P.e, P.dir);
+        const on = all.filter((x) => x.way & ways && x.on.length > gone.length && x.on.every((o) => this.serves(o)) && gone.every((g, k) => x.on[k].e === g.e && x.on[k].dir === g.dir)).map((x) => {
           const o = x.on[gone.length];
           if (x.on.length > gone.length + 1) return o;
-          const mates = known.ways.flatMap((w, k) => (w & x.way && !(w & KEPT) ? [k] : [])); // all lanes that lead there
+          const mates = known.ways.flatMap((w, k) => (w & x.way && !(w & KEPT) && k >= lo && k <= hi ? [k] : [])); // all lanes that lead there, without those of the buses
           return { ...o, rank: mates.filter((k) => k < P.k).length, of: mates.length };
         });
         return on.length ? on : null;
@@ -606,6 +609,10 @@ export class Flow {
       P = route[(i -= 2)];
       if (!P?.lane) return null;
     }
+  }
+  /** Can other cars take that street at all? Not where the map ends, and not what is closed today: an arrow that leads there says nothing. */
+  serves({ e, dir }) {
+    return !!e.main && this.leads(e, dir) && !this.nav.shut.has(e);
   }
   /** All ways out of the junction at the end of a street, see turns.js. */
   exits(e, dir) {
