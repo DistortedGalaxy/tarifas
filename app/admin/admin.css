@@ -1,5 +1,6 @@
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(../../src/ui/fonts/commissioner-latin.woff2) format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(../../src/ui/fonts/commissioner-greek.woff2) format('woff2'); font-display: swap; unicode-range: U+0370-03FF; }
+@font-face { font-family: 'Game euro'; font-weight: 100 900; src: url(../../src/ui/fonts/game-euro.woff2) format('woff2'); font-display: swap; unicode-range: U+20AC; }
 :root {
   color-scheme: light;
   --cab: #f2b008; --ink: #1b1a17; --soft: #6a675f; --faint: #9a968c; --rule: #e4e0d6; --wash: #f4f2ec; --data: #1f57c3; --sign: #123f94; --bad: #b3261e;
@@ -11,6 +12,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--wash); color: var(--ink); font: 14.5px/1.45 var(--text); }
+.coins { --text: 'Game euro', Commissioner, "Avenir Next", "Helvetica Neue", Arial, sans-serif; --head: var(--text); --cond: var(--text); font-family: var(--text); } /* the money of the game, with its € upside down */
 h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
 h1 { font: 700 30px/1.1 var(--head); letter-spacing: -.01em; }
 h2 { font: 700 17px/1.25 var(--head); }

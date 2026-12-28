@@ -1,14 +1,14 @@
 // What lies over the pictures of a film: the words, the address of the game, the map with the way, the receipt and the yellow card at the end. Everything is painted once and then only laid on top.
 // Sizes are those of a picture 1080 across. What must be read stays clear of what TikTok puts there: 130 at the top, 370 at the bottom, 140 on the right.
 import { SWAP } from '../game/remarks.js';
-import { euro } from '../ui/bits.js';
+import { GAME, euro } from '../ui/bits.js';
 import { PAPER, Route } from './route.js';
 
-const TEXT = 'Commissioner, "Helvetica Neue", Arial, sans-serif', PRINT = 'ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace';
+const TEXT = 'Commissioner, "Helvetica Neue", Arial, sans-serif', PRINT = GAME + 'ui-monospace, "SF Mono", Menlo, "DejaVu Sans Mono", monospace';
 const INK = '#1b1a17', CAB = '#f2b008', BLUE = '#123f94', SHADE = 'rgba(18,18,22,.78)';
 
 /** The letters of the game have to be there before anything is written with them. */
-export const letters = () => Promise.all([['400 126px Oi', 'Ταρίφας'], ['900 62px Commissioner', 'Ωa'], ['700 42px Commissioner', 'Ωa'], ['500 32px Commissioner', 'Ωa']].map(([font, of]) => document.fonts.load(font, of).catch(() => {})));
+export const letters = () => Promise.all([['400 126px Oi', 'Ταρίφας'], ['900 62px Commissioner', 'Ωa'], ['700 42px Commissioner', 'Ωa'], ['500 32px Commissioner', 'Ωa'], ['400 31px "Game euro"', '€']].map(([font, of]) => document.fonts.load(font, of).catch(() => {})));
 
 /** Words in lines of about the same length, no wider than `most`. */
 function wrap(g, text, most) {

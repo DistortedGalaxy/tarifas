@@ -1,12 +1,14 @@
 @font-face { font-family: Oi; src: url(./fonts/oi-greek.woff2) format('woff2'); font-display: block; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(./fonts/commissioner-latin.woff2) format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC, U+2605; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(./fonts/commissioner-greek.woff2) format('woff2'); font-display: swap; unicode-range: U+0370-03FF; }
+@font-face { font-family: 'Game euro'; font-weight: 100 900; src: url(./fonts/game-euro.woff2) format('woff2'); font-display: swap; unicode-range: U+20AC; }
 :root {
   --plate: #123f94; --paper: #f6f1e4; --ink: #1b1a17; --cab: #f2b008;
   --panel: rgba(12,15,21,.94); /* behind every word over the street: dark enough for a white pavement at noon */
   /* Never Avenir Next: on a Mac its heavy and condensed weights have only μ, π, Δ and Ω of the Greek letters, and those stand out among the rest, which come from another font. */
   --text: Commissioner, "Helvetica Neue", Arial, sans-serif;
   --cond: var(--text);
+  --game: 'Game euro', var(--text); /* wherever the money is the game's: its € is upside down (tools/game-euro.py). What costs real money never has it */
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: #0d1016; overflow: hidden; font-family: var(--text); color: #fff; }
@@ -38,7 +40,7 @@ html, body { margin: 0; height: 100%; background: #0d1016; overflow: hidden; fon
 .prompt em { flex: none; min-width: 46px; padding: 0 8px; background: #fff; color: var(--plate); border-radius: 3px; font: 700 42px/46px var(--cond); text-align: center; font-variant-numeric: tabular-nums; }
 .stats { position: absolute; left: 22px; top: 18px; display: flex; gap: 16px; align-items: baseline; font-size: 14px; font-weight: 600; text-shadow: 0 1px 4px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; }
 .stats[hidden] { display: none; }
-.stats b { font: 700 25px/1 var(--cond); font-variant-numeric: tabular-nums; }
+.stats b { font: 700 25px/1 var(--game); font-variant-numeric: tabular-nums; }
 .playing .credit { display: none; } /* it stands in the menu and on the map */
 .keys { position: absolute; right: 22px; top: 16px; display: grid; gap: 8px; justify-items: end; font-size: 14px; font-weight: 500; }
 .help, .hint span { background: var(--panel); border-radius: 4px; padding: 7px 13px 7px 9px; }
@@ -94,7 +96,7 @@ kbd { font: 600 12px var(--text); border: 1.5px solid rgba(255,255,255,.75); bor
 .playing .stats, .playing .keys, .playing .prompt { visibility: visible; }
 .credit { position: absolute; right: 12px; bottom: 8px; font-size: 11px; opacity: .72; text-shadow: 0 1px 3px #000; }
 .credit a { color: inherit; }
-.receipt { position: absolute; right: 26px; top: 50%; width: 268px; translate: 330px -50%; transition: translate .45s cubic-bezier(.2,.8,.2,1); background: #fbfaf5; color: var(--ink); padding: 18px 18px 14px; font: 13px/1.55 ui-monospace, "SF Mono", Menlo, monospace; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.receipt { position: absolute; right: 26px; top: 50%; width: 268px; translate: 330px -50%; transition: translate .45s cubic-bezier(.2,.8,.2,1); background: #fbfaf5; color: var(--ink); padding: 18px 18px 14px; font: 13px/1.55 'Game euro', ui-monospace, "SF Mono", Menlo, monospace; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .receipt.on { translate: 0 -50%; }
 .receipt h2 { font: 700 15px ui-monospace, Menlo, monospace; text-align: center; margin: 0 0 6px; }
 .receipt p { margin: 0; text-align: center; }
@@ -105,7 +107,7 @@ kbd { font: 600 12px var(--text); border: 1.5px solid rgba(255,255,255,.75); bor
 .receipt div span + span { white-space: nowrap; }
 .receipt .total { font-weight: 700; font-size: 16px; }
 .receipt .stars { font-size: 19px; margin-top: 8px; color: #a87400; }
-.receipt .charge { margin-top: 10px; font-size: 11.5px; line-height: 1.4; text-wrap: balance; }
+.receipt .charge { font-family: ui-monospace, "SF Mono", Menlo, monospace; /* a pass costs real money */ margin-top: 10px; font-size: 11.5px; line-height: 1.4; text-wrap: balance; }
 .receipt p.charge button { display: inline-block; position: static; width: auto; min-height: 0; margin: 0; padding: 7px 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; box-shadow: none; }
 .receipt .charge kbd { margin-right: 5px; }
 .receipt .deal { font-size: 13px; }
@@ -184,6 +186,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .lead + .need { margin: 12px 0 0; font-size: 16px; font-weight: 700; }
 .menu:not(.mute) .nokeys, .mute .need { display: none; }
 /* the last shift */
+.old, .sheet:is(.career, .top, .move) { font-family: var(--game); }
 .old b { font-size: 19px; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; }
 .old p { font-size: 15px; line-height: 1.45; font-weight: 500; }
 .old strong { white-space: nowrap; margin-left: 12px; font-size: 19px; font-weight: 900; color: var(--red); }
@@ -501,12 +504,12 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 @media (hover: hover) { .legend button:not([aria-pressed=true]):hover { background: #efe4c8; } .atlas:enabled:hover u { background: #fff; } } /* a finger leaves no mouse behind */
 .legend button[aria-pressed=true] { background: #16150f; color: #fff; }
 .legend button:focus-visible, .atlas:focus-visible { outline: 3px solid #ffc400; outline-offset: 2px; }
-.atlas { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 18px; max-width: 400px; padding: 12px 0 12px 18px; border: 0; background: #16150f; color: #f3eee0; text-align: left; font: 500 14px/1.35 var(--text); cursor: pointer; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
+.atlas { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 1px 18px; max-width: 400px; padding: 12px 0 12px 18px; border: 0; background: #16150f; color: #f3eee0; text-align: left; font: 500 14px/1.35 var(--game); cursor: pointer; box-shadow: 0 8px 28px rgba(0,0,0,.35); }
 .atlas span { display: flex; gap: 5px; grid-column: 1; margin-bottom: 5px; }
 .atlas svg { width: 20px; height: 20px; }
 .atlas b { grid-column: 1; font: 900 19px/1.15 var(--text); letter-spacing: -.01em; }
 .atlas i { grid-column: 1; font-style: normal; color: #cfc8b6; }
-.atlas u { grid-area: 1 / 2 / 4 / 3; align-self: stretch; display: grid; place-content: center; margin: -12px 0; padding: 0 18px; background: #ffc400; color: #16150f; font: 900 23px var(--text); text-decoration: none; white-space: nowrap; }
+.atlas u { grid-area: 1 / 2 / 4 / 3; align-self: stretch; display: grid; place-content: center; margin: -12px 0; padding: 0 18px; background: #ffc400; color: #16150f; font: 900 23px var(--game); text-decoration: none; white-space: nowrap; }
 .atlas:disabled { cursor: default; }
 .atlas:disabled u { background: #3a382f; color: #b9b3a2; }
 /* the first page of a shift: where the cab stands */
@@ -527,13 +530,13 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .sub[data-who="base"] { color: #9fd6ff; }
 #ui .choices, #ui .job { visibility: hidden; opacity: 0; transition: opacity .2s; }
 #ui.playing .choices.on, #ui.playing .job.on { visibility: visible; opacity: 1; }
-.choices button { position: relative; overflow: hidden; display: flex; align-items: center; text-align: left; border: 0; border-radius: 4px; color: #fff; background: var(--panel); padding: 9px 16px 9px 12px; cursor: pointer; font: 500 14px/1.3 var(--text); }
+.choices button { position: relative; overflow: hidden; display: flex; align-items: center; text-align: left; border: 0; border-radius: 4px; color: #fff; background: var(--panel); padding: 9px 16px 9px 12px; cursor: pointer; font: 500 14px/1.3 var(--game); }
 .choices button:hover { background: #000; }
 .choices b { display: block; font-size: 15px; font-weight: 600; }
 .choices kbd { margin-right: 12px; }
 /* whoever says nothing gets this one, as soon as the line has run along its foot */
 .choices i { position: absolute; inset: auto 0 0; height: 3px; background: var(--cab); transform-origin: 0 0; transform: scaleX(var(--gone, 0)); }
-.note i { font: 700 15px/1.3 var(--text); color: #a02c22; white-space: nowrap; margin-left: auto; }
+.note i { font: 700 15px/1.3 var(--game); color: #a02c22; white-space: nowrap; margin-left: auto; }
 .choices { position: absolute; left: 50%; bottom: calc(7vh + 92px); translate: -50% 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; width: min(820px, 92vw); }
 .job { position: absolute; left: 22px; top: 62px; width: max-content; max-width: 250px; background: #fbeb9a; color: var(--ink); rotate: -1.2deg; box-shadow: 0 3px 9px rgba(0,0,0,.35); }
 .job button { display: flex; width: 100%; align-items: center; gap: 9px; border: 0; background: none; color: inherit; text-align: left; padding: 11px 15px; cursor: pointer; }
@@ -560,7 +563,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .prompt.on ~ .plate { opacity: 0 !important; } /* one sign at a time */
 .looking { cursor: none; }
 @media (max-width: 720px) { .choices { bottom: calc(7vh + 120px); } }
-.toast { position: absolute; right: 22px; bottom: 34px; max-width: 340px; background: var(--panel); border-radius: 4px; padding: 11px 16px; font-size: 15px; line-height: 1.35; font-weight: 600; opacity: 0; transition: opacity .25s; }
+.toast { font-family: var(--game); position: absolute; right: 22px; bottom: 34px; max-width: 340px; background: var(--panel); border-radius: 4px; padding: 11px 16px; font-size: 15px; line-height: 1.35; font-weight: 600; opacity: 0; transition: opacity .25s; }
 .toast.on { opacity: 1; }
 .volume { display: none; align-items: center; margin: 5px -6px -4px 0; }
 .toast.tuner { padding-right: 68px; }

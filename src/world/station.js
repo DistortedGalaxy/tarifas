@@ -5,7 +5,7 @@ import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { BRAND, plan } from '../game/stations.js';
 import { bound, here, lay, meets } from './grounds.js';
 import { PICTURES } from './houses.js';
-import { type } from './letters.js';
+import { coins, type } from './letters.js';
 import { shapes } from './sites.js';
 import { CREAM, MAST, paintBand, paintMast, paintTotem, TEAL, TOTEM } from './totem.js';
 
@@ -127,7 +127,7 @@ export function stations(list = []) {
       const [tu, tv] = s.post, ty = H(...s.at(tu, tv)) + KERB - y;
       put('post', 224, 448, (g) => paintTotem(g, 224, 448, TEAL, CREAM), tu, tv, ty + TOTEM.y, [-n, c], TOTEM.hw, TOTEM.hh, 0.45, TOTEM.thick + 0.012);
       if (!s.front) put('mast', 256, 118, (g) => paintMast(g, 256, 118), tu, tv, ty + MAST.y, [-n, c], MAST.hw, MAST.hh, 0.9, MAST.thick + 0.012);
-      for (const e of [-1, 1]) for (const u of s.pumps) put('pump', 96, 64, (g) => { g.fillStyle = '#0d1512', g.fillRect(0, 0, 96, 64), g.fillStyle = '#8fd0a0', g.textAlign = 'right', g.font = type('tech', 20), g.fillText('0,00 €', 90, 25), g.fillText('0,00 ΛΙΤ', 90, 53); }, u, e * (PUMP[1] + 0.02), 1.45, [e * R[0], e * R[1]], 0.31, 0.2, 0.7);
+      for (const e of [-1, 1]) for (const u of s.pumps) put('pump', 96, 64, (g) => { g.fillStyle = '#0d1512', g.fillRect(0, 0, 96, 64), g.fillStyle = '#8fd0a0', g.textAlign = 'right', g.font = type('tech', 20), coins(g, '0,00 €', 90, 25), g.fillText('0,00 ΛΙΤ', 90, 53); }, u, e * (PUMP[1] + 0.02), 1.45, [e * R[0], e * R[1]], 0.31, 0.2, 0.7);
       if (s.front) continue;
       for (const e of [-1, 1]) {
         put('band', 1024, 56, (g) => paintBand(g, 1024, 56, BRAND.says), 0, e * (W + 0.012), high + thick / 2, [e * R[0], e * R[1]], L, thick / 2, 0.42);
