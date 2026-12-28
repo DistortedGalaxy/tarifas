@@ -2,7 +2,7 @@
 import { lasts } from '../game/lasts.js';
 import { esc } from './bits.js';
 import { TICKET, write } from './finer.js';
-import { euros } from './pay.js';
+import { euros, REAL } from './pay.js';
 
 /** Whether this browser can pay with Apple Pay in Stripe's form, which stands in a frame there: that takes Safari 17, the first one that knows a popover. */
 const apple = () => {
@@ -58,7 +58,7 @@ export class Pick {
     put(this.friends, friends || '');
     for (const b of [...this.of.children, this.pay]) b.disabled = !!busy;
     this.pay.lastChild.textContent = busy ? 'Ανοίγει…' : euros(this.is.cents);
-    const says = `${sale.apple && apple() ? 'Με Apple Pay ή κάρτα. ' : ''}Μία πληρωμή, όχι συνδρομή. <a href="/oroi" target="_blank">Όροι</a>`;
+    const says = `${sale.apple && apple() ? 'Με Apple Pay ή κάρτα. ' : ''}${REAL[0].toUpperCase()}${REAL.slice(1)}, μία πληρωμή, όχι συνδρομή. <a href="/oroi" target="_blank">Όροι</a>`;
     put(this.small, says);
   }
   /** itself: nobody has touched it. */
