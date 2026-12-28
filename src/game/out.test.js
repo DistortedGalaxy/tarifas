@@ -179,7 +179,7 @@ test('one that is not plain puts nobody out before the driver has said so', asyn
   for (const [x, stopFor, text, asks] of [[700, 0, 'Θα σας αφήσω εδώ.', true], [130, 3, 'Να σας αφήσω εδώ;', true], [700, 3, 'Κατευθείαν τώρα.', true], [700, 0, 'Κατευθείαν τώρα.', false]]) {
     const { f, notes } = ride({ x }), outs = [], sent = [];
     Object.assign(f, { stopFor, out: (by) => outs.push(by) });
-    const talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, state: 'thinking', note() {}, beat: () => 'ask', answer: async () => sent.push(text) });
+    const talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, can: {}, state: 'thinking', note() {}, beat: () => 'ask', answer: async () => sent.push(text) });
     Object.assign(f.tape, { heard: () => 0, done() {} });
     await talk.turn(text, 0, []);
     assert.deepEqual([!!f.sure, outs, sent.length, notes.filter(([n]) => n === 'kick').length], [asks, [], +!asks, +asks], text);

@@ -182,6 +182,29 @@ test('whoever shows us which is which has it that way, and what they pressed for
   assert.equal(names['--pad-a'], '"1"', 'for the answer there is the key');
   pad.forget(), pad.step(), p.put({ gas: 1 }), pad.step(), assert.equal(pad.gas, 0);
 });
+test('both pedals on one axis: nobody has to show us those of the old Logitech ones, and whoever shows them can press at once or have the foot down already', () => {
+  const p = hands(0, 'Logitech MOMO Racing  (Vendor: 046d Product: ca03)', ''), pad = start(p), got = [], both = (v, more = {}) => (p.put({ x: 0, ...more }, [0, v, 0, 0, 0, 0, 0, 0, 0, 3.3]), pad.step(), [pad.gas, pad.brake]);
+  both(0, { x: 1 }), both(0);
+  assert.deepEqual([both(-1), both(1), both(0)], [[1, 0], [0, 1], [0, 0]]);
+  p.id = 'Some Old Wheel (Vendor: 1234 Product: 5678)', assert.deepEqual(both(-1), [0, 0]), both(0);
+  const show = (what, ...way) => (pad.learn(what, (is) => got.push([is.axis, is.rest, is.full])), way.forEach((v) => both(v)), pad.step(400), pad.step(2000));
+  show('gas', 0, -1, -1, 0), show('brake', 1, 1, 0.4, 0);
+  assert.deepEqual(got, [[1, 0, -0.95], [1, 0, 0.95]]);
+  assert.deepEqual([both(-1), both(1), both(0)], [[1, 0], [0, 1], [0, 0]]);
+  show('gas', 0, -0.4, -1, -0.5, 0), assert.deepEqual(got[2], [1, 0, -0.95], 'slowly too');
+  p.id = 'Driving Force GT (Vendor: 046d Product: c29a)', pad.learn('horn', () => {}), pad.step(), both(0, { menu: 1 }), both(0), pad.step(2000);
+  const own = (gas, brake) => (p.put({}, [0, 1, gas, 0, 0, brake, 0, 0, 0, 3.3]), pad.step(), [pad.gas, pad.brake]);
+  assert.deepEqual([own(1, 1), own(-1, 1), own(1, -1)], [[0, 0], [1, 0], [0, 1]], 'whoever has shown us only the horn keeps the pedals that we know');
+  pad.forget();
+});
+test('a pedal of its own that goes only half way down, or through the middle, is still one that rests at its end', () => {
+  for (const [way, full] of [[[-1, -0.5, 0, -0.5, -1], -0.05], [[-1, 0, 0.6, 1, 0, -1], 0.9], [[0, -1, 0.01, 1, 0.5], 0.9]]) {
+    const p = hands(0, 'Some Racing Wheel (Vendor: 1234 Product: 5678)', ''), pad = start(p), got = [], at = (v) => (p.put({}, [0, 0, v, 0, 0, 0, 0, 0, 0, 3.3]), pad.step());
+    pad.learn('gas', (is) => got.push([is.axis, is.rest, is.full])), way.forEach(at), pad.step(400);
+    assert.deepEqual(got, [[2, -1, full]]);
+    pad.forget();
+  }
+});
 test('a wheel steers from its first degrees once somebody drives with its pedals, and one that only stands there leaves the cab to the keys', () => {
   const p = G29(), pad = start(p), turn = (v, down = {}) => (p.put({ turn: v, ...down }), pad.step(), pad.steer);
   p.put({}, 3), pad.step();
