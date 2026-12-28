@@ -285,7 +285,7 @@ deploy() {
       say "payments are on"
     else say "Stripe did not accept the key: payments stay as they were"; fi
   fi
-  city=$(made athens public/{map,south}/{graph,places,stops}.json)
+  city=$(made athens public/{map,south,dytika}/{graph,places,stops}.json)
   docker image inspect "tarifas-city:$city" > /dev/null 2>&1 || docker tag "tarifas:$web" "tarifas-city:$city"
 
   # The database first, while the old version is still online: see «Zero downtime» in docs/multiplayer.md. If this fails nothing has changed.

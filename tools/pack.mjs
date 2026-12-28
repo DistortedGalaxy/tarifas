@@ -1,5 +1,5 @@
 // Compresses the map once, before the site is built, instead of again for every visitor or not at all: that was most of the work of a visit for the server, and a third of what a phone has to download.
-//   usage: node tools/pack.mjs [map | levels | south | cars | pieces | <another city>/map | towns: map, if it is not packed yet, and pieces of all other cities]
+//   usage: node tools/pack.mjs [map | levels | south | dytika | cars | pieces | <another city>/map | towns: map, if it is not packed yet, and pieces of all other cities]
 // It goes to public/packed, and next.config.ts sends whoever understands Brotli there. Without it, as at home, everything works as well.
 import { existsSync, globSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { promisify } from 'node:util';
