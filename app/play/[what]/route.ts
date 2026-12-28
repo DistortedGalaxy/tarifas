@@ -18,6 +18,7 @@ import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } f
 import { Save, save } from '@/lib/saves';
 import { Code, Sent, came, share, slip } from '@/lib/share';
 import { SITE, VIA, source } from '@/lib/site';
+import { driving, hosted } from '@/lib/tutorial';
 import { told } from '@/lib/updates';
 import { why } from '@/lib/why';
 
@@ -66,14 +67,14 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
     if (what === 'sent') return await count({ 'friends:sent': 1 }), ok(); // their link was sent or copied there
     if (what === 'start') {
       if (await crowded(req.headers)) return Response.json({ error: 'enough' }, { status: 429 });
-      const s = await start(player, Start.parse(q));
+      const how = Start.parse(q), s = await start(player, how), tutorial = await hosted(s.player, how.fresh).catch((e) => (console.warn('[play] tutorial:', why(e)), null));
       jar.set(PLAYER, seal(s.player, 'player'), { ...cookie, maxAge: 365 * 86400 });
       after(sweep), after(() => tidy().catch((e) => console.warn('[play] addresses:', why(e)))), after(() => prune().catch((e) => console.warn('[play] old:', why(e))));
       after(() => due().catch((e) => console.warn('[play] friends:', why(e))));
       if (q.by) await count({ [`began:${source(q.by)}`]: 1 }).catch(() => {});
       const friend = friendly(String(q.by?.friend || ''));
       await (friend ? bind(s.player, friend, 'link', req.headers) : Promise.resolve()).then(() => began(s.player)).catch((e) => console.warn('[play] friend:', why(e)));
-      return ok({ session: s.session });
+      return ok({ session: s.session, ...(tutorial && { tutorial }), ...(tutorial === 'on' && { drivers: await driving() }) });
     }
     const known = (id: string) => jar.set(PLAYER, seal(id, 'player'), { ...cookie, maxAge: 365 * 86400 });
     if (what === 'save') { // what they have, src/game/save.js

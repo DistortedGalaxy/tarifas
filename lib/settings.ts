@@ -15,6 +15,7 @@ export const LAST = CABS; // the highest number there is in a city, so that is a
 export const STANDS = ['on', 'ending', 'off'] as const; // of three friends for a pass
 export const DAILY = 200; // the most passes in a day that friends can bring
 export const TASTES = 20000; // the most answers in a day that an admin can give away to those who are new. Each costs about 0.6 cents
+export const TUTORIALS = ['off', 'trial', 'all'] as const;
 export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const SECONDS = ['auto', 'on', 'off'] as const;
@@ -33,6 +34,9 @@ export const Settings = z.object({
   friends: z.enum(STANDS).catch('on'), // three friends, a pass (lib/friends.ts). ending: nobody new gets a link, and those that are out there still count. off: nobody hears of it any more; passes that were earned stay good in all three
   rewards: z.number().int().min(0).max(DAILY).catch(10), // and how many of these passes there are in a day, for all together. Whoever comes later gets theirs the next day
   tastes: z.number().int().min(0).max(TASTES).catch(3000), // how many answers there are in a day, for all together, from the first passengers of those who are new and have no pass (lib/taste.ts). 0: none, and nobody hears of it
+  tutorial: z.enum(TUTORIALS).catch('off'), // the first passenger of somebody new says how things are done (lib/tutorial.ts). off: nobody's. trial: that of one half of those in the trial, and it is counted how both go on. all: everybody's
+  tutorialShare: z.number().int().min(1).max(100).catch(100), // how many in a hundred of the new ones are in that trial. With more of them everybody who was in it stays where they were
+  tutorialAnswers: z.number().int().min(0).max(TASTES).catch(2000), // and how many answers there are in a day from all these passengers together. With none left nobody new gets one until the next day
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
   members: z.boolean().catch(false), // only whoever has a pass drives in this one, for the first hours of a new city: nobody else gets a licence (server/city.ts). The others see it, and are offered a pass at its door
   breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).catch(15), // minutes of music between two breaks on the cars' radios (server/adverts.ts)

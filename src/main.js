@@ -93,7 +93,7 @@ import { called as shaderOf, refusal, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
-const ALONE = DEBUG && params.has('alone'); // for tests: no city server, no other players
+const ALONE = (DEBUG && params.has('alone')) || !!window.trying; // for tests, and for who only tries the first ride (trying.js): no city server, no other players
 const DATE = (DEBUG && Date.parse(params.get('date') + '+02:00')) || undefined; // for tests, with ?alone: ?date=2026-12-31T23:59:40
 const Q = LEVELS[LEVEL];
 
@@ -904,7 +904,8 @@ function begin(again) {
   const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.start({ touch: !!TOUCH, fresh: !done, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.ready.then(() => record.tutorial === 'on' && fares.talk.look(true)); // the answers of that passenger are counted apart
   if (touch && done < RIDES) {
     const on = half('brakes');
     aid = on ? new Aid(car, record) : null;

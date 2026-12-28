@@ -101,6 +101,12 @@ test('a page that starts over for other graphics is still the same visit and the
   await next.start({ touch: true }, car, true);
   assert.deepEqual([next.session, await next.ready, asked()], ['x', true, n], 'nobody is told of another one');
   assert.ok(next.log.every(([at]) => at >= Math.floor(now)), 'and its clock goes on');
+  r.tutorial = 'on', r.goesOn();
+  const { Record: Idle } = await import('./record.js?idle');
+  new Idle({ ms: 30 }).goesOn(); // they choose again before they have pressed start
+  const { Record: Third } = await import('./record.js?third'), third = new Third({ ms: 30 });
+  await third.start({ touch: true }, car, true);
+  assert.deepEqual([third.session, third.tutorial], ['x', 'on'], 'their first passenger is still who it was');
   const { Record: Later } = await import('./record.js?later'), later = new Later({ ms: 30 });
   assert.notEqual(later.visit, r.visit, 'once');
   r.goesOn();

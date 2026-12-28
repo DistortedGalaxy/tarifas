@@ -5,7 +5,7 @@ import { fresh } from './fresh';
 
 // a database of its own, in memory
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'for the tests' });
-const { eq, sql } = await import('drizzle-orm'), { db, rows } = await import('./db'), T = await import('../db/schema'), M = await import('./moves'), S = await import('./saves'), F = await import('./friends');
+const { eq, sql } = await import('drizzle-orm'), { db, rows } = await import('./db'), T = await import('../db/schema'), M = await import('./moves'), S = await import('./saves'), F = await import('./friends'), { arm, enrol } = await import('./trials');
 const { claim, soon, OFTEN } = await import('./pay'), { give, everyCode } = await import('./codes'), { counts } = await import('./log'), { hold, MOVED } = await import('./hours'), { settled, hold: keepOut } = await import('./settings'), { ban, played, seen } = await import('./bans'), { quieten, strikes } = await import('./moderate'), { forget } = await import('./play'), { copy } = await import('./kept');
 const { players, sessions, rides, saves, moves, passes, talks, invited, invites, usage } = T;
 
@@ -32,7 +32,7 @@ const later = () => rows(sql`update moves set used_at = used_at - interval '25 h
 const many = async (t: typeof sessions | typeof rides | typeof talks, id: string) => (await (await db()).select().from(t).where(eq(t.playerId, id))).length;
 
 test('it goes there whole, and nothing of it stays', async () => {
-  const a = await driver(120), b = randomUUID(), c = await code(a.id);
+  const a = await driver(120), b = randomUUID(), c = await code(a.id), half = await enrol('tutorial', a.id, 100);
   assert.match(c, /^[AEHKMNPTXYZ34679]{3}-[AEHKMNPTXYZ34679]{3}$/);
   assert.deepEqual(await M.look(` ${c.toLowerCase()}`, b), { is: 'ok', has: { money: 120, done: 10, good: 10, stars: 4.5, pass: false }, mine: null });
   assert.equal(await money(a.id), 120, 'looking at it changes nothing');
@@ -40,6 +40,7 @@ test('it goes there whole, and nothing of it stays', async () => {
   assert.ok(is.is === 'ok' && is.to !== a.id && is.to !== b);
   assert.deepEqual([Object.keys(is.take).sort(), await money(is.to), await money(a.id), await money(b)], [['tarifas', 'tarifas-bought', 'tarifas-streets'], 120, null, null]);
   assert.deepEqual([await many(sessions, is.to), await many(rides, is.to), await many(sessions, a.id), await many(rides, a.id)], [1, 1, 0, 0]);
+  assert.deepEqual([await arm('tutorial', is.to), await arm('tutorial', a.id)], [half, null], 'nobody changes sides by it');
   // the page that is still open on the old device
   const old = (o = {}) => S.save(a.id, S.Save.parse({ me: a.me, v: [a.me], items: state(500), ...o }));
   assert.deepEqual([await old(), await old({ open: true }).then(({ v: _, ...r }) => r), await old({ items: {} }), await money(a.id), await money(is.to)], [{ old: true, moved: true }, { take: {}, moved: true }, { old: true, moved: true }, null, 120]);

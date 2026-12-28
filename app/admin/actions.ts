@@ -17,7 +17,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS } from '@/lib/settings';
+import { MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -263,6 +263,16 @@ export async function bring(_: Told, f: FormData): Promise<Told> {
   if (!friends || !Number.isInteger(rewards) || rewards < 0 || rewards > MOST_REWARDS) return { error: `Τα πάσα την ημέρα είναι από 0 ως ${MOST_REWARDS}.` };
   await changeCity({ friends, rewards });
   revalidatePath('/admin/players/friends');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** Whether the first passenger of those who are new says how things are done, for how many of them it is tried, and how many answers there are from these passengers in a day. */
+export async function greet(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const tutorial = TUTORIALS.find((s) => s === text(f, 'to')), share = Number(text(f, 'share')), answers = Number(text(f, 'answers'));
+  if (!tutorial || !Number.isInteger(share) || share < 1 || share > 100) return { error: 'Στη δοκιμή μπαίνουν από 1 ως 100 στους 100.' };
+  if (!text(f, 'answers') || !Number.isInteger(answers) || answers < 0 || answers > TASTES) return { error: `Οι απαντήσεις την ημέρα είναι από 0 ως ${TASTES}.` };
+  await changeCity({ tutorial, tutorialShare: share, tutorialAnswers: answers });
+  revalidatePath('/admin/players/first');
   return { ok: 'Αποθηκεύτηκε.' };
 }
 /** What AI made of one line of theirs was wrong, or it was right after all. */

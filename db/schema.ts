@@ -200,6 +200,14 @@ export const likes = pgTable('likes', {
   at: now('at'),
 }, (t) => [primaryKey({ columns: [t.updateId, t.playerId] }), index('likes_player').on(t.playerId)]);
 
+/** Which half of a trial somebody is in (lib/trials.ts), drawn once. Whoever is not in it has no row. Not tied to `players`: a trial may begin before the first shift, in the queue for example. forget() in lib/play.ts and prune() in lib/kept.ts take these out. */
+export const trials = pgTable('trials', {
+  name: text().notNull(),
+  playerId: uuid('player_id').notNull(),
+  arm: text().$type<'on' | 'off'>().notNull(),
+  at: now('at'),
+}, (t) => [primaryKey({ columns: [t.name, t.playerId] }), index('trials_at').on(t.name, t.at), index('trials_player').on(t.playerId)]);
+
 /** Counts by day: what the conversations used, for the limits, and how often the page was opened. */
 export const usage = pgTable('usage', {
   day: date().notNull(),

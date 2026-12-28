@@ -65,12 +65,12 @@ const word = (v: unknown) => (typeof v === 'string' && /^[a-z]{1,20}$/.test(v) ?
 
 const money = (v: unknown) => (typeof v === 'number' ? Math.min(Math.max(v, 0), DEAR) : 0);
 
-type Row = { t: number; what: Kind | 'cut'; how: string; secs?: number; place?: string; euros?: number };
+type Row = { t: number; what: Kind | 'cut' | 'host'; how: string; secs?: number; place?: string; euros?: number };
 /** What a report tells of them. 0023_events.sql did the same for the notes from before, and 0045_euros.sql for what they cost. */
 export function found(items: Note[]): Row[] {
   const out: Row[] = [];
   for (const [t, what, more] of items) {
-    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind | 'cut', how: string, secs?: number, place?: string, euros = kind === 'cut' ? 0 : money(COST[kind]?.[how])) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }), ...(place && { place }), ...(euros > 0 && { euros }) });
+    const m = (more && typeof more === 'object' ? more : {}) as Record<string, unknown>, add = (kind: Kind | 'cut' | 'host', how: string, secs?: number, place?: string, euros = kind === 'cut' ? 0 : money(COST[kind as Kind]?.[how])) => out.push({ t: Math.min(Math.max(t, 0), 1e6), what: kind, how, ...(secs !== undefined && { secs }), ...(place && { place }), ...(euros > 0 && { euros }) });
     const took = (v: unknown) => (typeof v === 'number' ? Math.round(Math.min(Math.max(v, 0), 3600)) : undefined), at = typeof m.at === 'string' && /^-?\d{1,5} -?\d{1,5}$/.test(m.at) ? m.at : '';
     if (what === 'kalanta') add('kalanta', m.left ? (m.yes ? 'left' : 'gone') : !m.yes ? 'no' : Number(m.coin) > 0 ? 'coin' : 'free');
     else if (what === 'seller') add('seller', m.left ? 'left' : m.yes ? word(m.ware) : 'no', undefined, undefined, (!!m.yes && !m.left && money(m.euros)) || undefined); // coffee says what it was: each is dearer than the one before
@@ -84,6 +84,7 @@ export function found(items: Note[]): Row[] {
     else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : m.fine ? 'fined' : 'blew', took(m.secs), undefined, money(m.fine) || undefined);
     else if (what === 'closed') add(m.kind === 'march' ? 'march' : 'market', m.in ? 'in' : 'near');
     else if (what === 'omen') add('omen', word(m.theme));
+    else if (what === 'tutorial') add('host', word(m.line), undefined, typeof m.ride === 'string' && /^[\da-f-]{36}$/.test(m.ride) ? m.ride : undefined); // what the first passenger has said of the game, only for lib/firsttime.ts
     else if (what === 'fireworks') add('fireworks', 'saw');
     else if (what === 'air') add('air', 'spoke');
     else if (what === 'thanks') add('thanks', m.stars ? 'star' : 'full');
@@ -115,7 +116,7 @@ export async function met(days: number): Promise<Met[]> {
   const { of, name, start } = period(days), list = await rows<{ what: Kind; how: string | null; day: string | null; players: number; times: number; yesterday: number; wait: number | null; since: number }>(sql`
     with e as (
       select what, how, secs, at, who, early, ${name('slot')} as day from (
-        select e.what, e.how, e.secs, e.at, s.player_id as who, ${period(TODAY).inside('e.at', 1)} as early, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start} and e.what <> 'cut') m)
+        select e.what, e.how, e.secs, e.at, s.player_id as who, ${period(TODAY).inside('e.at', 1)} as early, ${of('e.at')} as slot from events e join sessions s on s.visit = e.visit where e.at >= ${start} and e.what not in ('cut', 'host')) m)
     select what, how, day, count(distinct who)::int as players, count(*)::int as times, count(distinct who) filter (where early)::int as yesterday, (percentile_cont(0.5) within group (order by secs))::float as wait, (extract(epoch from min(at)) * 1000)::float8 as since
     from e group by grouping sets ((what), (what, how), (what, day)) order by day desc, players desc`);
   return (Object.keys(KINDS) as Kind[]).flatMap((what) => {
