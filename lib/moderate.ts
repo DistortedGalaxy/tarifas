@@ -20,12 +20,13 @@ import { EXTREME, MINOR } from './terms';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
 import { why } from './why';
 
-export const CUTS = [{ mins: 60, is: '1 ώρα' }, { mins: 12 * 60, is: '12 ώρες' }, { mins: 24 * 60, is: '1 μέρα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ... Until 29 December 2026 it was 5 minutes and an hour for the first two
-const BRIEF = { mins: 5, is: '5 λεπτά' }; // what the first one was then: such strikes are on the page for a week
-export const SPAN = 2; // ... in so many days: after that one counts no more. It was a week until 27 December 2026
+export const CUTS = [{ mins: 60, is: '1 ώρα' }, { mins: 12 * 60, is: '12 ώρες' }, { mins: 7 * 24 * 60, is: '1 εβδομάδα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ... Until 29 December 2026 it was 5 minutes, an hour and a day
+export const HASTY = { mins: 24 * 60, is: '1 μέρα' }; // and at least so long whoever gets the next one within SOON
+const BRIEF = { mins: 5, is: '5 λεπτά' }; // what the first one was until then: such strikes are on the page for a week
+export const SPAN = 7; // ... in so many days: after that one counts no more. It was two from 27 to 29 December 2026. Not more than KNOWN: then nobody knows of it any more
 export const KNOWN = 7; // and for so many days we know who got one, for /admin/wireless
 const cut = (n: number) => CUTS[Math.min(n, CUTS.length) - 1];
-export const SOON = 2 * 60_000; // whoever gets the next one so soon after they were back has learned nothing: that takes them off the air for as long as the last of CUTS, at once
+export const SOON = 2 * 60_000; // whoever gets the next one so soon after they were back has learned nothing: that takes them off the air for HASTY at once
 export { KEEP, sheet, wav };
 export const DOUBT = 0.15; // of Jev, from 0 to 1: from here on Claude is asked, first the small one ...
 export const SURE = 0.4; // ... and from here on the large one at once: the worst is what has to end first
@@ -195,11 +196,11 @@ export class Moderator {
   /** Takes them off the air for what they have said. had: the strikes that they had before, the last one first. */
   private async off(said: Line, had: Had[], how: Pick<Strike, 'kind' | 'twice' | 'pack' | 'press'>) {
     const id = said.id!, n = had.length + 1, ended = Math.max(0, ...had.map((h) => h.back ?? 0)), again = said.at >= ended && said.at - ended < SOON;
-    const { mins } = cut(again ? CUTS.length : n), next = cut(n + 1).mins, most = cut(CUTS.length).mins, from = this.o.now?.() ?? Date.now(), until = from + mins * 60e3;
+    const mins = Math.max(cut(n).mins, again ? HASTY.mins : 0), next = cut(n + 1).mins, from = this.o.now?.() ?? Date.now(), until = from + mins * 60e3;
     this.cut.set(id, from);
     await quieten(id, until); // the city hears of it at once, and if they speak at this moment it ends there
     await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
-    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how }, said.channel || 1);
+    this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < HASTY.mins && { soon: HASTY.mins * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how }, said.channel || 1);
   }
   /** Off the air for good, for having spoken for Golden Dawn, Kasidiaris or the Nazis. It is a strike like the others, also for a new browser at that address (lib/bans.ts), only without an end. */
   private async bar(said: Line) {
@@ -327,7 +328,7 @@ const having = async (passes: string[]) => new Map(passes.length ? (await rows<{
 /** When somebody is back on the air at the latest, if it was the nth strike that cut them off. Longer than that is the word of an admin. */
 const latest = (n: number, { at, back }: Had) => (back === null ? at + LATE + cut(n).mins * 60e3 : back + 1); // a stamp in the table has no fractions of a millisecond
 /** For how long the nth strike took them off the air. It begins when it has been judged, some seconds after what they said. */
-const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : CUTS.findLast((c) => back - at >= c.mins * 60e3) ?? BRIEF);
+const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : [...CUTS, HASTY].sort((a, b) => b.mins - a.mins).find((c) => back - at >= c.mins * 60e3) ?? BRIEF);
 /** An admin takes one strike back, and if they are off the air for that one they may speak again. False: there is none, or it does not count anyway. */
 export async function forgive(strike: string) {
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(strike)) return false;
