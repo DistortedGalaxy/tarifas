@@ -81,6 +81,7 @@ export class Tips {
         this.seen.back = (this.seen.back || 0) + 1;
         this.save();
         if (car.manual) this.say(!this.touch && ',', this.touch ? 'Κολλήσατε; Κατεβάστε με το − ως το R, και γκάζι' : 'Κολλήσατε; Κατεβάστε ως το R, και γκάζι', ['gd', 'Κολλήσατε; Κατεβάστε ως το R, και γκάζι']);
+        else if (this.g.pad?.holds) this.g.hud.tip('', 'Κολλήσατε; Πατήστε το φρένο δύο φορές γρήγορα, και πάτε όπισθεν');
         else this.say(!this.touch && 'S', this.touch ? 'Κολλήσατε; Κρατήστε το «Όπισθεν»' : 'Κολλήσατε; Με αυτό πάτε όπισθεν', ['lt', 'Κολλήσατε; Με αυτό πάτε όπισθεν']);
       }
     }

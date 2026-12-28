@@ -649,6 +649,10 @@ body:not(.gps) .with-gps { display: none !important; }
 @keyframes need { to { box-shadow: inset 0 0 0 3px #ffc400, 0 0 18px rgba(255,196,0,.6); } }
 .pedal.down { background: rgba(242,176,8,.8); }
 .pedal.gas { right: 18px; width: 82px; height: 124px; }
+.park { right: 114px; bottom: 116px; width: 96px; height: 36px; padding: 0; border: 0; border-radius: 10px; background: rgba(10,14,22,.62); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.5); color: #fff; } /* the handbrake, over the brake and below the button to talk */
+.park[hidden] { display: none; }
+.park b { display: block; width: 24px; margin: auto; border: 2px solid; border-radius: 50%; font: 700 14px/20px var(--text); }
+.park[aria-pressed="true"] { background: #c8261b; }
 .pedal.brake { right: 114px; width: 96px; height: 92px; }
 /* whoever changes gears by hand has them beside the brake (cab/gears.js), and all three no wider than the two before */
 .gears { display: none; }
@@ -659,7 +663,7 @@ body:not(.gps) .with-gps { display: none !important; }
 .gears svg { display: block; width: 20px; margin: auto; fill: #fff; }
 .gears output { display: grid; place-items: center; color: #fff; font: 800 21px/1 var(--text); text-shadow: 0 1px 4px #000; }
 .geared .pedal.gas { width: 72px; }
-.geared .pedal.brake { right: 98px; width: 78px; }
+.geared :is(.pedal.brake, .park) { right: 98px; width: 78px; }
 body:not(.geared) .with-gears { display: none !important; }
 .extras { right: 14px; top: 12px; display: grid; grid-template-columns: repeat(5, 44px); gap: 6px; } /* the menu in the corner, and below it what else does not fit in one row. What comes up there keeps clear of it */
 .extras [data-do="menu"] { grid-area: 1 / 5; }
@@ -806,9 +810,9 @@ body:not(.geared) .with-gears { display: none !important; }
   .touch .wheel { width: calc(100% - 192px); height: 220px; }
   .touch .wheel b { left: 14px; width: min(190px, 100% - 22px); }
   .touch .pedal.gas { right: 12px; width: 78px; }
-  .touch .pedal.brake { right: 100px; width: 84px; }
+  .touch :is(.pedal.brake, .park) { right: 100px; width: 84px; }
   .geared.touch .pedal.gas { width: 62px; }
-  .geared.touch .pedal.brake { right: 80px; width: 62px; }
+  .geared.touch :is(.pedal.brake, .park) { right: 80px; width: 62px; }
   .geared .pads .gears { right: 148px; width: 42px; }
 }
 
