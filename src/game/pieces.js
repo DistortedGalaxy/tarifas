@@ -49,7 +49,7 @@ function* enter(nav, t, all) {
   yield;
   for (const [i, ...row] of rows(nav, t)) {
     const e = nav.street(i, ...row);
-    if (stops.has(i)) e.stop = stops.get(i);
+    if (stops.has(i)) for (const [dir, stop] of Object.entries((e.stop = stops.get(i)))) nav.direct(stop, e, +dir);
     if (after.has(i)) e.after = after.get(i);
     if (wary.has(i)) e.wary = wary.get(i);
     all.push(nav.link(e));

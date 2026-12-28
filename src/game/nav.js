@@ -8,6 +8,7 @@ import { Decks, liftAt, onLevel } from './decks.js';
 import { ROUND } from './agenda.js';
 import { Shut } from './shut.js';
 import { alone, closed, lay } from './tram.js';
+import { greenOf, lanesOf, lightOf, OWN as LIT, walkOf } from './turns.js';
 import { FOOT, half } from '../world/halfup.js';
 
 export const ZEBRA = 26; // metres: shorter streets have none painted at the lights
@@ -52,6 +53,7 @@ export class Nav {
   }
   /** A network without streets, which pieces.js fills. first: its first.json. */
   begin({ edges, nodes, named, tram, boundary, famous, towns }) {
+    this.real = true;
     this.names = [];
     (this.nodes = Array(nodes).fill(null)), (this.edges = Array(edges).fill(null)); // null: not here
     this.hash = new Hash(40, OF), (this.decks = new Decks(this));
@@ -84,7 +86,8 @@ export class Nav {
     this.nodes = g.nodes.map(([x, z, cl, axis]) => ({ x: x / 10, z: z / 10, cl: DARK.has(cl) ? 0 : cl || 0, axis: DARK.has(cl) ? 0 : axis || 0, out: [], hw: 0 }));
     this.hash = new Hash(40, OF), (this.decks = new Decks(this));
     this.edges = [];
-    const lifts = new Map(g.lifts || (g.edges.length === ROADS.streets ? ROADS.lifts : [])); // which run over or under others: see `street`
+    this.real = g.edges.length >= ROADS.streets; // or it is a town made up for a test
+    const lifts = new Map(g.lifts || (this.real ? ROADS.lifts : [])); // which run over or under others: see `street`
     for (const [i, t] of g.edges.entries()) {
       if (i % 200 === 199) yield;
       const e = this.link(this.street(i, t, lifts.get(i)));
@@ -115,6 +118,7 @@ export class Nav {
       if (n > 1) cum.push(cum[n - 2] + Math.hypot(pts[n - 1][0] - pts[n - 2][0], pts[n - 1][1] - pts[n - 2][1]));
     }
     const e = { i, a, b, cls, name, one, hw: hw / 10, speed, main, lanes, pts, cum, walk: (walk ?? 15) / 10, kerbside: ((park || 0) % 100) / 10, kerbleft: (Math.floor((park || 0) / 100) % 100) / 10, sides: sides ? [0, 4].map((k) => (sides[k + 1] ? sides.slice(k, k + 4).map((v) => v / 10) : null)) : [null, null], bus: own & 3, wire: own >> 2, len: cum[cum.length - 1] };
+    if (this.real) e.real = true;
     if (laid) e.laid = [Math.floor(laid / 1000) / 100 - 10, (laid % 1000) / 100]; // cm: 1000 times how far to the right of the middle, from ten metres to its left, and how wide a lane is
     if (park >= 10000) e.moved = true; // for tools/halfup.mjs: cars at the kerb made room for those
     if (half(e.kerbside)) e.sides[0] = beside(e.sides[0]);
@@ -226,7 +230,18 @@ export class Nav {
     for (const s of this.stops) s.ph = this.phase(this.nodes[s.node], ...s.from);
     this.untangle();
     this.swap(swap);
-    for (const s of this.stops) delete s.from;
+    for (const s of this.stops) delete s.from, this.direct(s, s.e, s.dir);
+  }
+  /** Lights with a direction: tells a stop which one each of its lanes has, and which one counts for the street as a whole, that of those who drive straight on. two: which of the usual two it was. */
+  direct(stop, e, dir) {
+    const { ways, lights } = lanesOf(e, dir) || {};
+    stop.two = stop.ph;
+    if (lights) (stop.lights = lights), (stop.ph = lights[Math.max(0, ways.findIndex((w) => w & 2))]);
+    else stop.ph = this.shown(stop.cl, stop.ph);
+  }
+  /** Which light that is in a junction where they have more than the usual two greens. */
+  shown(cl, ph) {
+    return this.real ? lightOf(cl, ph) : ph;
   }
   /** Which streets of a junction have their green together: those that run rather along the main road, and those that rather cross it. Where they meet at
       a slant, 45 degrees may leave two streets that cross on the same side, so the line is drawn where there is the most room between them. */
@@ -449,12 +464,13 @@ export class Nav {
     if (stop) return lightState(stop.cl, stop.ph, t);
     if (!n.cl) return 0;
     const [, , dx, dz] = this.at(e, e.len - 0.1, dir);
-    return lightState(n.cl, e.after?.[dir] ?? this.phase(n, dx, dz), t); // after: see untangle
+    return lightState(n.cl, this.shown(n.cl, e.after?.[dir] ?? this.phase(n, dx, dz)), t); // after: see untangle
   }
   /** May people on foot go over the end of a street? */
   walk(e, dir, t) {
-    const cl = this.nodes[dir > 0 ? e.b : e.a].cl, wary = e.wary?.[dir];
-    return this.signal(e, dir, t) === 2 && (wary === undefined || !cl || lightState(cl, wary, t) === 2);
+    const cl = this.nodes[dir > 0 ? e.b : e.a].cl, wary = e.wary?.[dir], all = walkOf(e, dir);
+    if (all) return all.every((ph) => lightState(cl, ph, t) === 2);
+    return this.signal(e, dir, t) === 2 && (wary === undefined || !cl || lightState(cl, this.shown(cl, wary), t) === 2);
   }
 }
 
@@ -462,6 +478,10 @@ export class Nav {
 export function lightState(cluster, phase, t) {
   const tram = closed(cluster, t);
   if (tram === 2 || alone(cluster)) return tram;
+  if (phase >= LIT) {
+    const [round, from, to] = greenOf(phase), v = (t + rnd(cluster, 77) * round) % round;
+    return Math.max(tram, v >= from && v < to ? 0 : v >= to && v < to + 3 ? 1 : 2);
+  }
   const c = 46, u = (t + rnd(cluster, 77) * c + phase * (c / 2)) % c, green = phase === 2 ? 26 : 18; // cars wait less for people than for cars
   return Math.max(tram, u < green ? 0 : u < green + 3 ? 1 : 2);
 }
