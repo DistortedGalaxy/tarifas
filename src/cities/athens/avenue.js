@@ -21,7 +21,7 @@ const TALL = 3.05, BOARD = 0.85, OUT = 0.42; // metres: how high such a window i
 const SHADES = [0x8a6a3a, 0x86705a, 0x7c5c2c, 0x6a7280], PANEL = 0x3a2c18; // the picture of a lamp is four times as bright as its colour
 
 /** The big shop at 519. Of its house only what stops a cab is left; it is a white box now, glass below. */
-export const SHOP = { piece: '21_49', house: 1494, high: 10.8, name: 'ΚΩΤΣΟΒΟΛΟΣ', back: '#ffffff', ink: '#14307a', ring: [[875.5, 5704.8], [909.1, 5667.5], [922.4, 5679.6], [908.1, 5695.5], [922.8, 5708.3], [918.5, 5719.1], [876, 5719.6]] };
+export const SHOP = { piece: '21_49', house: 1494, high: 10.8, name: 'ΚΩΤΟΒΟΛΟΣ', back: '#c4182f', ink: '#ffffff', ring: [[875.5, 5704.8], [909.1, 5667.5], [922.4, 5679.6], [908.1, 5695.5], [922.8, 5708.3], [918.5, 5719.1], [876, 5719.6]] };
 /** The two parts of it that make up its roof. */
 const ROOF = [[[875.5, 5704.8], [909.1, 5667.5], [922.4, 5679.6], [908.1, 5695.5]], [[875.5, 5704.8], [908.1, 5695.5], [922.8, 5708.3], [918.5, 5719.1], [876, 5719.6]]];
 
@@ -118,7 +118,7 @@ function shop(P, ox, oz, H) {
   for (const w of FRONTS) {
     const f = facing(w), half = f.l / 2 - 0.3, F = frame(P, f.x - ox, y, f.z - oz, f.h), n = max(2, round((half * 2) / 3.2)), foot = min(H(w[0], w[1]), H(w[2], w[3])) - y - 0.3;
     F.block([0.08, 0], [0.08, half], [0.08, half], foot, 0.4, DARK), F.face([[0.12, -half, 0.4], [0.12, half, 0.4], [0.12, half, 3.7], [0.12, -half, 3.7]], [1, 0, 0], 0x4a4c4e, LIT);
-    F.block([0.55, 0], [0.55, half + 0.3], [0.55, half + 0.3], 3.7, 4.1, parseInt(SHOP.ink.slice(1), 16), undefined, true);
+    F.block([0.55, 0], [0.55, half + 0.3], [0.55, half + 0.3], 3.7, 4.1, parseInt(SHOP.back.slice(1), 16), undefined, true);
     for (let k = 0; k <= n; k++) F.block([0.12, -half + (2 * half * k) / n], [0.12, 0.06], [0.12, 0.06], 0.4, 3.7, STEEL);
     for (const v of range(-half + 2.5, half - 2.5, max(1, round(half / 4)))) { const [a, b] = before(f, 1.6, v); glows.push(a - ox, y + 1.8, b - oz, 6, 2.6, 2.7, 2.9); }
   }
