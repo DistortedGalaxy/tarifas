@@ -11,7 +11,7 @@ import { LampLight } from './lamplight.js';
 import { Lod, pooled, Sight, STRIDE } from './lod.js';
 import { Runs } from './runs.js';
 import { NEW } from '../look.js';
-import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
+import { APPLE, KEEN, LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
 import { COP } from './grounds.js';
 import { ambient } from './ambient.js';
@@ -43,6 +43,9 @@ function start() {
   }
   return h;
 }
+
+/** After so many pieces with all that is on them a worker on an iPhone goes for a fresh one. WebKit gives back only slowly what a worker has once taken: 170 MB for the two of them after some minutes of driving, and a phone closes a page that holds too much. */
+const SPENT = 12;
 
 const attr = (a, n, norm = false) => new THREE.BufferAttribute(a, n, norm);
 /** The same, for what nobody reads again once the graphics card has it. */
@@ -233,6 +236,14 @@ export class City {
     w.say(this.south?.message ?? { type: 'south' });
     if (this.letters) w.say(this.letters);
     this.workers.push(w);
+    const old = this.workers.find((o) => o.spent);
+    if (old) (old.most = 0), this.leave(old);
+  }
+  /** The one that a fresh one has come for gets nothing new, and goes once it has built what it was asked for. */
+  leave(w) {
+    if (w.most || w.asked.size) return;
+    this.workers.splice(this.workers.indexOf(w), 1);
+    w.W.terminate();
   }
   /** Over and over: without anybody who builds it the start would never end. */
   async alone(wait = 3e3) {
@@ -258,6 +269,9 @@ export class City {
   hear(w, m) {
     if (m.up) return (w.up = true), this.mark('up', 0), this.workers.includes(w) || this.late(w);
     if (!w.asked.delete(m.type + m.i + '_' + m.j)) return; // somebody else was asked for it meanwhile
+    if (m.type === 'detail') w.done = (w.done ?? 0) + 1;
+    if (w.spent) this.leave(w);
+    else if (SMALL && APPLE && w.done >= SPENT && !w.asked.size && !this.workers.some((o) => o.spent)) (w.spent = true), this.hire(start(), true); // when there is nothing else to do, and one at a time. If the fresh one does not come, this one stays
     if (m.from !== this.exists.get(m.i + '_' + m.j)) return; // from the other sheet
     if (m.error) return this.missed(m);
     this.mark(m.type, 1);
