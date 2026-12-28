@@ -43,9 +43,13 @@ export const CORNERS = {
   'dragoumi-kassandrou': [['22_23'], () => import('./dragoumi-kassandrou.js')],
   'akropoleos-eptapyrgiou': [['26_22', '25_22'], () => import('./akropoleos-eptapyrgiou.js')],
   'eptapyrgiou-venizelou': [['27_22', '27_23'], () => import('./eptapyrgiou-venizelou.js')],
+  'papanastasiou-karamanli': [['28_34'], () => import('./papanastasiou-karamanli.js')],
+  'papanastasiou-katsimidi': [['27_33', '27_34'], () => import('./papanastasiou-katsimidi.js')],
   'ermou-agias-sofias': [['22_26'], () => import('./ermou-agias-sofias.js')],
   'mitropoleos-kouskoura': [['22_27'], () => import('./mitropoleos-kouskoura.js')],
   'mitropoleos-agias-sofias': [['22_27', '21_27'], () => import('./mitropoleos-agias-sofias.js')],
   'keramopoulou-svolou': [['23_26', '23_27'], () => import('./keramopoulou-svolou.js')],
+  'papanastasiou-symeonidi': [['27_33'], () => import('./papanastasiou-symeonidi.js')],
+  'papanastasiou-kleanthous': [['28_35', '29_36', '28_36'], () => import('./papanastasiou-kleanthous.js')],
 };
 export const portraitsOf = portraits(CORNERS, MOVED);
