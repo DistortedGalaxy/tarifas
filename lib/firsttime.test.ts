@@ -50,6 +50,7 @@ test('everybody new, for the 24 hours after they came', async () => {
 test('the halves, from when each was drawn', async () => {
   const t = (await tried())!, [again] = t.compared;
   assert.deepEqual([t.says, t.per, t.pace, t.halves.on.people, t.halves.off.people], ['early', 1600, 0, 3, 3]);
+  assert.deepEqual([t.drawn, [...t.compared, t.phone, t.computer].every((c) => c.apart === null)], [7, true], 'also whoever came a moment ago, and no percentages of so few');
   assert.deepEqual([again.what, again.on, again.off], ['again', { n: 2, of: 3 }, { n: 0, of: 2 }], 'neither the ride before the draw nor the one a day later');
   assert.deepEqual([t.compared.find((c) => c.what === 'bought')!.on, t.compared.find((c) => c.what === 'bought')!.off, t.compared.find((c) => c.what === 'next')!.on], [{ n: 1, of: 3 }, { n: 0, of: 3 }, { n: 1, of: 2 }]);
   assert.deepEqual([t.phone.on, t.phone.off, t.computer.on], [{ n: 1, of: 1 }, { n: 0, of: 1 }, { n: 1, of: 2 }]);
@@ -61,4 +62,12 @@ test('what the passenger said, and was asked', async () => {
   assert.deepEqual([h.rides, h.asked, h.answers, h.today], [2, 1, 1, 3]);
   assert.deepEqual(Object.fromEntries(h.said), { hello: 2, ai: 1, earn: 0, pass: 2, others: 0, radio: 0, city: 0, find: 0, more: 0, bye: 1 });
   assert.deepEqual(h.talks.map((k) => [k.text, k.reply]), [['Είσαι αληθινός;', 'Ναι.']], 'and not what was said to any other passenger');
+});
+test('percentages once both halves are large enough, and no forecast before a whole day has gone by', async () => {
+  await (await db()).execute(sql`delete from trials`);
+  for (let i = 0; i < 60; i++) await came({ ago: 5, arm: i % 2 ? 'on' : 'off', rides: i % 2 || i % 4 ? ['paid', 'riding'] : ['paid'] });
+  const t = (await tried())!;
+  assert.deepEqual([t.pace, t.drawn, t.compared[0].apart?.on, t.compared[0].apart?.off], [null, 60, 1, 0.5]);
+  await came({ ago: 26, arm: 'on', rides: ['paid'] });
+  assert.equal((await tried())!.pace, 30);
 });
