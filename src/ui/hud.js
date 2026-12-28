@@ -93,7 +93,7 @@ export class Hud {
     this.tk.dataset.state = state;
     const tap = key === 'Tap', new_ = !this.spoken; // spelled out until it has been done once
     this.spoken ||= state === 'answering';
-    const say = { unpaid: 'Μιλήστε στον πελάτη <i>με πάσο</i>', new: tap ? 'Μιλήστε στον πελάτη' : 'Κρατήστε και μιλήστε στον πελάτη', asked: tap ? 'Απαντήστε στον πελάτη' : 'Κρατήστε και απαντήστε', quiet: 'Δώστε μικρόφωνο', listening: new_ ? (tap ? 'Σας ακούει, πατήστε στο τέλος' : 'Σας ακούει, αφήστε το στο τέλος') : 'Σας ακούει', thinking: '…' }[state] || (!new_ || tap ? 'Μιλήστε' : 'Κρατήστε και μιλήστε');
+    const say = { unpaid: 'Μιλήστε στον πελάτη <i>με πάσο</i>', new: tap ? 'Μιλήστε στον πελάτη' : 'Κρατήστε και μιλήστε στον πελάτη', asked: tap ? 'Απαντήστε στον πελάτη' : 'Κρατήστε και απαντήστε', invited: tap ? 'Μιλήστε στον πελάτη' : 'Κρατήστε και μιλήστε στον πελάτη', quiet: 'Δώστε μικρόφωνο', listening: new_ ? (tap ? 'Σας ακούει, πατήστε στο τέλος' : 'Σας ακούει, αφήστε το στο τέλος') : 'Σας ακούει', thinking: '…' }[state] || (!new_ || tap ? 'Μιλήστε' : 'Κρατήστε και μιλήστε');
     this.tk.querySelector('kbd').textContent = key;
     this.tk.querySelector('.hold b').innerHTML = say;
   }

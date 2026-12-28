@@ -149,7 +149,7 @@ export class Record {
   /** The page is about to start over because they have chosen other graphics: to us that is still the same visit and the same shift. On 26 Dec 2026 half of all shifts on computers were people trying one level after the other. */
   goesOn() {
     try {
-      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, secs: this.now, at: Date.now() }));
+      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, tutorial: this.tutorial, secs: this.now, at: Date.now() }));
     } catch {}
   }
   /** Something went wrong. */
@@ -199,9 +199,10 @@ export class Record {
     this.car = car;
     this.note('start', { hour: data.hour, weather: data.weather, ...(done && { done }) });
     this.session = again ? before?.session : undefined;
+    this.tutorial = this.session ? before?.tutorial : undefined; // 'on': their first passenger says how things are done, see host.js
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } })).session;
+        ({ session: this.session, tutorial: this.tutorial, drivers: this.drivers } = await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } }));
         arrived();
         break;
       } catch (e) {

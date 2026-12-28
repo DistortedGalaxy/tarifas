@@ -382,3 +382,10 @@ test('the microphone is asked for at the second press of the space bar, which ma
   w.board(), w.t.press(true), await soon();
   assert.equal(asks, 2);
 });
+test('the one who says how things are done answers out of answers of their own, asks nothing back, and is no part of that trial', async () => {
+  const v = newcomer({ pours: false }), { t } = v;
+  t.board((t.f.ride = { p: { voice: 'anna' }, host: { said: [] }, t: 0, key: 'r', dist: 900, left: 900, said: new Set() }));
+  assert.deepEqual([t.on, v.notes], [true, []]);
+  for (let i = 0; i < 6; i++) await t.turn('Πώς βάζω βενζίνη;', 0, []);
+  assert.deepEqual([v.asked, t.plain], [['give', 'give', 'give', 'give', 'give', 'rest'], true]);
+});

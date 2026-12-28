@@ -895,7 +895,8 @@ function begin(again) {
   const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.start({ touch: !!TOUCH, fresh: !done, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.ready.then(() => record.tutorial === 'on' && fares.talk.look(true)); // the answers of that passenger are counted apart
   if (touch && done < RIDES) {
     const on = half('brakes');
     aid = on ? new Aid(car, record) : null;

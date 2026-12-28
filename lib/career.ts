@@ -37,7 +37,7 @@ export async function career(player: string, { done, deeds }: z.infer<typeof Car
         (select jsonb_build_object('to', "to", 'n', count(*)) ${mine} and "to" <> '' group by "to" having count(*) > 1 order by count(*) desc, min(back) limit 1) as often, (select title ${mine} and title <> '' and score > 0 order by score desc, back limit 1) as tale`),
     rows<{ secs: number }>(sql`select coalesce(sum(seconds), 0)::float8 as secs from sessions where player_id = ${player}`),
     first(),
-    deeds ? rows<{ id: string; n: number }>(sql`with ${game} select what || ' ' || how as id, count(*)::int as n from events where visit in (select visit from s) and what <> 'cut' group by 1`) : null,
+    deeds ? rows<{ id: string; n: number }>(sql`with ${game} select what || ' ' || how as id, count(*)::int as n from events where visit in (select visit from s) and what not in ('cut', 'host') group by 1`) : null,
   ]);
   return { ...all, ...(did && { did: Object.fromEntries(did.map(({ id, n }) => [id, n])) }), top: ever.secs >= from };
 }

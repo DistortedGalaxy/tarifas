@@ -17,14 +17,14 @@ import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
 import { place, seat, sells, soon, testing } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
-import { taste } from '@/lib/taste';
+import { free } from '@/lib/tutorial';
 import { keep, named, take } from '@/lib/takes';
 import { CITIES } from '@/src/cities/all.js';
 import { decode } from '@/src/game/adpcm.js';
 import * as FINE from '@/src/game/fine.js';
 import { scribe } from '@/src/game/scribe.js';
 import { answer, late } from '@/lib/talk/answer';
-import { ROLES } from '@/lib/talk/roles';
+import { ROLES, host } from '@/lib/talk/roles';
 import { DRY, services, type Quick } from '@/lib/talk/services';
 import { why } from '@/lib/why';
 
@@ -91,7 +91,7 @@ export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>
     const why = await closed(paid), can = HOUSE.can();
     // nobody pays for passengers who do not answer, unless it is not real money
     const sale = till((can.think && why !== 'dry') || testing(), why === 'you');
-    const some = why === 'off' && can.think && can.hear ? await taste(player) : null; // without a pass, but new
+    const some = why === 'off' && can.think && can.hear ? await free(player) : null; // without a pass, but new
     return json({ ...(why ? OFF : can), ...air, paid: pass, ...sale, ...(some?.left && { taste: { left: some.left, hear: true, think: true, quick: can.quick } }) }); // whoever cannot talk drives all the same
   } catch (e) {
     console.warn('[talk] database:', why(e));
@@ -167,8 +167,8 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     const mine = own(jar), S = mine || HOUSE, q = JSON.parse(raw), can = S.can();
     const parsed = ASK[what as keyof typeof ASK].safeParse(q);
     if (!parsed.success) return json({ error: 'not understood', at: parsed.error.issues[0].path.join('.') }, 400);
-    const paid = mine ? null : await held(player), some = mine || paid ? null : await taste(player);
-    const tired = !mine && dry() && what !== 'judge' ? 'dry' : await limited(what as keyof typeof ASK, player, req.headers, mine ? { own: true } : { paid, taste: some?.most });
+    const paid = mine ? null : await held(player), some = mine || paid ? null : await free(player);
+    const tired = !mine && dry() && what !== 'judge' ? 'dry' : await limited(what as keyof typeof ASK, player, req.headers, mine ? { own: true } : { paid, taste: some?.most, as: some?.as });
     if (tired) return json({ error: 'enough', who: tired }, 429);
     /** Whose account is empty, if that is what went wrong. */
     const empty = async (why: string | undefined, account: 'claude' | 'voice') => {
@@ -215,7 +215,7 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     return lines(req, async (out, gone) => {
       const voice = can.speak ? S.voice(t.who, t.english) : null, kept = heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
       let quick: Quick = {}, reply = '', failed = '';
-      await answer(S, { ...t, at: CITIES[t.city].talk.prompt, role: ROLES[t.who], ride: t.scene, news }, (m) => {
+      await answer(S, { ...t, at: CITIES[t.city].talk.prompt, role: t.host ? host(t.host) : ROLES[t.who], ride: t.scene, news }, (m) => {
         if (m.t === 'quick') quick = m as Quick;
         if (m.t === 'say') reply += m.text;
         if (m.t === 'words' && m.line) reply = m.line as string;

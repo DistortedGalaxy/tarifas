@@ -1,6 +1,6 @@
 // What we have about a player: how long it stays, and all of it for themselves. What /aporrito says comes from here.
 import { and, asc, eq, getTableColumns, inArray, isNotNull, or, sql } from 'drizzle-orm';
-import { addresses, answers, hearings, invited, invites, likes, logs, moves, openings, passes, players, rides, saves, sessions, shares, talks } from '../db/schema';
+import { addresses, answers, hearings, invited, invites, likes, logs, moves, openings, passes, players, rides, saves, sessions, shares, talks, trials } from '../db/schema';
 import { db, rows } from './db';
 import { former } from './moves';
 
@@ -19,6 +19,7 @@ export async function prune(now = Date.now()) {
   await rows(sql`delete from moves where created_at < ${before(GONE)} or (used_at is null and until < ${before(1)})`);
   await rows(sql`delete from players where seen_at < ${before(GONE)}`); // their shifts, rides, words and what they have go with them
   await rows(sql`delete from invites v where created_at < ${before(GONE)} and not exists (select 1 from players where id = v.player_id)`);
+  await rows(sql`delete from trials t where at < ${before(GONE)} and not exists (select 1 from players where id = t.player_id)`);
   await rows(sql`delete from invited i where at < ${before(GONE)} and counted_at is null and not exists (select 1 from players where id = i.player_id)`);
 }
 
@@ -26,7 +27,7 @@ export async function prune(now = Date.now()) {
 export async function copy(player: string) {
   const d = await db(), all = [player, ...(await former(player))], { kind, cents, hours, createdAt, until, refundedAt } = passes, { carried, ...words } = getTableColumns(talks); // carried: with the id of a pass one could take it
   const visits = d.select({ visit: sql<string>`${sessions.visit}` }).from(sessions).where(and(inArray(sessions.playerId, all), isNotNull(sessions.visit)));
-  const [who, shifts, trips, said, receipts, heard, opened, wireless, liked, ips, paid, link, friend, notes, has, moved] = await Promise.all([
+  const [who, shifts, trips, said, receipts, heard, opened, wireless, liked, ips, paid, link, friend, notes, has, moved, drawn] = await Promise.all([
     d.select().from(players).where(eq(players.id, player)),
     d.select().from(sessions).where(inArray(sessions.playerId, all)).orderBy(asc(sessions.startedAt)),
     d.select().from(rides).where(inArray(rides.playerId, all)).orderBy(asc(rides.startedAt)),
@@ -43,6 +44,7 @@ export async function copy(player: string) {
     d.select({ visit: logs.visit, at: logs.createdAt, items: logs.items }).from(logs).where(inArray(logs.visit, visits)).orderBy(asc(logs.createdAt)),
     d.select({ savedAt: saves.savedAt, items: saves.items, streets: saves.streets, before: saves.before }).from(saves).where(eq(saves.playerId, player)),
     d.select({ at: moves.usedAt }).from(moves).where(and(isNotNull(moves.usedAt), or(eq(moves.from, player), eq(moves.to, player)))).orderBy(asc(moves.usedAt)),
+    d.select({ name: trials.name, half: trials.arm, at: trials.at }).from(trials).where(inArray(trials.playerId, all)),
   ]);
-  return { player: who[0] ?? null, progress: has[0] ?? null, moved: moved.map((m) => m.at), shifts, rides: trips, answers: said, receipts, adverts: { heard, opened }, wireless, liked, addresses: ips, passes: paid, friends: { link: link[0] ?? null, cameBy: friend[0] ?? null }, notes };
+  return { player: who[0] ?? null, progress: has[0] ?? null, moved: moved.map((m) => m.at), shifts, rides: trips, answers: said, receipts, adverts: { heard, opened }, wireless, liked, addresses: ips, passes: paid, friends: { link: link[0] ?? null, cameBy: friend[0] ?? null }, trials: drawn, notes };
 }
