@@ -144,7 +144,7 @@ export class Car {
     let brake = 0, abs = false;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
-      if (this.v > 0.4 || (this.manual && this.v < -0.4)) {
+      if (this.v > 0.4 || ((this.manual || input.stay) && this.v < -0.4)) {
         // the pedal asks for the same on any road. What a wet one cannot hold the ABS lets go and takes back, nine times a second: the wheels never lock, and it still steers
         const asks = input.brake * this.stops(0);
         (abs = asks > stops * 1.05 && speed > 2), (brake = Math.min(asks, stops)), (this.hold = 1.2);
