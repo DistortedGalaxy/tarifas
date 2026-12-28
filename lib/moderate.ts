@@ -20,7 +20,8 @@ import { EXTREME, MINOR } from './terms';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
 import { why } from './why';
 
-export const CUTS = [{ mins: 5, is: '5 λεπτά' }, { mins: 60, is: '1 ώρα' }, { mins: 24 * 60, is: '1 μέρα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ...
+export const CUTS = [{ mins: 60, is: '1 ώρα' }, { mins: 12 * 60, is: '12 ώρες' }, { mins: 24 * 60, is: '1 μέρα' }]; // how long a strike takes them off the air: the first one, the second, and the third and all after it ... Until 29 December 2026 it was 5 minutes and an hour for the first two
+const BRIEF = { mins: 5, is: '5 λεπτά' }; // what the first one was then: such strikes are on the page for a week
 export const SPAN = 2; // ... in so many days: after that one counts no more. It was a week until 27 December 2026
 export const KNOWN = 7; // and for so many days we know who got one, for /admin/wireless
 const cut = (n: number) => CUTS[Math.min(n, CUTS.length) - 1];
@@ -326,7 +327,7 @@ const having = async (passes: string[]) => new Map(passes.length ? (await rows<{
 /** When somebody is back on the air at the latest, if it was the nth strike that cut them off. Longer than that is the word of an admin. */
 const latest = (n: number, { at, back }: Had) => (back === null ? at + LATE + cut(n).mins * 60e3 : back + 1); // a stamp in the table has no fractions of a millisecond
 /** For how long the nth strike took them off the air. It begins when it has been judged, some seconds after what they said. */
-const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : CUTS.findLast((c) => back - at >= c.mins * 60e3) ?? CUTS[0]);
+const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : CUTS.findLast((c) => back - at >= c.mins * 60e3) ?? BRIEF);
 /** An admin takes one strike back, and if they are off the air for that one they may speak again. False: there is none, or it does not count anyway. */
 export async function forgive(strike: string) {
   if (!/^[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/.test(strike)) return false;
