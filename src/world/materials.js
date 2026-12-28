@@ -1035,7 +1035,10 @@ export async function makeMaterials(csm) {
           #endif
         }
         fNormal = vLayer == 9 ? vWN : normalize(vWN + vec3(nn.x, 0., -nn.y));
-        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
+        fGlow = diffuseColor.rgb * vec3(1., .64, .33) * uNight * .012;
+        #ifdef PHOTO
+          if (vLayer == 0 && vTurn > .7 && vTurn < 1.5) fGlow = diffuseColor.rgb * (vTurn > 1.2 ? vec3(1., .7, .42) * .14 : vec3(1., .95, .82) * .2); // the lamps of a tunnel: LIGHTS in spans.js
+        #endif`.replace('DIP', photo ? '+ .035 * track + .10 * rOn * smoothstep(1.3, .1, rK) - .05 * rOn * smoothstep(2., 5., rK)' : '')) // water stands in the ruts and runs to the kerb
       .replace('#include <aomap_fragment>', `
         if (fWater > .02) {
           vec3 V = normalize(vWP - cameraPosition);

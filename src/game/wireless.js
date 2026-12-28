@@ -23,6 +23,7 @@ const HELD = 500; // milliseconds: a city that answers later than this has let o
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
 const OTHERS = { attack: 'έβρισε ή απείλησε', hate: 'μίλησε με μίσος', filth: 'είπε χυδαιότητες', contact: 'ζήτησε ή έδωσε προσωπικά στοιχεία' }; // the same, for those who hear that somebody was cut
+const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
 const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
 const PACK = 'πολλοί μαζί εναντίον ενός οδηγού'; // also for what would pass alone
 export const AI = 'Το αποφάσισε αυτόματα το AI που ελέγχει τον ασύρματο.\nΔεν σας ανέφερε κανένας παίκτης.'; // on the sign. On 26 Dec 2026 several thought that somebody had reported them, and went for that one. Nobody can
@@ -120,10 +121,10 @@ body:not(.touch) .playing:has(> .air .ways:not([hidden])) > .toast { bottom: 132
   .door[data-look=choice] .also { padding-block: 12px; }
 }
 @media (max-width: 480px) and (max-height: 700px) { /* the button that says no has to be on the page too, without scrolling */
-  .door[data-look=choice] { padding-block: 10px; }
+  .door[data-look=choice] { padding-block: 6px; }
   .door[data-look=choice] .sign { margin-bottom: 0; font-size: 32px; }
   .door[data-look=choice] h2 { font-size: 23px; }
-  .door[data-look=choice] .says { margin-top: 10px; gap: 6px; font-size: 14.5px; line-height: 1.29; }
+  .door[data-look=choice] .says { margin-top: 7px; gap: 5px; font-size: 14.5px; line-height: 1.29; }
   .door .says ol { gap: 3px; }
   .door .agree { padding: 5px 0; font-size: 16px; }
   .door[data-look=choice] .go { margin-top: 8px; padding-block: 12px; }
@@ -236,7 +237,7 @@ export const page = ({ touch, pad }) => ({
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
-    'Όποιος δεν τηρεί τους κανόνες δεν μιλάει, από 5 λεπτά ως και για πάντα.',
+    'Αλλιώς δεν μιλάτε, από 5 λεπτά ως και για πάντα. <b>Υπέρ Χρυσής Αυγής ή Κασιδιάρη: για πάντα.</b>',
     '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα διαβάζει AI,</b> για έλεγχο και βελτιώσεις. <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
   ],
   tick: 'Είμαι 18+, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
@@ -499,7 +500,7 @@ export default class Wireless {
     if (m.t === 'busy') return this.drop(), this.click(0.12), this.seat.only ? this.only() : m.mum ? (this.g.record.use('air held'), hud.toast(`Κρατάτε το κουμπί, αλλά δεν ακούγεται τίποτα. Ξανά σε ${m.mum === 1 ? 'ένα δευτερόλεπτο' : `${m.mum} δευτερόλεπτα`}, για να μιλήσουν και οι άλλοι.`, 5)) : hud.toast(this.channel && this.theirs !== BASE && this.g.fares.done ? 'Μιλάει άλλος. Περιμένετε, ή αλλάξτε κανάλι.' : 'Μιλάει άλλος. Περιμένετε να τελειώσει.', 2.2);
     if (m.t === 'quiet' && this.nudge) this.nudge.shut = performance.now() + m.secs * 1000;
     if (m.t === 'quiet' && m.later) return this.drop(), this.g.record.use('air later'), hud.toast(`Για εσάς ο ασύρματος ανοίγει σε ${long(m.secs)}. Ως τότε ακούτε, αλλά δεν μιλάτε.`, 7); // they have done nothing: somebody else at their address was cut off
-    if (m.t === 'quiet') return this.drop(), m.young ? this.adults(m) : m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : m.ai ? 'Το AI σας έκλεισε τον ασύρματο' : 'Ο ασύρματός σας είναι κλειστός'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. ${m.ai ? 'Δεν σας ανέφερε κανείς. ' : ''}Ακούτε, αλλά δεν μιλάτε.`, 7);
+    if (m.t === 'quiet') return this.drop(), m.young ? this.adults(m) : m.extreme ? this.extreme(m) : m.kind ? this.scold(strike(m)) : this.sign || hud.toast(`${m.mutes ? 'Δέκα συνάδελφοι σας έβαλαν σε σίγαση' : m.ai ? 'Το AI σας έκλεισε τον ασύρματο' : 'Ο ασύρματός σας είναι κλειστός'}${m.secs > 366 * 86400 ? '' : ` για ${long(m.secs)}`}. ${m.ai ? 'Δεν σας ανέφερε κανείς. ' : ''}Ακούτε, αλλά δεν μιλάτε.`, 7);
     if (m.licence === null) {
       if (this.mine) this.drop(true), this.seat.only && this.only(); // it was changed while they spoke
       else if (this.theirs) this.click(0.18, this.left), this.heard();
@@ -559,6 +560,12 @@ export default class Wireless {
     this.choose(false);
     this.tune(false);
   }
+  /** They have spoken for Golden Dawn or Kasidiaris (lib/shield.ts). For good, and it says so. They go on hearing it. The sign comes once for as long as the page is open: whoever presses the key again reads a line. */
+  extreme({ who }) {
+    if (this.barred) return this.sign || this.g.hud.toast('Ο ασύρματός σας έκλεισε για πάντα, για εξτρεμισμό. Ακούτε, αλλά δεν μιλάτε.', 7);
+    this.barred = true;
+    this.scold(`Υποστηρίξατε τη Χρυσή Αυγή ή τον Κασιδιάρη. Αυτό είναι εξτρεμισμός και εδώ δεν χωράει: δεν θα ξαναμιλήσετε στον ασύρματο, ποτέ. Ακούτε και οδηγείτε κανονικά. Αν έγινε λάθος, γράψτε μας στο hello@tarifas.cab με τον κωδικό ${who}.`, 'Εκτός ασυρμάτου για εξτρεμισμό');
+  }
   /** They have spoken like a colleague, says the city (lib/moderate.ts): a good word, and half a star for the ride that needs it most. */
   thanks() {
     const { fares, record } = this.g, more = fares.lift();
@@ -574,6 +581,7 @@ export default class Wireless {
   /** The AI has cut somebody else, and why. Small, and only if there is nothing else to read. */
   cut(kind) {
     const { hud, record } = this.g;
+    if (this.on && kind === 'extreme') return hud.toast(EXTREMISM, 8), record.use('air cut'); // this one everybody reads, whatever else is there
     if (!this.on || !OTHERS[kind] || hud.to?.classList.contains('on')) return;
     hud.toast(`Ασύρματος: το AI έκοψε έναν που ${OTHERS[kind]}.`, 5);
     hud.to.classList.add('aside');

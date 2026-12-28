@@ -12,7 +12,7 @@ const { Flow } = await import('../src/game/flow.js'), { LONG, square, toSteps } 
 const { FOLDERS, inCity, inPublic, says, whole } = await import('./whole.mjs'), { RIM = {} } = await says('rim-map.js'), { CENTRE, fromSteps, SOUTH } = await import('./geo.mjs'), { FAR = [], FAR_SOUTH = [] } = await says('gone.js'), { LOW = [] } = await says('known.js'), { pack: packed, large, upTo } = await import('../src/world/far.js');
 const { CITY } = await import('#here'), { border } = await import('../src/game/south.js');
 const { asksDoor, asksPlace, goes, named: words, town } = await import('../src/game/doors.js'), { called } = await import('../src/game/way.js');
-const { numbers: numbered, pieces: buildings } = await import('./numbers.mjs'), { mapped, trade } = await import('./trade.mjs');
+const { numbers: numbered, pieces: buildings } = await import('./numbers.mjs'), { mapped, trade } = await import('./trade.mjs'), { errands } = await import('./errands.mjs');
 const { dressed } = await import('../src/street/xmas.js'), { closing } = await import('../src/game/shut.js'), { SPOTS } = await import('../src/game/check.js');
 
 const raw = (f, sheet = 'map') => readFileSync(inPublic(`${sheet}/${f}`)), read = (f, sheet) => JSON.parse(raw(`${f}.json`, sheet)), own = (f) => existsSync(inCity(f)) && readFileSync(inCity(f));
@@ -84,7 +84,7 @@ export function cut(g, p, halts, made = MADE) {
     return [[who, mark]];
   }));
   const landmarks = p.landmarks.map((l) => { const text = words(asksPlace(l[0], called(nav.names[l[3]])[0])); return goes(l) ? [...l.slice(0, 7), Object.fromEntries(heard.flatMap(([who, clips]) => (clips[text] ? [[who, clips[text]]] : [])))] : l; });
-  const sights = put(files, 'sights', { names: named(p.landmarks.map((l) => l[3])), landmarks, churches: p.churches });
+  const sights = put(files, 'sights', { names: named(p.landmarks.map((l) => l[3])), landmarks, errands: errands(nav).flatMap(({ text, row }) => { const clip = made[row[7]]?.[text]; return clip ? [[...row, ...clip]] : []; }), churches: p.churches });
   files.set('first', {
     edges: nav.edges.length, nodes: nav.nodes.length, named: new Set(nav.edges.filter((e) => e.main && e.name > 0 && e.cls < 5).map((e) => e.name)).size,
     index, sights, boundary: g.boundary, tram: nav.tram, famous: nav.places.famous, towns: nav.towns, streets: pack([...first].sort((a, b) => a.i - b.i)),
@@ -142,6 +142,8 @@ if (process.argv[1] === import.meta.filename) {
   for (const [k, [from, n]] of Object.entries(RIM)) files.set(`rim/${k}`, rim.subarray(from * 2, (from + n) * 2));
   const { squares: wood } = await import('./poles.mjs'), rows = wood(numbers(own('poles.bin') || Buffer.alloc(0)));
   for (const k of new Set(FOLDERS.flatMap((f) => readdirSync(inPublic(`${f}/c`))).map((f) => f.split(/[_.]/, 2).map((n) => n >> 3).join('_')))) files.set(`poles/${k}`, Buffer.from(Int16Array.from(rows.get(k) || []).buffer)); // also where there are none, or a page would ask for nothing
+  const { squares: skips } = await import('../src/world/skips.js'), seen = skips(numbers(own('bins.bin') || Buffer.alloc(0)));
+  for (const k of new Set([...files.keys()].filter((f) => f.startsWith('poles/')).map((f) => f.slice(6)))) files.set(`skips/${k}`, Buffer.from(Int16Array.from(seen.get(k) || []).buffer));
   const { houses: standing } = await import('./more.mjs'), { drawn } = await import('../src/game/walls.js'), { SHEETS } = await import('../src/game/sheets.js');
   files.set('walls.bin', drawn(SHEETS.flatMap((f) => readdirSync(inPublic(`${f}/c`)).flatMap((c) => [...standing(inPublic(`${f}/c/${c}`), ...c.split(/[_.]/, 2).map(Number))].map((h) => h.rings[0]))))); // for the city server alone
   const all = [...buildings({ inPublic, sheets: SHEETS, rim, RIM })], told = {}, sold = numbers(own('trades.bin') || Buffer.alloc(0));

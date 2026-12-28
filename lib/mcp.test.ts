@@ -37,7 +37,7 @@ globalThis.fetch = async (to, init) => {
   if (u.hostname === 'api.elevenlabs.io') return Response.json({ text: `ένα ${(init!.body as FormData).getAll('keyterms').join()}` });
   if (u.hostname === 'api.typesafe.ai') return Response.json({ answers: { ...('role' in JSON.parse(init!.body as string).questions && { role: { noul: 0.8 }, game: { noul: 0.4 } }), attack: { noul: 0.8 }, hate: { noul: 0.01 }, filth: { noul: 0.3 }, contact: { noul: 0.02 } } });
   if (u.hostname !== 'api.anthropic.com') throw new Error('nobody there');
-  if (!JSON.parse(String(init!.body)).stream) return Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: String(init!.body).includes('"young"') ? '{"young":true,"why":"Είπε ότι είναι 13"}' : String(init!.body).includes('"target"') ? '{"target":5,"lines":[1,3,4],"why":"Κορόιδευαν τον 5"}' : String(init!.body).includes('<talk>') ? '{"lines":[1,3],"why":"Έβρισε τον 12"}' : '{"verdict":"attack","why":"Απείλησε τον 12"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 90 } });
+  if (!JSON.parse(String(init!.body)).stream) return Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: String(init!.body).includes('"young"') ? '{"young":true,"why":"Είπε ότι είναι 13"}' : String(init!.body).includes('"supports"') ? '{"supports":true,"why":"Φώναξε σύνθημα"}' : String(init!.body).includes('"target"') ? '{"target":5,"lines":[1,3,4],"why":"Κορόιδευαν τον 5"}' : String(init!.body).includes('<talk>') ? '{"lines":[1,3],"why":"Έβρισε τον 12"}' : '{"verdict":"attack","why":"Απείλησε τον 12"}' }], stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 900, output_tokens: 90 } });
   const events = [{ type: 'message_start', message: { id: 'm', type: 'message', role: 'assistant', model: 'x', content: [], stop_reason: null, stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 0 } } }, { type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }, { type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text: JSON.stringify(written) } }, { type: 'content_block_stop', index: 0 }, { type: 'message_delta', delta: { stop_reason: 'end_turn', stop_sequence: null }, usage: { output_tokens: 200 } }, { type: 'message_stop' }];
   return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), { headers: { 'content-type': 'text/event-stream' } });
 };
@@ -402,7 +402,7 @@ test('what drivers said on the radio, and what came of it', async () => {
   for (const [tool, i] of [['read_wireless', {}], ['search_wireless', { text: 'κεντρο' }]] as const) { const [{ at: _, ...first }] = (await good(tool, i)).from_players; assert.deepEqual(first, { speaker: 'admin', seconds: 3, said: 'εδώ κέντρο' }); }
   await d.delete(s.talks).where(eq(s.talks.id, base.id));
   const { by_day, last_24_hours } = (await good('get_stats', { days: 7 })).wireless.strikes;
-  assert.deepEqual([by_day.rows[0].slice(1), last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [[1, 1, 1, 0, 0, 0, 0, 0], [[1, 1]]]);
+  assert.deepEqual([by_day.rows[0].slice(1), last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [[1, 1, 1, 0, 0, 0, 0, 0, 0], [[1, 1]]]);
   const { strikes_by_driver: by } = await good('read_wireless'), look = async (o: object) => (await good('search_wireless', o)).from_players.map((t: Got) => t.said);
   assert.deepEqual([by.drivers, by.got_another_one, by.list[0].driver, by.list[0].strikes.length, by.list[0].fine_lines_since_the_first], [1, 0, '11111111', 1, 0]);
   assert.deepEqual([await look({ text: 'ΚΑΚΟ' }), await look({ driver: '00000000' }), await look({ only: 'strikes' }), await look({ around: one.id }), await look({ at: one.at }), await look({ text: 'τίποτα' })], [['κάτι κακό'], [LINE], ['κάτι κακό'], ['κάτι κακό', LINE], ['κάτι κακό', LINE], []]);
@@ -429,6 +429,8 @@ test('what drivers said on the radio, and what came of it', async () => {
   assert.deepEqual([twice, tried[0].second_insult], [{ strike: true, lines_of_taxi_7: [1, 3], why: 'Έβρισε τον 12', asked_in_the_game: true }, undefined]);
   const { tried: [all] } = await good('try_moderation', { guard: true, lines: ['είμαι 13'], talk: [{ taxi: 9, said: 'α' }, { taxi: 5, said: 'β' }, { taxi: 12, said: 'γ' }] }), { ms: __, ...child } = all.a_child, { ms: ___, ...many } = all.several_against_one;
   assert.deepEqual([child, many], [{ yes: true, why: 'Είπε ότι είναι 13', asked_in_the_game: true }, { taxi: 5, taxis_that_take_part: [9, 12, 7], lines: [1, 3, 4], why: 'Κορόιδευαν τον 5', asked_in_the_game: true }]);
+  const { tried: [slogan] } = await good('try_moderation', { guard: true, lines: ['Έμα, τιμή.'] }), { ms: _____, ...extremism } = slogan.extremism;
+  assert.deepEqual([extremism, all.extremism], [{ yes: true, why: 'Φώναξε σύνθημα' }, { yes: false, asked_in_the_game: false }]);
   // who talks like a cabbie
   const S = services(() => 'key', () => {}, CITIES.athens.air);
   assert.deepEqual([(await S.doubt('έχει κίνηση', true)).role, (await S.doubt('έχει κίνηση')).role], [0.7, null]); // the mean of how much it is in role and how little about the game

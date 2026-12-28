@@ -15,7 +15,7 @@ Object.assign(globalThis, {
   addEventListener: (what, f) => (heard[what] = f), dispatchEvent: (e) => sent.push(`${e.type} ${e.code}`), requestAnimationFrame: () => 1, cancelAnimationFrame() {},
 });
 Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { getGamepads: () => connected } });
-const { Pad, beside, printed } = await import('./pad.js'), { BUTTONS, MORE_BUTTONS } = await import('./bits.js'), { readFileSync } = await import('node:fs');
+const { Pad, beside, printed } = await import('./pad.js'), { wheeled } = await import('./wheels.js'), { BUTTONS, MORE_BUTTONS } = await import('./bits.js'), { readFileSync } = await import('node:fs');
 
 const ORDER = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'view', 'menu', 'l3', 'r3', 'up', 'down', 'left', 'right'];
 /** A controller in somebody's hands. down: names of buttons, or for the triggers how far. */
@@ -181,6 +181,28 @@ test('whoever shows us which is which has it that way, and what they pressed for
   p.put({}, 0), assert.deepEqual(pad.step(), ['keydown Period', 'keyup Period']), p.put(), pad.step();
   assert.equal(names['--pad-a'], '"1"', 'for the answer there is the key');
   pad.forget(), pad.step(), p.put({ gas: 1 }), pad.step(), assert.equal(pad.gas, 0);
+});
+test('a wheel steers from its first degrees once somebody drives with its pedals, and one that only stands there leaves the cab to the keys', () => {
+  const p = G29(), pad = start(p), turn = (v, down = {}) => (p.put({ turn: v, ...down }), pad.step(), pad.steer);
+  p.put({}, 3), pad.step();
+  assert.equal(turn(0.05), 0, 'it stands there, turned a little');
+  assert.ok(Math.abs(turn(0.05, { gas: 0.5 }) - 0.06) < 0.01 && Math.abs(turn(0.05) - 0.06) < 0.01, 'also without the gas');
+  assert.ok(turn(0.49) > 0.7 && turn(0.7) === 1 && turn(-0.7) === -1 && turn(0.005) === 0);
+  heard.keydown({ isTrusted: true, code: 'KeyH' }), assert.ok(turn(0.05) > 0, 'the horn on the keyboard is no steering');
+  heard.keydown({ isTrusted: true, code: 'KeyA' }), assert.equal(turn(0.05), 0);
+  p.id = 'Thrustmaster T80 (Vendor: 044f Product: b66a)', assert.ok(Math.abs(wheeled(p, 0.5) - 0.495) < 0.01);
+});
+test('whoever shows us their horn has it there for as long as they press it, and no longer where it was', () => {
+  const p = G29(), pad = start(p), say = (b) => (p.put({}, b), pad.step());
+  say(3), say(), assert.equal(names['--pad-x'], '"○"');
+  assert.deepEqual([pad.knows('horn'), say(2), pad.pressed.horn, say()], [true, ['keydown KeyH'], 1, ['keyup KeyH']]);
+  pad.learn('horn', () => {}), pad.step(), say(23), say(), pad.step(3000);
+  assert.deepEqual([say(23), say(23), pad.pressed.horn, say(), say(2), say()], [['keydown KeyH'], [], 1, ['keyup KeyH'], [], []]);
+  assert.deepEqual([names['--pad-x'], pad.knows('horn')], ['"κουμπί 24"', true]);
+  pad.learn('horn', () => {}), pad.step(), say(4), say(), pad.step(6000);
+  assert.deepEqual([say(4), say(), say(0), say()], [['keydown KeyH'], ['keyup KeyH'], ['keydown Space'], ['keyup Space']], 'they talk with another one then');
+  say(4), page = { matches: () => false, querySelectorAll: () => [], querySelector: () => null }, assert.deepEqual(pad.step(), ['keyup KeyH'], 'not for ever, when a page opens'), page = null, say();
+  pad.forget(), assert.deepEqual([say(2), say()], [['keydown KeyH'], ['keyup KeyH']]);
 });
 test('a stick on a plug of its own does not take the place of the wheel', () => {
   const p = G29(), shifter = hands(1, 'T.Rudder shifter (Vendor: 9999 Product: 0001)', ''), pad = byHand(p, shifter), put = [];

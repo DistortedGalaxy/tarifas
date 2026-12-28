@@ -1,7 +1,7 @@
-// What the words alone find of the two things that lib/shield.ts looks for. All of these lines are made up. Whether Claude judges them well is tried with try_moderation (lib/mcp.ts).
+// What the words alone find of the things that lib/shield.ts looks for. All of these lines are made up. Whether Claude judges them well is tried with try_moderation (lib/mcp.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EVENING, childish, crowded, hunters, minor, youths } from './shield';
+import { EVENING, childish, crowded, extremist, hunters, minor, youths } from './shield';
 import { numbered } from './talk/referee';
 
 const T = 1e12, after = (question: string, secs = 5, own = false) => [{ text: question, at: T - secs * 1000, own }];
@@ -13,6 +13,13 @@ test('a number is an answer when somebody else has just asked for it', () => {
   for (const q of ['Πόσο χρονών είσαι ρε;', 'Πόσων ετών είσαι;', '63 πόσο είσαι;', 'Τι ηλικία έχεις;']) for (const a of ['13', 'Δεκατρία.', '14 ρε', 'εγώ; 15', 'Γυμνάσιο πάω.'])
     assert.ok(childish(a, T, after(q)), `${q} ${a}`);
   assert.deepEqual([childish('13', T, []), childish('13', T, after('Πόσο χρονών είσαι;', 60)), childish('13', T, after('Πόσο χρονών είσαι;', 5, true)), childish('Πού είναι το 13;', T, after('Ποιος πάει Κηφισιά;')), childish('35', T, after('Πόσο χρονών είσαι;')), childish('Το 13 να πάει από την άλλη μεριά καλύτερα', T, after('Πόσο χρονών είσαι;'))], [false, false, false, false, false, false]);
+});
+test('somebody may have spoken for Golden Dawn or Kasidiaris, also when the slogan was written down as something else', () => {
+  for (const t of ['Αίμα, τιμή, Χρυσή Αυγή!', 'Αίμα και τιμή', 'Ε μα τιμή;', 'Έμα, τιμή.', 'έμα τη μη', 'Ρε μα τιμή ρε', 'της Χρυσής Αυγής', 'Χρυσαυγίτες', 'Ο Κασιδιάρης', 'στον κασιδιάρη'])
+    assert.ok(extremist(t, T, []), t);
+  for (const t of ['Είναι θέμα τιμής', 'Τι τιμή έχει η βενζίνη;', 'Ήταν τιμή μου', 'Κρέμα, τιμή 5 ευρώ', 'Στρίψε στην Αυγής', 'Καλησπέρα'])
+    assert.ok(!extremist(t, T, []), t);
+  assert.deepEqual([5, 60].map((secs) => extremist('Μόνο αυτοί ρε', T, after('Χρυσή Αυγή;', secs))), [true, false], 'who is meant was said just before');
 });
 test('16 and 17 may speak, and whoever says only that they are a minor may be that', () => {
   for (const t of ['Είμαι 16.', 'είμαι 17 χρονών και οδηγώ καλύτερα από σένα', 'Είμαι δεκαεπτά', 'είμαι ανήλικος, τι να κάνω', 'δεν είμαι ακόμα 18', 'είμαι κάτω από 18', 'γεννήθηκα το 2010', 'δευτέρα λυκείου πάω', 'έχω αύριο σχολείο', "I'm 17"])

@@ -71,7 +71,7 @@ test('a driver hears twice that it runs low, once each, and where to go', () => 
   drive(0.5), assert.equal(toasts.length, 0);
   drive(5), assert.equal(toasts.length, 1);
   assert.match(toasts[0], /^Άναψε το λαμπάκι της βενζίνης\. Πρατήριο: Λιοσίων, 400 μ\. Σταματήστε στις αντλίες και έρχεται ο βενζινάς\.$/);
-  drive(LASTS * LOW - 5.5), assert.equal(toasts.length, 2), assert.match(toasts[1], /^Τελειώνει/);
+  drive(LASTS * LOW - 5.5), assert.equal(toasts.length, 2), assert.match(toasts[1], /^Τελειώνει.*τα διπλά\.$/);
   assert.deepEqual(notes.map(([what, { low }]) => [what, low]), [['petrol', 1], ['petrol', 2]]);
   assert.deepEqual([metres(20), metres(640), metres(1240)], ['100 μ.', '600 μ.', '1,2 χλμ.']);
 });

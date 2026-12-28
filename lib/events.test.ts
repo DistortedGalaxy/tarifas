@@ -119,4 +119,5 @@ test('petrol: what it was, what it cost, and what was not sold', () => {
   assert.deepEqual(row({ dry: true, euros: 56.4 }), [['petrol', 'can', 56.4]]);
   assert.deepEqual([row({ dry: true, euros: 0 })[0][1], row({ no: 'full' })[0][1], row({ left: true })[0][1]], ['can', 'no', 'left']);
   assert.deepEqual(row({ low: 1, away: 800 }), [], 'a lamp that comes on is nothing one meets');
+  assert.deepEqual(row({ missed: 'drove', secs: 3 }), [], 'nor is somebody who was still on his way');
 });

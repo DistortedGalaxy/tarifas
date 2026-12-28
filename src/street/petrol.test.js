@@ -30,7 +30,7 @@ function stop({ row = ROW, u = 0, v = -3, turn = 0, fuel = 0.2, finer = 0, money
     places: { nav: g.nav, clear: (x, z, r) => !solid(x, z, r) && clear(...s.of(x, z)) }, sounds: { once() {} }, folk: { hold: { who: new Set() } },
   };
   const pumps = (st.pumps = new Pumps(st));
-  const go = (secs, v = 0) => { for (let i = 0; i < secs * 20; i++) (car.v = v), (car.x += Math.cos(car.h) * v * 0.05), (car.z += Math.sin(car.h) * v * 0.05), (g.clock.now += 50), (st.t += 0.05), (f.hush -= 0.05), f.answers.update(0.05), p.update(0.05, Math.abs(v) * 0.05, true), pumps.update(0.05, true); };
+  const go = (secs, v = 0, playing = true) => { for (let i = 0; i < secs * 20; i++) (car.v = v), (car.x += Math.cos(car.h) * v * 0.05), (car.z += Math.sin(car.h) * v * 0.05), (g.clock.now += 50), (st.t += 0.05), (f.hush -= 0.05), f.answers.update(0.05), p.update(0.05, Math.abs(v) * 0.05, true), pumps.update(0.05, playing); };
   return { g, f, p, s, car, pumps, him: pumps.attendant, can: pumps.rescue, notes, heard, seen, toasts, told, put, go, side: ({ x, z }) => (z - car.z) * Math.cos(car.h) - (x - car.x) * Math.sin(car.h) };
 }
 const last = (a) => a.at(-1);
@@ -76,6 +76,37 @@ test('he comes to whoever smokes or drinks a coffee, and to whoever looks at the
   reads.g.map.open = false, reads.go(1), assert.equal(reads.him.step, 'ask');
   const held = stop();
   held.pumps.attendant.st.police = { holds: true }, held.go(14), assert.equal(held.him.step, null, 'not while the police are at the window');
+});
+test('whoever pulls up to the next pump, or opens the menu, does not have to wait from the start', () => {
+  // as a driver did it on 28 Dec 2026: ten seconds, a few metres, fifteen seconds, a few metres, and nobody had asked
+  const { g, him, go, notes, car, side } = stop({ u: -2, v: -2.2, ride: { p: { voice: 'stavros' }, mood: 0 }, state: 'ride' });
+  go(3), assert.equal(him.step, 'come');
+  const [man] = him.who, was = [man.x, man.z];
+  go(3, 1), assert.equal(him.step, 'come'), assert.equal(him.who[0], man, 'the same one, who has not gone back in');
+  assert.ok(Math.hypot(man.x - was[0], man.z - was[1]) < 3, 'and waits where he is');
+  go(6), assert.equal(him.step, 'ask'), assert.ok(Math.abs(side(man)) < 1.8 && Math.hypot(man.x - car.x, man.z - car.z) < 3, 'he is at the window');
+  go(0.5, 1), assert.equal(him.step, 'ask', 'a foot that slips is nothing');
+  go(2, 1.2), assert.equal(him.step, 'come'), assert.equal(g.fares.answers.now, undefined, 'nobody is asked while they drive');
+  go(6), assert.equal(him.step, 'ask'), assert.deepEqual(notes, []);
+  go(3, 8), go(20, 8), assert.deepEqual([him.step, him.who, notes], [null, [], [{ left: true }]]);
+  const menu = stop();
+  menu.go(2), menu.go(40, 0, false), assert.deepEqual([menu.him.step, menu.heard.length], ['come', 0]);
+  menu.go(1), assert.equal(menu.him.step, 'ask', 'he has waited at the window');
+  menu.go(150, 0, false), assert.deepEqual([menu.him.step, menu.him.who], [null, []], 'but not for ever');
+  const past = stop();
+  past.go(2), past.go(3, 9), assert.deepEqual(past.notes, [{ missed: 'drove', secs: 1 }]);
+  const alone = stop({ clear: (u, v) => v > 1.4 });
+  alone.go(4), alone.go(2, 1), alone.go(9), assert.deepEqual([alone.him.step, alone.him.who], ['ask', []], 'and also where there is no way to the cab');
+});
+test('on foot he is there within seven seconds of the stop, wherever that is, and goes home by the way he has come', () => {
+  for (const row of [ROW, NARROW]) for (const v of [-3, 2.6]) for (const u of [-4, 0, 4]) {
+    const s = stop({ row, u, v });
+    s.go(7), assert.equal(s.him.step, 'ask', `${row[3]} m, at ${u}, ${v}`);
+    const [man] = s.him.who, [a, , c] = s.s.shop;
+    s.f.answers.hears('όχι'), s.go(14), assert.deepEqual(s.him.who, []);
+    const [U, V] = s.s.of(man.x, man.z);
+    assert.ok(V > c - 1 && U > a - 1, 'in his shop');
+  }
 });
 test('the tank fills while one watches, he says a word and goes, and does not come again', () => {
   const s = stop();
