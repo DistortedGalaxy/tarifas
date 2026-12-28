@@ -400,7 +400,7 @@ test('the page before the first word says who hears it, and right above the mark
 });
 test('every kind of strike is in one of the rules, and the shortest silence is the one that the page names', () => {
   const read = (file) => readFileSync(new URL('../../lib/' + file, import.meta.url), 'utf8'), kinds = read('talk/referee.ts').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), { says } = page({}), at = says.findIndex(Array.isArray), rules = says[at];
-  const SAYS = { attack: /απειλείτε.*βρίζετε τους άλλους παίκτες/, hate: /ρατσιστικά, σεξιστικά, ομοφοβικά/, filth: /ακραία χυδαία/, contact: /τηλέφωνα, διευθύνσεις/ };
+  const SAYS = { attack: /απειλείτε.*βρίζετε.*ενοχλείτε τους άλλους παίκτες/, hate: /ρατσιστικά, σεξιστικά, ομοφοβικά/, filth: /ακραία χυδαία/, contact: /τηλέφωνα, διευθύνσεις/ };
   assert.deepEqual(Object.keys(SAYS).sort(), [...kinds].sort());
   for (const k of kinds) assert.equal(rules.filter((r) => SAYS[k].test(r)).length, 1, k);
   assert.ok(rules.every((r) => kinds.some((k) => SAYS[k].test(r))), 'and there is no rule that nobody gets a strike for');
@@ -465,6 +465,8 @@ test('a strike says for how long, what it was for and what the next one brings',
   assert.match(signs[0], /Λόγος: δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά\. Την/);
   signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', pack: true });
   assert.match(signs[0], /Λόγος: πολλοί μαζί εναντίον ενός οδηγού\. Την/);
+  signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind: 'attack', press: true });
+  assert.match(signs[0], /Λόγος: επίμονο φλερτ σε οδηγό που δεν το θέλει\. Την/);
   w.hear({ t: 'quiet', secs: 7 * 86400 }), w.hear({ t: 'quiet', secs: 86400 }), w.hear({ t: 'quiet', secs: 600 });
   assert.deepEqual(said.map((s) => s.match(/για ([^.]+)\./)[1]), ['7 μέρες', '24 ώρες', '10 λεπτά']);
   w.hear({ t: 'quiet', secs: 600, mutes: true });
@@ -480,7 +482,7 @@ test('a strike says for how long, what it was for and what the next one brings',
 });
 test('who has it on reads one small line when somebody else is cut, for every kind of strike, and only if nothing else is there to read', () => {
   const said = [], used = [], list = new Set(), w = Object.assign(Object.create(Wireless.prototype), { on: true, g: { record: { use: (u) => used.push(u) }, hud: { to: { classList: { add: (c) => list.add(c), contains: (c) => list.has(c) } }, toast: (text) => said.push(text) } } });
-  const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
+  const kinds = [...readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), 'press'];
   for (const kind of kinds) w.cut(kind), assert.match(said.at(-1), /^Ασύρματος: το AI έκοψε έναν που [α-ωά-ώ ]+\.$/, kind), assert.ok(said.at(-1).length < 70);
   assert.deepEqual([said.length, new Set(said).size, [...list], used], [kinds.length, kinds.length, ['aside'], kinds.map(() => 'air cut')]);
   w.cut('something new'), w.on = false, w.cut('attack'), w.on = true, list.add('on'), w.cut('attack');

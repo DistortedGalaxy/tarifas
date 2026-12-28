@@ -3,7 +3,7 @@
 //   quick  Jev: which recorded reaction fits, and is a full answer due?
 //   think  Claude: the passenger's own words
 //   judge  Claude Haiku: marks for the whole conversation
-//   words, doubt, referee, appeal, insults, young, extreme, pack  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
+//   words, doubt, referee, appeal, insults, presses, young, extreme, pack  ElevenLabs, Jev, Claude Haiku and Claude: what drivers say to each other on the wireless (lib/moderate.ts)
 //   voice  ElevenLabs: those words, spoken
 import type Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { type Used, type Who, bill as billed } from './prices';
-import { DOUBTS, EXTREME, IDLE, INSULTS, PACKED, ROLE, RULING, YOUNG, appeal, asked, chatting, company, extreme, game, idle, insults, numbered, often, pack, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
+import { DOUBTS, EXTREME, IDLE, INSULTS, PACKED, PRESSES, ROLE, RULING, YOUNG, appeal, asked, chatting, company, extreme, game, idle, insults, numbered, often, pack, presses, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
@@ -189,6 +189,8 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
     insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
+    /** Whether somebody does not let go of a driver whom they court. Only asked when the words look like it (lib/shield.ts). */
+    presses: (talk: Parameters<typeof talked>[0], again: string) => (spent('guard-press', 1), large<{ lines: number[]; pressing: boolean; why: string }>({ rules: presses(there()), content: talked(talk, again), schema: PRESSES, what: 'press' })),
     /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
     young: (said: Heard, again: string, before: Heard[]) => (spent('guard-age', 1), large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' })),
     /** Whether somebody has spoken for Golden Dawn or Kasidiaris. Only asked when the words look like it (lib/shield.ts). */
