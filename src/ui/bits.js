@@ -46,3 +46,11 @@ export function partOf({ x, z }, { round, ...heart }) {
   if (Math.max(Math.abs(x - heart.x), Math.abs(z - heart.z)) < round) return heart;
   return { x: Math.round(x / STEP) * STEP, z: Math.round(z / STEP) * STEP };
 }
+
+const ROUGH = 500; // metres, from its middle to its edge
+/** A circle that a cab is somewhere in, for a map that does not know where exactly. Never near its middle, and otherwise anywhere. was: the last one. It stays until they have driven out of it: a circle that came along would show the way they go. */
+export function around({ x, z }, was, chance = Math.random) {
+  if (was && Math.hypot(x - was.x, z - was.z) < was.r) return was;
+  const turn = chance() * 2 * Math.PI, off = ROUGH * Math.sqrt(0.1 + 0.65 * chance());
+  return { x: x + Math.cos(turn) * off, z: z + Math.sin(turn) * off, r: ROUGH };
+}

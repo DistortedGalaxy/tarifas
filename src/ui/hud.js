@@ -1,5 +1,5 @@
 import { CITY } from '#here';
-import { FONT, SIDES, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
+import { FONT, SIDES, around, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
 import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { Options } from './options.js';
@@ -542,7 +542,7 @@ export function folds(g, W, H) {
 /** A cab as it is drawn on a map, in the colours of its city, and what is written on it. */
 export const PLATE = CITY.poster ?? { cab: '#ffc400', ink: '#16150f' };
 
-const TOLD = '#1b3f94', PEN = '#1d3fae', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
+const TOLD = '#1b3f94', PEN = '#1d3fae', HERE = '#da2e1c', TAP = 7, FINGER = 24; // what is written on it, and in pixels: how far a tap may slip, and how exact it is
 /** Pixels to a metre: nobody can take the map further away than that. All of it fits on a screen then. */
 export const LEAST = 0.02;
 /** Computers and iPhones draw it without the graphics card (that is what the word does): all the streets at once can stop an Intel card for seconds, and then Windows takes the picture of the game away. On 25 Dec 2026 that had
@@ -565,7 +565,7 @@ function rank(g, a, b, k) {
   g.fillText(word ? 'ΤΑΞΙ' : 'Τ', a, b + 0.5);
 }
 
-/** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins.
+/** A fold-out paper map. It shows where the others are, and the two ends of a ride. Where you are it says only once, when a shift begins, and after that only roughly.
     from: { x, z, el }, mark: { x, z, el } where the passenger goes, here: { x, z, h } you, as long as the first page is open. */
 export class PaperMap {
   /** car: whose map it is. The one in /admin is nobody's. */
@@ -627,7 +627,7 @@ export class PaperMap {
     if (!on) return;
     this.atlas?.show();
     if (this.pinned?.el) this.pinned = null; // that no street goes there they have read
-    if (this.car && !this.mark) this.turn();
+    if (this.car) this.turn();
     this.view ??= this.mark ? this.both() : { ...this.part, k: Math.min(innerWidth, innerHeight) / 6200 };
     this.draw();
     this.onOpen?.();
@@ -639,8 +639,15 @@ export class PaperMap {
     this.zoom(by);
     this.moved();
   }
-  /** Without a ride it opens on the part of the city they are in. As long as they stay in it, it stays as they left it. */
+  /** Roughly where they are, a circle. None on the first map of a shift and with a GPS, which both show the cab itself, nor on the one in /admin. */
+  where() {
+    return this.car && !this.guide && !this.here ? (this.ring = around(this.car, this.ring)) : null;
+  }
+  /** Without a ride it opens on the part of the city they are in. As long as they stay in it, it stays as they left it, unless they are in another circle by now and it lies out of sight. */
   turn() {
+    const { ring, view } = this, now = this.where();
+    if (now && now !== ring && view && (Math.abs(now.x - view.x) * view.k > (this.c.clientWidth || innerWidth * 0.86) / 2 || Math.abs(now.z - view.z) * view.k > (this.c.clientHeight || innerHeight * 0.86) / 2)) this.view = null;
+    if (this.mark) return;
     const { part: was } = this, part = (this.part = partOf(this.car, CITY.heart));
     if (!this.here && was && (part.x !== was.x || part.z !== was.z)) this.view = null;
   }
@@ -705,16 +712,17 @@ export class PaperMap {
     this.toggle(true);
     go.focus({ preventScroll: true });
   }
-  /** A ride: its two ends. The next time the map opens, both are on it. */
+  /** A ride: its two ends. The next time the map opens, both are on it, and so is the circle that they are in. */
   ride(from, mark) {
     Object.assign(this, { from: from && { ...from, el: 'Αφετηρία' }, mark: mark && { ...mark, el: 'Προορισμός' } });
     if (mark) this.view = null, from && void this.fetch(this.both());
     if (this.open) this.toggle(true);
   }
   both() {
-    const { from: a, mark: b } = this, W = (this.c.clientWidth || innerWidth * 0.86) - 150, H = (this.c.clientHeight || innerHeight * 0.86) - 150;
-    const k = Math.min(0.7, Math.max(LEAST, Math.min(W / Math.abs(a.x - b.x || 1), H / Math.abs(a.z - b.z || 1))));
-    return { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 - 28 / k, k }; // a little lower than the middle: the button that closes the map is at the top
+    const { from: a, mark: b } = this, c = this.where(), W = (this.c.clientWidth || innerWidth * 0.86) - 150, H = (this.c.clientHeight || innerHeight * 0.86) - 150;
+    const ends = (n) => [a[n], b[n], ...(c ? [c[n] - c.r, c[n] + c.r] : [])], [[l, r], [t, u]] = ['x', 'z'].map((n) => [Math.min(...ends(n)), Math.max(...ends(n))]);
+    const k = Math.min(0.7, Math.max(LEAST, Math.min(W / (r - l || 1), H / (u - t || 1))));
+    return { x: (l + r) / 2, z: (t + u) / 2 - 28 / k, k }; // a little lower than the middle: the button that closes the map is at the top
   }
   /** A word on the map that has to be read before the street names around it. */
   label(g, t, a, b, ink) {
@@ -741,7 +749,8 @@ export class PaperMap {
     if (!this.open || now - this.cabsAt < 300) return;
     this.cabsAt = now;
     this.cabs = cabs;
-    if (this.turned !== this.nav.shut.turn || this.led !== this.guide?.routes) this.draw(); // a street has closed or opened meanwhile, or the GPS has another way
+    const { ring } = this;
+    if (this.turned !== this.nav.shut.turn || this.led !== this.guide?.routes || (this.where() && this.ring !== ring)) this.draw(); // a street has closed or opened meanwhile, the GPS has another way, or the cab has rolled out of its circle
     this.over();
   }
   over() {
@@ -794,7 +803,17 @@ export class PaperMap {
     if (!this.sea) void this.shore();
     this.turned = this.nav.shut.turn;
     const { X, Z, words } = chart(g, this.nav, this.view, [W, H], { sea: this.sea, known: [...this.known.on.values()], shut: this.nav.shut.on });
+    const round = this.where();
+    if (round) {
+      g.fillStyle = 'rgba(218,46,28,.13)';
+      g.strokeStyle = HERE;
+      g.lineWidth = 3;
+      g.setLineDash([10, 7]);
+      g.beginPath(), g.arc(X(round.x), Z(round.z), round.r * k, 0, 7), g.fill(), g.stroke();
+      g.setLineDash([]);
+    }
     const ranks = this.ranks?.() || [], touch = document.body.classList.contains('touch'), [one, two] = touch ? [108, 84] : [H - 59, H - 37]; // where the map says something, twice at most: on a touch screen the pedals stand over the lower edge, so what the map says is under the button that closes it
+    const tags = [[110, 45, 110, 30], [Math.min(W / 2, 240), (one + two) / 2, Math.min(W / 2, 240), 20]]; // where that button and something written stand already, as in words
     this.atlas?.draw(g, this.view, [W, H], { words: [...words, [170, (one + two) / 2, 170, 22], [105, H - 16, 100, 8]], posts: ranks.map((s) => [X(s.x), Z(s.z), k > 0.3 ? 19 : 7, 8]) });
     for (const s of ranks) rank(g, X(s.x), Z(s.z), k);
     for (const { mid, title } of this.nav.shut.on) this.label(g, title, X(mid.x), Z(mid.z) - 24, '#b3261e');
@@ -812,6 +831,7 @@ export class PaperMap {
       }
       g.stroke();
       this.label(g, this.mark.el, a, b - 42, PEN);
+      tags.push([a, b - 42, 60, 13]);
     }
     if (this.from && !this.here && (this.mark || !this.guide)) {
       const a = X(this.from.x), b = Z(this.from.z), under = this.mark && Math.abs(X(this.mark.x) - a) < 130 && Math.abs(Z(this.mark.z) - b) < 80; // two ends close together
@@ -823,11 +843,17 @@ export class PaperMap {
       g.fill();
       g.stroke();
       this.label(g, this.from.el, a, b + (under ? 30 : -28), '#16150f');
+      tags.push([a, b + (under ? 30 : -28), 75, 13]);
+    }
+    if (round && Math.abs(X(round.x) - W / 2) < W / 2 + round.r * k) {
+      const a = Math.min(Math.max(X(round.x), 85), W - 85), b = Z(round.z), r = round.r * k + 19;
+      const free = (y) => y > 20 && y < H - 20 && !tags.some(([u, v, w, h]) => Math.abs(u - a) < w + 78 && Math.abs(v - y) < h + 16);
+      this.label(g, 'Είστε κάπου εδώ', a, [b + r, b - r].find(free) ?? Math.min(Math.max(b - r, 150), b + r), HERE); // under it, or over it, or in it when there is more of it than of the paper
     }
     if (this.here) {
       const a = X(this.here.x), b = Z(this.here.z);
       cab(g, a, b, this.here.h);
-      this.label(g, 'Είστε εδώ', a, b + 38, '#da2e1c'); // below: the name of the place is above
+      this.label(g, 'Είστε εδώ', a, b + 38, HERE); // below: the name of the place is above
     }
     folds(g, W, H);
     g.fillStyle = 'rgba(61,52,35,.7)';
@@ -843,9 +869,9 @@ export class PaperMap {
       g.fillText(t, 16, low);
     };
     if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', one, PEN);
-    // many wait for themselves to show up on it, because the others do. Whoever looks at the one in /admin is not on it
+    // the circle is only roughly where they are, while the others show up with a number. Whoever looks at the one in /admin is not on it
     // and how one gets a GPS is what drivers ask each other most of all. Upright, a phone has room for the short of it
-    if (this.car && !this.guide && !this.here) say(W > 620 ? `Χωρίς GPS ο χάρτης δεν δείχνει πού είστε. Το πουλάει κάποιος πελάτης, ${PRICES.gps} €` : `Το GPS δείχνει πού είστε: ${PRICES.gps} €, από πελάτη`, one, '#16150f');
+    if (this.car && !this.guide && !this.here) say(W > 620 ? `Πού ακριβώς είστε το δείχνει το GPS. Το πουλάει κάποιος πελάτης, ${PRICES.gps} €` : `Το GPS δείχνει πού ακριβώς: ${PRICES.gps} €, από πελάτη`, one, '#16150f');
     if (this.known.on.size && this.known.ready) {
       const { n, of } = this.known;
       const many = n === 1 ? 'ένας δρόμος' : `${n} δρόμοι`;
