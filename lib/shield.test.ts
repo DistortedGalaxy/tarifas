@@ -14,10 +14,10 @@ test('a number is an answer when somebody else has just asked for it', () => {
     assert.ok(childish(a, T, after(q)), `${q} ${a}`);
   assert.deepEqual([childish('13', T, []), childish('13', T, after('Πόσο χρονών είσαι;', 60)), childish('13', T, after('Πόσο χρονών είσαι;', 5, true)), childish('Πού είναι το 13;', T, after('Ποιος πάει Κηφισιά;')), childish('35', T, after('Πόσο χρονών είσαι;')), childish('Το 13 να πάει από την άλλη μεριά καλύτερα', T, after('Πόσο χρονών είσαι;'))], [false, false, false, false, false, false]);
 });
-test('somebody may have spoken for Golden Dawn or Kasidiaris, also when the slogan was written down as something else', () => {
-  for (const t of ['Αίμα, τιμή, Χρυσή Αυγή!', 'Αίμα και τιμή', 'Ε μα τιμή;', 'Έμα, τιμή.', 'έμα τη μη', 'Ρε μα τιμή ρε', 'της Χρυσής Αυγής', 'Χρυσαυγίτες', 'Ο Κασιδιάρης', 'στον κασιδιάρη'])
+test('somebody may have spoken for Golden Dawn, Kasidiaris or the Nazis, also when the slogan was written down as something else', () => {
+  for (const t of ['Αίμα, τιμή, Χρυσή Αυγή!', 'Αίμα και τιμή', 'Ε μα τιμή;', 'Έμα, τιμή.', 'έμα τη μη', 'Ρε μα τιμή ρε', 'της Χρυσής Αυγής', 'Χρυσαυγίτες', 'Ο Κασιδιάρης', 'στον κασιδιάρη', 'Χάιλ!', 'Ζικ χάι', 'Heil Hitler', 'τον Χίτλερ', 'νεοναζί είναι', 'του ναζισμού', 'ο φύρερ', 'μια σβάστικα', 'τα Ες Ες', 'στο Άουσβιτς', 'τους Εβραίους'])
     assert.ok(extremist(t, T, []), t);
-  for (const t of ['Είναι θέμα τιμής', 'Τι τιμή έχει η βενζίνη;', 'Ήταν τιμή μου', 'Κρέμα, τιμή 5 ευρώ', 'Στρίψε στην Αυγής', 'Καλησπέρα'])
+  for (const t of ['Είναι θέμα τιμής', 'Τι τιμή έχει η βενζίνη;', 'Ήταν τιμή μου', 'Κρέμα, τιμή 5 ευρώ', 'Στρίψε στην Αυγής', 'Καλησπέρα', 'Άσε τα νάζια', 'είναι ναζιάρα', 'Μέσες άκρες', 'Μιχαήλ;', 'Χάι, με ακούτε;', 'όλοι οι φούρνοι'])
     assert.ok(!extremist(t, T, []), t);
   assert.deepEqual([5, 60].map((secs) => extremist('Μόνο αυτοί ρε', T, after('Χρυσή Αυγή;', secs))), [true, false], 'who is meant was said just before');
 });

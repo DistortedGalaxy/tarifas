@@ -1,6 +1,6 @@
 // Keeps the drivers' wireless bearable, while an admin has this switched on (moderate in lib/settings.ts). Whatever somebody has said is written down, Jev says whether it could be anything, and if so Claude decides whether it is a strike: first the small one, and then the large one has the last word.
 // Swear words are none: it is about attacks on others, hatred, extreme obscenity, and contacts asked for or given out (lib/talk/referee.ts). An everyday insult for another driver passes once, and is one the second time within ten minutes. Every strike takes them off the air at once, the next one within two days for longer. The city server runs this (server/index.ts), and /admin/wireless shows it.
-// Five things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, whoever speaks for Golden Dawn or Kasidiaris is as well, at once and with a plain word about it, several who go for one driver get a strike together, also for lines that would pass one by one, one sexual line to somebody under 18 is a strike, however mild, and so is going on courting a driver who does not want it.
+// Five things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, whoever speaks for Golden Dawn, Kasidiaris or the Nazis is as well, at once and with a plain word about it, several who go for one driver get a strike together, also for lines that would pass one by one, one sexual line to somebody under 18 is a strike, however mild, and so is going on courting a driver who does not want it.
 // What an admin says from the base is written down between their lines, because they answer it, and judged by nobody.
 // The words are deleted after 48 hours, whether this is on or not, and they are in no copy of the database (deploy/backup.sh). The sound is not kept at all, unless an admin has that switched on as well (lib/tapes.ts): then it goes with them.
 import { FIRST } from '../src/cities/signs.js';
@@ -49,7 +49,7 @@ export type Mark = Kind | 'young';
 export type Spoken = { id: string; licence: Heard['licence']; channel?: Channel | 0; at: number; pieces: Uint8Array[]; agreed?: number };
 /** secs: so long they are off the air. next: and so long the next time. soon: and so long if that comes within so many seconds (within) of when they are back, if it is longer still. again: this one did. twice: for a second insult, and not for what they have just said alone. pack: with others against one driver. press: they do not let go of one whom they court. */
 export type Strike = { secs: number; next: number; soon?: number; within?: number; again?: true; kind: Exclude<Kind, 'extreme'>; twice?: true; pack?: true; press?: true };
-/** For good, because they have spoken for Golden Dawn or Kasidiaris. ai: for a page from before, which then says that it was the AI. */
+/** For good, because they have spoken for Golden Dawn, Kasidiaris or the Nazis. ai: for a page from before, which then says that it was the AI. */
 export type Extreme = { secs: number; extreme: true; ai: true; who: string };
 /** No strike: they have said that they are a child. */
 export type Young = { secs: number; young: true; who: string }; // who: the short name that /admin has for them, to be written to us if it is a mistake
@@ -186,7 +186,7 @@ export class Moderator {
     await rows(sql`update talks set back = ${new Date(until).toISOString()}::timestamptz where id = ${said.row} returning id`);
     this.o.told(id, { secs: mins * 60, next: Math.max(mins, next) * 60, ...(Math.max(mins, next) < most && { soon: most * 60, within: SOON / 1000 }), ...(again && mins > cut(n).mins && { again: true }), ...how }, said.channel || 1);
   }
-  /** Off the air for good, for having spoken for Golden Dawn or Kasidiaris. It is a strike like the others, also for a new browser at that address (lib/bans.ts), only without an end. */
+  /** Off the air for good, for having spoken for Golden Dawn, Kasidiaris or the Nazis. It is a strike like the others, also for a new browser at that address (lib/bans.ts), only without an end. */
   private async bar(said: Line) {
     const id = said.id!, from = this.o.now?.() ?? Date.now();
     this.cut.set(id, from);
@@ -226,7 +226,7 @@ export class Moderator {
     const text = await again(), r = text ? await this.o.ears.young(said, text, before) : null;
     return r?.young ? r.why : null;
   }
-  /** Why, if they have just spoken for Golden Dawn or Kasidiaris, and null if not. */
+  /** Why, if they have just spoken for Golden Dawn, Kasidiaris or the Nazis, and null if not. */
   private async extreme(said: Line, before: Line[], again: () => Promise<string>): Promise<string | null> {
     if (!extremist(said.text, said.at, before)) return null;
     const text = await again(), r = text ? await this.o.ears.extreme(said, text, before) : null;
@@ -329,7 +329,7 @@ export async function prune() {
 
 /** channel: 0 is both, from the base. player, licence: null if it was an admin. taped: one can hear it as well. */
 export type Talk = { id: string; city: string; channel: Channel | 0; player: string | null; licence: number | null; at: number; secs: number; text: string; strike: Mark | null; why: string; counts: boolean; trouble: string | null; role: number | null; thanks: Outcome | null; amiss: boolean; taped: boolean };
-/** guarded: a child, support for Golden Dawn or Kasidiaris, several against one, one who does not let go of another, and what would have been one while that only watches. in_role: also those that brought nothing, because the driver had been thanked shortly before, or often enough. */
+/** guarded: a child, support for Golden Dawn, Kasidiaris or the Nazis, several against one, one who does not let go of another, and what would have been one while that only watches. in_role: also those that brought nothing, because the driver had been thanked shortly before, or often enough. */
 export const ONLY = ['strikes', 'guarded', 'unchecked', 'thanked', 'in_role', 'not_in_role', 'marked_wrong'] as const;
 const THOSE = { strikes: sql`t.strike is not null`, guarded: sql`(t.strike in ('young', 'extreme') or t.strike is null and t.why <> '' or t.why like ${`${PACKED}%`} or t.why like ${`${PRESSED}%`})`, unchecked: sql`t.trouble is not null`, thanked: sql`t.thanks = 'sent'`, in_role: sql`t.thanks is not null`, not_in_role: sql`t.role is not null and t.thanks is null`, marked_wrong: sql`t.amiss` };
 /** What an admin looks for in what was said. channel: what whoever is on it has heard, so also an admin. at: around that moment. minutes: only the last so many. page: further back, from the last thing said. */

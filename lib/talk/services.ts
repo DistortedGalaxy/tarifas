@@ -193,7 +193,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     presses: (talk: Parameters<typeof talked>[0], again: string) => (spent('guard-press', 1), large<{ lines: number[]; pressing: boolean; why: string }>({ rules: presses(there()), content: talked(talk, again), schema: PRESSES, what: 'press' })),
     /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
     young: (said: Heard, again: string, before: Heard[]) => (spent('guard-age', 1), large<{ young: boolean; why: string }>({ rules: young(there()), content: asked(said, before, again), schema: YOUNG, what: 'age' })),
-    /** Whether somebody has spoken for Golden Dawn or Kasidiaris. Only asked when the words look like it (lib/shield.ts). */
+    /** Whether somebody has spoken for Golden Dawn, Kasidiaris or the Nazis. Only asked when the words look like it (lib/shield.ts). */
     extreme: (said: Heard, again: string, before: Heard[]) => (spent('guard-extreme', 1), large<{ supports: boolean; why: string }>({ rules: extreme(there()), content: asked(said, before, again), schema: EXTREME, what: 'extreme' })),
     /** Whether several go for one: whom, and in which of these lines. */
     pack: (talk: Heard[]) => (spent('guard-pack', 1), large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' })),

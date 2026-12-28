@@ -42,7 +42,7 @@ function radio({ jev = true, now = Date.now, report, held, two, free }: { jev?: 
         return said.text.includes('bad') ? { verdict: 'attack', why: 'Απείλησε κάποιον' } : { verdict: 'none', why: '' };
       },
       async young({ text }, again) { const yes = [text, again].every((t) => !t.includes('joke')); return { young: yes, why: yes ? 'Είπε ότι είναι 13 χρονών.' : '' }; },
-      async extreme({ text }, again) { asked.push(text); const yes = [text, again].every((t) => /τιμή|Κασιδιάρη/.test(t) && !t.includes('price')); return { supports: yes, why: yes ? 'Φώναξε σύνθημα της Χρυσής Αυγής.' : '' }; },
+      async extreme({ text }, again) { asked.push(text); const yes = [text, again].every((t) => /τιμή|Κασιδιάρη|Χίτλερ/.test(t) && !t.includes('price')); return { supports: yes, why: yes ? 'Φώναξε σύνθημα της Χρυσής Αυγής.' : '' }; },
       async pack(talk) { packs.push(talk.map((l) => `${l.licence} ${l.text}`)); return { ...gang, why: 'Κορόιδευαν τον 5.' }; },
       async appeal({ text }, again, before, hunted, youth) {
         large.push(text), hunted && shouted.push(text);
@@ -461,7 +461,7 @@ test('whoever says that they are a child is off the air for good, without a stri
   await pardon(A);
   assert.deepEqual([await off(A), (await wireless()).off], [0, []], 'it was a mistake');
 });
-test('whoever speaks for Golden Dawn or Kasidiaris is off the air for good, from the first time, and it is a strike', async () => {
+test('whoever speaks for Golden Dawn, Kasidiaris or the Nazis is off the air for good, from the first time, and it is a strike', async () => {
   const r = radio(), t = Date.now() - 20e3;
   await r.say(A, 7, t, 'ε μα τιμή price'), await r.say(A, 7, t + 1e3, 'έμα, τιμή', 2, 'τι τιμή έχει price'), await r.say(B, 9, t + 2e3, 'καλησπέρα');
   assert.deepEqual([r.barred, r.told, await off(A), r.asked], [[], [], 0, ['ε μα τιμή price', 'έμα, τιμή', 'καλησπέρα']], 'about a price, misheard, and what somebody else says right after it');
@@ -480,7 +480,7 @@ test('whoever speaks for Golden Dawn or Kasidiaris is off the air for good, from
 });
 test('somebody who is cut off for a while is gone for good for it all the same, and while the guard only watches or is off nobody is', async () => {
   const r = radio(), t = Date.now() - 20e3;
-  await r.say(B, 9, t, 'bad'), await r.say(B, 9, t + 1e3, 'ζήτω ο Κασιδιάρης');
+  await r.say(B, 9, t, 'bad'), await r.say(B, 9, t + 1e3, 'ζήτω ο Χίτλερ');
   assert.deepEqual([r.told.length, r.barred.length, await off(B)], [1, 1, Math.round((EXTREME - Date.now()) / MIN)]);
   await pardon(B), await rows(sql`delete from talks returning id`);
   await settle({ guard: 'watch' }), await r.say(B, 9, t + 2e3, 'ζήτω ο Κασιδιάρης');

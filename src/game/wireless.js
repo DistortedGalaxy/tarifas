@@ -23,7 +23,7 @@ const HELD = 500; // milliseconds: a city that answers later than this has let o
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
 const OTHERS = { attack: 'έβρισε ή απείλησε', hate: 'μίλησε με μίσος', filth: 'είπε χυδαιότητες', contact: 'ζήτησε ή έδωσε προσωπικά στοιχεία', press: 'ενοχλούσε άλλον επίμονα' }; // the same, for those who hear that somebody was cut
-const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
+const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
 const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
 const PRESS = 'επίμονο φλερτ σε οδηγό που δεν το θέλει'; // a compliment passes, and so do two
 const PACK = 'πολλοί μαζί εναντίον ενός οδηγού'; // also for what would pass alone
@@ -238,7 +238,7 @@ export const page = ({ touch, pad }) => ({
       'Μη λέτε ρατσιστικά, σεξιστικά, ομοφοβικά ή ακραία χυδαία σχόλια.',
       'Μη δίνετε και μη ζητάτε τηλέφωνα, διευθύνσεις ή Instagram.',
     ],
-    'Αλλιώς δεν μιλάτε, από 5 λεπτά ως και για πάντα. <b>Υπέρ Χρυσής Αυγής ή Κασιδιάρη: για πάντα.</b>',
+    'Αλλιώς δεν μιλάτε, από 5 λεπτά ως και για πάντα. <b>Υπέρ ναζί, Χρυσής Αυγής ή Κασιδιάρη: για πάντα.</b>',
     '<b>Ο ασύρματος ηχογραφείται για λόγους ασφαλείας.</b> Ο ήχος σβήνεται σε 48 ώρες, εκτός αν χρειαστεί για καταγγελία.&ensp;<b>Όσα λέτε γράφονται σε κείμενο και τα διαβάζει AI,</b> για έλεγχο και βελτιώσεις. <a href="/aporrito" target="_blank">Απόρρητο</a>', // also while an admin has either of the two off: they can switch it on at any time, and nobody is asked again then
   ],
   tick: 'Είμαι 18+, δέχομαι τους κανόνες και την ηχογράφηση', go: 'Με ασύρματο', also: 'Χωρίς ασύρματο',
@@ -561,11 +561,11 @@ export default class Wireless {
     this.choose(false);
     this.tune(false);
   }
-  /** They have spoken for Golden Dawn or Kasidiaris (lib/shield.ts). For good, and it says so. They go on hearing it. The sign comes once for as long as the page is open: whoever presses the key again reads a line. */
+  /** They have spoken for Golden Dawn, Kasidiaris or the Nazis (lib/shield.ts). For good, and it says so. They go on hearing it. The sign comes once for as long as the page is open: whoever presses the key again reads a line. */
   extreme({ who }) {
     if (this.barred) return this.sign || this.g.hud.toast('Ο ασύρματός σας έκλεισε για πάντα, για εξτρεμισμό. Ακούτε, αλλά δεν μιλάτε.', 7);
     this.barred = true;
-    this.scold(`Υποστηρίξατε τη Χρυσή Αυγή ή τον Κασιδιάρη. Αυτό είναι εξτρεμισμός και εδώ δεν χωράει: δεν θα ξαναμιλήσετε στον ασύρματο, ποτέ. Ακούτε και οδηγείτε κανονικά. Αν έγινε λάθος, γράψτε μας στο hello@tarifas.cab με τον κωδικό ${who}.`, 'Εκτός ασυρμάτου για εξτρεμισμό');
+    this.scold(`Υποστηρίξατε τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη. Αυτό είναι εξτρεμισμός και εδώ δεν χωράει: δεν θα ξαναμιλήσετε στον ασύρματο, ποτέ. Ακούτε και οδηγείτε κανονικά. Αν έγινε λάθος, γράψτε μας στο hello@tarifas.cab με τον κωδικό ${who}.`, 'Εκτός ασυρμάτου για εξτρεμισμό');
   }
   /** They have spoken like a colleague, says the city (lib/moderate.ts): a good word, and half a star for the ride that needs it most. */
   thanks() {

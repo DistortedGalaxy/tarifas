@@ -40,13 +40,15 @@ export function minor(text: string, at: number, before: { text: string; at: numb
   return childish(text, at, before) || MINOR.some((r) => r.test(t)) || (ALONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text))));
 }
 const CALLED = said('(?<!\\p{L})(?:μικρε|ο μικροσ|η μικρη|μικρ(?:ουλ|ουτσ)\\S*|πιτσιρικ\\S*|πιτσιριγκ\\S*|παιδακι|αγορακι|κοριτσακι|μπεμπη\\S*|νιανιαρ\\S*|μπομπιρα\\S*|ανηλικ\\S*|εφηβ\\S*|(?:εχεισ|πασ|εισαι)(?: \\S+){0,3}? (?:μωρο|μαθητ|σχολει|δημοτικ|γυμνασι|λυκει)\\S*|τετοια ηλικια|η μαμα σου|στη μαμα|kid|minor|underage)(?!\\p{L})'); // how somebody is treated whose voice is young
-// Support for Golden Dawn or for Kasidiaris: off the air for good, the first time (the owner, 28 Dec 2026). Their names, and the slogan «αίμα, τιμή», which was written down as «ε μα τιμή» or «έμα, τιμή» every time that somebody had called it out.
+// Support for Golden Dawn, for Kasidiaris or for the Nazis: off the air for good, the first time (the owner, 28 Dec 2026). Their names, and the slogan «αίμα, τιμή», which was written down as «ε μα τιμή» or «έμα, τιμή» every time that somebody had called it out.
 const NAMED = said('χρυσ\\S* ?αυγ|χρυσαυγ|κασ+[ιη]δ[ιη]?αρ|μιχαλολιακ|ρουπακια|φυσσα|εγερθ[ηιυε]|golden dawn'), SLOGAN = said('(?<!\\p{L})(?:αιμα|γαιμα|εμμ?α|(?:(?:ρ?ε|αι|α),? )?μα)[\\s,.;!·-]*(?:και |κι |η )?[\\s,]*(?:τιμη|τη μη|τι μη|τιμι)(?!\\p{L})');
+// The same for the Nazis, with what they did and whom they did it to. Without its accent «με νάζι» is among them, and Claude lets it pass.
+const NAZIS = said('(?<!\\p{L})(?:(?:νεο)?ναζι(?!α|αρ)|nazi|εθνικοσοσιαλισ|χαιλ(?!\\p{L})|heil|[σζ]ιγ?κ χα[ιη]|αδολφ|ραιχ|φ[υι]ο?υ?ρερ|f[uü]hrer|σβαστικ|αγκυλωτ|γκεσταπο|(?:εσ[ -]?εσ|(?:τα|των|στα) ss)(?!\\p{L})|βερμαχτ|γκ(?:ε|αι)μπελ|χιμλερ|γκερινγκ|μενγκελε|αουσβιτσ|νταχαου|ολοκαυτωμ|κρεματορι|θαλαμ\\S* αερι|στουσ φουρνουσ|εβραι)|χιτλερ|hitler');
 const AFTER = 30_000; // milliseconds: «μόνο αυτοί» is about them if somebody has just named them
 const LATELY = 2; // lines back, of whoever
 /** Whether somebody may have spoken for them. before: what was said shortly before it, the last one last. */
 export function extremist(text: string, at: number, before: { text: string; at: number }[]) {
-  const names = (s: string) => ((t) => NAMED.test(t) || SLOGAN.test(t))(bare(s).replace(/\s+/g, ' ').trim());
+  const names = (s: string) => ((t) => NAMED.test(t) || SLOGAN.test(t) || NAZIS.test(t))(bare(s).replace(/\s+/g, ' ').trim());
   return names(text) || before.slice(-LATELY).some((b) => at - b.at < AFTER && names(b.text));
 }
 
