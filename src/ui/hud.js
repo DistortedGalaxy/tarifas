@@ -1,5 +1,5 @@
 import { CITY } from '#here';
-import { FONT, SIDES, around, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
+import { FONT, GAME, SIDES, around, bare, cap, el, esc, euro, partOf, sideOf } from './bits.js';
 import { Graphics } from './graphics.js';
 import { Menu } from './menu.js';
 import { Options } from './options.js';
@@ -38,6 +38,7 @@ export class Hud {
     this.root = root;
     this.heard = new Promise((ok) => (this.hears = ok)); // the menu is up long before the game listens to it (main.js)
     root.innerHTML = '';
+    void document.fonts?.load(`700 14px ${GAME}${FONT}`, '€').catch(() => {}); // the map writes with it, and a canvas does not wait for a font
     this.sub = el('div', 'sub');
     this.pr = el('div', 'prompt');
     this.st = el('div', 'stats');
@@ -861,7 +862,7 @@ export class PaperMap {
     g.font = `500 12px ${FONT}`;
     g.fillText('© OpenStreetMap contributors', 16, H - 16);
     const say = (t, low, colour) => {
-      g.font = `700 14px ${FONT}`;
+      g.font = `700 14px ${GAME}${FONT}`;
       g.lineWidth = 6;
       g.strokeStyle = '#f7f1e1';
       g.strokeText(t, 16, low);

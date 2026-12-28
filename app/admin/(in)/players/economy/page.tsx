@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/e
         {ids.length > 1 && <nav className="pick" aria-label="Πόλη"><Link href={to({ city: '' })} aria-current={city ? undefined : 'true'}>Όλες οι πόλεις</Link>{ids.map((id) => <Link key={id} href={to({ city: id })} aria-current={id === city ? 'true' : undefined}>{SIGNS[id].is}</Link>)}</nav>}
         <Back days={days} to={(d) => to({ days: d })} />
       </Head>
-      <div className="board">
+      <div className="board coins">
         <section className="afloat">
           <div className="tile"><span>Κυκλοφορούν τώρα</span><b>{whole(purse)}</b><small>{wheel ? `στις τσέπες ${wheel === 1 ? 'ενός οδηγού' : `${n1(wheel)} οδηγών`}, περίπου ${whole(purse / wheel)} ο καθένας` : 'κανείς στο τιμόνι'}</small></div>
           {round.length > 1 && <table className="bars"><tbody>{round.map((r) => <tr key={r.city}><td>{SIGNS[cityOf(r.city)].is}<br /><span className="soft small">{n1(r.drivers)} {r.drivers === 1 ? 'οδηγός' : 'οδηγοί'}</span></td><td><i className="meter" style={{ width: `${(r.euros / full) * 100}%` }} /></td><td className="n"><b>{whole(r.euros)}</b></td></tr>)}</tbody></table>}
