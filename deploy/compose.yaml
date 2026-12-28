@@ -5,7 +5,7 @@ x-app: &app
   restart: unless-stopped
   env_file: ${SRV:-/srv}/env
   environment: &env
-    DATABASE_URL: postgres://tarifas:${DB_PASSWORD}@db:5432/tarifas
+    DATABASE_URL: ${DATABASE_URL:-postgres://tarifas:${DB_PASSWORD}@db:5432/tarifas} # the one here, unless /srv/env names another
   depends_on: { db: { condition: service_healthy } }
   logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }
 x-web: &web
@@ -50,5 +50,19 @@ services:
     environment: { POSTGRES_USER: tarifas, POSTGRES_DB: tarifas, POSTGRES_PASSWORD: "${DB_PASSWORD}" }
     volumes: ["db:/var/lib/postgresql"]
     healthcheck: { test: ["CMD-SHELL", "pg_isready -U tarifas"], interval: 3s, timeout: 3s, retries: 20 }
+    logging: *logging
+  # For cities on machines of their own (`far` in up.sh, which starts these two only then): the way in from our private network, to the door that Caddy keeps for the web
+  # (http://:5181 in the Caddyfile) and to the database. They stand beside Caddy and not in it: another port for Caddy would start it anew, and cut everybody off.
+  gate:
+    image: alpine/socat:1.8.0.3
+    restart: unless-stopped
+    command: tcp-listen:5181,fork,reuseaddr tcp:caddy:5181
+    ports: ["${NEAR:-127.0.0.1}:5181:5181"]
+    logging: *logging
+  gate-db:
+    image: alpine/socat:1.8.0.3
+    restart: unless-stopped
+    command: tcp-listen:5432,fork,reuseaddr tcp:db:5432
+    ports: ["${NEAR:-127.0.0.1}:5432:5432"]
     logging: *logging
 volumes: { db: {}, caddy: {} }
