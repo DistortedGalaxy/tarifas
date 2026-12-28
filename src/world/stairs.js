@@ -1,5 +1,5 @@
 // Streets that are stairs. The map has them as strips of paving that run up the hill like a ramp; here they get their steps, a low wall on each side and a handrail. Like yards.js: laid over the pieces of the map as those come
-// in, in the props and the ground of the piece, with no material, no picture and no draw call of its own. Where they are and how wide: tools/stairs.mjs.
+// in, in the props and the ground of the piece, with no material, no picture and no draw call of its own. Where they are and how wide: tools/stairs.mjs. Bollards keep cars off them: tools/bollards.mjs.
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { inside, lay } from './grounds.js';
 import { GROUND } from '#ground';
@@ -7,15 +7,34 @@ import { GROUND } from '#ground';
 const Q = 1 / 50, KERB = 0.14, hyp = Math.hypot;
 export const LEAST = 0.6, STEEP = 0.1; // metres that stairs climb at least, and how steep they are: with less of it the ground of the game is too flat for them there
 const PLAIN = 0, PED = 2, UNDER = [3, 4, 8, 'site', 'earth', 'wood']; // a picture of the props, and the layers of the ground that make room
-const CHEEK = 0.2, OVER = 0.16, LONG = 7; // metres: how wide the walls beside them are, how far those stand above the steps, and how long a stretch is at most, for the ground bends
+export const CHEEK = 0.2; // metres: how wide the walls beside them are
+const OVER = 0.16, LONG = 7; // metres: how far those stand above the steps, and how long a stretch is at most, for the ground bends
 const TREAD = [0.27, 1.15]; // the shortest and the longest step. On a slope gentler than that the paving stays as it is
-const LOOKS = [[0xb7b0a2, 0xd8d1c2, 0xc2bbac, 0x99917f], [0xc4bcab, 0xe6dfcf, 0xd8d2c4, 0xa89f8b], [0xa9a59b, 0xcdc8bc, 0xb5b0a5, 0x8c877a]], IRON = [0x3c4448, 0x5b6a72, 0x2f5a45];
+const LOOKS = [[0xb7b0a2, 0xd8d1c2, 0xc2bbac, 0x99917f], [0xc4bcab, 0xe6dfcf, 0xd8d2c4, 0xa89f8b], [0xa9a59b, 0xcdc8bc, 0xb5b0a5, 0x8c877a]], IRON = [0x3c4448, 0x5b6a72, 0x2f5a45], POST = 0x2f3436, BAND = 0xe9e4d6;
 
 /** The stairs whose middle is in a piece: { half, rail, line: [[x, z], ...] from the foot to the top, seed }, in world metres. */
 export function stairs(i, j) {
   const ox = X0 + i * CHUNK, oz = Z0 + j * CHUNK;
   return (GROUND.stairs?.[`${i}_${j}`] || []).map(([half, rail, ...p]) => ({ half: half / 10, rail: rail > 0, seed: Math.abs(p[0] * 7 + p[1]), line: p.flatMap((v, k) => (k % 2 ? [] : [[ox + v / 10, oz + p[k + 1] / 10]])) }));
 }
+
+/** The bollards of a piece that keep cars off its stairs, in world metres (tools/bollards.mjs). */
+export const bollards = (i, j) => { const p = GROUND.bollards?.[`${i}_${j}`] || []; return p.flatMap((v, k) => (k % 2 ? [] : [[X0 + i * CHUNK + v / 10, Z0 + j * CHUNK + p[k + 1] / 10]])); };
+/** Where the low walls beside its stairs stop a cab, for there may be open ground next to them: so close together that no cab gets through, also round a bend. */
+export function sides(i, j) {
+  const out = [];
+  for (const { half, line } of stairs(i, j)) {
+    const w = half + CHEEK / 2, turn = line.slice(1).map((b, k) => Math.atan2(b[1] - line[k][1], b[0] - line[k][0])), both = ([x, z], h) => { for (const o of [w, -w]) out.push([x - Math.sin(h) * o, z + Math.cos(h) * o]); };
+    turn.forEach((h, k) => {
+      const [a, b] = [line[k], line[k + 1]], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 1.4);
+      for (let q = k ? 0 : 1; q < n + (k < turn.length - 1 ? 1 : 0); q++) both([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n], h);
+      if (k) both(a, turn[k - 1] + Math.atan2(Math.sin(h - turn[k - 1]), Math.cos(h - turn[k - 1])) / 2);
+    });
+  }
+  return out;
+}
+/** What stops a cab there, as x, z and how wide, one after the other: the bollards, and those walls where they are in nobody's way on a street. */
+export const stops = (i, j) => { const free = GROUND.free?.[`${i}_${j}`] || []; return [...bollards(i, j), ...sides(i, j).filter((_, k) => !free.includes(k))].flatMap(([x, z]) => [x, z, 0.15]); };
 
 /** Changes a piece of the map as it comes in: as wide as they are the ground is paved, and nothing stands there. */
 export function tend(c, i, j) {
@@ -63,7 +82,7 @@ export function build(P, i, j, H, fine) {
       for (let k = 0; steps && k < n; k++) {
         const y = ya + up * (k + 1), t = k * long;
         // the edge is worn pale and the corner under it dark, or from below one would not see where one ends and the next begins. On phones one step is darker than the next
-        const foot = y - up - 0.04, edge = fine ? y - 0.045 : y;
+        const foot = y - up - 0.04 - (k ? 0 : down[0]), edge = fine ? y - 0.045 : y;
         face(at(t, -half, foot), at(t, half, foot), at(t, half, edge), at(t, -half, edge), fine || k % 2 ? dark : front);
         if (fine) face(at(t, -half, edge), at(t, half, edge), at(t, half, y), at(t, -half, y), front);
         face(at(t, -half, y), at(t, half, y), at(t + long, half, y), at(t + long, -half, y), top);
@@ -84,5 +103,10 @@ export function build(P, i, j, H, fine) {
       if (fine) face(at(0, -r, lo), at(0, r, lo), at(l, r, hi), at(l, -r, hi), iron);
     }
   }
-  return { glows: [], spots: [] };
+  for (const [x, z] of bollards(i, j)) {
+    const y = H(x, z) + KERB, o = [x - ox, y - 0.1, z - oz];
+    P.box(o, [1, 0], [0, 1], 0.07, 0.07, 0.85, PLAIN, POST);
+    if (fine) P.box([o[0], y + 0.6, o[2]], [1, 0], [0, 1], 0.075, 0.075, 0.1, PLAIN, BAND);
+  }
+  return { glows: [], spots: stops(i, j) };
 }
