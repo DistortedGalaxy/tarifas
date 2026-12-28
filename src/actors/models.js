@@ -5,7 +5,7 @@ import { PEEL } from '../world/grain.js';
 import { U } from '../world/materials.js';
 import { AMBER } from './coat.js';
 import { KIND, MAKES_GLSL, PLAIN, SHIFT, file, painter } from './makes.js';
-import { PLATE_GLSL, UNMOUNT } from './plates.js';
+import { ABOVE, PLATE_GLSL, UNMOUNT } from './plates.js';
 import { share } from './share.js';
 import { FINER, RUBBER, TURNS, WHEEL, WHEEL_GLSL } from './sway.js';
 import { file as address, load, whole } from '../files.js';
@@ -251,7 +251,7 @@ export function coat(mats, sign, SIGNS) {
         } else if (kind == ${KIND.sign}) {
           vec2 u = vec2((n.x > 0. ? -p.z : p.z) / .36 + .5, (p.y - vLin.x) / .125 + .5);
           vec2 cell = vec2(mod(licence, 11.), ${f(SIGNS.rows - 1)} - floor(licence / 11.));
-          float t = abs(n.x) > .5 && licence < 126.5 ? texture2D(tSign, (cell + clamp(u, .02, .98)) / SIGNS).r : 1.;
+          float t = abs(n.x) > .5 && licence < ${ABOVE} ? texture2D(tSign, (cell + clamp(u, .02, .98)) / SIGNS).r : 1.;
           if (licence > .5) t = smoothstep(.3, .7, t);
           float taken = mod(floor(says / 16.), 2.);
           base = (licence > .5 ? mix(vec3(.9, .9, .86), vec3(.34, .34, .32), taken) : vec3(.95, .68, .04)) * t;

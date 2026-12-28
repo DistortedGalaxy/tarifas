@@ -8,7 +8,7 @@ import { BMW, MAKE_OF, MAKES_GLSL, MERCEDES, PLAIN, REAL, ROWS, SKODA, badges, f
 import { coat, first, improve, tops } from './models.js';
 import { Bikes } from './bikes.js';
 import { MOTOS } from './motos.js';
-import { PLATE_GLSL, POLICE as FORCED, PRIVATE, UNMOUNT, letters, mount, plate } from './plates.js';
+import { ABOVE, FORCE, PLATE_GLSL, POLICE as FORCED, PRIVATE, UNMOUNT, letters, mount, plate } from './plates.js';
 import { casts, CLOSE, MIDDLE } from '../world/rings.js';
 import { KEEN, LEAN, PLATES, REAL_CARS, SMALL } from '../level.js';
 import { spent } from '../world/photo.js';
@@ -17,6 +17,7 @@ import { Lod, pooled } from '../world/lod.js';
 import { COP } from '../world/grounds.js';
 import { scooterGeometry } from '../world/scooters.js';
 import { curve, oval, puff, rbox, skin, sm, soften, sweep } from '../cab/kit.js';
+import { CABS } from '../game/wire.js';
 import { BUS, COACH, LORRY, MOTO, POLICE, REFUSE, TROLLEY, VAN } from '../game/flow.js';
 import { AMBER, dress, rail } from './coat.js';
 import { shell } from './shell.js';
@@ -27,7 +28,8 @@ import { together } from './together.js';
 const DARK = [0.012, 0.013, 0.015];
 // what a surface is: 0 plain, 3 taxi sign, 4 cabin, 5 lower body, 6 mirror housing
 const CABIN = 4, LOWER = 5;
-const SIGNS = { rows: PLATES ? 11 + ROWS + 1 : 11, width: 11 * 192 }; // of the picture with all that is written on cars
+const CELLS = Math.ceil((CABS + 2) / 11); // rows of roof signs: the word, a number for each cab, and in the last place of all what a police car says
+const SIGNS = { rows: PLATES ? CELLS + ROWS + 1 : CELLS, width: 11 * 192 }; // of the picture with all that is written on cars
 const NO = PLATES ? { type: 'vec3', take: UNMOUNT, give: 'vec3(lines, plateNo)' } : { type: 'vec2', take: 'vPaint = iPaint;', give: 'lines' }; // how the number of a car gets to its plates
 
 const SHAPES = {
@@ -219,7 +221,7 @@ export class Vehicles {
     this.big = {};
     for (const [k, make] of Object.entries(HEAVY)) this.big[k] = yield* each([2, 1, 0], make);
     this.steel = heavyMaterial(mats);
-    // roof signs, eleven by eleven: the word, the numbers of the licences (up to LAST in lib/settings.ts), and what a police car says. Below them the makes, and the letters of the number plates
+    // roof signs, eleven in a row: the word, the numbers of the licences, and what a police car says. Below them the makes, and the letters of the number plates
     const c = document.createElement('canvas'), x = c.getContext('2d');
     c.width = SIGNS.width;
     c.height = SIGNS.rows * 72;
@@ -227,15 +229,15 @@ export class Vehicles {
     x.fillRect(0, 0, c.width, c.height);
     x.fillStyle = '#111';
     x.textAlign = 'center';
-    for (let i = 0; i < 121; i++) {
-      const word = i === 120 ? 'ΑΣΤΥΝΟΜΙΑ' : !i && 'ΤΑΞΙ';
+    for (let i = 0, last = CELLS * 11 - 1; i <= last; i++) {
+      const word = i === last ? 'ΑΣΤΥΝΟΜΙΑ' : !i && 'ΤΑΞΙ';
       x.font = word ? `800 ${i ? 45 : 57}px "Arial Narrow", Arial` : '900 84px Arial';
-      x.fillText(word || i, (i % 11) * 192 + 96, Math.floor(i / 11) * 72 + (i === 120 ? 52 : i ? 66 : 56), 177);
+      x.fillText(word || i, (i % 11) * 192 + 96, Math.floor(i / 11) * 72 + (i === last ? 52 : i ? 66 : 56), 177);
     }
     if (PLATES) {
       x.fillStyle = '#000';
-      x.fillRect(0, 11 * 72, c.width, c.height);
-      badges(x, 11 * 72);
+      x.fillRect(0, CELLS * 72, c.width, c.height);
+      badges(x, CELLS * 72);
       letters(x, (SIGNS.rows - 1) * 72, 72);
     }
     const sign = spent(new THREE.CanvasTexture(c));
@@ -295,7 +297,7 @@ export class Vehicles {
           fR = vSurf.y; fCoat = vSurf.x; fMetal = 0.; fE = vec3(0.);
           int kind = int(vSurf.z + .5);
           vec3 base = mix(vColor.rgb, vPaint, vSurf.x);
-${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence < 126.5) base = ${glsl(ROOF)};` : ''}
+${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence < ${ABOVE}) base = ${glsl(ROOF)};` : ''}
           float dirt = texture2D(tNoise, p.xz * .35 + p.y * .2).g;
           base = mix(base, vec3(.17, .15, .125), vSurf.x * (1. - uWet * .8) * smoothstep(.72, .2, p.y) * .4 * dirt);
           if (kind == ${WHEEL}) wheelOf(vLin.xy, vPaint.xy, vPaint.z, abs(n.z) > .9, texture2D(tNoise, vLin.xy * .9 + vState.w * .37).g, base, fR, fMetal);
@@ -376,12 +378,12 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
             float amber = fill(rr(lp - vec2(.14, -.025), vec2(.07, .03), .01)) * front + fill(rr(tp - vec2(.115, 0.), vec2(.085, .055), .02)) * rear;
             base = mix(base, vec3(.4, .06, 0.), ind * min(amber, 1.));
             fE = mix(fE, ${AMBER}, ind * min(amber, 1.)); // large and orange enough to see from down the street that somebody stands there with both of them on
-            if (!GOODS && !TALL && licence > 126.5) {
+            if (!GOODS && !TALL && licence > ${ABOVE}) {
               // the police: white, a blue band with the word on it
               float band = fill(abs(p.y - .66) - .085) * side; base = mix(base, vec3(.01, .06, .32), band * step(L1 + .3, p.x) * step(p.x, L0 - .35));
               vec2 u = vec2(((p.z > 0. ? p.x : -p.x) + (p.z > 0. ? .1 : -.1)) / 1.7 + .5, (p.y - .66) / .3 + .5);
               vec2 dx = dFdx(u), dy = dFdy(u);
-              float t = abs(u.x - .5) < .49 && abs(u.y - .5) < .45 ? 1. - textureGrad(tSign, (vec2(10., ${f(SIGNS.rows - 11)}) + u) / SIGNS, dx / SIGNS, dy / SIGNS).r : 0.;
+              float t = abs(u.x - .5) < .49 && abs(u.y - .5) < .45 ? 1. - textureGrad(tSign, (vec2(10., ${f(SIGNS.rows - CELLS)}) + u) / SIGNS, dx / SIGNS, dy / SIGNS).r : 0.;
               base = mix(base, vec3(.85), t * side);
             }
             if (!GOODS && !TALL && ${FINER}) { // the finer cab: a line along its side, on yellow deep blue, because gold cannot be seen there
@@ -426,7 +428,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
           if (kind == 3) {
             vec2 u = vec2((n.x > 0. ? -p.z : p.z) / .36 + .5, (p.y - SIGN) / .125 + .5);
             vec2 cell = vec2(mod(licence, 11.), ${f(SIGNS.rows - 1)} - floor(licence / 11.));
-            float t = abs(n.x) > .5 && licence < 126.5 ? texture2D(tSign, (cell + clamp(u, .02, .98)) / SIGNS).r : 1.;
+            float t = abs(n.x) > .5 && licence < ${ABOVE} ? texture2D(tSign, (cell + clamp(u, .02, .98)) / SIGNS).r : 1.;
             if (licence > .5) t = smoothstep(.3, .7, t); // to be read from afar
             // the number of a player: white and lit while the cab is free, dark while somebody is in it
             float taken = mod(floor(says / 16.), 2.);
@@ -437,7 +439,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
               vec3 rim = mix(vec3(.008, .014, .1), vec3(.72, .42, .09), fill(.011 - d));
               base = mix(base, rim, gilt); fE = mix(fE, rim * (.12 + .5 * uNight), gilt); fR = mix(fR, .22, gilt);
             }
-            if (licence > 126.5) base = vec3(.02, .08, .55), fE = vec3(.01, .06, .6) * (.4 + uNight);
+            if (licence > ${ABOVE}) base = vec3(.02, .08, .55), fE = vec3(.01, .06, .6) * (.4 + uNight);
           }
           diffuseColor.rgb = base; fLampK = 1. - .6 * fMetal;`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = fR;')
@@ -494,7 +496,7 @@ ${ROOF ? `if (kind == 4 && vLin.x - p.y < .085 && mod(says, 2.) > .5 && licence 
       const g = this.still[2][k].clone(); // light mesh for the thousands of parked cars
       const paint = new Float32Array(v.length * 3), state = new Float32Array(v.length * 4);
       v.forEach((q, i) => {
-        (q === COP ? ((state[i * 4 + 3] = 1 + 32 * 127), WHITE) : which?.[i] >= KINDS.length ? loaded[which[i] - KINDS.length].paintOf(q) : paintOf(q)).toArray(paint, i * 3); // 127: see FORCE in traffic.js
+        (q === COP ? ((state[i * 4 + 3] = 1 + 32 * FORCE), WHITE) : which?.[i] >= KINDS.length ? loaded[which[i] - KINDS.length].paintOf(q) : paintOf(q)).toArray(paint, i * 3);
         if (PLATES) mount(paint, i * 3, plate((ox + m[i * 16 + 12]) * 50 + (oz + m[i * 16 + 14]) * 7919, q === COP ? FORCED : PRIVATE));
       });
       g.setAttribute('iPaint', new THREE.InstancedBufferAttribute(paint, 3));
