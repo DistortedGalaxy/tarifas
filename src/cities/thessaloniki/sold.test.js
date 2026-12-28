@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { measured, tend } from './sold.js';
+import { measured, tend } from './portraits/sold.js';
 
 const board = (...lines) => [100, 50, (g) => lines.forEach((s) => g.fillText(s, 0, 0))];
 const shop = (x, z, name) => [x * 50, z * 50, 0, 0, name, 0];
