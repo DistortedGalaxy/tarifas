@@ -21,6 +21,9 @@ const [, , only, where] = process.argv, CITIES = Object.keys(SIGNS).filter((id) 
 // src/apace.js steps in where the bundler's own code asks for a file inside a worker. If that code is another one some day, the workers wait again for one file after another, or for good
 const asks = fs.readdirSync('.next/static/chunks').filter((f) => f.endsWith('.js')).map((f) => fs.readFileSync(join('.next/static/chunks', f), 'utf8')).filter((s) => s.includes('NEXT_CHUNK_URLS.pop('));
 if (!asks.length || !asks.every((s) => /TURBOPACK_NEXT_CHUNK_URLS\.push\((\w+)\);try\{importScripts\(\1\)/.test(s))) throw new Error('src/apace.js does not fit the bundler any more');
+// And src/world/carry.js reads where the code of a worker lies out of its address, for whoever has a silent connection
+const [begins = ''] = fs.readdirSync('.next/static/chunks').filter((f) => f.startsWith('turbopack-worker')).map((f) => fs.readFileSync(join('.next/static/chunks', f), 'utf8'));
+if (!/startsWith\("#params="\)[^]*importScripts\.apply\(self,/.test(begins)) throw new Error('src/world/carry.js does not fit the bundler any more');
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), home = fs.mkdtempSync(join(os.tmpdir(), 'opens-'));
 // a database of its own, in which every city is open
 const env = { ...process.env, LOCAL_DB: join(home, 'db'), DATABASE_URL: '', DATABASE_URL_UNPOOLED: '' };
