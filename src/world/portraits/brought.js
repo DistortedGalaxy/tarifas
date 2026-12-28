@@ -1,7 +1,7 @@
 // How the built game gets the file of a corner without keeping it for ever: tools/corner-files.mjs says why.
-import { load } from '../../../files.js';
-import { type } from '../../../world/letters.js';
-import { forced } from '../../../world/portrait.js';
+import { load } from '../../files.js';
+import { type } from '../letters.js';
+import { forced } from '../portrait.js';
 import * as draw from './draw.js';
 
 /** What the file of a corner may import, as it calls it. */

@@ -1,5 +1,5 @@
 // The shops that photographs show along the great roads, a file for each road. A piece of the map brings those of the roads that pass through it (src/world/keepers.js).
-import { SILENCE, soon } from '../portraits/index.js';
+import { SILENCE, soon } from '../../../world/portraits/pieces.js';
 
 // [x, z, the name on the board, or the plain word for the trade where nobody could read it, 0 a shop, 1 pharmacy, 2 somewhere to eat or drink, 3 supermarket, 4 bank, 5 hotel; what its window shows, colour of the board, of the letters,
 //  the letters (src/world/letters.js), how the board is made (`lookOf` in src/world/signs.js), storey, colour of the awning if it has one]

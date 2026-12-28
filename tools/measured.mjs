@@ -1,14 +1,16 @@
-// The houses that have been measured on photographs (src/cities/athens/portraits) stand at fixed places: where the map had them on that day. When tools/aside.mjs takes such a house out of a lane afterwards, its portrait has to go along.
-// After every change of houses on the map, and for every new corner:  node tools/measured.mjs [a folder with the map that the new corners were measured on, if it is no longer that of public]
+// The houses that have been measured on photographs (src/cities/<id>/portraits) stand at fixed places: where the map had them on that day. When tools/aside.mjs takes such a house out of a lane afterwards, its portrait has to go along.
+// After every change of houses on the map, and for every new corner:  [CITY_ID=thessaloniki] node tools/measured.mjs [a folder with the map that the new corners were measured on, if it is no longer that of public]
 // measured-at.json: where the first corner of each house was then, in fiftieths of a metre on its piece. moved.js, which the game reads: by how many metres those have moved that have.
 import fs from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CORNERS } from '../src/cities/athens/portraits/index.js';
+import { CITY } from '#here';
 import { houses } from './aside.mjs';
 import { open } from './halfup.mjs';
+import { inCity, inPublic, says } from './whole.mjs';
 
-const AT = new URL('./measured-at.json', import.meta.url), MOVED = new URL('../src/cities/athens/portraits/moved.js', import.meta.url), PUBLIC = fileURLToPath(new URL('../public', import.meta.url));
+const AT = new URL(CITY.id === 'athens' ? './measured-at.json' : `./cities/${CITY.id}-measured-at.json`, import.meta.url), MOVED = inCity('portraits/moved.js'), PUBLIC = inPublic('');
+const { CORNERS } = await says('portraits/index.js');
 
 /** Where the houses of a piece have their first corner, by number. */
 function corners(piece, folder = PUBLIC) {

@@ -11,6 +11,7 @@ import * as egnatia from './egnatia.js';
 import { GREENS } from './greens-map.js';
 import { stop } from './halts.js';
 import * as kalamaria from './kalamaria.js';
+import { portraitsOf } from './portraits/index.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import yannis from './yannis.js';
@@ -22,7 +23,7 @@ import { BOLLARDS, FREE } from './bollards-map.js';
 
 export default {
   stands: STANDS, stop, fuel: FUEL,
-  gone: {}, known: {}, rim: {}, seen: {},
+  gone: {}, known: {}, rim: {}, seen: {}, portraits: portraitsOf,
   levels: '',
   shut: [...MARKETS, ...MARCHES],
   quarters: false, says: { 'Αθήνα · Μύκονος': 'Θεσσαλονίκη · Χαλκιδική', 'Acropolis view, almost': 'Sea view, almost', 'Πειραιάς · Λονδίνο': 'Θεσσαλονίκη · Λονδίνο' },
