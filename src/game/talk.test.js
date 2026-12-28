@@ -407,3 +407,17 @@ test('the one who says how things are done answers out of answers of their own, 
   for (let i = 0; i < 6; i++) await t.turn('Πώς βάζω βενζίνη;', 0, []);
   assert.deepEqual([v.asked, t.plain], [['give', 'give', 'give', 'give', 'give', 'rest'], true]);
 });
+test('the code of a link leaves the address before the server is asked, and is tried again if there was no answer', async () => {
+  const { t, notes } = set(), tab = new Map(), asked = [];
+  globalThis.sessionStorage = { getItem: (k) => tab.get(k) ?? null, setItem: (k, v) => void tab.set(k, v), removeItem: (k) => void tab.delete(k) };
+  globalThis.history = { state: null, replaceState: (state, title, to) => (globalThis.location = new URL(to, location)) };
+  let is = 'failed';
+  globalThis.fetch = async (at, { body }) => (asked.push([String(location), JSON.parse(body).id]), Response.json({ is }));
+  globalThis.location = new URL('http://localhost/?q=light&code=AEHK-3479');
+  await t.bought();
+  is = 'ok';
+  await t.bought(); // the page once more
+  await t.bought();
+  assert.deepEqual(asked, Array(2).fill(['http://localhost/?q=light', 'AEHK-3479']));
+  assert.deepEqual([notes, tab.size], [[['code', 'failed'], ['code', 'ok']], 0]);
+});

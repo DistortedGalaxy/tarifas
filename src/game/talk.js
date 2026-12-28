@@ -15,7 +15,7 @@ import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
-import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
+import { APP, DEAF, SAFARI, elsewhere, friend, refused, said, tuck } from '../ui/where.js';
 import { ABROAD, ADVICE, ASK, HEARD, HEAVY, LOUD, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, nodding, worth } from './tales.js';
 import { OWNERS, deal } from './workshop.js';
 
@@ -264,6 +264,18 @@ export class Ear {
   }
 }
 
+const OPENED = 'tarifas-code';
+/** The code out of the address, until the server has said yes or no to it. code: puts it there, or '' takes it away. Says what is there; nothing if the browser keeps nothing. */
+function waiting(code) {
+  try {
+    if (code) sessionStorage.setItem(OPENED, code);
+    else if (code === '') sessionStorage.removeItem(OPENED);
+    return sessionStorage.getItem(OPENED) || '';
+  } catch {
+    return '';
+  }
+}
+
 // ---------------------------------------------------------------- the conversation
 export class Talk {
   constructor(fares) {
@@ -302,12 +314,15 @@ export class Talk {
   }
   /** Somebody comes back from paying, or has opened the link of a code: from now on the pass is in this browser. */
   async bought() {
-    const u = new URL(location), code = u.searchParams.get('code'), what = u.searchParams.get('pay') || code;
+    tuck();
+    const u = new URL(location), code = u.searchParams.get('code') || waiting(), what = u.searchParams.get('pay') || code;
     if (!what) return;
+    if (!APP && waiting(code)) u.searchParams.delete('code'), history.replaceState(history.state, '', u); // before anything else: others may see the address
     const { is, says } = await fetchPass(what, code === what);
     this.told = says;
     this.g.record.note(code === what ? 'code' : 'paid', is);
-    if (APP || is === 'failed' || is === 'enough' || is === 'wait') return; // it stays in the address, for the next time
+    if (APP || is === 'failed' || is === 'enough' || is === 'wait') return; // it stays there, for the next time
+    waiting('');
     u.searchParams.delete('pay'), u.searchParams.delete('code');
     history.replaceState(null, '', u);
   }
