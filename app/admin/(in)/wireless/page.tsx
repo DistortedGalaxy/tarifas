@@ -14,7 +14,7 @@ import { arrived, spoke, struck } from '../kept';
 import { CLOCK, SPANS, along, at, n1, pick, upTo } from '../say';
 import { Line, Quiet } from './lines';
 import { Channels, Live } from './live';
-import { Second, Speaking } from './modes';
+import { Second, Speaking, Third } from './modes';
 import { towns as channels } from './towns';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };
@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/wireless'
         {ids.length > 1 && <span className="sign all">Όλες οι πόλεις</span>}
         <Back days={days} to={(d) => to({ days: d })} />
       </Head>
-      {!!w.radio && <><Channels towns={towns} feet={who} /><Second rule={w.second} opens={towns.find((t) => t.opens)?.opens} /></>}
+      {!!w.radio && <><Channels towns={towns} feet={who} /><Second rule={w.second} opens={towns.find((t) => t.opens)?.opens} /><Third rule={w.third} /></>}
       <div className="board">
         <div className="tiles t5">
           <div className="tile"><span>Μίλησαν</span><b>{n1(t.people)}</b><small>{part(t.people, players)} των παικτών</small></div>

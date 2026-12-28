@@ -472,7 +472,7 @@ test('a channel is what whoever is on it has heard: its own lines and those of a
   assert.deepEqual([await texts({ city: 'athens' }), await texts({ city: 'athens', channel: 1 }), await texts({ channel: 2 })], [['δουλειά', 'κουβέντα', 'κέντρο'], ['δουλειά', 'κέντρο'], ['κουβέντα', 'κέντρο']]);
   assert.deepEqual([count(await quarters()), count(await quarters({ channel: 1 })), count(await quarters({ channel: 2 }))], [[4, 1], [3, 0], [2, 1]]);
   const on = Object.fromEntries((await chatter()).map((c) => [c.city, c.on.map(({ hour, last }) => [hour, last && Math.round((now - last + 2000) / 60e3)])]));
-  assert.deepEqual(on, { athens: [[1, 0], [0, 60]], thessaloniki: [[1, 15], [0, 0]] });
+  assert.deepEqual(on, { athens: [[1, 0], [0, 60], [0, 75]], thessaloniki: [[1, 15], [0, 0], [0, 0]] });
 });
 test('a time of Athens is a moment, in winter and in summer', () => {
   assert.deepEqual(['2026-12-25 01:20', '2026-07-01T10:00', '2026-12-25T01:20:30', '2026-10-25 02:30', '25/12', ''].map((t) => { const m = moment(t); return m && new Date(m).toISOString(); }), ['2026-12-24T23:20:00.000Z', '2026-07-01T07:00:00.000Z', '2026-12-24T23:20:30.000Z', '2026-10-24T23:30:00.000Z', null, null]);
