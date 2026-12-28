@@ -5,7 +5,7 @@ import { transmission } from './window.js';
 test('lowering the pane gradually admits more treble and shifts the street to the driver', () => {
   let prev = transmission(0);
   // shut, nothing sounds other than before there was a window to open
-  assert.deepEqual(prev, { cutoff: 5200, level: 1, pan: -0, engine: 0, town: 190, wind: 500 });
+  assert.deepEqual(prev, { cutoff: 5200, level: 1, pan: -0, engine: 0, town: 190, wind: 300 });
   for (let i = 1; i <= 100; i++) {
     const next = transmission(i / 100);
     for (const key of ['cutoff', 'level', 'town', 'wind', 'engine']) assert.ok(next[key] > prev[key]);

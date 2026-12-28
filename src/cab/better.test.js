@@ -31,6 +31,11 @@ test('the finer cab is a tenth better at everything, and no more than that', () 
   }
 });
 
+test('no cab is faster than it was in its first week, which the owner wants to keep', () => {
+  const secs = (kmh) => { const c = road('plain'); let t = 0; for (c.place(0, 0, 0); c.v < kmh / 3.6; t += 1 / 60) c.update(1 / 60, { ...NONE, gas: 1 }, 0, []); return t; };
+  for (const [is, was] of [[secs(50), 4.25], [secs(100), 16.5], [drive('plain').top * 3.6, 116.8]]) assert.ok(Math.abs(is / was - 1) < 0.02, `${is.toFixed(2)}, it was ${was}`);
+});
+
 test('everybody else drives what they have always driven', () => {
   assert.equal(new Car(FLAT, null).tune, TUNES.plain);
   assert.deepEqual(TUNES.plain, { pull: 1, drag: 1, brake: 1, grip: 1, most: 41, revs: 1, noise: 1 });

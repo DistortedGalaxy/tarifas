@@ -12,6 +12,7 @@ import { driver } from '../game/driver.js';
 import { BOTH } from '../game/flow.js';
 import { drink } from './cup.js';
 import { Dirt } from './dirt.js';
+import { Drops } from './drops.js';
 import * as clay from './clay/index.js';
 import { buildHands, clothe, Fingers } from './fingers.js';
 import { FOREARM, WRIST } from './hands.js';
@@ -592,7 +593,8 @@ export class Cabin {
     const room = new THREE.Box3();
     for (const m of S.children) if (m.isMesh && !this.hideRear.includes(m) && room.setFromObject(m).min.x > -0.04) this.hideRear.push(m);
     this.dress(driver.woman);
-    this.wipePhase = 0;
+    this.wipePhase = this.first = 0; // first: for how long it had rained when they began, until their first stroke is over
+    this.drops = new Drops();
     this.lightLevel = 1;
     this.tmp = { v: V(), q: new THREE.Quaternion(), c: new THREE.Color() };
   }
@@ -1055,17 +1057,18 @@ export class Cabin {
     this.nod(dt, s);
 
     // wipers: phase in seconds of a cosine sweep
-    const foam = this.soap.update(dt, this.swung || 0, s.speed, !s.film), period = s.rain > 0.55 || foam ? 1.15 : 1.9, want = s.rain > 0.04 || foam;
+    const foam = this.soap.update(dt, this.swung || 0, s.speed, !s.film), period = s.rain > 0.55 || foam ? 1.15 : 1.9, drops = this.drops.update(dt, s.rain), want = drops.enough || foam;
     const rest = s.rain > 0.3 || foam ? 0 : 2.4; // pause between strokes in light rain
+    if (want && !this.wipePhase) this.first = drops.age;
     if (want || this.wipePhase > 0) {
       this.wipePhase += dt;
-      if (this.wipePhase >= period + rest) this.wipePhase = want ? this.wipePhase - period - rest : 0;
+      if (this.wipePhase >= period + rest) (this.wipePhase = want ? this.wipePhase - period - rest : 0), (this.first = 0);
     }
     this.dirt.update(s.film ? 0 : dt, { speed: s.speed, rain: s.rain, foam: this.soap.left > 0 && !this.soap.done });
     const ph = Math.min(this.wipePhase, period);
     if (this.wipePhase > 0 && this.wipePhase - dt <= 0) s.onWipe?.();
     this.wipers.pose((this.swung = (WIPE.sweep * (1 - Math.cos((ph / period) * Math.PI * 2))) / 2));
-    this.glass.wiper.value.set(ph, period, Math.max(0, this.wipePhase - period) + (want ? 0 : 60 * (1 - s.rain * 25)), 0);
+    this.glass.wiper.value.set(ph, period, Math.max(0, this.wipePhase - period) + (want ? 0 : drops.age), ph < period ? this.first : 0);
 
     // light: direction in car space, dimmed when a building shades the car
     const dir = T.v.copy(this.view.csm.lightDirection).negate().applyQuaternion(T.q.copy(s.quat).invert());

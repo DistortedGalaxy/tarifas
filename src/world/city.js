@@ -11,7 +11,7 @@ import { LampLight } from './lamplight.js';
 import { Lod, pooled, Sight, STRIDE } from './lod.js';
 import { Runs } from './runs.js';
 import { NEW } from '../look.js';
-import { KEEN, LEAN, LIGHT, SMALL } from '../level.js';
+import { APPLE, KEEN, LEAN, LIGHT, SMALL } from '../level.js';
 import { parkedPaint } from '../actors/vehicles.js';
 import { COP } from './grounds.js';
 import { ambient } from './ambient.js';
@@ -29,6 +29,7 @@ import { shelter, waves } from './waves.js';
 import { mirrored } from './round.js';
 import { between } from './between.js';
 import { buildMaterial } from './build.js';
+import { carried } from './carry.js';
 
 /** Who builds the pieces. They are asked for as soon as the page runs, before the files: only the browser can fetch them, and where a connection falls silent it goes on waiting
     for half a minute, while files.js takes another one. */
@@ -43,6 +44,9 @@ function start() {
   }
   return h;
 }
+
+/** After so many pieces with all that is on them a worker on an iPhone goes for a fresh one. WebKit gives back only slowly what a worker has once taken: 170 MB for the two of them after some minutes of driving, and a phone closes a page that holds too much. */
+const SPENT = 12;
 
 const attr = (a, n, norm = false) => new THREE.BufferAttribute(a, n, norm);
 /** The same, for what nobody reads again once the graphics card has it. */
@@ -128,6 +132,7 @@ export class City {
     this.first = { type: 'init', height: hb, look: NEW, squares: this.q.squares, sheet: this.q.sheet && [this.q.sheet, this.q.signs ?? 2 * this.q.sheet], fine: !SMALL, few: LIGHT, poor: this.q.detail <= 80, letters: true, summer: hot(this.moment) };
     this.workers = [];
     for (const h of hands) this.hire(h);
+    void this.watch();
     // for the shop signs. Without them there are signs too, so nobody hears of it if they do not come
     whole(new URL('./fonts/signs.bin', import.meta.url).href).then((b) => b.arrayBuffer()).catch(() => null).then((data) => { this.letters = { type: 'letters', data }; for (const w of this.workers) w.say(this.letters); });
     await breathe();
@@ -200,16 +205,18 @@ export class City {
   }
 
   // ---------------------------------------------------------------- who builds the pieces
-  /** again: in the place of one whose connection broke. It counts once it is there. */
-  hire({ W, why }, again) {
-    const w = { W, asked: new Map(), most: 3 };
+  /** again: in the place of one whose connection broke. It counts once it is there. twin: the one that it is sent for, if that may still come. */
+  hire({ W, why, twin }, again) {
+    const w = { W, asked: new Map(), most: 3, twin };
+    if (twin) twin.twin = w;
+    else (this.sent ??= []).push(w);
     if (!again) this.workers.push(w);
     if (why) return this.fire(w, why);
     W.onmessage = (e) => this.hear(w, e.data);
     W.onerror = (e) => {
       if (w.up) this.onMissed?.(`worker: ${e.message}`);
       else if (this.workers.includes(w)) this.fire(w, e.message || 'did not load');
-      else if (!again) setTimeout(() => this.hire(start(), true), 5e3);
+      else if (!again) setTimeout(() => w.twin || (this.sent.splice(this.sent.indexOf(w), 1), this.hire(start(), true)), 5e3);
     };
     w.say = (m) => W.postMessage(m);
     w.say(this.first);
@@ -219,13 +226,27 @@ export class City {
   /** It never started: some blockers do not let a page have workers. What it was asked for goes to the others, and if there are none the page builds the city by itself. That is slower, but there is a city.
       One that is only silent may still be coming over a slow line: it is not stopped, or all that it has loaded is lost. */
   fire(w, why) {
-    if (!this.workers.includes(w)) return;
     if (why !== 'silent') w.W?.terminate();
-    this.onMissed?.(`worker: ${why}`);
+    if (!this.workers.includes(w)) return;
+    if (why) this.onMissed?.(`worker: ${why}`);
     this.workers.splice(this.workers.indexOf(w), 1);
     for (const a of w.asked.values()) this.again(a);
     w.asked.clear();
     if (!this.workers.length) this.self ??= this.alone();
+  }
+  /** Where a connection has gone silent the code of the workers does not come either, for a minute or two. Then we bring it ourselves: files.js has found another way by now.
+      Not as long as all the rest comes well: on a slow line it would come twice. After so many seconds we do it all the same. */
+  async watch(most = 20) {
+    const missing = () => this.sent.filter((w) => !w.up);
+    for (let s = 0; s < most && !(s >= 3 && arriving.turns); s++) await new Promise((ok) => setTimeout(ok, 1000));
+    if (!missing().length) return;
+    try {
+      const start = await carried(CITY.worker);
+      for (const twin of missing()) this.hire({ W: start(), twin }, true);
+      this.mark('brought', 0);
+    } catch (e) {
+      this.onMissed?.(`worker not brought: ${e.message}`);
+    }
   }
   /** It has come after all, and hears what it has missed. The page finishes what it has begun, and has better things to do from then on. */
   late(w) {
@@ -233,6 +254,14 @@ export class City {
     w.say(this.south?.message ?? { type: 'south' });
     if (this.letters) w.say(this.letters);
     this.workers.push(w);
+    const old = this.workers.find((o) => o.spent);
+    if (old) (old.most = 0), this.leave(old);
+  }
+  /** The one that a fresh one has come for gets nothing new, and goes once it has built what it was asked for. */
+  leave(w) {
+    if (w.most || w.asked.size) return;
+    this.workers.splice(this.workers.indexOf(w), 1);
+    w.W.terminate();
   }
   /** Over and over: without anybody who builds it the start would never end. */
   async alone(wait = 3e3) {
@@ -256,8 +285,16 @@ export class City {
     ((this.when ??= {})[what] ??= [])[n] ??= Math.round(performance.now());
   }
   hear(w, m) {
-    if (m.up) return (w.up = true), this.mark('up', 0), this.workers.includes(w) || this.late(w);
+    if (m.up) {
+      w.up = true, this.mark('up', 0);
+      if (!this.workers.includes(w)) this.late(w);
+      if (w.twin && !w.twin.up) this.fire(w.twin, ''); // one of the two is enough
+      return;
+    }
     if (!w.asked.delete(m.type + m.i + '_' + m.j)) return; // somebody else was asked for it meanwhile
+    if (m.type === 'detail') w.done = (w.done ?? 0) + 1;
+    if (w.spent) this.leave(w);
+    else if (SMALL && APPLE && w.done >= SPENT && !w.asked.size && !this.workers.some((o) => o.spent)) (w.spent = true), this.hire(start(), true); // when there is nothing else to do, and one at a time. If the fresh one does not come, this one stays
     if (m.from !== this.exists.get(m.i + '_' + m.j)) return; // from the other sheet
     if (m.error) return this.missed(m);
     this.mark(m.type, 1);

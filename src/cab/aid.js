@@ -18,7 +18,7 @@ const LONGEST = 0.3; // seconds: slowly it looks more often
 const REACH = 12; // metres past the end of its way: a bus is that long
 
 const OWN = { x: { writable: true }, z: { writable: true }, struck: { writable: true } }; // what is changed on the copy of somebody else
-const pose = ({ x, z, h, v, side, yaw, steer, drift }) => ({ x, z, h, v, side, yaw, steer, drift });
+const pose = ({ x, z, h, v, side, yaw, steer, wheeling, held, turning, drift }) => ({ x, z, h, v, side, yaw, steer, wheeling, held, turning, drift });
 
 /** Goes where the cab would go, and tells what it would run into there. */
 class Ahead extends Car {

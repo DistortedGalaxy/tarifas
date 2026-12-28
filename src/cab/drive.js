@@ -1,11 +1,11 @@
 // Arcade-real driving: a bicycle model with grip limits, plus body movement and collisions.
 import * as THREE from 'three';
 import { apart, liftAt, onStreet, ROOM } from '../game/decks.js';
-import { automatic, geared, revved, turns } from './gears.js';
+import { automatic, geared, revved } from './gears.js';
 import { HALF, Springs } from './springs.js';
 
-export const G = 9.81;
-export const WHEELBASE = 2.7;
+const G = 9.81;
+const WHEELBASE = 2.7;
 const TALL = 1.6; // metres
 const KERB = 0.14;
 const LEVEL = 1.6; // metres: a road further above or below us is another one
@@ -19,7 +19,10 @@ const OWN = 0.8; // metres from the edge of a street within which a cab is still
 const AROUND = [0, 4, -4, 8, -8, 12, -12, 18, -18, 25, -25]; // metres along a street, to find room on it
 const END = 5; // metres: closer to a junction there is somebody else's way
 /** How far the front wheels turn at full lock, in radians: less and less with speed. */
-export const lockAt = (v) => 0.6 / (1 + v * v * 0.011);
+const lockAt = (v) => 0.6 / (1 + v * v * 0.011);
+const OVER = 1.05; // times the grip that full lock asks for: just enough to hear the tyres. With more the cab turns no tighter and only runs wide
+const THUMB = 30; // how fast the wheel goes after a thumb, on the glass or on a stick: that one turns it little by little by itself, and with the weight that a key needs the cab would answer a tenth of a second later
+const SHORT = 0.35; // seconds: whoever turns the wheel for less than that has only corrected the way, and has it back at once. Or the shortest press of a key turns the cab by ten degrees
 export const clamp = THREE.MathUtils.clamp;
 /** What a cab can do: how hard it pulls, how much the air holds it back, how it brakes and holds the road, where it stops pulling (metres a second), how fast its engine turns and how loud it is.
     fine: the one that comes with the finer pass, about a tenth better at everything, and quieter. */
@@ -34,9 +37,9 @@ export const PARTS = { brakes: 1.25, tyres: 0.5 };
 /** The finer petrol (game/petrol.js): a fifth more pull, on the finer cab too, for as long as there is some of it in the tank. All of it up to so many metres a second, and none of it any more from the second number on: one feels it at the
     lights, and nobody drives faster down an avenue than before. */
 export const FINER = { pull: 1.2, from: 14, to: 23 };
-export const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
+const DRY = 0.95, WET = 0.34; // how well the tyres hold on to a dry road, and how much of that the rain takes
 
-const BODY = { pitch: [90, 9, 0.62], roll: [80, 8, 0.62] }; // how the body leans when it brakes and turns: spring, damper, and how much of the push it gets
+const PITCH = [170, 21, 0.55], ROLL = [160, 20, 0.58]; // how the body leans when it brakes and turns: spring, damper, and how much of the push it gets. Under two degrees on the hardest brake and about two in a hard turn, and hardly any swing after it: softer than this it rocks like a boat
 
 export class Car {
   constructor(city, nav) {
@@ -54,6 +57,11 @@ export class Car {
     this.hold = 0; // seconds that the brake still only holds the car
     this.yaw = 0;
     this.steer = 0;
+    this.wheeling = 0; // how fast that changes, radians a second
+    this.held = SHORT; // seconds that somebody has turned it for, and
+    this.turning = false; // whether they still do
+    this.throb = 0; // of the ABS, from 0 to 1
+    this.pulse = false; // and whether it has just let go once more
     this.quat = new THREE.Quaternion();
     this.pos = new THREE.Vector3();
     this.up = new THREE.Vector3(0, 1, 0);
@@ -65,17 +73,15 @@ export class Car {
     this.gear = 1; // by hand also 0, the neutral, and -1, the reverse
     this.manual = false; // whether the driver changes gears, see gears.js
     this.lever = null; // where the stick of a steering wheel is, once somebody has touched it
-    this.changing = 0; // seconds that a change by hand still takes
+    this.changing = 0; // seconds that a change of gear still takes
     this.rpm = 0.8;
     this.hits = [];
     this.accel = this.lateral = 0;
     this.sunlit = 1;
   }
 
-  get body() { return BODY; }
-
   place(x, z, h) {
-    Object.assign(this, { x, z, h, v: 0, side: 0, yaw: 0, steer: 0, drift: 0, deck: undefined });
+    Object.assign(this, { x, z, h, v: 0, side: 0, yaw: 0, steer: 0, wheeling: 0, drift: 0, deck: undefined });
     if (this.manual) this.gear = this.lever ?? 1;
     this.settle(1);
   }
@@ -125,10 +131,9 @@ export class Car {
     const mu = this.mu(wet), T = this.tune, stops = this.stops(wet);
     const speed = Math.abs(this.v), gas = this.dry ? 0 : input.gas, kick = this.finer ? 1 + (FINER.pull - 1) * clamp((FINER.to - speed) / (FINER.to - FINER.from), 0, 1) : 1;
 
-    // steering eases in, and full lock shrinks with speed
-    const want = input.steer * lockAt(speed);
-    const rate = (Math.abs(want) < Math.abs(this.steer) ? 3.4 : 2.1) / (1 + speed * 0.05);
-    this.steer += clamp(want - this.steer, -rate * dt, rate * dt);
+    // full lock shrinks with speed, and to what the tyres can hold unless the handbrake is to let them go
+    const loose = input.hand && this.v > 5, grip = mu * G * T.grip * (loose ? 0.62 : 1), lock = lockAt(speed);
+    this.wheel(dt, input, speed, lock, loose ? lock : Math.min(lock, Math.atan((OVER * grip * WHEELBASE) / speed ** 2)));
 
     // engine, brakes, drag, hill
     const grade = (this.road(this.x + c, this.z + s) - this.road(this.x - c, this.z - s)) / 2;
@@ -136,11 +141,20 @@ export class Car {
     const full = gas * T.pull * kick * Math.min(3.7, 46 / (speed + 3)) * (this.v > T.most ? 0 : 1);
     if (this.manual) a += this.dry ? 0 : geared(this, dt, gas, full);
     else if (gas > 0) a += this.v < -0.4 ? 7 : full;
-    let brake = 0;
+    let brake = 0, abs = false;
     if (input.brake > 0) {
       // whoever brakes to a stop wants to stand there: it takes a second press, or patience, to go backwards
-      if (this.v > 0.4 || (this.manual && this.v < -0.4)) (brake = input.brake * stops), (this.hold = 1.2);
-      else if (this.manual) brake = 9; // there the reverse is a gear
+      if (this.v > 0.4 || (this.manual && this.v < -0.4)) {
+        // the pedal asks for the same on any road. What a wet one cannot hold the ABS lets go and takes back, nine times a second: the wheels never lock, and it still steers
+        const asks = input.brake * this.stops(0);
+        (abs = asks > stops * 1.05 && speed > 2), (brake = Math.min(asks, stops)), (this.hold = 1.2);
+        if (abs) {
+          const was = this.throb;
+          this.throb = (was + dt * 9) % 1;
+          if (this.throb < was) this.pulse = true; // main.js lets it be heard and felt
+          brake *= 1 + 0.15 * Math.sin(this.throb * 2 * Math.PI);
+        }
+      } else if (this.manual) brake = 9; // there the reverse is a gear
       else if (input.stay || (this.hold -= dt) > 0) brake = 9;
       else if (this.v > -7 && !this.dry) a -= input.brake * 2.6; // reverse
     } else this.hold = 0;
@@ -156,24 +170,38 @@ export class Car {
     this.braking = brake > 1 || (input.brake > 0 && this.v > 0.4);
 
     // cornering limited by grip; beyond it the car runs wide
-    const loose = input.hand && this.v > 5;
     this.drift += ((loose ? 1 : 0) - this.drift) * Math.min(1, dt * (loose ? 8 : 2.5));
-    const grip = mu * G * T.grip * (loose ? 0.62 : 1);
     let yaw = (this.v * Math.tan(this.steer)) / WHEELBASE;
     const latAcc = yaw * this.v;
     if (Math.abs(latAcc) > grip) yaw *= grip / Math.abs(latAcc);
     // the handbrake lets the tail go: the nose turns in faster than the car does, by some thirty degrees
     yaw += this.drift * (input.steer - Math.atan2(-this.side, speed + 1) * 2) * Math.min(1, speed / 9);
-    this.yaw += (yaw - this.yaw) * Math.min(1, dt * 11);
+    this.yaw += (yaw - this.yaw) * Math.min(1, dt * 16);
     const slip = Math.abs(latAcc) > grip * 0.92 ? clamp((Math.abs(latAcc) - grip * 0.92) * 0.18, 0, 2.6) : 0;
     this.side += (-Math.sign(this.steer * this.v) * slip - this.side) * Math.min(1, dt * (5 - 3.4 * this.drift));
-    this.slip = Math.abs(this.side) + (brake > stops * 0.815 && speed > 7 ? 1 : 0);
+    this.slip = Math.abs(this.side) + clamp((Math.abs(latAcc) / grip - 0.92) * 6, 0, 1) + (!abs && brake > stops * 0.815 && speed > 7 ? 0.82 : 0); // on the brakes the tyres are only just heard
     this.go(dt, a, brake, speed, c, s, movers);
 
     // the gearbox, for the engine note and rev counter
-    if (!this.manual) automatic(this, speed * 3.6);
-    const target = this.dry ? 0 : this.manual ? revved(this, gas) : Math.max(0.82, turns(this.gear, speed, T.revs) + (gas ? 0.5 : 0) + (speed < 1.5 ? gas * 1.1 : 0));
-    this.rpm += (Math.min(target, 6.2) - this.rpm) * Math.min(1, dt * 5);
+    const target = this.manual ? revved(this, gas) : automatic(this, dt, gas);
+    this.rpm += (Math.min(this.dry ? 0 : target, 6.2) - this.rpm) * Math.min(1, dt * 8);
+  }
+
+  /** How far the front wheels are turned. lock: how far they go at this speed. holds: how far before the tyres give way. */
+  wheel(dt, { steer, by }, speed, lock, holds) {
+    if (by === 'wheel') {
+      // somebody's own steering wheel has its own weight: ours goes where that one is
+      const want = clamp(steer * lock, -holds, holds), most = ((Math.abs(want) < Math.abs(this.steer) ? 3.4 : 2.1) / (1 + speed * 0.05)) * dt;
+      this.steer += clamp(want - this.steer, -most, most);
+      return void (this.wheeling = 0);
+    }
+    // the wheel has some weight: hands turn it, and faster still against where it is. Let go, it runs back by itself, as the road pulls the front wheels straight: lazily at a walk, briskly at speed
+    if (steer) (this.held = this.turning ? this.held + dt : dt), (this.turning = true);
+    else (this.held = Math.min(this.held, SHORT)), (this.turning = false);
+    if (!steer && this.wheeling * this.steer > 0) this.wheeling = 0;
+    const want = steer * holds, against = want * this.steer < 0, pull = !steer ? 4.5 + Math.min(speed, 16) * 0.6 + 16 * (1 - this.held / SHORT) : by === 'thumb' ? THUMB : against ? 13 : 17, most = against ? 4.2 : 3;
+    this.wheeling = clamp(this.wheeling + ((want - this.steer) * pull ** 2 - this.wheeling * pull * (steer ? 2 : 1.7)) * dt, -most, most);
+    this.steer += this.wheeling * dt;
   }
 
   /** Moves it, once it is settled how fast it is and how it turns. */
@@ -346,7 +374,7 @@ export class Car {
       const t = this.travel;
       L.vy += (Math.sin(t * 2.7) * 0.5 + Math.sin(t * 6.1 + 1) * 0.3 + Math.sin(t * 0.9) * 0.7) * 0.016 * Math.min(v, 16) * dt * 6;
     }
-    const d = Math.min(dt, 0.033), { pitch: [kp, dp, ap], roll: [kr, dr, ar] } = this.body;
+    const d = Math.min(dt, 0.033), [kp, dp, ap] = PITCH, [kr, dr, ar] = ROLL;
     L.vp += (-L.p * kp - L.vp * dp + this.accel * ap) * d;
     L.vr += (-L.r * kr - L.vr * dr - this.lateral * ar) * d;
     L.vy += (-L.y * 150 - L.vy * 12) * d;
