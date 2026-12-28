@@ -695,3 +695,37 @@ test('nobody comes out of a side street so close in front of a cab that it has t
   }
   assert.equal(out, runs);
 });
+test('they see a cab that comes round a bend, and on an avenue nobody turns left right in front of one', () => {
+  const town = (N, E) => new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: E.map(([a, b, cls, mid = []]) => [a, b, cls, 0, 0, cls > 3 ? 60 : 90, 50, 1, 2, [N[a], ...mid, N[b]].flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), 15, 0, 0]),
+  });
+  // the quay round a small harbour, with a street that comes down to it from outside and one from inside, and an avenue that is straight
+  const R = 80, on = (a) => [R * Math.sin(a), R - R * Math.cos(a)], arc = (from) => Array.from({ length: 13 }, (_, i) => on(from + (i + 1) / 10));
+  const quay = (side) => town([on(-1.4), [0, 0], on(1.4), [0, side * 150]], [[0, 1, 2, arc(-1.4)], [1, 2, 2, arc(0)], [3, 1, 4]]);
+  const avenue = (cls, small) => town([[-400, 0], [0, 0], [400, 0], [0, 150]], [[0, 1, cls], [1, 2, cls], [3, 1, small]]);
+  // who: the street that the other one is in, and which way. to: where it turns, if that matters. cab: the streets that the cab drives through, and which way
+  const cases = {
+    'from outside the bend': [quay(-1), [2, 1], null, [0, 1, 1]], 'from outside, the other way': [quay(-1), [2, 1], null, [1, 0, -1]], 'from inside the bend': [quay(1), [2, 1], null, [0, 1, 1]],
+    'from an avenue onto a larger one': [avenue(1, 2), [2, 1], null, [0, 1, 1]], 'left off an avenue': [avenue(1, 4), [1, -1], [2, -1], [0, 1, 1]],
+  };
+  for (const [name, [nav, [who, dir], to, [c1, c2, way]]] of Object.entries(cases)) for (const kind of [0, MOTO]) for (const v of [14, 16]) for (let far = 30; far <= 120; far += 10) {
+    seed = 3;
+    const flow = new Flow(nav, 0), from = flow.lane(nav.edges[who], dir, 0), c = flow.make(from, from.len - 34, { kind, think: 0 }), says = `${name}, ${kind ? 'a motorcycle' : 'a car'}, a cab at ${v} m/s from ${far} m away`;
+    if (to) { const L = flow.lane(nav.edges[to[0]], to[1], 0); c.route.push(flow.turn(from, L), L); }
+    flow.plan(c), flow.add(c), (c.v = 8);
+    const a = flow.lane(nav.edges[c1], way, 0), b = flow.lane(nav.edges[c2], way, 0), me = flow.make(a, Math.max(2, a.len - far), {}), cab = { h: 0, v, has: 0, want: 0 };
+    me.route.push(flow.turn(a, b), b);
+    let past = false, out = false;
+    for (let k = 0; k < 300 && !out; k++) {
+      me.s += v / 10;
+      while (me.i < 2 && me.s > me.route[me.i].len) me.s -= me.route[me.i++].len;
+      if (!(past ||= me.i === 2 && me.s > b.len - 10)) flow.pose(me);
+      Object.assign(cab, { x: me.x, z: me.z, h: me.h }), (flow.time += 0.1), (flow.cabs = past ? [] : [cab]), flow.step(0.1, [cab], 0);
+      out = !flow.cars.includes(c) || (c.i > 1 && c.s > 15); // from there on it is somebody in the same street, who may be slower
+      const ahead = !past && !out && (c.i > 0 || from.len - c.s < c.len / 2) && flow.blockage(me, c, c.len, 70, 0), close = v - c.v * Math.cos(c.h - me.h);
+      if (ahead && ahead.gap > -4 && close > 0) assert.ok(close ** 2 / (2 * Math.max(ahead.gap, 0.1)) < 5, `${says} has to brake for it: ${ahead.gap.toFixed(1)} m`);
+    }
+    assert.ok(out, `${says}: it never gets out`);
+  }
+});
