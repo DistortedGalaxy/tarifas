@@ -183,6 +183,27 @@ test('whether a few chat with each other: the large one is asked when the small 
   assert.deepEqual(await of([1, 2, 3, 4, 5, 6]), [9, 2]);
   assert.equal(used.filter((what) => what === 'air-company').length, 2);
 });
+test('the first look at a talk: the small one, without thinking, and whatever goes wrong the large one is asked', async (t) => {
+  const asked: { model: string; thinking: unknown; system: { text: string }[]}[] = [], used: string[] = [], line = (licence: number, mine = false) => ({ licence, text: 'Άντε ρε', mine }), talk = [line(7, true), line(9), line(7, true)];
+  let says: object = {}, stops = 'end_turn', broken = false;
+  t.mock.method(console, 'warn', () => {});
+  t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => {
+    asked.push(JSON.parse(String(init.body)));
+    if (broken) return Response.json({ type: 'error', error: { type: 'overloaded_error', message: 'no' } }, { status: 529 });
+    return Response.json({ id: 'm', type: 'message', role: 'assistant', model: 'x', content: [{ type: 'text', text: JSON.stringify(says) }], stop_reason: stops, stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 } });
+  });
+  const S = services(() => 'key', (what) => void used.push(what), CITIES.athens.air), bad = (n: number) => ({ line: n, whom: 'driver', kind: 'unkind' });
+  says = { lines: [bad(1), bad(2)] }, assert.equal(await S.suspect(talk), true);
+  says = { lines: [bad(2)] }, assert.equal(await S.suspect(talk), false);
+  assert.deepEqual([asked[0].model, asked[0].thinking], ['claude-haiku-5-5', { type: 'disabled' }]);
+  says = { lines: [{ line: 1, by: 7, to: 5 }, { line: 2, by: 9, to: 5 }, { line: 4, by: 12, to: 5 }] }, assert.equal(await S.ganging([...talk, line(12)]), true);
+  says = { lines: [] }, assert.equal(await S.ganging(talk), false);
+  assert.equal(used.filter((what) => what === 'first:broken').length, 0);
+  stops = 'refusal', assert.equal(await S.ganging(talk), true);
+  stops = 'max_tokens', assert.equal(await S.suspect(talk), true);
+  asked.length = 0, broken = true, assert.equal(await S.suspect(talk), true);
+  assert.deepEqual([asked.length, used.filter((what) => what === 'first:broken').length], [1, 3], 'it is not tried again: somebody waits');
+});
 test('the map answers only what is surely about the way. In doubt the passenger gets it, and sees for themselves', async (t) => {
   const none = { choice: 'none', confidence: 0 }, score = { score: 0 };
   let lost = 0, way = 'place';

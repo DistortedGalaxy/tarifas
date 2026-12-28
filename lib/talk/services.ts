@@ -10,7 +10,9 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
+import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
+import { GANGS, type Gangs, SORTED, type Sorted, ganging, gangs, sorts, suspect } from './first';
 import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, EXTREME, IDLE, INSULTS, PACKED, PRESSES, ROLE, RULING, YOUNG, appeal, asked, chatting, company, extreme, game, idle, insults, numbered, often, pack, presses, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
@@ -25,6 +27,7 @@ export type Writer = keyof typeof WRITERS;
  *  mark: they write a few notes first, and what they say comes after this. Nobody hears the notes, aside gets them. */
 export type Trial = { model?: Writer; effort?: 'low' | 'medium' | 'high'; rules?: string; add?: string; thinks?: boolean; mark?: string; aside?: (notes: string) => void };
 const SURE = 0.6, CERTAIN = 0.8; // of Jev, from 0 to 1
+const GLANCE = 3000; // milliseconds that the first look at a talk may take, because somebody waits for the cut: mostly it takes less than one, and longer when there is much to name
 const ONCE = { model: MODEL, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' } satisfies Partial<Anthropic.Beta.MessageCreateParams>;
 
 /** What the services answer once an account has nothing left. */
@@ -33,6 +36,8 @@ export const DRY = /credit|quota|billing|usage limit/i;
 export type Verdict = { absurd: number; real: number; taxi: number; funny: number; mean: boolean; title: string; remark: string };
 /** maybe: it could be about the way, but nobody can be sure. lost: how sure Jev was, for the log. */
 export type Quick = { theme?: string | null; way?: string | null; maybe?: boolean; lost?: number; mood?: string | null; firm?: boolean; follow?: string | null; sure?: boolean; reply?: boolean; marks?: { absurd: number; real: number; taxi: number; mean: boolean }; error?: string };
+/** Only for trying it (try_first_look in lib/mcp.ts). rules: in place of its own. aside: gets what it has found. */
+export type Look = { rules?: string; aside?: (found: unknown) => void };
 export type Voice = ReturnType<Services['voice']>;
 export type Services = ReturnType<typeof services>;
 type Jev = Record<string, { choice: string; confidence: number; score: number; noul: number }>;
@@ -80,6 +85,19 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     const { ask, format } = form(f, '5m'), r = await (await client()).messages.create({ ...ask, model: SMALL, output_config: { effort: 'medium', format } });
     bill(r.usage, 'haiku', f.what);
     return r.stop_reason === 'refusal' ? large(f) : read(r, f.what);
+  };
+  /** Whether the large one has to read a talk: the small one looks first, without thinking about it (lib/talk/first.ts). It is yes as well when it breaks, declines or takes too long. */
+  const glance = async <T>(f: Form, finds: (r: T) => boolean, { rules = f.rules, aside }: Look = {}): Promise<boolean> => {
+    try {
+      const { ask, format } = form({ ...f, rules }, '5m'), r = await (await client()).messages.create({ ...ask, model: SMALL, thinking: { type: 'disabled' }, output_config: { effort: 'low', format } }, { timeout: GLANCE, maxRetries: 0 });
+      bill(r.usage, 'haiku', f.what);
+      const found = read<T>(r, f.what);
+      aside?.(found);
+      return finds(found);
+    } catch (e) {
+      console.warn('[wireless] first look:', (e as Error).message.slice(0, 80));
+      return spent('first:broken', 1), true;
+    }
   };
   return {
     can: () => ({
@@ -189,6 +207,11 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** In which of their last lines somebody insults another driver: the large one only. talk, again: see `talked`. */
     insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
+    /** Whether the large one has to be asked that at all, and the same for `pack`: see `glance`. */
+    suspect: (talk: Parameters<typeof talked>[0], look?: Look) => glance<Sorted>({ rules: sorts(there()), content: talked(talk), schema: SORTED, what: 'first-list' }, (r) => suspect(r, talk.filter((h) => h.mine).length), look),
+    ganging: (talk: Heard[], look?: Look) => glance<Gangs>({ rules: gangs(there()), content: numbered(talk), schema: GANGS, what: 'first-pack' }, (r) => ganging(r, talk.map((h) => h.licence), PACK), look),
+    /** For the counts: the small one has found nothing there. missed: and the large one has. */
+    passed: (what: 'list' | 'pack', missed: boolean) => spent(`first:${what}:${missed ? 'missed' : 'none'}`, 1),
     /** Whether somebody does not let go of a driver whom they court. Only asked when the words look like it (lib/shield.ts). */
     presses: (talk: Parameters<typeof talked>[0], again: string) => (spent('guard-press', 1), large<{ lines: number[]; pressing: boolean; why: string }>({ rules: presses(there()), content: talked(talk, again), schema: PRESSES, what: 'press' })),
     /** Whether somebody has said that they are a child. Only asked when the words look like it (lib/shield.ts). */
@@ -197,8 +220,12 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     extreme: (said: Heard, again: string, before: Heard[]) => (spent('guard-extreme', 1), large<{ supports: boolean; why: string }>({ rules: extreme(there()), content: asked(said, before, again), schema: EXTREME, what: 'extreme' })),
     /** Whether several go for one: whom, and in which of these lines. */
     pack: (talk: Heard[]) => (spent('guard-pack', 1), large<{ target: number; lines: number[]; why: string }>({ rules: pack(there()), content: numbered(talk), schema: PACKED, what: 'pack' })),
-    /** Which of their last lines are songs or chatter, if somebody keeps at it on the first channel while there is a second one. */
-    idle: (talk: Parameters<typeof talked>[0]) => (spent('air-idle', 1), large<{ lines: number[] }>({ rules: idle(there()), content: talked(talk), schema: IDLE, what: 'idle' })),
+    /** Which of their last lines are songs or chatter, if somebody keeps at it on the first channel while there is a second one. The small one looks first: if it finds less than half of them there is nothing to say, and nobody comes to harm if that is wrong. */
+    async idle(talk: Parameters<typeof talked>[0]): Promise<{ lines: number[] }> {
+      const f = { rules: idle(there()), content: talked(talk), schema: IDLE, what: 'idle' };
+      spent('air-idle', 1);
+      return (await small<{ lines: number[] }>(f)).lines.length * 2 >= talk.filter((h) => h.mine).length ? large(f) : { lines: [] };
+    },
     /** Which of these lines are the chatter of a few drivers among themselves. The small one says no nearly every time, for a twentieth of a cent. */
     async company(talk: Heard[]): Promise<{ lines: number[] }> {
       const f = { rules: company(there()), content: numbered(talk), schema: IDLE, what: 'company' };
