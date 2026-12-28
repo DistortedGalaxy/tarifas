@@ -660,6 +660,7 @@ hud.options.switches = () => {
   return [
     { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
     extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+    extra?.knob,
     ...(extra?.switches || []),
   ];
 };
