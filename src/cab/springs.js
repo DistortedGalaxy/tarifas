@@ -4,7 +4,7 @@
 const G = 9.81;
 export const HALF = 1.35; // metres from the middle to an axle
 const STEP = 1 / 240; // seconds: the same small steps at any frame rate
-const USUAL = { heave: [46, 5], nod: [62, 8], sway: [80, 8] }; // springs and dampers: up and down, nose and tail, side to side. The body would swing about once a second, and has settled after the second swing
+const HEAVE = [52, 8], NOD = [66, 10], SWAY = [100, 13]; // springs and dampers: up and down, nose and tail, side to side. The body gives way once and has settled: with less damping it floats like a boat
 const ROOM = 0.1, STOP = 400; // metres that the springs give way before the rubber stops, and how hard those are
 const FAST = { y: 2.4, p: 1, r: 0.8 }; // m/s and radians a second: no bump sets it going faster. That is half a second in the air at the most: nobody wants to fly for long
 const STEEP = 0.32; // no street is steeper, see tools/gentle.mjs
@@ -15,7 +15,7 @@ const shown = (v, most) => (v * MORE) / (1 + (Math.abs(v) * MORE) / most);
 const SOFT = 16; // how fast that comes, and the driver's seat follows, a second
 
 export class Springs {
-  constructor() { this.k = USUAL, this.set(0, 0, 0); }
+  constructor() { this.set(0, 0, 0); }
 
   /** At rest on the road. nose, tail: how high it is under the axles. side: how much it rises to the right, in radians. */
   set(nose, tail, side) {
@@ -52,7 +52,7 @@ export class Springs {
     (this.y -= up / MORE), (this.p -= nod / MORE), (this.r -= js / MORE); // and a step is as high as it is
     (E.up -= up * less), (E.nod -= nod * less), (E.sway -= js * less);
     this.thud = 0;
-    const n = Math.max(1, Math.round(dt / STEP)), d = dt / n, soon = 1 - Math.exp(-SOFT * d), { heave: HEAVE, nod: NOD, sway: SWAY } = this.k;
+    const n = Math.max(1, Math.round(dt / STEP)), d = dt / n, soon = 1 - Math.exp(-SOFT * d);
     for (let i = 0; i < n; i++) {
       const lift = HEAVE[0] * this.y + HEAVE[1] * this.vy, turn = (NOD[0] * this.p + NOD[1] * this.vp) * HALF;
       const [a, b] = [1, -1].map((k) => {
