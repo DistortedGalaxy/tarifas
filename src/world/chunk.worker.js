@@ -43,6 +43,7 @@ import * as plots from './plots.js';
 import { waiting, waits } from './unfinished.js';
 import { fell, poles, polesIn, ready } from './poles.js';
 import { wireAt } from './wires.js';
+import { edge } from './edge.js';
 import { gone, leaning, RISE, up } from './halfup.js';
 import { forecourt, front as garage, garagesIn, garaged } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
@@ -57,7 +58,7 @@ const PARISH = [0xf0ebe0, 0xf0ebe0, 0xf0e6cd, 0xe9d8b4, 0xe6cfae, 0xe4c9b4]; // 
 const Q = 1 / 50;
 let H, NEW = false, FINE = false, FEW = false, POOR = false, LIST = false; // LIST: nobody draws anything, a tool only asks who sells what (stock.js). FINE: a machine with room for more shapes, FEW: one with room for hardly any, POOR: one that could not even draw those in time
 let SUMMER = false; // whether the open-air cinemas play
-const sites = [...GROUND.sites, stations(GROUND.fuel)], MAST = 24; // metres
+const sites = [...GROUND.sites, stations(GROUND.fuel), ...(GROUND.edge ? [edge(GROUND.edge)] : [])], MAST = 24; // metres
 const files = new Map(), levels = new Set(GROUND.levels.split(' ')); // those with bridges or underpasses have been made once more
 
 /** What the parts drawn by hand have of a kind: see `sites` in src/cities/<id>/ground.js. */
