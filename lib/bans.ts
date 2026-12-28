@@ -8,7 +8,7 @@ import { type Settings, hold, settled } from './settings';
 export const DAYS = 30;
 const MOST = 12, LAST = 5; // others, and addresses, that a player's card has room for
 export const CROWD = 5; // so many players with a finished ride: then strangers share this address, as on a mobile network, and it is shut to nobody
-export const LATER = 60; // minutes that somebody new waits for the wireless at most, because somebody else at their address has been cut off
+export const LATER = 7; // days that somebody new waits for the wireless at most, because somebody else at their address has been cut off: as long as the longest silence that ends (CUTS in lib/moderate.ts), and not for good with whoever is off it for good. It was an hour until 29 December 2026
 
 /** This number, and those under which they went on if they have gone to another device within the last hour, or to one after the other (lib/moves.ts): what is decided about them now may be for what they did before. */
 export const both = async (player: string) => (await rows<{ id: string }>(sql`with recursive l (id) as (select ${player}::uuid union select to_id from moves join l on from_id = l.id where used_at > now() - interval '1 hour') select id from l`)).map((l) => l.id);
@@ -61,7 +61,7 @@ export async function newcomers(quiet: Settings['quiet'], now = Date.now()): Pro
   const off = Object.keys(quiet).filter((id) => quiet[id] > now), ids = sql.param(`{${off.join(',')}}`);
   if (!off.length) return new Map();
   const l = await rows<{ id: string; until: number }>(sql`
-    select b.player_id as id, (extract(epoch from max(least(t.back, f.first + make_interval(mins => ${LATER})))) * 1000)::float8 as until
+    select b.player_id as id, (extract(epoch from max(least(t.back, f.first + make_interval(days => ${LATER})))) * 1000)::float8 as until
     from talks t join addresses a on a.player_id = t.player_id and a.first_at <= t.at and a.last_at > t.at - interval '1 day' join addresses b on b.ip = a.ip
     cross join lateral (select least(min(first_at), (select created_at from players where id = b.player_id), (select created_at from saves where player_id = b.player_id)) as first from addresses where player_id = b.player_id) f
     where t.player_id = any (${ids}::uuid[]) and t.strike is not null and t.counts and t.back > now() and f.first > t.at and ${CROWD}::int > ${strangers(ids)}

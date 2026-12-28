@@ -64,7 +64,9 @@ test('who comes for the first time after somebody at the same address was cut of
   await cut(40);
   assert.deepEqual(await wait(), ['b 40'], 'not who was here before, and not who is somewhere else');
   await cut(1420);
-  assert.deepEqual(await wait(), ['b 50'], 'an hour from when they came');
+  assert.deepEqual(await wait(), ['b 1420'], 'for as long as that lasts');
+  await cut(400 * 1440);
+  assert.deepEqual(await wait(), ['b 10070'], 'but a week from when they came at most, and not for good');
   assert.deepEqual([await wait({}), await wait({ [A]: now - 1 }), await wait({ [C]: now + MIN })], [[], [], []], 'they may speak again, or it is somebody else who may not');
   await rows(sql`update talks set counts = false returning id`);
   assert.deepEqual(await wait(), [], 'the strike was taken back');
