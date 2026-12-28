@@ -1,7 +1,9 @@
 // Εγνατία at Αγίας Σοφίας, measured on panoramas of Tuesday 11 August 2026 (mapillary 1076413738112439, 1054019124051165, 1037100082467152, 1710997803535080, 3534010146766792, 1027520543502211).
-import { BAKERY, BIG, CAFE, CLOTHES, DOOR, OFFICE, PHARMACY, SMALL, ground, plate, says } from './draw.js';
+import { BAKERY, BIG, CAFE, CLOTHES, DOOR, OFFICE, PHARMACY, SMALL, entrance, ground, plate, says } from './draw.js';
 
 const AT = [529, -212], up = (n, f) => Array.from({ length: n }, (_, k) => f(k)).flat();
+
+const lobby = entrance('A', 9.4, 11.3, 3.8, { wood: 0x5a3822, light: 1.1, jamb: 0xb39c78 }), stairs = entrance('A', 10.35, 12.75, 5.2, { wood: 0x5f3d26, light: 2.4, jamb: 0xcbbfa6 }), arch = entrance('S', 5.1, 7.1, 4.1, { wood: 0x3b4046, glass: 0.3, light: 1.2, jamb: null, bars: true });
 
 // ---- McDonald's under white balconies
 const WHITE = 0xf2f1ee, RUST = 0xc8683a, F1 = 3.35, G1 = 7;
@@ -11,12 +13,12 @@ const mac = {
   ring: [[5.8, 25.6, 2], [3.1, 29.6, 0], [-3.4, 25.2, 1], [3.4, 15.3, 1], [16.7, 24.4, 0], [12.7, 30.2, 2]], frames: { A: { wall: 2 }, E: { wall: 3 } }, storeys: { 2: [[12.01, 'blind']], 3: [[16.12, 'blind']] },
   plain: [['E', 0, null, -0.8, G1, 0, 0x3a3936], ['A', 0, 8.1, -0.8, G1, 0, 0x3a3936], ['A', 8.1, null, -0.8, G1, 0, 0xa8997f]],
   panes: [
-    ['E', 0.5, 3.4, 0.1, 4, 0.05, BIG, CAFE, 2], ['E', 3.7, 13.9, 0.1, 4, 0.05, BIG, CAFE, 6], ['E', 0.3, 14.7, 5.2, 6.9, 0.05, BIG, CAFE, 11, 1],
+    ...lobby.panes, ['E', 0.5, 3.4, 0.1, 4, 0.05, BIG, CAFE, 2], ['E', 3.7, 13.9, 0.1, 4, 0.05, BIG, CAFE, 6], ['E', 0.3, 14.7, 5.2, 6.9, 0.05, BIG, CAFE, 11, 1],
     ['A', 0.5, 8.05, 0.1, 4, 0.05, BIG, CAFE, 5], ['A', 0.3, 7.9, 5.2, 6.9, 0.05, BIG, CAFE, 6, 1], ['A', 8.5, 11, 5.2, 6.6, 0.05, BIG, OFFICE, 2, 1],
     ...up(7, (k) => [['E', 0.4, 6.1, G1 + F1 * k + 0.1, G1 + F1 * k + 2.6, 0.05, BIG, OFFICE, 4, k + 2], ['E', 6.9, 13.4, G1 + F1 * k + 0.1, G1 + F1 * k + 2.6, 0.05, BIG, OFFICE, 5, k + 2], ['A', 0.6, 5.5, G1 + F1 * k + 0.1, G1 + F1 * k + 2.6, 0.05, BIG, OFFICE, 4, k + 2], ['A', 6.1, 9.2, G1 + F1 * k + 0.1, G1 + F1 * k + 2.6, 0.05, BIG, OFFICE, 2, k + 2], ['A', 10, 11.4, G1 + F1 * k + 0.7, G1 + F1 * k + 2.3, 0.05, BIG, OFFICE, 1, k + 2]]),
   ],
   boxes: [
-    ['E', 0, 16.13, 4.05, 5.15, 0, 1.2, WHITE], ['A', -1.2, 11.1, 4.05, 5.15, 0, 1.2, WHITE],
+    ...lobby.boxes, ['E', 0, 16.13, 4.05, 5.15, 0, 1.2, WHITE], ['A', -1.2, 11.1, 4.05, 5.15, 0, 1.2, WHITE],
     ['E', 14.1, 16.13, -0.8, 4.05, 0, 0.3, RUST], ['A', -0.3, 0.45, -0.8, 4.05, 0, 0.3, RUST], ['E', 14.8, 16.13, 5.15, G1, 0, 0.3, RUST], ['A', -0.3, 0.3, 5.15, G1, 0, 0.3, RUST], ['E', 3.4, 3.7, -0.8, 4.05, 0, 0.25, 0xd8d6d0],
     ['A', 8.05, 8.4, -0.8, 4.05, 0, 0.35, 0xb39c78], ['A', 11.3, 11.98, -0.8, 4.05, 0, 0.3, 0xc9bda4],
     // the balconies: a white edge that comes up to the knee, the rail above it dark, a slanting wall between two of them
@@ -24,12 +26,11 @@ const mac = {
     ['E', 0, 16.13, G1 + 7 * F1, G1 + 7 * F1 + 0.5, 0, 1.5, WHITE], ['A', -1.5, 9.6, G1 + 7 * F1, G1 + 7 * F1 + 0.5, 0, 1.5, WHITE],
   ],
   rails: [['E', 0.1, 16.13, 5.15, 0.75, 1.15, 'bars', 0x33363a], ['A', -1.15, 11, 5.15, 0.75, 1.15, 'bars', 0x33363a], ...up(7, (k) => [['E', 0.1, 6.35, G1 + 0.6 + F1 * k, 0.55, 1.42, 'bars', 0x2b2c2e], ['E', 6.65, 13.7, G1 + 0.6 + F1 * k, 0.55, 1.42, 'bars', 0x2b2c2e], ['A', -0.3, 5.65, G1 + 0.6 + F1 * k, 0.55, 1.42, 'bars', 0x2b2c2e], ['A', 5.95, 9.6, G1 + 0.6 + F1 * k, 0.55, 1.42, 'bars', 0x2b2c2e]])],
-  boards: [['E', 9.1, 10.1, 4.2, 5, 1.23, 'm', 0.35], ['A', 0.4, 1.4, 4.2, 5, 1.23, 'm', 0.35], ['A', 9.4, 11.3, 0, 3.8, 0.06, 'door', 0.15], ['A', 8.6, 9, 1.3, 2, 0.06, 'bells']],
+  boards: [['E', 9.1, 10.1, 4.2, 5, 1.23, 'm', 0.35], ['A', 0.4, 1.4, 4.2, 5, 1.23, 'm', 0.35], ['A', 8.6, 9, 1.3, 2, 0.06, 'bells']],
   pictures: {
     m: arches, bells: [40, 70, (g, w, h) => { ground(g, w, h, '#3a3734'), (g.fillStyle = '#c9c6be'); for (let k = 0; k < 6; k++) g.fillRect(8, 6 + k * 10, 24, 5); }],
-    door: [170, 330, (g, w, h) => { ground(g, w, h, '#4a2f1f'); for (const [x, y, a, b] of [[0.06, 0.03, 0.4, 0.17], [0.54, 0.03, 0.4, 0.17], [0.06, 0.24, 0.32, 0.1], [0.06, 0.38, 0.32, 0.26], [0.5, 0.24, 0.4, 0.38]]) (g.fillStyle = '#c9b48a'), g.fillRect(w * x, h * y, w * a, h * b), (g.fillStyle = '#5f5644'), g.fillRect(w * x + 3, h * y + 3, w * a - 6, h * b - 6); }],
   },
-  street: [['clear', 'E', 3.3, 1.7, 2, 'tree'], ['orange', 'A', 3.6, 5, 0.9]],
+  street: [['clear', 'E', 3.3, 1.7, 2, 'tree'], ['orange', 'A', 9.5, 6.2, 0.9]],
   glows: [['E', 8, 1.8, 5, 2.4, 2.1, 1.6], ['E', 2, 1.4, 3, 2.2, 1.9, 1.5], ['A', 4, 1.6, 4, 2.4, 2.1, 1.6]],
 };
 // ---- the bank under bare concrete
@@ -38,17 +39,16 @@ const bank = {
   name: 'egnatia-agias-sofias bank', at: AT, seed: 3101, levels: 8, gf: G2, fh: F2, back: 0, first: 9, paint: 0x6d675d, worn: 0.3,
   ring: [[6.1, 31.7, 2], [0.3, 40.1, 2], [5.1, 43.3, 2], [-0.2, 50.9, 0], [-14.5, 40.6, 1], [-3.4, 25.2, 0]], frames: { A: { wall: 4 } }, storeys: { 4: [[18.98, 'blind']] },
   plain: [['A', 0, null, -0.8, G2, 0, 0xc4b89f]],
-  panes: [['A', 1.45, 2.7, 0.3, 2.7, 0.05, BIG, OFFICE, 1], ['A', 3.75, 6.45, 0.3, 2.7, 0.05, BIG, OFFICE, 2], ['A', 6.7, 9.4, 0.3, 2.7, 0.05, BIG, OFFICE, 2], ['A', 3.7, 9.4, 3.45, 5.3, 0.05, BIG, OFFICE, 2, 1], ['A', 13.7, 16, 0.1, 3.3, 0.05, BIG, CLOTHES, 1], ['A', 16.3, 18.8, 0.1, 3.3, 0.05, BIG, CLOTHES, 1], ...up(7, (k) => [['A', 0.6, 18.4, G2 + F2 * k + 0.1, G2 + F2 * k + 2.5, 0.05, BIG, OFFICE, 10, k + 2]])],
+  panes: [...stairs.panes, ['A', 1.45, 2.7, 0.3, 2.7, 0.05, BIG, OFFICE, 1], ['A', 3.75, 6.45, 0.3, 2.7, 0.05, BIG, OFFICE, 2], ['A', 6.7, 9.4, 0.3, 2.7, 0.05, BIG, OFFICE, 2], ['A', 3.7, 9.4, 3.45, 5.3, 0.05, BIG, OFFICE, 2, 1], ['A', 13.7, 16, 0.1, 3.3, 0.05, BIG, CLOTHES, 1], ['A', 16.3, 18.8, 0.1, 3.3, 0.05, BIG, CLOTHES, 1], ...up(7, (k) => [['A', 0.6, 18.4, G2 + F2 * k + 0.1, G2 + F2 * k + 2.5, 0.05, BIG, OFFICE, 10, k + 2]])],
   boxes: [
-    ['A', 0, 18.98, 5.6, 6.7, 0, 1.9, 0xd8d0c2], ...up(6, (k) => [['A', 0, 18.98, G2 + F2 * (k + 1) - 0.35, G2 + F2 * (k + 1) + 0.25, 0, 1.75, RAW], ['A', 0, 18.98, G2 + F2 * (k + 1) + 0.25, G2 + F2 * (k + 1) + 0.85, 1.6, 1.85, 0xd3ccbe]]), ['A', 0, 18.98, G2 + 7 * F2 - 0.2, G2 + 7 * F2 + 0.6, 0, 1.85, RAW],
+    ...stairs.boxes, ['A', 0, 18.98, 5.6, 6.7, 0, 1.9, 0xd8d0c2], ...up(6, (k) => [['A', 0, 18.98, G2 + F2 * (k + 1) - 0.35, G2 + F2 * (k + 1) + 0.25, 0, 1.75, RAW], ['A', 0, 18.98, G2 + F2 * (k + 1) + 0.25, G2 + F2 * (k + 1) + 0.85, 1.6, 1.85, 0xd3ccbe]]), ['A', 0, 18.98, G2 + 7 * F2 - 0.2, G2 + 7 * F2 + 0.6, 0, 1.85, RAW],
     ['A', 0, 0.2, -0.8, 5.6, 0, 0.3, 0xcbbfa6], ['A', 2.75, 3.6, -0.8, 5.6, 0, 0.3, 0xcbbfa6], ['A', 9.5, 10.3, -0.8, 5.6, 0, 0.3, 0xcbbfa6], ['A', 12.8, 13.5, -0.8, 5.6, 0, 0.3, 0xcbbfa6], ['A', 0.2, 9.45, 2.75, 3.35, 0, 0.45, 0x22262c], ['A', 13.5, 18.98, 3.4, 4.4, 0, 0.3, 0xe6e4df],
     ['A', 0.7, 1.4, 3.4, 4, 0.05, 0.4, 0xe4e4e0],
   ],
-  boards: [['A', 4, 6.4, 2.82, 3.28, 0.47, 'euro', 1], ['A', 8.9, 9.4, 2.8, 3.3, 0.47, 'mark', 1], ['A', 0.3, 1.35, 0.3, 2.5, 0.06, 'cash', 0.7], ['A', 10.4, 12.7, 0, 5.2, 0.06, 'door', 0.15]],
+  boards: [['A', 4, 6.4, 2.82, 3.28, 0.47, 'euro', 1], ['A', 8.9, 9.4, 2.8, 3.3, 0.47, 'mark', 1], ['A', 0.3, 1.35, 0.3, 2.5, 0.06, 'cash', 0.7]],
   pictures: {
     euro: plate(240, 46, '#22262c', [['EUROBANK', 0.54, 'plain', 34, '#ffffff']]), mark: [50, 50, (g, w, h) => { ground(g, w, h, '#22262c'), (g.strokeStyle = '#e23b45'), (g.lineWidth = 5), g.beginPath(), g.moveTo(25, 9), g.lineTo(42, 38), g.lineTo(8, 38), g.closePath(), g.stroke(); }],
     cash: [100, 210, (g, w, h) => { ground(g, w, h, '#22262c'), (g.fillStyle = '#e23b45'), g.fillRect(0, 0, 4, h), says(g, 'EUROBANK', w / 2, 18, w * 0.8, 'plain', 17, '#ffffff'), (g.fillStyle = '#cfd4d8'), g.fillRect(24, 38, 56, 92), (g.fillStyle = '#3f8fd0'), g.fillRect(32, 62, 38, 28), (g.fillStyle = '#5b6167'), g.fillRect(32, 98, 38, 20); }],
-    door: [180, 400, (g, w, h) => { ground(g, w, h, '#5a3a22'); for (const [x, y, a, b, c] of [[0.1, 0.02, 0.38, 0.22, '#d9d2c0'], [0.54, 0.02, 0.38, 0.22, '#d9d2c0'], [0.1, 0.5, 0.42, 0.42, '#3c3a34'], [0.62, 0.5, 0.3, 0.2, '#3c3a34']]) (g.fillStyle = c), g.fillRect(w * x, h * y, w * a, h * b); }],
   },
   street: [['mulberry', 'A', 1.9, 4, 0.65], ['mulberry', 'A', 15.6, 4, 0.75]],
   glows: [['A', 6.5, 1.4, 3.2, 2, 2, 2], ['A', 16, 1.4, 3.2, 2.3, 2.1, 1.8]],
@@ -123,12 +123,12 @@ const thirties = {
   plain: [['E', 0, null, -0.8, 5.3, 0, 0xd3c8a6], ['S', 0, null, -0.8, 5.3, 0, 0xd3c8a6], ['P', 0, null, -0.8, 5.3, 0, 0xd3c8a6], ['Q', 0, null, -0.8, 5.3, 0, 0xd3c8a6]],
   rounds: up(5, (k) => [['E', 0, -3, R, H(k), H(k + 1), CREAM, -90, 0, null, 8], ['E', 0, -3, R + 0.95, H(k) - 0.15, H(k) + (k ? 0.12 : 0.85), STUCCO, -96, 6, undefined, 8], ...(k ? [['E', 0, -3, R + 0.9, H(k) + 0.9, H(k) + 0.95, 0x85888b, -96, 6, undefined, 8], ['E', 0, -3, R + 0.9, H(k) + 0.5, H(k) + 0.53, 0x85888b, -96, 6, undefined, 8]] : []), ...[-78, -48, -18].map((a) => ['E', 0, -3, R + 0.04, H(k) + 0.15, H(k) + 2.6, CREAM, a - 9, a + 9, BIG, 1, OFFICE, k + 1])]),
   panes: [
-    ...parts.flatMap((p) => p.panes), ['P', 0.4, 2.1, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['Q', 0.15, 1.9, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['E', 0.2, 1.6, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['S', 15.6, 17, 0.4, 2.8, 0.05, BIG, BAKERY, 1],
+    ...parts.flatMap((p) => p.panes), ...arch.panes, ['P', 0.4, 2.1, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['Q', 0.15, 1.9, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['E', 0.2, 1.6, 0.4, 2.8, 0.05, BIG, BAKERY, 1], ['S', 15.6, 17, 0.4, 2.8, 0.05, BIG, BAKERY, 1],
     ['E', 2.4, 4.2, 0.4, 2.6, 0.05, BIG, BAKERY, 1], ['E', 6.2, 9.1, 0.1, 2.9, 0.05, BIG, PHARMACY, 2], ['E', 9.6, 12.1, 0.1, 2.6, 0.05, BIG, SMALL, 2], ['E', 12.7, 16, 0.1, 2.9, 0.05, BIG, CLOTHES, 2], ['E', 16.7, 19.3, 0.1, 2.9, 0.05, BIG, SMALL, 2],
     ['S', 1, 4.2, 0.1, 2.5, 0.05, BIG, SMALL, 2], ['S', 8.2, 12.2, 0.3, 2.6, 0.05, BIG, SMALL, 2], ['S', 13.2, 15.2, 0, 2.5, 0.05, DOOR],
   ],
   boxes: [
-    ...parts.flatMap((p) => p.boxes), ['E', 0, 19.7, 4.15, 4.45, 0, 1.4, 0xa7abb0], ['P', -0.4, 2.7, 4.15, 4.45, 0, 1.3, 0xa7abb0], ['Q', -0.4, 2.7, 4.15, 4.45, 0, 1.3, 0xa7abb0], ['S', 7.7, 17.2, 4.15, 4.45, 0, 1.4, 0xa7abb0], ['S', 0, 4.5, 4.15, 4.4, 0, 0.8, 0xb9bcc0],
+    ...parts.flatMap((p) => p.boxes), ...arch.boxes, ['E', 0, 19.7, 4.15, 4.45, 0, 1.4, 0xa7abb0], ['P', -0.4, 2.7, 4.15, 4.45, 0, 1.3, 0xa7abb0], ['Q', -0.4, 2.7, 4.15, 4.45, 0, 1.3, 0xa7abb0], ['S', 7.7, 17.2, 4.15, 4.45, 0, 1.4, 0xa7abb0], ['S', 0, 4.5, 4.15, 4.4, 0, 0.8, 0xb9bcc0],
     ['E', 1.6, 2.3, -0.8, 4.1, 0, 0.12, BROWN], ['E', 4.3, 6, -0.8, 4.1, 0, 0.12, BROWN], ['S', 12.4, 13.1, -0.8, 4.1, 0, 0.12, BROWN], ['S', 15.2, 15.5, -0.8, 4.1, 0, 0.12, BROWN],
     // the arch over the door of the house
     ['S', 4.6, 5.1, -0.8, 4.3, 0, 0.3, 0x9da0a6], ['S', 7.1, 7.6, -0.8, 4.3, 0, 0.3, 0x9da0a6], ['S', 4.4, 7.8, 4.3, 4.65, 0, 1, 0xb4b7bc], ['S', 5, 7.2, 4.65, 4.85, 0, 1, 0xb4b7bc],
@@ -138,7 +138,7 @@ const thirties = {
   rails: parts.flatMap((p) => p.rails),
   boards: [
     ['P', 0.2, 2.2, 2.95, 3.95, 0.08, 'bread', 0.7], ['Q', 0.1, 2.1, 2.95, 3.95, 0.08, 'bread', 0.7], ['E', 5.95, 9.3, 3, 4.1, 0.1, 'pharmacy', 0.9], ['E', 9.5, 12.2, 2.75, 4.05, 0.08, 'brown', 0.1], ['E', 12.6, 16.1, 3.05, 4, 0.08, 'grey', 0.2], ['E', 16.6, 19.4, 3.05, 4, 0.08, 'sand', 0.3],
-    ['S', 0.8, 4.4, 2.6, 3.4, 0.08, 'pink', 0.6], ['S', 7.9, 12.3, 2.75, 4.1, 0.1, 'metro', 0.7], ['S', 5.1, 7.1, 0, 4.1, 0.06, 'door', 0.12], ['S', 13.1, 15.2, 2.6, 4.05, 0.06, 'brown', 0.1],
+    ['S', 0.8, 4.4, 2.6, 3.4, 0.08, 'pink', 0.6], ['S', 7.9, 12.3, 2.75, 4.1, 0.1, 'metro', 0.7], ['S', 13.1, 15.2, 2.6, 4.05, 0.06, 'brown', 0.1],
   ],
   pictures: {
     bread: [200, 100, (g, w, h) => { ground(g, w, h, '#ddd3bb'), says(g, 'ΓΑΤΙΔΗΣ', w * 0.56, 42, w * 0.74, 'slab', 36, '#4a3222'), says(g, 'FRESH', w * 0.56, 76, w * 0.5, 'thin', 22, '#6a4c36', 400), (g.fillStyle = '#7a5230'), g.beginPath(), g.ellipse(24, 46, 15, 9, -0.4, 0, 7), g.fill(); }],
@@ -147,7 +147,6 @@ const thirties = {
     grey: [300, 80, (g, w, h) => { ground(g, w, h, '#a29d96'), (g.fillStyle = '#8b867f'), g.fillRect(0, h - 8, w, 8); }], sand: [260, 88, (g, w, h) => { ground(g, w, h, '#2d2723'), (g.strokeStyle = '#c9b68e'), (g.lineWidth = 3), g.strokeRect(8, 8, w - 16, h - 16); }],
     pink: [320, 72, (g, w, h) => { ground(g, w, h, '#f0ece6'), says(g, 'Αρώματα', w * 0.46, h * 0.5, w * 0.7, 'brush', 48, '#d63a6c'); }],
     metro: [400, 122, (g, w, h) => { ground(g, w, h, '#1b1a1c'), (g.strokeStyle = '#f2f2f0'), (g.lineWidth = 4), g.strokeRect(16, 14, w * 0.7, 70), says(g, 'ΜΕΤΡΟ', 16 + w * 0.35, 51, w * 0.62, 'plain', 52, '#f2f2f0'), (g.fillStyle = '#d23a4c'), g.beginPath(), g.arc(w * 0.87, 48, 32, 0, 7), g.fill(), (g.fillStyle = '#f2f2f0'), g.fillRect(30, 96, w * 0.62, 6); }],
-    door: [150, 310, (g, w, h) => { ground(g, w, h, '#8f9298'), (g.fillStyle = '#23262a'), g.beginPath(), g.ellipse(w / 2, 92, w * 0.38, 62, 0, Math.PI, 0), g.fill(), g.fillRect(w * 0.12, 108, w * 0.76, h - 108), (g.strokeStyle = '#6c7076'), (g.lineWidth = 3); for (let x = 0.2; x < 0.85; x += 0.12) g.beginPath(), g.moveTo(w * x, 170), g.lineTo(w * x, h - 6), g.stroke(); (g.fillStyle = '#8f9298'), g.fillRect(w * 0.48, 108, 7, h), g.fillRect(w * 0.12, 150, w * 0.76, 7); }],
   },
   street: [['clear', 'S', 17.9, 25.2, 2, 'tree'], ['clear', 'S', 8.7, 25, 2, 'tree'], ['clear', 'S', -0.8, 24.9, 2, 'tree']],
   glows: [['P', 1, 1.4, 3.4, 2.5, 2.1, 1.4], ['E', 7.6, 1.4, 3.2, 1, 2.4, 1.4], ['E', 14, 1.4, 3, 2.2, 2, 1.7], ['S', 2.6, 1.3, 2.8, 2.4, 2, 1.9], ['S', 10, 1.3, 3, 2.2, 2, 1.7]],
