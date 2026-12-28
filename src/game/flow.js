@@ -104,7 +104,7 @@ function leaning(pts, lean) {
 
 const MANY = 20000; // pieces of street kept for the next car, before those that nobody drives on are thrown away
 const CELL = 80; // metres: nobody looks further than this for whoever may be in the way
-const REGARD = 110; // metres: a cab that comes along the street into which somebody wants to turn, see `cuts`
+const REGARD = 130; // metres: a cab that comes along the street into which somebody wants to turn, see `cuts`
 const WARY = 90; // metres: nobody minds a cab further away, however fast they are
 const NEAR = 380; // metres from a driver: the cars that count as theirs
 const FAR = 345; // metres: none comes into being further away
@@ -180,6 +180,7 @@ export class Flow {
     this.guests = []; // the cars of the others that are near ours: ours mind them, and somebody else drives them
     this.halts = []; // who stops at the kerb, or is about to
     this.called = []; // the buses that stand at a stop
+    this.courses = { beat: -1, of: new Map() }; // where the cabs are heading at this beat, see `course`
     this.solid = []; // what one has to go round if it stands: the cabs, and those at the kerb
     this.time = 0;
     this.pieces = new Map();
@@ -1126,17 +1127,43 @@ export class Flow {
     (c.boxes ??= []).push([node, T]);
     return true;
   }
-  /** Would somebody who drives a cab have to brake if c came out of a side street now? For everybody else it is enough to look once, as they see each other come. */
+  /** Would somebody who drives a cab have to brake if c came out of a side street now, or turned left in front of them? For everybody else it is enough to look once, as they see each other come. */
   cuts(c, T, N, dist) {
-    if (T.from.e.cls < 3) return false;
-    const lit = !!T.from.sig, turn = (h) => Math.abs(Math.atan2(Math.sin(h), Math.cos(h))); // whoever has a green light only minds those who come towards them, or are about to drive through the red one
-    const until = Math.max(dist, 0) / clamp(c.v, 3, 6) + (T.len + c.len) / 5 + (c.v < 2 ? 2 : 0.5), soon = Math.max(dist, 0) / Math.max(c.v, 3) + 2.6; // seconds until it is over there: it turns with some 5 m/s, and it takes a while to set off
+    const own = T.from.e.cls, lit = !!T.from.sig, turn = (h) => Math.abs(Math.atan2(Math.sin(h), Math.cos(h))); // whoever has a green light only minds those who come towards them, or are about to drive through the red one
+    const until = Math.max(dist, 0) / clamp(c.v, 3, 6) + (T.len + c.len) / 5 + (c.v < 2 ? 2 : 0.5), soon = Math.max(dist, 0) / Math.max(c.v, 3) + 2.6; // seconds until it is over there: it turns with some 5 m/s, and it takes a while to set off. Whoever comes faster than fifty has more to brake
     return this.cabs.some((o) => {
       if (o.v < 2 || apart(o, c)) return false;
-      const dx = N.x - o.x, dz = N.z - o.z, d = Math.hypot(dx, dz), from = turn(o.h - c.h), near = lit && from < 2.4;
-      if (d > (near ? 40 : REGARD) || d > o.v * (near ? soon : until) || dx * Math.cos(o.h) + dz * Math.sin(o.h) < d * 0.86) return false;
-      return from > 0.6 && (from < 2.4 || T.ang < -0.5) && !(T.ang > 0.5 && turn(o.h - c.h - T.ang) > 2.4); // nobody is in the way of a cab that comes towards them, unless they turn left, nor of one on the other side of the street into which they turn right
+      const dx = N.x - o.x, dz = N.z - o.z;
+      if (dx * dx + dz * dz > REGARD * REGARD) return false;
+      const on = this.course(o).get(T.node), d = on ? on.far : Math.hypot(dx, dz), h = on ? on.h : o.h, from = turn(h - c.h), near = lit && from < 2.4;
+      if (d > (near ? 40 : REGARD) || d > o.v * (near ? soon : until + Math.max(0, o.v - 14) / 4) || (!on && dx * Math.cos(h) + dz * Math.sin(h) < d * 0.86)) return false;
+      if (own < 3 && (lit || !on || on.cls >= own) && !(from >= 2.4 && T.ang < -0.5)) return false; // an avenue lets nobody go first but a larger one, and whoever comes towards somebody who turns left
+      return from > 0.6 && (from < 2.4 || T.ang < -0.5) && !(T.ang > 0.5 && turn(h - c.h - T.ang) > 2.4); // nobody is in the way of a cab that comes towards them, unless they turn left, nor of one on the other side of the street into which they turn right
     });
+  }
+  /** The junctions that a cab comes to if it stays on its street, bends included: how many metres it is to each, which way it will be heading there, and the class of that street. By where its nose points alone nobody saw one that came round a bend. */
+  course(o) {
+    if (this.courses.beat !== this.beat) this.courses = { beat: this.beat, of: new Map() };
+    const { nav } = this, { of } = this.courses, known = of.get(o);
+    if (known) return known;
+    const on = new Map(), hit = nav.under(o, 8, (e) => e.main);
+    of.set(o, on);
+    if (!hit) return on;
+    let { e, s } = hit, [, , dx, dz] = nav.at(e, s, 1), dir = dx * Math.cos(o.h) + dz * Math.sin(o.h) < 0 ? -1 : 1, far = dir > 0 ? e.len - s : s;
+    for (let k = 0; k < 20 && far < REGARD; k++) {
+      const n = dir > 0 ? e.b : e.a, [, , x, z] = tip(nav, e, dir, true);
+      if (on.has(n)) break;
+      on.set(n, { far, h: Math.atan2(z, x), cls: e.cls });
+      let best = null, most = 0.7;
+      for (const w of nav.nodes[n].out) {
+        if (w.e === e || !w.e.main) continue;
+        const [, , ox, oz] = tip(nav, w.e, w.dir), dot = x * ox + z * oz + (w.e.name === e.name ? 0.2 : 0);
+        if (dot > most) (most = dot), (best = w);
+      }
+      if (!best) break;
+      ({ e, dir } = best), (far += e.len);
+    }
+    return on;
   }
   /** Does this lane come out of a small street into an avenue, without lights? Then the avenue does not stop for it. */
   small(N, L) {
