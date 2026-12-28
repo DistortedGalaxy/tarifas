@@ -30,7 +30,7 @@ import { half as drawn } from '../level.js';
 import { away, border } from './south.js';
 import { HOURS, walkout, word } from './walkout.js';
 import { FINE, PASSED, WRONG, Way, bare, bareEn, called as street, metres } from './way.js';
-import { Host } from './host.js';
+import { FAR as HOSTS, Host } from './host.js';
 import { Workshop } from './workshop.js';
 import { Admire } from './admire.js';
 import { Treat } from './chestnuts.js';
@@ -443,13 +443,13 @@ export class Fares {
   }
   /** For a beginner: one of them that is near by road as well, and ahead. Between one-way streets the place round the corner may be two kilometres away, and whoever has to turn the cab round first gives up more often:
       of new players on phones 59 in 100 got there, and 71 where it was not behind them (28 Dec 2026). most: metres. */
-  short(all, most) {
+  short(all, most, from = 0) {
     const { nav, car } = this.g;
     let best, least = Infinity;
     for (const f of all) {
       const [, en, x, z, i, px, pz] = f, e = nav.edges[i], hit = nav.nearest(x / 10, z / 10, 25, (q) => q === e);
       const w = this.ways.plan(car, { x: x / 10, z: z / 10, px: px / 10, pz: pz / 10, e, s: hit ? hit.s : e.len / 2, en }), dx = x / 10 - car.x, dz = z / 10 - car.z;
-      const round = !w || w.back || w.turns[0]?.kind === 'back' || dx * Math.cos(car.h) + dz * Math.sin(car.h) < BEHIND * Math.hypot(dx, dz), d = (w?.dist ?? Infinity) + (round ? most : 0);
+      const round = !w || w.back || w.turns[0]?.kind === 'back' || dx * Math.cos(car.h) + dz * Math.sin(car.h) < BEHIND * Math.hypot(dx, dz), long = (w?.dist ?? Infinity) + (round ? most : 0), d = long < from ? most + from - long : long; // one that is too near is no better than one as much too far
       if (d < most) return f;
       if (d < least || !best) (best = f), (least = d);
     }
@@ -487,7 +487,7 @@ export class Fares {
       voice: whose. Of the places that not everybody knows each voice has some recorded, and asks for no others: whoever drives has to hear where to. */
   *choosing(far, tourist, voice, p) {
     const { nav, car } = this.g, P = nav.places, r = this.rank, outward = this.outward(p);
-    const span = [this.least + (far ? CLOSER : 0), Math.min(6500, 900 + this.good * 380)]; // close by at first, all over town in the end
+    const host = this.host?.greets(p), span = host ? HOSTS.span : [this.least + (far ? CLOSER : 0), Math.min(6500, 900 + this.good * 380)]; // close by at first, all over town in the end
     const open = (i) => (nav.edges[i] ? !nav.shut.off(nav.edges[i], LATER) : far), here = !away(car), near = border(car) < NEXT; // here: in the south
     const ok = (x, z, i, more = 1, [from, to] = span) => {
       const d = Math.hypot(x / 10 - car.x, z / 10 - car.z);
@@ -574,18 +574,18 @@ export class Fares {
     const home = this.done > 0 && middle(car) > OUTSKIRTS && Math.random() < HOMEWARD[Math.min(this.outside, HOMEWARD.length - 1)];
     const long = ROADS.south && nav.towns && !here && r && Math.random() < SOUTHWARD;
     const out = Math.random() < outward.share;
-    for (const f of [haunt, ...(home ? [back] : []), ...(p?.rank && !this.second && Math.random() < VOYAGES ? [voyage] : []), ...(this.done >= SEASONED && !tourist && !p?.guest && Math.random() < ERRANDS ? [errand] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
+    for (const f of [...(host ? [] : [haunt]), ...(home ? [back] : []), ...(p?.rank && !this.second && Math.random() < VOYAGES ? [voyage] : []), ...(this.done >= SEASONED && !tourist && !p?.guest && Math.random() < ERRANDS ? [errand] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
       const [l, make, at] = (f > 0 ? address(far ? yield { doors: voice } : P.addresses, f) : f()) || [];
       if (!l?.length) continue;
       const some = !r && (f === famous || f === back) ? [...l].sort(() => Math.random() - 0.5).slice(0, TRIES) : [pick(l)];
       yield some.map((o) => ({ x: o[at] / 10, z: o[at + 1] / 10 }));
-      const one = some.length > 1 ? this.short(some, span[1] * 1.1) : some[0];
+      const one = some.length > 1 ? this.short(some, ...(host ? HOSTS.road.toReversed() : [span[1] * 1.1])) : some[0];
       if (open(one[at + 2])) return make(one);
     }
   }
   /** The shortest ride, in metres as the crow flies: close by at first. */
   get least() {
-    return Math.min(900, 350 + this.good * 60);
+    return this.host?.greets() ? HOSTS.least : Math.min(900, 350 + this.good * 60);
   }
   /** Whether somebody who gets in now can still go there. The cab may have come closer since that was settled, and the street may have closed. */
   still({ x, z, e }) {
@@ -862,7 +862,7 @@ export class Fares {
     if (R.out ? this.stopFor > 0.2 : d < R.dest.radius ? this.stopFor > 0.9 : short && this.stopFor > 2 && !this.stuck()) {
       hud.prompt('');
       this.signFor = 0;
-      if (!R.turns && !/listening|air/.test(this.talk.state) && !(R.p.guest && this.rare.settles(R))) return this.talk.stop(), this.arrive(fare);
+      if (!R.turns && !R.host && !/listening|air/.test(this.talk.state) && !(R.p.guest && this.rare.settles(R))) return this.talk.stop(), this.arrive(fare);
       this.state = 'paying';
       R.fare = fare;
       R.marks = null;
@@ -1009,7 +1009,10 @@ export class Fares {
   /** At the kerb: let a story finish, find the wallet, hear what the ride was worth. But they have arrived, and nobody sits there for long. */
   paying(dt, speed) {
     const R = this.ride;
-    if (speed > 3) return (this.state = 'ride'), (R.purse = false);
+    const off = speed > 3, paid = off && !!R.host && !this.talk.busy && this.host.enough(R, speed); // that one is not taken along because they were still explaining something. Unless the driver is talking to them
+    if (paid && !R.purse) this.g.sound.hushNow(), (this.hush = 0), (R.purse = true);
+    if (paid && !R.turns) return this.talk.stop(), this.arrive(R.fare);
+    if (off && !paid) return (this.state = 'ride'), (R.purse = false);
     this.talk.update(dt, 0);
     if (this.talk.busy) {
       // the driver may talk for as long as they like. The passenger only finishes what they were saying
@@ -1026,9 +1029,9 @@ export class Fares {
       Promise.resolve(this.talk.weigh()).then((v) => (m.is = v || null));
     }
     R.marks.t += dt;
-    if (this.hush > 0 || (R.p.guest && this.rare.settles(R))) return;
+    if (this.hush > 0 || (R.p.guest && this.rare.settles(R)) || (R.host && this.host.settles(R, dt))) return;
     if (R.marks.is !== undefined || R.marks.t > (R.out ? 1.5 : WALLET)) return this.arrive(R.fare, R.marks.is);
-    if (R.purse || R.out || R.p.guest) return;
+    if (R.purse || R.out || R.p.guest || (R.host && !R.turns)) return;
     R.purse = true;
     this.queue.length = 0;
     this.say(...pick(PAYING), undefined, true);
@@ -1259,7 +1262,7 @@ export class Fares {
     this.g.record.note('paid', { ...this.progress(R), fare, tip, ...(proper && { proper }), story, cut, ...(R.hurt && { bumps, hurt: Math.round(R.hurt * 100) / 100 }), half, ...(extra && { extra }), ...(swap && { swap }), tour, stars, times, ...(R.turns && !verdict && { unmarked: true }) });
     this.shift++;
     this.freeAt = this.t;
-    this.g.record.end(R, 'paid', { fare, tip: tip + proper + extra, story, cut: Math.round((cut + bumps + half + swap) * 100) / 100, stars, times });
+    this.g.record.end(R, 'paid', { fare, tip: tip + proper + extra, story, cut: Math.round((cut + bumps + half + swap) * 100) / 100, stars, times }, false, own?.then);
     this.stars.push(stars);
     this.save();
     this.g.streets?.settle();

@@ -760,7 +760,7 @@ export class Talk {
       told: the driver has just answered what the passenger brought up. That may be the story of the ride, and nothing comes in between. */
   beat(R, asks, told) {
     const paying = this.f.state === 'paying';
-    if (R.host) return paying ? 'rest' : 'give'; // they answer, and ask nothing back
+    if (R.host) return 'give'; // they answer, also at the kerb, and ask nothing back
     if (R.turns > 2 && !R.recalled && !asks && !told && (paying || R.left < Math.max(NEAR, R.dist / 3))) return 'back';
     if (paying || (R.run > 4 && !asks)) return 'rest';
     if (R.sane > 1 && !R.p?.guest && !R.baited && !asks && !told) return 'odd';

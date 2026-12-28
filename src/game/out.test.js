@@ -334,3 +334,31 @@ test('every kilometre costs what its own hour does, also when the tariff changes
   assert.deepEqual([late.last[1], early.last[1]], [2, 1]);
   assert.deepEqual(meter([23.9, 1], [0, 0]).last[1], 2, 'the meter says so at midnight, also when the cab stands');
 });
+/** The same with the passenger of a first ride who says how things are done (host.js), who has only said hello so far. */
+async function hosted(more) {
+  const { Host, LINES } = await import('./host.js'), r = ride({ x: 10, ...more }), { f } = r;
+  Object.assign(f.talk, { can: { hear: true, tasting: true }, on: true }), Object.assign(f.g.hud, { advice() {} }), Object.assign(f, { done: 0, host: new Host(f, true) });
+  Object.assign(f.ride, { first: true, host: { said: ['hello'], at: 60 } });
+  return { ...r, lines: ['ai', 'pass', 'city', 'others', 'bye'].map((id) => LINES[id][0]), heard: () => r.said.filter((s) => Object.values(LINES).some(([el]) => el === s)) };
+}
+test('who arrives before the first passenger has said what matters hears it there, and is paid then', async () => {
+  const r = await hosted();
+  assert.ok((await r.go(40, { until: r.left })) > 4);
+  assert.deepEqual([r.heard(), r.ends[0][0], r.f.done], [r.lines, 'paid', 1]);
+});
+test('pulling in at the kerb cuts nothing short, and driving on is paid at once', async () => {
+  const a = await hosted(), b = await hosted();
+  await a.go(2.5), await a.go(1, { v: 1.5 }), await a.go(40, { until: a.left });
+  assert.deepEqual([a.heard(), a.ends[0][0]], [a.lines, 'paid']);
+  await b.go(2.5), assert.ok(b.heard().length > 0 && !b.left());
+  assert.ok((await b.go(3, { v: 6, until: b.left })) <= 0.2);
+  assert.equal(b.ends[0][0], 'paid');
+});
+test('and a story that they were told is judged first, also while the driver moves on', async () => {
+  let is;
+  const r = await hosted({ turns: 2, verdict: new Promise((yes) => (is = yes)) });
+  await r.go(3), await r.go(1, { v: 6 }), assert.equal(r.left(), false);
+  is({ absurd: 9, real: 9, taxi: 9, funny: 9, mean: false, title: 'x', remark: 'y' });
+  assert.ok((await r.go(5, { v: 6, until: r.left })) < 3);
+  assert.ok(r.ends[0][1].story > 0);
+});

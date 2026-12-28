@@ -17,7 +17,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
+import { GIFTS, MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -273,6 +273,15 @@ export async function greet(_: Told, f: FormData): Promise<Told> {
   if (!text(f, 'answers') || !Number.isInteger(answers) || answers < 0 || answers > TASTES) return { error: `Οι απαντήσεις την ημέρα είναι από 0 ως ${TASTES}.` };
   await changeCity({ tutorial, tutorialShare: share, tutorialAnswers: answers });
   revalidatePath('/admin/players/first');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** How many passes for two hours one of the rare passengers leaves in a day (lib/gift.ts). */
+export async function leavePasses(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const gifts = Number(text(f, 'gifts') || NaN);
+  if (!Number.isInteger(gifts) || gifts < 0 || gifts > GIFTS) return { error: `Τα πάσα την ημέρα είναι από 0 ως ${GIFTS}.` };
+  await changeCity({ gifts });
+  revalidatePath('/admin/codes');
   return { ok: 'Αποθηκεύτηκε.' };
 }
 /** What AI made of one line of theirs was wrong, or it was right after all. */
