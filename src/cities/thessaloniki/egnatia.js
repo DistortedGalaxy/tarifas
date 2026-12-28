@@ -15,6 +15,17 @@ const signs = mine(SIGNS), posts = mine(POSTS), fountain = mine([FOUNTAIN]);
 /** The hotels are real ones, the other words are made up: none of those on a front that the photographs show. */
 const hung = (i, j) => signs(i, j).filter(([x, z, , , n]) => n < 100 || !measured(x, z));
 
+// ------------------------------------------------------------------ its trees
+/** The middle of the street, and how far from it the trees of its pavements stand, in metres. */
+const MIDDLE = [[-488, -899], [-309, -788], [-172, -692], [-39, -602], [108, -500], [312, -363], [527, -214], [725, -81], [913, 44], [1070, 158]], PAVEMENT = 19;
+const PRIVET = 8, SMALL_ONES = [0, 1, PRIVET]; // kinds of trees: props.js. The map calls most of them mulberries
+export const along = (x, z) => MIDDLE.slice(1).some(([bx, bz], k) => { const [ax, az] = MIDDLE[k], u = bx - ax, v = bz - az, t = Math.min(1, Math.max(0, ((x - ax) * u + (z - az) * v) / (u * u + v * v))); return Math.hypot(ax + t * u - x, az + t * v - z) < PAVEMENT; });
+/** The photographs show old evergreens all along it, dense and dark, that close over the pavement and leave the shops free below: the largest privets there are, not the light mulberries and bitter oranges of other streets. */
+export function tend(c) {
+  const T = c.s.trees;
+  for (let k = 0; k < (T?.length || 0); k += 4) if (SMALL_ONES.includes(T[k + 2]) && along(c.ox + T[k] / 50, c.oz + T[k + 1] / 50)) (T[k + 2] = PRIVET), (T[k + 3] = 118 + ((T[k] + T[k + 1]) & 15) * 2);
+}
+
 // ------------------------------------------------------------------ the signs
 /** back, letters, and how strongly it glows: pale plastic less than letters on a dark one. */
 const NEON = [['#14182a', '#ff5a4a'], ['#101f3d', '#ffffff'], ['#5b1524', '#ffe2b0'], ['#0f2f2c', '#8ff0c8'], ['#1a1a1d', '#7cc4ff'], ['#8c1c22', '#ffffff']];

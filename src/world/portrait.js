@@ -43,8 +43,8 @@ export function pose(b, p, ox, oz) {
 }
 
 const near = (l, x, z, r) => (l.x - x) ** 2 + (l.z - z) ** 2 < r * r;
-/** What else can stand there: trees by their number in props.js, and small things by theirs in tools/chunk-worker.mjs. */
-const TREES = { orange: 0, mulberry: 1, pine: 2, cypress: 3, palm: 4, plane: 5, bush: 6, thicket: 7, fan: 8 }, THINGS = { scooter: 0, planter: 2, cabinet: 3, bench: 5, bollard: 6, basket: 7, lamp: 8 };
+/** What else can stand there: trees by their number in props.js (8 is a fan palm in Athens and a privet elsewhere), and small things by theirs in tools/chunk-worker.mjs. */
+const TREES = { orange: 0, mulberry: 1, pine: 2, cypress: 3, palm: 4, plane: 5, bush: 6, thicket: 7, fan: 8, privet: 8 }, THINGS = { scooter: 0, planter: 2, cabinet: 3, bench: 5, bollard: 6, basket: 7, lamp: 8 };
 /** How far the middle of each of them stays from the kerb, in metres; of a kiosk half its width and a hand. */
 const KERBSIDE = { bush: 0.6, thicket: 0.6, fan: 0.6, scooter: 0.6, planter: 0.5, cabinet: 0.45, bench: 0.5, bollard: 0.25, basket: 0.3, lamp: 0.3 }, TREE = 0.45;
 const AWAY = 4; // metres that something is moved at most. What would have to go further stood on an island that the map does not have

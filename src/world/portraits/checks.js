@@ -56,7 +56,7 @@ export async function inOrder({ CORNERS, portraitsOf }, MOVED, ask, { more = [],
     }
   });
   test('what a corner puts on the street or lays on an awning is something that there is, and has a place', () => {
-    const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
+    const known = ['clear', 'kiosk', 'orange', 'mulberry', 'pine', 'cypress', 'palm', 'plane', 'bush', 'thicket', 'fan', 'privet', 'scooter', 'planter', 'cabinet', 'bench', 'bollard', 'basket', 'lamp'];
     for (const [seed, p] of all) for (const [what, f, u, o] of p.street || []) assert.ok(known.includes(what) && p.frames[f] && u > -40 && u < 60 && (what === 'clear' || o > 0.2 || u < 0 || u > sit(seed, p).portrait.frames[f].len) && o < 30, `${p.name}: ${what} ${f} ${u} ${o}`);
     for (const [, p] of all) for (const [f, u0, u1, , , , pic, , lean] of p.boards || []) if (lean === 'cloth') assert.ok((p.cloths || []).some(([g, a, z]) => g === f && a < (u0 + u1) / 2 && z > (u0 + u1) / 2), `${p.name} ${pic}: no awning there`);
   });
