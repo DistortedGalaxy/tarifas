@@ -62,7 +62,7 @@ function cut(line, closed, drawn) {
     }
     // nothing stands in the way of who walks, and nothing in a house
     const n = [-d[1], d[0]], side = (o) => onPath([q[0] + n[0] * o, q[1] + n[1] * o]);
-    ok &&= seen && !PLACE.tended?.(...q) && !atHouse(q) && !(side(0.9) && side(-0.9)) && ![...around(there, q, 0.1)].some((s) => near(q, s).d < 2.5) && ![...around(drawn, q, 1.6)].some((s) => near(q, s).d < 1.6);
+    ok &&= seen && !PLACE.tended?.(...q) && !PLACE.open?.(...q) && !atHouse(q) && !(side(0.9) && side(-0.9)) && ![...around(there, q, 0.1)].some((s) => near(q, s).d < 2.5) && ![...around(drawn, q, 1.6)].some((s) => near(q, s).d < 1.6);
     if (ok) for (const s of around(streets, q, 12)) if (near(q, s).d < s.hw + 0.4) ok = false; // moved out of one street into the next
     if (ok && runs.at(-1).length && hyp(q[0] - runs.at(-1).at(-1)[0], q[1] - runs.at(-1).at(-1)[1]) > 3) runs.push([]);
     if (ok) runs.at(-1).push(q);
