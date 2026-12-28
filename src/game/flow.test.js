@@ -398,6 +398,19 @@ test('where a slip road runs into a big road and lies over it before the junctio
     assert.ok(all.every((c) => c.x > 40), `${kinds}: somebody waits for ever`);
   }
 });
+test('a page takes streets away one at a time: whoever still drives there goes with them, and the slip road is known again once it is back', () => {
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 45]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, on, slip] = town.edges, L = flow.lane(slip, 1, 0), c = flow.make(L, L.len - 60, { think: 0, free: true }), nodes = [...town.nodes];
+  flow.plan(c), flow.add(c);
+  town.grown = 1; // as on a page
+  for (const e of [...town.edges]) town.unlink(e);
+  assert.equal(town.nodes[1], null);
+  (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0);
+  assert.ok(!flow.cars.includes(c) && !flow.joins(L).length, 'it drives on without a street');
+  (town.nodes = nodes), [big, on, slip].forEach((e, i) => town.link((town.edges[i] = e)));
+  assert.ok(flow.joins(L).length > 0, 'it was kept from when the junction was not there');
+});
 test('who waits at a red light holds nobody up on the slip road beside it', () => {
   const N = [[-200, 0], [0, 0], [200, 0], [-150, 20]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
   const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);

@@ -260,6 +260,13 @@ export class Flow {
     this.grid = null;
     for (const [key, p] of this.pieces) if ([p.e, p.from?.e, p.to?.e].some((e) => gone.has(e))) this.pieces.delete(key);
   }
+  /** Is a street that this car is on, or about to take, no longer here? On a page they go one at a time, and `forget` hears of it only when all of a piece are gone. That is far from the cab, but a cab that is put
+      somewhere else leaves cars behind that drive on for some pictures. */
+  lost(c) {
+    const { edges, grown } = this.nav;
+    if (grown) for (let i = c.i; i < c.route.length; i++) { const P = c.route[i]; if (P.lane && edges[P.e.i] !== P.e) return true; }
+    return false;
+  }
   /** How far before a node the lane ends and the turning curve begins. */
   trim(e, n) {
     const N = this.nav.nodes[n];
@@ -286,7 +293,8 @@ export class Flow {
   joins(L) {
     const { grown } = this.nav;
     if (L.with && L.withAt === grown) return L.with;
-    const { nodes } = this.nav, N = nodes[L.node], out = [], p = [0, 0, 0, 0];
+    const N = this.nav.nodes[L.node], out = [], p = [0, 0, 0, 0];
+    if (!N) return out; // on a page: its street is just being taken away, or the junction is not here yet
     (L.with = out), (L.withAt = grown); // on a page the other street may come in later
     if (N.deg < 3) return out;
     const [, , dx, dz] = L.at(L.len, p);
@@ -1679,7 +1687,8 @@ export class Flow {
     this.still.spread(some((c) => c.halt > PULL));
     for (let n = cars.length - 1; n >= 0; n--) {
       const c = cars[n];
-      if ((beat + c.n) % 5 === 0 || c.pd === undefined) {
+      const lost = this.lost(c);
+      if ((beat + c.n) % 5 === 0 || c.pd === undefined || lost) {
         // gone from sight: far behind, stuck, at the end of the road, or one too many for this hour
         let pd = 1e12, hidden = true, spare = true;
         for (const p of this.eyes.near(c.x, c.z)) {
@@ -1688,7 +1697,7 @@ export class Flow {
           if (d < NEAR * NEAR) (hidden &&= !this.seen(c.x, c.z, p) && !this.awaited(c.x, c.z, p)), (spare &&= p.has > p.want + 1);
         }
         c.pd = Math.sqrt(pd);
-        if (c.pd > NEAR || (hidden && !c.lined && (c.pd > 250 || c.stuck > 25 || c.fed > 75 || c.done || (c.pd > 120 && spare) || (this.nav.shut.on.length && c.route[c.i].lane && this.nav.shut.full(c.route[c.i].e))))) {
+        if (lost || c.pd > NEAR || (hidden && !c.lined && (c.pd > 250 || c.stuck > 25 || c.fed > 75 || c.done || (c.pd > 120 && spare) || (this.nav.shut.on.length && c.route[c.i].lane && this.nav.shut.full(c.route[c.i].e))))) {
           for (const p of this.eyes.near(c.x, c.z)) if ((c.x - p.x) ** 2 + (c.z - p.z) ** 2 < NEAR * NEAR) p.has--;
           this.leave(c, true);
           c.halt = 0;
