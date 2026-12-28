@@ -25,7 +25,7 @@ const SOON = 5; // minutes before a pass is over: who has a story to tell should
 const AGAIN = 25; // seconds that the way to another one stands there when it is
 const ASKED = 15; // seconds, from when the passenger brings something up, in which somebody without a pass is shown how one would answer
 const NEAR = 600; // metres before the end where the passenger comes back to what the driver told them, or the last third of the way
-const NEWS = 1 / 3, FRESH = 600e3, KEEP = 60; // how many questions are about today's news, milliseconds until we ask for new ones, and how many we remember
+const NEWS = 1 / 6, FRESH = 600e3, KEEP = 60; // how many questions are about today's news, milliseconds until we ask for new ones, and how many we remember
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const all = (o) => Object.values(o).flat();
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
@@ -275,7 +275,7 @@ export class Talk {
     this.tales = JSON.parse(localStorage.getItem('tarifas-tales') || '[]');
     this.log = []; // how long each step took, for tuning
     this.named = new Set(); // voices that know the streets by name
-    this.openers = { greek: [...OPENERS, ...TALK.openers], tourist: [...OPENERS_EN, ...TALK.openersEn], news: [] };
+    this.openers = { greek: [...OPENERS, ...TALK.openers], tourist: [...OPENERS_EN, ...TALK.openersEn], news: [] }; // those of more.js come with their recordings, from the server
     ready = fares.g.record.ready;
     this.learn();
     this.ready = this.bought().then(() => this.look());
@@ -633,6 +633,10 @@ export class Talk {
     R.still = 0;
     await this.answer(R, 'alone', { heard: 0, words: 0 });
   }
+  /** Whether it can be heard from this passenger, in the words that they have for it here. */
+  recorded({ el, en }, R) {
+    return this.g.sound.recorded(told([el, en], R)[R.tourist ? 1 : 0], R.p.voice);
+  }
   /** What this passenger could bring up now, or undefined. can: whether it could be this one at all. */
   choose(R, can = () => true) {
     if (performance.now() - this.learnt > FRESH) this.learn(); // for the next one
@@ -649,7 +653,7 @@ export class Talk {
   }
   /** Nobody can answer them, or there is no microphone: they bring something up all the same. Only what is recorded: a live voice would cost money. */
   bring(R) {
-    const o = this.choose(R, (o) => this.g.sound.recorded(R.tourist ? o.en : o.el, R.p.voice));
+    const o = this.choose(R, (o) => this.recorded(o, R));
     if (!o) return false;
     this.g.record.note('says', o.id);
     this.f.tell([[o.el, o.en, undefined, undefined, this.can.think ? o.id : undefined]]); // a question that nobody can answer does not count as one without an answer
@@ -658,7 +662,7 @@ export class Talk {
   }
   /** The passenger brings something up. */
   open(R) {
-    const o = this.choose(R, this.can.speak ? undefined : (o) => this.g.sound.recorded(R.tourist ? o.en : o.el, R.p.voice));
+    const o = this.choose(R, this.can.speak ? undefined : (o) => this.recorded(o, R));
     if (!o) return void (R.openAt = Infinity);
     this.g.record.note('asks', o.id);
     R.waiting = o;
@@ -666,7 +670,7 @@ export class Talk {
     this.f.answers.gone = null; // what they say next is about this, and no answer to what was offered before
     // one that was written a minute ago has no recording yet: a live voice reads it
     const line = [o.el, o.en, o.id];
-    if (this.g.sound.recorded(line[R.tourist ? 1 : 0], R.p.voice) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
+    if (this.recorded(o, R) || !this.speak([line])) this.f.tell([[o.el, o.en, undefined, undefined, o.id]]);
     if (this.tales.length < 4 && o.go) setTimeout(() => R === this.f.ride && R.waiting === o && this.g.hud.advice(this.tales.length ? null : ADVICE.start, o.go), 2200);
   }
 
