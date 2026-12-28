@@ -8,6 +8,7 @@ import { SMALL } from '../level.js';
 
 
 /** look: as in actors/people.js, for the pavement too. who: over what chance would have made of them. */
+const SCULPT = [[-600, -510, 640, 0, 0, 11], [-480, -680, 600, 0, 0, 49], [-350, -860, 530, 0, 0, 27], [-200, -990, 400, 0, -36, -17], [-60, -1130, 0, 0, 15, 0], [-110, -1134, 0, -4, -9, 0], [184, -466, 0, 1, -10, 0], [-566, -47, 693, -8, -17, -1], [149, 466, 196, -10, 3, -1], [-497, -753, 556, 5, 5, -2], [-24, -72, 450, 1, 8, -13], [170, 26, 0, -2, 3, 0], [-76, -763, 347, 5, -10, 0], [-169, 307, 602, -10, -7, 6], [-224, -428, 606, 4, 4, 5], [103, -804, 0, 3, 26, 0], [-634, -465, 653, 10, -38, 6], [26, -417, 402, 2, 2, 8], [147, 159, 313, 10, -2, -4], [-308, -945, 406, -6, 16, -6], [82, -185, 186, -6, -2, -3], [-280, 62, 651, -6, -9, 2], [360, -259, 0, 11, 2, 0], [-98, -1023, 256, 6, -22, 0], [-194, -176, 632, -1, 11, -4], [38, 190, 541, 8, -3, 6], [187, 328, 0, 0, -5, 0], [77, -654, 207, -7, 21, 5], [-416, -313, 670, 1, -6, 2], [191, -385, 199, 10, -17, 14], [-410, -576, 618, 8, -12, 6], [21, 10, 182, -4, -9, -13], [-211, -613, 536, 5, -8, 6], [11, -932, 109, 21, 4, -2], [-32, 389, 510, -9, 2, 5], [-271, -789, 494, 1, 0, -2], [241, -133, 59, 2, 17, 1], [-71, 46, 580, 4, -2, -1], [83, 442, 361, -9, 6, 2], [-71, -1159, 0, -2, -8, 0], [203, -470, 0, -2, -9, 0], [-639, -198, 705, 2, -22, -4], [71, 433, 363, -12, 15, 2], [-378, -874, 512, -3, 16, 2], [-67, -179, 549, 1, 8, -5], [183, 100, 0, 2, 6, 0], [-319, 189, 662, -10, 2, 4], [10, -792, 250, 11, 5, -7], [-253, -545, 620, 4, -4, 0], [155, 463, 0, -7, 7, 0], [90, -190, 192, -3, 10, 1], [-588, -644, 639, 15, -22, -2], [57, 101, 379, 9, -18, -6], [46, -495, 340, 1, -6, 3], [323, -188, 0, 1, 22, 0], [-215, -1035, 341, -1, -5, 2], [143, -757, 0, 1, 22, 0], [-367, -70, 694, -4, 0, -2], [-60, 239, 570, -2, -3, 3], [-421, -328, 695, 6, -10, -4], [-124, -697, 491, 4, -12, 1], [169, 325, 176, -2, -2, -4], [208, -386, 208, 2, -7, 8], [34, -1027, 137, 11, -3, -3], [21, 11, 175, 0, -7, -2], [144, -634, 166, -2, 10, 0], [-139, 56, 625, 2, -6, 1], [-188, -314, 645, 1, 10, -4], [21, -89, 342, 1, 1, -4], [-92, -473, 556, 2, 2, -1], [369, -404, 54, 6, -7, 3], [-331, -714, 590, 2, 0, 2], [44, -268, 362, -2, 8, 0], [-600, -510, 640, 0, 0, -90], [-480, -680, 600, 0, 0, 37], [-350, -860, 530, 0, 0, 18], [-200, -990, 400, 0, -8, -24], [-60, -1130, 0, 0, 37, 0], [-900, -230, 860, 0, -55, 60], [230, -400, 0, -35, 0, 0]];
 export const LOOKS = {
   // He has come from the village on a matter that he will not discuss.
   frapes: {
@@ -81,6 +82,15 @@ export const LOOKS = {
       comb: { thick: 0.010, front: 0.003, wide: 0.0042, n: 260 }, wears: ['roll', 'cigar', 'chain'], cuffs: 0.020, holds: 'phones', smile: 0.1,
     },
   },
+  // He would like to know how you keep up with the town hall.
+  dimotis: {
+    look: { top: C(0xe9e7e1), legs: C(0x26304a), hair: C(0x1a130f), skin: C(0xc4875d), size: 1.0, kind: [1.0, 0, 0, 0] },
+    who: {
+      shape: { woman: -0.8, taper: 0.5, thin: 0.5, hump: 0.05, noseLong: -0.5, noseWide: 0.2, noseBig: 0.1, noseTip: 0.35, cheekBones: 0.5, cheeks: -0.35, jaw: -0.5, chinWide: 0.4, eyesBig: 0.6, eyesOut: 0.97, browsUp: -0.5, browsOut: 0.2, browsTilt: -0.1, mouthWide: 0.75, ears: 0.3, lips: 0.3 },
+      age: 0.02, woman: false, sculpt: { wide: 0.03, at: SCULPT }, hair: 'mop', recede: 0, bald: 0, beard: 0, wear: 'tee', short: 0.36, slim: 0.79, arms: 0.88, scarf: null, under: C(0xe9e7e1), eyes: [0.034, 0.016, 0.009], glasses: null, makeup: 0.7, lipstick: null, brows: 0, seed: 15.6,
+      mop: { n: 1150, long: 0.064, high: 0.030, wide: 0.0065, front: 420 }, thickBrows: true, wears: ['print'], smile: 0.12, wide: 0.15,
+    },
+  },
 };
 
 // ---------------------------------------------------------------- the arm that holds it: the left one, which the headrest does not hide
@@ -149,6 +159,39 @@ export function tuck(P, left, { wrist }) {
     p.fromArray(P, i * 3).sub(wrist);
     const s = p.dot(REST), r = q.copy(REST).multiplyScalar(s).sub(p).length(), k = Math.min(1, lerp(0.031, 0.043, sm(0, 0.09, g)) / r);
     p.lerp(q, 1 - k).add(wrist).toArray(P, i * 3);
+  }
+}
+/** A head of its own, where the shapes that everybody shares are not enough. at: a row of places on the right half, [forward, up, aside, and how far it moves in each of these], in tenths of a millimetre. wide: how far round it each of them reaches. The left half is the same. */
+export function* sculpt(P, { at, wide }) {
+  const q = 2 * (wide * 1e4) ** 2;
+  for (let i = 0, done = 0; i < P.length; i += 3) {
+    if (P[i + 1] < -0.2) continue;
+    if (++done % 700 === 0) yield;
+    const x = P[i] * 1e4, y = P[i + 1] * 1e4, z = P[i + 2] * 1e4, d = [0, 0, 0];
+    for (const [a, b, c, da, db, dc] of at) for (const s of c ? [1, -1] : [1]) {
+      const w = Math.exp(-((x - a) ** 2 + (y - b) ** 2 + (z - s * c) ** 2) / q);
+      (d[0] += w * da), (d[1] += w * db), (d[2] += w * dc * s);
+    }
+    for (let c = 0; c < 3; c++) P[i + c] += d[c] * 1e-4;
+  }
+}
+/** Thinner arms: every point comes closer to the middle of the arm at that place. all: as in sleeve(). */
+export function slimmer(P, all, much) {
+  const STEP = 0.03, rings = new Map(), p = V();
+  for (const [i, g] of all) { const k = Math.round(g / STEP), q = rings.get(k) || rings.set(k, { sum: V(), n: 0 }).get(k); q.sum.add(p.fromArray(P, i * 3)), q.n++; }
+  for (const [i, g] of all) {
+    const k = Math.floor(g / STEP), a = rings.get(k) || rings.get(k + 1), b = rings.get(k + 1) || a, mid = a.sum.clone().divideScalar(a.n).lerp(b.sum.clone().divideScalar(b.n), g / STEP - k);
+    p.fromArray(P, i * 3).lerp(mid, (1 - much) * sm(0.04, 0.10, g) * sm(0.54, 0.40, g)).toArray(P, i * 3);
+  }
+}
+/** Arms without sleeves: the cloth lies close to the forearm. all: how far up it each point is, side: as in sleeve(). */
+export function strip(P, all, side) {
+  const from = V(ELBOW.x, ELBOW.y, ELBOW.z * -side), way = V(WRIST.x, WRIST.y, WRIST.z * -side).sub(from), long = way.length(), p = V(), q = V();
+  way.normalize();
+  for (const [i, g] of all) if (g < 0.24) {
+    p.fromArray(P, i * 3).sub(from);
+    const s = p.dot(way), r = q.copy(way).multiplyScalar(s).sub(p).length(), k = Math.min(1, lerp(0.0255, 0.043, sm(0, 0.15, Math.max(0, long - s))) / r);
+    p.lerp(q.copy(way).multiplyScalar(s), (1 - k) * sm(0.24, 0.16, g)).add(from).toArray(P, i * 3);
   }
 }
 const CUFF = 9;
@@ -248,6 +291,15 @@ function brows(out, skin, r) {
     lock(out, [0, 0.35, 0.7, 1].map((k) => c.clone().addScaledVector(way, l * k).add(V(-0.0034 * k * k, -0.0018 * k * k, 0))), [V(0.9, 0.4, 0.2 * s).normalize()], (k) => 0.0012 * (1 - 0.7 * k), { kind: TASH, tone: 0.55 * r(), shade: 0.8, seed: r(), from: near });
   }
 }
+/** Straight, dark and close together, and as broad as a finger. */
+function thickBrows(out, skin, r) {
+  const low = [[0.015, 0.0060], [0.030, 0.0090], [0.046, 0.0120], [0.062, 0.0050]], high = [[0.015, 0.0135], [0.030, 0.0180], [0.046, 0.0200], [0.062, 0.0065]];
+  for (const s of [-1, 1]) for (let i = 0, N = few(330); i < N; i++) {
+    const z = lerp(0.0155, 0.056, (i + r()) / N), up = r(), y = lerp(line(low, z), line(high, z), up), { x, near } = skin(s * z, y, 0.007), side = sm(0.012, 0.030, z), l = lerp(0.006, 0.010, r()), c = V(x + 0.0014 + 0.0022 * sm(0.034, 0.018, z), y, s * z);
+    const way = V(0.16, lerp(0.95, lerp(0.35, -0.45, up), side) - 0.35 * sm(0.044, 0.056, z), s * (0.2 + 0.9 * side)).normalize();
+    lock(out, [0, 0.35, 0.7, 1].map((k) => c.clone().addScaledVector(way, l * k).add(V(0.0010 * Math.sin(k * 3) - 0.0022 * k * k * side, 0, 0))), [V(1, 0.3, 0.3 * s).normalize()], (k) => 0.0008 * (1 - 0.7 * k), { kind: TASH, tone: 0.5 * r(), shade: 0.75, seed: r(), from: near });
+  }
+}
 /** Hair combed straight back from the forehead. thick: how high it lies, front: how much higher at the front. */
 function* combed(out, { thick, front, wide, n }, reach, edge, r) {
   for (let i = 0, N = few(n); i < N; i++) {
@@ -263,6 +315,23 @@ function* combed(out, { thick, front, wide, n }, reach, edge, r) {
     }
     if (pts.some((p) => p.y < 0.030 && Math.abs(p.z) > 0.064 && p.x > -0.128 && p.x < -0.044)) continue; // the ear is there
     lock(out, pts, away, (k) => w * (0.2 + 0.8 * sm(0, 0.35, k)) * (1 - 0.55 * k * k), { kind: HEAD, tone: r(), shade: (k) => 0.55 + 0.45 * sm(0, 0.3, k), seed: r() });
+  }
+}
+/** Dark curls that no comb has seen today: each lock leaves the head, turns over and rolls up, and those in front fall on the forehead. high: how far off the head they turn, wide: how wide each is. */
+function* mop(out, { n, long, high, wide, front: more }, reach, edge, r) {
+  for (let i = 0, N = few(n), all = N + few(more); i < all; i++) {
+    if (i % 25 === 24) yield;
+    const up = i < N ? lerp(-0.55, 1, ((i + r()) / N) ** 0.8) : lerp(0.36, 0.62, r()), a = i < N ? i * 2.39996 : lerp(-0.85, 0.85, (i - N + r()) / (all - N)), flat = Math.sqrt(1 - up * up), d = V(Math.cos(a) * flat, up, Math.sin(a) * flat), root = d.clone().multiplyScalar(reach(d)).add(MIDDLE);
+    if (edge(root) < 0.002) continue;
+    const front = sm(0.1, 0.8, d.x) * sm(0.045, 0.016, edge(root)), way = V((r() - 0.5) * 1.6 + 0.5 * front, -0.55 - 0.3 * front, (r() - 0.5) * 1.6 + 0.5 * d.z);
+    way.addScaledVector(d, -way.dot(d)).normalize();
+    const side = d.clone().cross(way), l = long * lerp(0.7, 1.2, r()) * lerp(0.6, 1, sm(-0.2, 0.5, up)), H = high * lerp(0.55, 1.15, r()) * lerp(0.45, 1, sm(-0.1, 0.6, up)), turns = lerp(3.2, 5.6, r()), s = r() < 0.5 ? -1 : 1, coil = lerp(0.005, 0.009, r()), n1 = SMALL ? 7 : 12, w = wide * lerp(0.7, 1.3, r()), pts = [], away = [];
+    for (let k = 0; k <= n1; k++) {
+      const q = k / n1, ph = q * turns, on = root.clone().addScaledVector(way, l * q * 0.8 + coil * Math.sin(ph)).addScaledVector(side, s * coil * (1 - Math.cos(ph)) * 0.8).sub(MIDDLE), o = on.clone().normalize(), h = 0.001 + H * Math.sin(Math.min(1, q * 1.5) * 1.57) * (1 - 0.35 * q * q) + 0.35 * coil * Math.sin(ph * 1.3);
+      pts.push(o.clone().multiplyScalar(reach(o) + Math.max(0.0025, h)).add(MIDDLE)), away.push(o.addScaledVector(way, 0.5 * Math.sin(ph)).normalize());
+    }
+    if (pts.some((p) => p.y < 0.012 && Math.abs(p.z) > 0.064 && p.x > -0.128 && p.x < -0.044)) continue; // the ear is there
+    lock(out, pts, away, (k) => w * (0.35 + 0.65 * sm(0, 0.3, k)) * (1 - 0.6 * k * k), { kind: HEAD, tone: r(), shade: (k) => 0.45 + 0.55 * sm(0, 0.5, k), seed: r() });
   }
 }
 /** Hair with a middle parting that has been to the hairdresser this morning, for the video. */
@@ -334,8 +403,10 @@ function crook(out) {
 /** Everything that grows on them, or looks as if. front: the points of the face. skull, collar: nets on them. edge: how far above the hairline. */
 export function* grow(out, who, { P, N, front, cloth, thick, fit, left, r, skull, collar, edge, open, above, arm }) {
   if (who.tash) { const skin = skinAt(P, front); yield* tash(out, skin, r); brows(out, skin, r); }
+  if (who.thickBrows) thickBrows(out, skinAt(P, front), r);
   yield;
   if (who.comb) yield* combed(out, who.comb, scalp(skull), edge, r);
+  if (who.mop) yield* mop(out, who.mop, scalp(skull), edge, r);
   if (who.waves) { const on = [...new Set(cloth.flat())].filter((i) => P[i * 3] > -0.1), C = skinAt(P, on); yield* waves(out, who.waves, scalp(skull), (z, y) => C(z, y, 0.012).x + thick, r); }
   if (who.fur || who.ruff) yield* fur(out, P, N, cloth, thick, r, left, collar, open, above, arm, who.fur);
   if (who.beside === 'crook') crook(out);
