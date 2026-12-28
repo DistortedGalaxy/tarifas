@@ -10,8 +10,10 @@ import * as G from './geo.mjs';
 import { ARCHED, ARCHES, GLASS, LOUVRE, MARBLE, NEO, OFFICE, PUNCHED, ROUGH, SHOP, SHUTTERS, SLABS, SLOTS, Site, TILES, WHITE, circle, grow, portico, range, rect } from './site.mjs';
 import { ELLINIKO } from './elliniko.mjs';
 import { FALIRO } from './faliro.mjs';
+import { POLYTECHNEIO } from './polytechneio.mjs';
 import { METRO } from './works.mjs';
 import { OAKA } from './oaka.mjs';
+import { PANEPISTIMIO } from './panepistimio.mjs';
 import { SMYRNI } from './smyrni.mjs';
 import { CORNERS } from './cities/athens-corners.mjs';
 import { archway, balcony, crown, flag, gable, hoods } from './centre.mjs';
@@ -808,6 +810,8 @@ export const MORE = [
   ...METRO,
   ...CORNERS,
   ...OAKA,
+  ...POLYTECHNEIO,
+  ...PANEPISTIMIO,
 ];
 // and houses that stood in what the map already has as a famous building: the tower of the winds
 export const TWICE = [['r11199493', [-683, 145], 12]];
@@ -877,7 +881,7 @@ export function build(map, more = MORE, twice = TWICE, sheet = G.CENTRE) {
     for (const b of own) {
       // how much sky it takes from the street: the highest wall of any size on this outline
       const top = Math.max(...S.parts.filter((p) => p[2] !== 9).filter((p) => { const r = p[8][0], q = Array.from({ length: r.length / 2 }, (_, k) => [r[k * 2] / 100 + S.x, r[k * 2 + 1] / 100 + S.z]); return Math.abs(G.ringArea(q)) > 0.2 * Math.abs(G.ringArea(b.rings[0])) && within(mid(q), b.rings[0]); }).map((p) => (p[1] - p[3] / 2) / 100));
-      (gone[b.piece] ??= []).push([b.seed, top > 0 ? Math.round(top) : 2]);
+      (gone[b.piece] ??= []).push([b.seed, top > 0 ? Math.round(top) : 2, ...(S.over === b ? [1] : [])]);
       // the grey boxes that stand for the town in the distance
       const c = [Math.min(...b.rings[0].map((p) => p[0])) + Math.max(...b.rings[0].map((p) => p[0])), Math.min(...b.rings[0].map((p) => p[1])) + Math.max(...b.rings[0].map((p) => p[1]))].map((v) => v / 2);
       for (let k = 0; k < boxes.length; k += 8) { const p = box(k); if (Math.hypot(p[0] - c[0], p[1] - c[1]) < 6 && within(p, b.rings[0])) skyline.push(k / 8); }
@@ -895,7 +899,7 @@ function within([x, z], ring) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), centre = build(path.join(root, 'public/map')), south = build(path.join(root, 'public/south'), SOUTHERN, [], G.SOUTH), gone = { ...centre.gone, ...south.gone };
   for (const [name, { list }] of [['more', centre], ['more-south', south]]) fs.writeFileSync(path.join(root, `src/cities/athens/${name}.json`), JSON.stringify(list.map((l) => ({ ...l, parts: l.parts.map((p) => p.with(8, p[8].map(G.toSteps))) }))));
-  fs.writeFileSync(path.join(root, 'src/cities/athens/gone.js'), `// Written by tools/more.mjs: the houses that famous buildings stand in for, by piece of the map: [number, height of the new one].\nexport const GONE = ${JSON.stringify(gone)};\n// and their boxes in far.bin, in that of the centre and in that of the south\nexport const FAR = ${JSON.stringify(centre.skyline)};\nexport const FAR_SOUTH = ${JSON.stringify(south.skyline)};\n`);
+  fs.writeFileSync(path.join(root, 'src/cities/athens/gone.js'), `// Written by tools/more.mjs: the houses that famous buildings stand in for, by piece of the map: [number, height of the new one, 1 if one drives under it].\nexport const GONE = ${JSON.stringify(gone)};\n// and their boxes in far.bin, in that of the centre and in that of the south\nexport const FAR = ${JSON.stringify(centre.skyline)};\nexport const FAR_SOUTH = ${JSON.stringify(south.skyline)};\n`);
   for (const l of [...centre.list, ...south.list]) console.log(l.name, l.parts.length, 'parts', JSON.stringify(l.parts).length >> 10, 'kB');
   console.log('gone', JSON.stringify(gone), 'boxes', centre.skyline.join(' '), 'and in the south', south.skyline.join(' '));
 }
