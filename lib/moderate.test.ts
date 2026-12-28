@@ -20,7 +20,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await rows(sql`delete from talks returning id`), await rows(sql`delete from usage returning n`);
-  await settle({ quiet: {}, radio: 5, moderate: true, thanks: 'on', guard: 'on' });
+  await settle({ quiet: {}, radio: 5, moderate: true, thanks: 'on', guard: 'on', courting: 'on' });
 });
 const coder = new Coder(), voice = (secs: number) => Array.from({ length: secs * 10 }, () => coder.code(Int16Array.from({ length: 1600 }, (_, i) => 9000 * Math.sin(i / 6))) as Uint8Array);
 const finer = new Coder(true), noise = (secs: number, loud: number) => Array.from({ length: secs * 10 }, () => finer.code(Int16Array.from({ length: 1600 }, () => 32767 * loud * (2 * Math.random() - 1))) as Uint8Array); // of a room
@@ -615,6 +615,13 @@ test('while the guard only watches nobody is cut off for courting, and while it 
   await settle({ guard: 'off' });
   for (let i = 3; i < 6; i++) await r.say(B, 9, t + i * 1e3, 'κούκλα');
   assert.equal(r.wooed.length, 1);
+});
+test('courting has a switch of its own, and never does more than the guard', async () => {
+  const r = radio(), t = Date.now() - 20e3, all = async (id: string, licence: number, from: number) => { for (let i = 0; i < 3; i++) await r.say(id, licence, t + (from + i) * 1e3, 'κούκλα'); };
+  await settle({ courting: 'watch' }), await all(A, 7, 0);
+  assert.deepEqual([r.told, (await transcript({ only: 'guarded' })).talks.map((l) => l.why)], [[], ['Δοκιμή, δεν κόπηκε κανείς. Επίμονο φλερτ. Δεν αφήνει το 9.']]);
+  await settle({ courting: 'off' }), await all(B, 9, 3), assert.equal(r.wooed.length, 1);
+  await settle({ courting: 'on', guard: 'off' }), await all(A, 7, 6), assert.equal(r.wooed.length, 1);
 });
 test('while the guard is off or only watches, a hint is none', async () => {
   for (const guard of ['off', 'watch'] as const) {
