@@ -209,5 +209,7 @@ export function sellers(b) {
   }
   return out;
 }
+/** Fronts made of `boxes` beyond the outline that the map has, `stops: [[front, from, to, how far out]]`: a cab would drive through them. */
+export const stops = (b) => (b.portrait.stops || []).map(([f, u0, u1, o = 0]) => [u0, u1].map((u) => { const [x, , z] = b.portrait.frames[f].at(u, o); return [x, z]; }));
 /** Light that falls out of its shops. */
 export const glows = (b) => (b.portrait.glows || []).map(([f, u, o, reach, ...colour]) => { const [x, , z] = b.portrait.frames[f].at(u, o); return [x, b.y, z, reach, ...colour]; });

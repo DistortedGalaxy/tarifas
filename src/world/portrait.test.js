@@ -122,6 +122,15 @@ test('the walls of a measured house are drawn by its own plan', async () => {
   assert.ok(ware.some((v, k) => k % 4 === 3 && v === 128 && !ware[k - 3]));
 });
 
+test('a front that stands beyond the outline of the map stops a cab', async () => {
+  const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from), long = ({ bld: { col } }) => { const out = []; for (let k = 0; k < col.length; k += 5) out.push(Math.hypot(col[k + 2] - col[k], col[k + 3] - col[k + 1])); return out; };
+  const without = long(await piece('base'));
+  p.stops = [[front, 1, 4.25, 2]];
+  const got = long(await piece('base')); delete p.stops;
+  assert.equal(got.length, without.length + 1);
+  assert.ok(got.some((l) => Math.abs(l - 3.25) < 1e-3));
+});
+
 test('how worn a front is reaches its walls and nothing else', async () => {
   const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from && p.storeys[p.frames[f].wall]), b = house({ plain: [['N', 0, 4, 0, 4, 0, 1], ['N', 4, 8, 0, 4, 0, 1, 0.2]], panes: [['N', 1, 2, 1, 2, 0.1, 7, 15]], worn: { N: 0.6 } }), got = [];
   walls(b, (...q) => got.push(q[7])); assert.deepEqual([got, b.rings[0][0][5].ware], [[0.6, 0.2, undefined], [0, 0, 0, 153]]);
