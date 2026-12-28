@@ -111,6 +111,11 @@ const RATES = { 1: 0.9, 2: 1.25 }, WAITING = 20; // euros for a kilometre and fo
 
 const middle = (p) => Math.hypot(p.x, p.z); // metres from the middle of the city
 
+/** Why a crash with another player was our own fault: what blame.js calls it. */
+const BLAMED = {
+  behind: 'Πέσατε πάνω του από πίσω', cut: 'Του κλείσατε τον δρόμο', side: 'Πέσατε στη λωρίδα του', stood: 'Ήταν σταματημένος', red: 'Περάσατε με κόκκινο', wrong: 'Πηγαίνατε ανάποδα', back: 'Κάνατε όπισθεν', kerb: 'Βγήκατε από το πεζοδρόμιο',
+  turn: 'Στρίψατε μπροστά του', yield: 'Είχε προτεραιότητα',
+};
 export class Fares {
   constructor(game) {
     this.g = game;
@@ -908,6 +913,7 @@ export class Fares {
   bump(R, dt) {
     const { car, hud, record } = this.g, b = feel(R, car.hits, dt, R.first || R.p.guest || this.here);
     if (!b) return;
+    if (b.spared) return void (R.first || hud.toast('Έφταιγε ο άλλος οδηγός: το τιπ σας δεν πειράζεται'));
     if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `Μετά από ${R.hits} τρακαρίσματα ο${UNPAID.slice(1)}${STARRED}`, STOP, true); // the reason comes first, or it looks like a fault of the game. Never fewer than four, see bumps.js
     const { busy } = this.talk;
     let line = null;
@@ -925,7 +931,7 @@ export class Fares {
       line = this.kept(says, (to) => this.cut(...says, true, to));
     }
     this.tape.moment(b.ago, { worth: (line ? 2 : 1) + b.v / 100, force: b.v, line, meter: [R.shown, R.tariff] });
-    if (!R.first && R.hurt - b.cost < 0.99) hud.toast(R.hurt > 0.99 ? 'Το τιπ πάει, το χάσατε' : `Το τρακάρισμα κόβει ${Math.round(b.cost * 100)}% από το τιπ`);
+    if (!R.first && R.hurt - b.cost < 0.99) hud.toast(R.hurt > 0.99 ? 'Το τιπ πάει, το χάσατε' : `${b.fault === undefined ? 'Το τρακάρισμα' : b.fault < 1 ? 'Δεν φαίνεται ποιος φταίει, τα μισά ο καθένας: το τρακάρισμα' : `${BLAMED[b.why] || 'Φταίγατε εσείς'}: το τρακάρισμα`} κόβει ${Math.round(b.cost * 100)}% από το τιπ`, b.fault === undefined ? undefined : 4);
   }
   /** The same on the first ride: sooner, with the way back, and no harm done. */
   early(R, dt) {

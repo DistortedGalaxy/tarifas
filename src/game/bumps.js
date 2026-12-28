@@ -6,6 +6,8 @@ const EACH = 0.03, STEP = 0.05, MOST = 0.4; // of the tip: for every m/s, in wha
 const BIG = 0.2; // from here on it is no longer a scratch: some 22 km/h
 const JUDGE = 0.4, SAME = 4; // seconds: a scrape and the wall behind it are one crash, by the harder of the two; and what follows so soon is still part of it
 const SHOVED = 2; // seconds that whoever was run into by a colleague is not to blame for where that sends them
+const HEARS = 1.5; // seconds that we wait for the city to say whose fault it was that two players have met (blame.js). Without a word each has half of it
+const HALF = 0.5;
 const CALM = 0.005; // of anger, a second
 // What the passenger takes, in tips: 1 is a whole one, gone in crashes, less what has cooled. The same on phones and computers, where people crash as often (measured on 25 Dec 2026).
 const ENDS = 1.5; // they leave
@@ -51,16 +53,19 @@ export const KEPT = ['Για την ιστορία θα σας έδινα κάτ
 export const cost = (v) => Math.min(MOST, Math.max(1, Math.round((v * EACH) / STEP)) * STEP);
 
 /** One moment of a ride R. hits: what the cab has just run into, see drive.js. stays: they do not get out for it, on the very first ride or this close to the destination.
-    Null, or what it cost now, how fast it was (v) and how long `ago`, and what they say to it: light, heavy, last (one more, and they leave), enough (they leave), or nothing. car: it was one on the road. R.hits counts the crashes, R.hurt is what they have cost of the tip. */
+    Null, or what it cost now, how fast it was (v) and how long `ago`, and what they say to it: light, heavy, last (one more, and they leave), enough (they leave), or nothing. car: it was one on the road. R.hits counts the crashes, R.hurt is what they have cost of the tip.
+    With another player it costs whoever is to blame, by how hard it was, and then `fault` says how much of it was ours and `why`. `spared`: none of it, and so it cost nothing at all. */
 export function feel(R, hits, dt, stays) {
   R.anger = Math.max(0, (R.anger || 0) - CALM * dt);
   if (R.anger < FORGETS) R.notice = false;
   for (const h of hits)
-    if (!h.own) R.shoved = R.t + SHOVED;
-    else if (h.own > SLOW && !(R.shoved > R.t)) R.blow = { ...(h.own > (R.blow?.v || 0) ? { v: h.own, kind: h.kind } : R.blow), at: R.blow?.at ?? R.t };
-  if (!R.blow || R.t - R.blow.at < JUDGE) return null;
-  const { v, at, kind } = R.blow, all = cost(v), was = R.ouch > R.t ? R.dent : 0, more = all - was;
-  R.blow = null;
+    if (h.by || !h.own) (R.blows ??= []).push({ t: R.t, v: h.force, kind: h.kind, h }); // another player
+    else if (h.own > SLOW) (R.blows ??= []).push({ t: R.t, v: h.own, kind: h.kind });
+  const at = R.blows?.[0]?.t;
+  if (at === undefined || R.t - at < JUDGE || R.blows.some(({ t, h }) => h?.by && h.fault === undefined && R.t - t < HEARS)) return null;
+  const hit = worst(R), { v, kind, h, all } = hit, was = R.ouch > R.t ? R.dent : 0, more = all - was;
+  R.blows = null;
+  if (!all && v > SLOW && !(R.spared > R.t) && !was) return (R.spared = R.t + SAME), { cost: 0, v, ago: R.t - at, says: null, spared: true, why: h?.why };
   if (more < STEP / 2) return null;
   if (!was) R.hits++, (R.ouch = R.t + SAME);
   R.dent = all;
@@ -70,5 +75,15 @@ export function feel(R, hits, dt, stays) {
   if (was && was < BIG === all < BIG) says = null;
   if (!stays && R.notice && R.anger >= ENDS) says = 'enough';
   else if (!stays && !R.notice && R.anger >= WARNS) (says = 'last'), (R.notice = true), (R.anger = WARNED);
-  return { cost: more, v, ago: R.t - at, says, ...(kind === 'car' && { car: true }) };
+  return { cost: more, v, ago: R.t - at, says, ...(kind === 'car' && { car: true }), ...(h && { fault: hit.share, why: h.why }) };
+}
+/** Of the blows that came together the one that costs most (all), with our share of it. What follows from a crash with another player is as much our fault as that crash. */
+function worst(R) {
+  let most = null;
+  for (const b of R.blows) {
+    const share = b.h ? (b.h.fault ?? (b.h.own ? HALF : 0)) : R.shoved > b.t ? R.share : 1, all = b.v > SLOW ? cost(b.v) * share : 0;
+    if (b.h) (R.shoved = b.t + SHOVED), (R.share = share);
+    if (!most || all > most.all || (all === most.all && b.v > most.v)) most = { ...b, share, all };
+  }
+  return most;
 }

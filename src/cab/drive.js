@@ -240,12 +240,12 @@ export class Car {
     this.side = (-vx * s + vz * c) * 0.4;
     if (into > 0.6) this.hits.push({ force: into, own, kind, by, way: [-nx, -nz], was, them });
   }
-  /** Another cab has run into us, says its driver's page. way: where to. force: how fast it came. */
-  bumped([x, z], force) {
+  /** Another cab has run into us, says its driver's page. way: where to. force: how fast it came. fault: how much of it is our own fault, if the city has said so, see game/blame.js. */
+  bumped([x, z], force, fault, why) {
     const c = Math.cos(this.h), s = Math.sin(this.h), v = force * 0.55;
     this.v += (x * c + z * s) * v;
     this.side += (z * c - x * s) * v * 0.4;
-    this.blow = { force, own: 0, kind: 'car' };
+    this.blow = { force, own: 0, kind: 'car', fault, why };
   }
 
   collide(movers) {
