@@ -17,11 +17,12 @@ import yannis from './yannis.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
+import { GARAGES } from './garages-map.js';
 import { STAIRS } from './stairs-map.js';
 import { BOLLARDS, FREE } from './bollards-map.js';
 
 export default {
-  stands: STANDS, stop, fuel: FUEL,
+  stands: STANDS, stop, fuel: FUEL, garages: GARAGES,
   gone: {}, known: {}, rim: {}, seen: {},
   levels: '',
   shut: [...MARKETS, ...MARCHES],
