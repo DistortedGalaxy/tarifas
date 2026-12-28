@@ -11,18 +11,18 @@ const now = Date.now;
 let later = 0, n = 0;
 Date.now = () => now() + later;
 const wait = () => void (later += 15e3); // the settings are read anew after some seconds
-const id = (half?: 'on' | 'off') => { let one; do one = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`; while (half && drawn('sonnet', one, 100) !== half); return one; };
+const id = (half?: 'on' | 'off') => { let one; do one = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`; while (half && drawn('sonnet55', one, 100) !== half); return one; };
 before(async () => void (await fresh()));
 beforeEach(wait);
 
 test('Opus for everybody until it is switched on, then Sonnet for one half, and they stay where they are', async () => {
   const [a, b] = [id('on'), id('off')];
-  assert.deepEqual([await writer(a), await arm('sonnet', a)], [{ arm: null, how: undefined }, null]);
+  assert.deepEqual([await writer(a), await arm('sonnet55', a)], [{ arm: null, how: undefined }, null]);
   await settle({ sonnet: 'trial' }), wait();
   assert.deepEqual([await writer(a), await writer(b), await writer(a)], [{ arm: 'on', how: SONNET }, { arm: 'off', how: undefined }, { arm: 'on', how: SONNET }]);
   await settle({ sonnet: 'all' }), wait();
   const c = id('off');
-  assert.deepEqual([await writer(c), await arm('sonnet', c)], [{ arm: null, how: SONNET }, null], 'nobody is drawn any more');
+  assert.deepEqual([await writer(c), await arm('sonnet55', c)], [{ arm: null, how: SONNET }, null], 'nobody is drawn any more');
   await settle({ sonnet: 'off' }), wait();
   assert.equal((await writer(a)).how, undefined, 'and back');
   await (await db()).execute(sql`delete from trials`);
@@ -33,7 +33,7 @@ test('what each half did since it was drawn, and nothing from before', async () 
   async function came(half: 'on' | 'off', ago: number, rides: [after: number, answers: number, score: number | null][], next = false) {
     const who = id(), begins = async (h: number, secs: number) => ((await d.execute(sql`insert into sessions (player_id, started_at, seconds) values (${who}, ${at(h)}, ${secs}) returning id`)) as unknown as { rows: { id: string }[] }).rows[0].id;
     await d.execute(sql`insert into players (id) values (${who})`);
-    await d.execute(sql`insert into trials (name, player_id, arm, at) values ('sonnet', ${who}, ${half}, ${at(ago)})`);
+    await d.execute(sql`insert into trials (name, player_id, arm, at) values ('sonnet55', ${who}, ${half}, ${at(ago)})`);
     await begins(ago + 0.2, 6000); // the shift in which they were drawn
     const shift = await begins(ago - 0.01, 600);
     for (const [after, answers, score] of rides) {
@@ -47,7 +47,7 @@ test('what each half did since it was drawn, and nothing from before', async () 
   await came('on', 60, [[0.1, 0, null]]);
   await came('off', 60, [[0.1, 3, 1]]);
   await came('off', 0.5, [[0.1, 1, null]]); // whose next day is not over
-  await count({ 'used:writer:on': 6, 'used:writer:on:late': 1, 'used:writer:off': 4 });
+  await count({ 'used:writer55:on': 6, 'used:writer55:on:late': 1, 'used:writer55:off': 4 });
   const { on, off, says } = await written();
   assert.deepEqual(on, { people: 2, rides: 2, answers: 6, minutes: 21, story: 1.5, next: 1, due: 2, lines: 6, late: 1, buyers: 0, cents: 0 });
   assert.deepEqual(off, { people: 2, rides: 2, answers: 4, minutes: 20, story: 1, next: 0, due: 1, lines: 4, late: 0, buyers: 0, cents: 0 });
