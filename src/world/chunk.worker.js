@@ -1671,10 +1671,17 @@ function lampsOf(c, ox, oz) {
   }
   return { posts, arms };
 }
+let directed; // the junctions of GROUND.posts
 function signalsOf(c, ox, oz) {
+  directed ??= new Set(GROUND.posts?.map((p) => p[3]));
   const G = c.s.signals || NONE, U = c.s.signalUp || NONE, low = G.length / 5 - U.length;
   const signals = [];
+  for (const [X, Z, a, ...what] of GROUND.posts || []) {
+    const x = X * Q - ox, z = Z * Q - oz;
+    if (x >= 0 && x < CHUNK && z >= 0 && z < CHUNK) signals.push([x, H(ox + x, oz + z) + KERB, z, a / 1000, ...what]);
+  }
   for (let k = 0; k < G.length; k += 5) {
+    if (directed.has(G[k + 3])) continue; // that junction has others: tools/lanes.mjs
     const x = G[k] * Q, z = G[k + 1] * Q;
     signals.push([x, H(ox + x, oz + z) + (k / 5 < low ? KERB : U[k / 5 - low] / 100), z, G[k + 2] / 1000, G[k + 3], G[k + 4] & 3, G[k + 4] & 4, (G[k + 4] >> 3) / 4]); // see tools/chunk-worker.mjs
   }

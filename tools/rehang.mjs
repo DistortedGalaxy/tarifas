@@ -33,7 +33,7 @@ const leafy = (pieces, [ax, az], [bx, bz]) => pieces.within(Math.min(ax, bx) - L
 });
 
 /** The lights of a stop: those of its group and turn that look at it. */
-const own = (nav, stop, lights) => lights.filter((l) => l[3] === stop.cl && l[4] === stop.ph && facing(nav, stop, l[2]));
+const own = (nav, stop, lights) => lights.filter((l) => l[3] === stop.cl && l[4] === stop.two && facing(nav, stop, l[2]));
 /** The stops where nobody sees a light, from no lane, and not just at the edge either. */
 export const blind = (nav, pieces = new Pieces()) => nav.stops.filter((stop) => {
   const [x, z] = nav.at(stop.e, stop.s, stop.dir), mine = stop.e.up ? [] : own(nav, stop, standing(x, z, pieces));
@@ -49,7 +49,7 @@ export function rehang(nav = whole(), pieces = new Pieces()) {
     const far = mine.filter((l) => ahead(l) > NEAR).sort((a, b) => ahead(b) - ahead(a))[0], others = nav.stops.filter((s) => s.cl === stop.cl && s !== stop);
     const back = Math.atan2(-dz, -dx), eye = [x - dx * EYES.back, z - dz * EYES.back];
     /** Somebody who waits for another turn would take it for theirs, or a house is in between. */
-    const no = (u, v) => others.some((s) => s.ph !== stop.ph && facing(nav, s, back) && sees(nav, s, u, v).length) || pieces.within(Math.min(u, eye[0]), Math.min(v, eye[1]), Math.max(u, eye[0]), Math.max(v, eye[1])).some((p) => walls(p).some((w) => meet([u, v, ...eye], w)));
+    const no = (u, v) => others.some((s) => s.two !== stop.two && facing(nav, s, back) && sees(nav, s, u, v).length) || pieces.within(Math.min(u, eye[0]), Math.min(v, eye[1]), Math.max(u, eye[0]), Math.max(v, eye[1])).some((p) => walls(p).some((w) => meet([u, v, ...eye], w)));
     const [fx, fz] = far || [x + dx * ACROSS - dz * (stop.e.hw + 0.6), z + dz * ACROSS + dx * (stop.e.hw + 0.6)], at = `${Math.round(x)} ${Math.round(z)}`;
     const to = place(nav, pieces, stop, fx, fz, back, lights, (u, v) => no(u, v) || leafy(pieces, eye, [u, v])) || place(nav, pieces, stop, fx, fz, back, lights, no); // behind a tree only where there is no other place
     if (!to) { count.left++; continue; }
@@ -61,7 +61,7 @@ export function rehang(nav = whole(), pieces = new Pieces()) {
       for (let k = 0; k < low; k += 5) if (Math.hypot(p.ox + G[k] / Q - fx, p.oz + G[k + 1] / Q - fz) < 0.1) { G.splice(k, 5); break; }
       (p.c.s.signals = Int16Array.from(G)), pieces.changed.add(p);
     }
-    hang(pieces, to.x, to.z, goes ? far[2] : Math.atan2(z - to.z, x - to.x), stop.cl, stop.ph);
+    hang(pieces, to.x, to.z, goes ? far[2] : Math.atan2(z - to.z, x - to.x), stop.cl, stop.two);
     count[goes ? 'moved' : 'more']++;
     if (process.env.V) console.log(' ', at, goes ? `moves ${Math.hypot(to.x - fx, to.z - fz).toFixed(1)} m` : 'one more', 'to', to.x.toFixed(1), to.z.toFixed(1), `${Math.round(ahead([to.x, to.z]))} m ahead`);
   }

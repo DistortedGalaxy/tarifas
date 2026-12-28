@@ -21,6 +21,7 @@ import { coarser, metres, normals } from './heights.js';
 import { empty, fit, spent } from './photo.js';
 import { Boats } from './boats.js';
 import { bare, hot } from '../game/season.js';
+import { lightKey } from '../game/turns.js';
 import { Afar, Far, quarters } from './far.js';
 import { Hills, thinner } from './hills.js';
 import { Sea } from './sea.js';
@@ -718,10 +719,10 @@ export class City {
     for (let k = 0; k < lights.length; k += 7) (lights[k] += ox), (lights[k + 2] += oz);
     c.lights = lights;
     c.signals = [];
-    for (const [x, y, z, a, cl, ph, , arm] of signals) {
-      const cs = Math.cos(a), sn = Math.sin(a), one = { x: x + ox, y, z: z + oz, cs, sn, key: cl * 4 + ph };
+    for (const [x, y, z, a, cl, ph, , arm, , ph2 = ph] of signals) {
+      const cs = Math.cos(a), sn = Math.sin(a), one = { x: x + ox, y, z: z + oz, cs, sn, key: lightKey(cl, ph) };
       c.signals.push(one);
-      if (arm) c.signals.push({ ...one, x: one.x - sn * (arm - 0.1), y: y + this.signal.lift, z: one.z + cs * (arm - 0.1) });
+      if (arm) c.signals.push({ ...one, key: lightKey(cl, ph2), x: one.x - sn * (arm - 0.1), y: y + this.signal.lift, z: one.z + cs * (arm - 0.1) });
     }
     const n = boxes.length / 16;
     if (!n) return;

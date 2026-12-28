@@ -54,7 +54,7 @@ export function cut(g, p, halts, made = MADE) {
       bends: col((e, r) => r[9].length / 2 - 2), p: raw.flatMap((r) => r[9].slice(2, -2).map((v, k) => v - r[9][k])),
       has: sides.map(([a, b]) => (a ? 1 : 0) + (b ? 2 : 0)), sides: sides.flat(2).filter((v) => v !== null),
       up: list.flatMap((e, k) => (e.up ? [[k, ...e.up.map((v) => Math.round(v * 100))]] : [])),
-      stops: list.flatMap((e, k) => Object.entries(e.stop || {}).map(([dir, o]) => [k, +dir, mm(o.s), o.cl, o.ph])),
+      stops: list.flatMap((e, k) => Object.entries(e.stop || {}).map(([dir, o]) => [k, +dir, mm(o.s), o.cl, o.two ?? o.ph])),
       after: list.flatMap((e, k) => Object.entries(e.after || {}).map(([dir, ph]) => [k, +dir, ph])), // of a street, which light those go by who come to an end of it that has none of its own
       ...(list.some((e) => e.wary) && { wary: list.flatMap((e, k) => Object.entries(e.wary || {}).map(([dir, ph]) => [k, +dir, ph])) }),
       open: col((e) => bits(e, (k) => flow.open.has(k))),

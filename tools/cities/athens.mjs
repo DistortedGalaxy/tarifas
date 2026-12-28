@@ -192,6 +192,13 @@ export default {
     [867, 6685, 'Ανεξαρτησίας'], // the junction of Βουλιαγμένης that was still the worst of all: 431 -> 303, over two minutes 68 -> 40, 8 % more cars
     [976, -60, 'Βασιλίσσης Σοφίας'], [971, -35, 'Ριζάρη'], [937, -44, 'Βασιλίσσης Σοφίας'], [-25, -2794, 'Φωκίωνος Νέγρη'], [-741, 2109, 'Ρουμπέση'], // where drivers stood on the evening of 27 Dec: 570 -> 299 in ten hours of the day, over two minutes 70 -> 11
   ],
+  /** Where the real lanes of OpenStreetMap have been looked at one by one (x, z, how far around): tools/lanes.mjs. Without this: everywhere. */
+  lanes: [[-124, 926, 60]],
+  /** Junctions where some turn off by an arrow of their own: seconds of a whole round, and all their streets: name, where its first car waits, when it is green, and when those who turn left are.
+      OpenStreetMap knows the lanes and not the seconds: these are those of the traffic model with the fewest waits. */
+  turns: [
+    { round: 74, streets: [['Αρδηττού', -107, 917, [0, 39], [0, 12]], ['Καλλιρόης', -139, 932, [17, 39]], ['Αθανάσιου Διάκου', -132, 901, [44, 69]], ['Βουλιαγμένης', -117, 944, [44, 69]]] },
+  ],
   wild: {
     suburbs: -4800, // west of this are Piraeus and its workshops, where a small empty place is a yard
     port: [[-8600, 3300, 1150], [-9700, 3400, 900], [-10500, 2500, 1300]], // here it is all concrete: x, z, how far around
