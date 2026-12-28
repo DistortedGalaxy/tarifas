@@ -20,21 +20,22 @@ export function stairs(i, j) {
 
 /** The bollards of a piece that keep cars off its stairs, in world metres (tools/bollards.mjs). */
 export const bollards = (i, j) => { const p = GROUND.bollards?.[`${i}_${j}`] || []; return p.flatMap((v, k) => (k % 2 ? [] : [[X0 + i * CHUNK + v / 10, Z0 + j * CHUNK + p[k + 1] / 10]])); };
-/** Where the low walls beside its stairs stop a cab, for there may be open ground next to them: so close together that no cab gets through, also round a bend. */
-export function sides(i, j) {
+/** Where the stairs themselves stop a cab: at their first and last step and all the way between, for there may be open ground beside them. So close together that no cab gets through, also round a bend. */
+export function solid(i, j) {
   const out = [];
   for (const { half, line } of stairs(i, j)) {
-    const w = half + CHEEK / 2, turn = line.slice(1).map((b, k) => Math.atan2(b[1] - line[k][1], b[0] - line[k][0])), both = ([x, z], h) => { for (const o of [w, -w]) out.push([x - Math.sin(h) * o, z + Math.cos(h) * o]); };
+    const w = half + CHEEK / 2, turn = line.slice(1).map((b, k) => Math.atan2(b[1] - line[k][1], b[0] - line[k][0])), across = ([x, z], h, t = 0) => { for (const o of [-w, -w / 3, w / 3, w]) out.push([x + Math.cos(h) * t - Math.sin(h) * o, z + Math.sin(h) * t + Math.cos(h) * o]); };
+    across(line[0], turn[0], 0.15), across(line.at(-1), turn.at(-1), -0.15);
     turn.forEach((h, k) => {
       const [a, b] = [line[k], line[k + 1]], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 1.4);
-      for (let q = k ? 0 : 1; q < n + (k < turn.length - 1 ? 1 : 0); q++) both([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n], h);
-      if (k) both(a, turn[k - 1] + Math.atan2(Math.sin(h - turn[k - 1]), Math.cos(h - turn[k - 1])) / 2);
+      for (let q = k ? 0 : 1; q < n + (k < turn.length - 1 ? 1 : 0); q++) across([a[0] + ((b[0] - a[0]) * q) / n, a[1] + ((b[1] - a[1]) * q) / n], h);
+      if (k) across(a, turn[k - 1] + Math.atan2(Math.sin(h - turn[k - 1]), Math.cos(h - turn[k - 1])) / 2);
     });
   }
   return out;
 }
-/** What stops a cab there, as x, z and how wide, one after the other: the bollards, and those walls where they are in nobody's way on a street. */
-export const stops = (i, j) => { const free = GROUND.free?.[`${i}_${j}`] || []; return [...bollards(i, j), ...sides(i, j).filter((_, k) => !free.includes(k))].flatMap(([x, z]) => [x, z, 0.15]); };
+/** What stops a cab there, as x, z and how wide, one after the other: the bollards, and the stairs where they are in nobody's way on a street. */
+export const stops = (i, j) => { const free = GROUND.free?.[`${i}_${j}`] || []; return [...bollards(i, j), ...solid(i, j).filter((_, k) => !free.includes(k))].flatMap(([x, z]) => [x, z, 0.15]); };
 
 /** Changes a piece of the map as it comes in: as wide as they are the ground is paved, and nothing stands there. */
 export function tend(c, i, j) {
