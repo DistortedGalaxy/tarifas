@@ -222,7 +222,7 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
         if (m.t === 'quick') quick = m as Quick;
         if (m.t === 'say') reply += m.text;
         if (m.t === 'words' && m.line) reply = m.line as string;
-        if (m.t === 'words' && arm) spend('writer:' + arm, 1), Number(m.first) > LATE && spend(`writer:${arm}:late`, 1);
+        if (m.t === 'words' && arm) spend('writer55:' + arm, 1), Number(m.first) > LATE && spend(`writer55:${arm}:late`, 1);
         if (m.t === 'end' && m.error) failed = m.error as string;
         else out(m);
       }, gone, voice, how).finally(() => voice?.close());
