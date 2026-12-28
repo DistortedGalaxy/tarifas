@@ -39,5 +39,9 @@ export const CORNERS = {
   'iasonidou-arrianou': [['24_26'], () => import('./iasonidou-arrianou.js')],
   'tsimiski-orvilou': [['19_25', '20_25'], () => import('./tsimiski-orvilou.js')],
   'monastiriou-odysseos': [['19_23', '18_23', '18_22'], () => import('./monastiriou-odysseos.js')],
+  'ermou-agias-sofias': [['22_26'], () => import('./ermou-agias-sofias.js')],
+  'mitropoleos-kouskoura': [['22_27'], () => import('./mitropoleos-kouskoura.js')],
+  'mitropoleos-agias-sofias': [['22_27', '21_27'], () => import('./mitropoleos-agias-sofias.js')],
+  'keramopoulou-svolou': [['23_26', '23_27'], () => import('./keramopoulou-svolou.js')],
 };
 export const portraitsOf = portraits(CORNERS, MOVED);
