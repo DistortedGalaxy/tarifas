@@ -23,3 +23,8 @@ test('it is known where a measured house has its front, until the piece comes wi
   assert.ok(measured(1005, 2000.3)), assert.ok(!measured(1005, 2010)), assert.ok(!measured(1014, 2000));
   tend({ ox: 1000, oz: 2000, shops: [], portraits: null }), assert.ok(!measured(1005, 2000.3));
 });
+test('a front that ends on the next piece is known there too', () => {
+  const c = { ox: 1250, oz: 2000, shops: [shop(-20, 0.2, 'Vicko'), shop(14, 0, 'Atelier')], portraits: { beside: [{ at: [1200, 2000], ring: [[60, 0, 1], [0, 0, 0], [0, 10, 0], [60, 10, 0]] }] } };
+  tend(c), assert.deepEqual(c.shops.map((s) => s[4]), ['Atelier']), assert.ok(measured(1255, 2000.2));
+  tend({ ox: 1250, oz: 2000, shops: [], portraits: null });
+});

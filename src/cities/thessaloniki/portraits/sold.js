@@ -14,7 +14,7 @@ const known = new Map();
 export const measured = (x, z) => [...known.values()].some((fronts) => fronts.some((f) => off(x, z)(f) < PARTY));
 
 export function tend(c) {
-  const own = Object.values(c.portraits || {}).filter((p) => p.ring), place = `${c.ox} ${c.oz}`;
+  const own = [...Object.values(c.portraits || {}), ...(c.portraits?.beside || [])].filter((p) => p.ring), place = `${c.ox} ${c.oz}`;
   known.delete(place);
   if (!own.length) return;
   const houses = own.map((p) => ({ boards: Object.values(p.pictures || {}).map(said), fronts: p.ring.flatMap(([x, z, sort], k) => { const [ex, ez] = p.ring[(k + 1) % p.ring.length]; return sort === 1 ? [[x, z, ex, ez].map((v, i) => v + p.at[i % 2])] : []; }) }));

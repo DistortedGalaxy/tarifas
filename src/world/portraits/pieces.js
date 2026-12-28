@@ -17,5 +17,7 @@ export const portraits = (all, moved) => async function portraitsOf(piece, corne
   const found = (await Promise.all(here.map(([name, [, load]]) => soon(brought ? () => brought(name) : load, most)))).map((m) => Object.fromEntries(Object.entries(m?.PORTRAITS || {}).map(([k, of]) => [k, today(moved, k, of)])));
   // what stands before a house may stand on the next piece already
   const street = found.flatMap((m) => Object.values(m)).flatMap((of) => Object.values(of)).filter((p) => p.street);
-  return Object.assign({}, ...found.map((m) => m[piece]), street.length && { street });
+  // and a front can end on the next piece, where others would hang their signs on it
+  const beside = found.flatMap((m) => Object.entries(m)).filter(([k]) => k !== piece).flatMap(([, of]) => Object.values(of));
+  return Object.assign({}, ...found.map((m) => m[piece]), street.length && { street }, beside.length && { beside });
 };
