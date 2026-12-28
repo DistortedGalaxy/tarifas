@@ -18,6 +18,7 @@ import * as works from './works-map.js';
 import yannis from './yannis.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { GONE } from './gone.js';
+import * as olives from './olives.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
 import { STAIRS } from './stairs-map.js';
@@ -48,6 +49,7 @@ export default {
     seafront, // the quay along Νίκης and the new promenade
     egnatia,
     corners, // railings, low walls, stone cubes and the like at the large junctions
+    olives, // the trees before the shop halls of the Fair
     centre, // Αριστοτέλους and its columns
     yannis, // the bougatsa shop
     kalamaria,
