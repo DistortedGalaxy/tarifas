@@ -17,7 +17,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { GIFTS, MODES, SECONDS, THIRDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
+import { GIFTS, HOLDERS, MODES, SECONDS, THIRDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -288,6 +288,15 @@ export async function leavePasses(_: Told, f: FormData): Promise<Told> {
   const gifts = Number(text(f, 'gifts') || NaN);
   if (!Number.isInteger(gifts) || gifts < 0 || gifts > GIFTS) return { error: `Τα πάσα την ημέρα είναι από 0 ως ${GIFTS}.` };
   await changeCity({ gifts });
+  revalidatePath('/admin/codes');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** With how many players holding a pass no more are sold (sold() in lib/pay.ts). */
+export async function capPasses(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const cap = Number(text(f, 'cap') || NaN);
+  if (!Number.isInteger(cap) || cap < 0 || cap > HOLDERS) return { error: `Το όριο είναι από 0 ως ${HOLDERS}.` };
+  await changeCity({ cap });
   revalidatePath('/admin/codes');
   return { ok: 'Αποθηκεύτηκε.' };
 }

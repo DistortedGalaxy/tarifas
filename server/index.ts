@@ -206,6 +206,7 @@ function web(stamp: unknown, what = WEB) {
 const server = createServer(async (req, res) => {
   const say = (code: number, what: object = {}) => res.writeHead(code, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify(what));
   if (req.url === '/city') return say(200, { ...city.counts, open });
+  if (req.url === '/city/open') return say(open && !closing ? 200 : 503); // for a door on another machine (deploy/caddy/Caddyfile, `far`), which sends people to whichever of several is the city. Asking changes nothing: one that waits goes on waiting
   if (req.url?.startsWith('/city/begin') && req.socket.remoteAddress?.endsWith('127.0.0.1')) { // only from in here: deploy/up.sh
     if (req.url === '/city/begin/alone') alone(), await taking?.catch(() => {}); // a try that was on its way may still fail because of the one that has been stopped
     return begin().then(() => say(200), (e) => (console.warn('[city]', why(e)), say(503)));
@@ -420,7 +421,10 @@ if (key('DATABASE_URL')) {
 if (key('ANTHROPIC_API_KEY')) await import('@anthropic-ai/sdk'); // for the wireless. It takes a second to load, and all cabs and cars would stand still if that came with the first word somebody has to be asked about
 
 // If there is a city already, this one waits to be told. Otherwise, after a crash for example, it is the one.
-if (!before || !(await fetch(`${before}/city`, { signal: AbortSignal.timeout(2000) }).catch((e) => e.name === 'TimeoutError'))) await begin();
+// The one before may stand behind a door on another machine (`outpost` in deploy/up.sh). That door answers also when nobody is behind it, with 502 or 503: then there is nobody to take over from or to wait for.
+const there = before ? await fetch(`${before}/city`, { signal: AbortSignal.timeout(2000) }).catch((e) => e.name === 'TimeoutError') : false;
+if (typeof there === 'object' && [502, 503].includes(there.status)) alone();
+if (!before || !there) await begin();
 server.listen(PORT, HOST, () => console.log(`${SIGNS[CITY.id as keyof typeof SIGNS].is}: the city ${open ? 'is open' : 'waits'} at ${HOST}:${PORT}, with ${city.settings.licences} licences.`));
 for (const s of ['SIGTERM', 'SIGINT'] as const) process.on(s, () => {
   open = false, closing = true;
