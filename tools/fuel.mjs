@@ -20,7 +20,7 @@ export const LONG = [26, 22, 19], DEEP = [16, 14.5, 13, 11.5, 10.5]; // metres: 
 const FAR = 42; // metres from the middle of the plot to the real station
 const APART = 9, CORNER = 6; // metres from a stop line and from a junction
 const BLOCK = 60, WIDE = [3.3, 7.5], ALONG = 10, WALL = 6.4; // metres, for those on the pavement: from the real station, how wide the pavement is, how much of it is theirs along the street, and how long the wall is
-const STEEP = 0.055, TILT = 0.05; // how much the ground may rise along the street, and away from it
+const STEEP = 0.055, TILT = 0.05, HILLY = 1.65; // how much the ground may rise along the street, and away from it; and so many times that where there is no flatter place, as in a real street on a hill
 const Q = 50;
 
 const { graph, places, stops } = whole();
@@ -80,7 +80,7 @@ function free(x, z, dx, dz, long, deep, e) {
 }
 
 /** The best plot near a place: { e, dir, s, x, z: where it begins at the kerb, dx, dz, long, deep, off: metres from the real one }. */
-export function plot(x, z, far = FAR) {
+export function plot(x, z, far = FAR, hilly = 1) {
   let best = null;
   const streets = new Set([...nav.hash.query(x - far - 20, z - far - 20, x + far + 20, z + far + 20)].map((o) => o.e));
   for (const e of [...streets].sort((a, b) => a.i - b.i)) for (const dir of e.one ? [1, -1] : [1, -1]) {
@@ -94,11 +94,11 @@ export function plot(x, z, far = FAR) {
       if ((x - px) * -cz + (z - pz) * cx < 0) continue; // the real one is on the other side of the street
       if (RANKS.some(([a, c]) => { const u = (a - px) * cx + (c - pz) * cz, v = (c - pz) * cx - (a - px) * cz; return u > -8 && u < long + 8 && v > -4 && v < 4; })) continue;
       const rise = Math.abs(H(px + cx * long, pz + cz * long) - H(px, pz)) / long;
-      if (rise > STEEP) continue;
+      if (rise > STEEP * hilly) continue;
       for (const deep of DEEP) {
         const cost = off + (LONG[0] - long) * 1.6 + (DEEP[0] - deep) * 3 + (e.cls > 3 ? 6 : 0) + rise * 200;
         if (best && cost >= best.cost) break;
-        if (Math.abs(H(px + (cx * long) / 2 - cz * deep, pz + (cz * long) / 2 + cx * deep) - H(px + (cx * long) / 2, pz + (cz * long) / 2)) / deep > TILT) continue;
+        if (Math.abs(H(px + (cx * long) / 2 - cz * deep, pz + (cz * long) / 2 + cx * deep) - H(px + (cx * long) / 2, pz + (cz * long) / 2)) / deep > TILT * hilly) continue;
         if (free(px, pz, cx, cz, long, deep, e)) { best = { cost, e, dir, s, x: px, z: pz, dx: cx, dz: cz, long, deep, off, rise }; break; }
       }
     }
@@ -107,7 +107,7 @@ export function plot(x, z, far = FAR) {
 }
 
 /** Two pumps on the pavement near a place, before a house whose ground floor has the rest: { e, dir, x, z: the kerb before their middle, dx, dz, deep: from there to the wall, off }. */
-export function paved(x, z, far = BLOCK) {
+export function paved(x, z, far = BLOCK, hilly = 1) {
   let best = null;
   for (const e of [...new Set([...nav.hash.query(x - far - 20, z - far - 20, x + far + 20, z + far + 20)].map((o) => o.e))].sort((a, b) => a.i - b.i)) for (const dir of [1, -1]) {
     if (e.cls > 4 || e.up || shuts.has(e.i)) continue;
@@ -117,7 +117,7 @@ export function paved(x, z, far = BLOCK) {
       if (off > far || (best && off >= best.cost)) continue;
       const [ax, az] = nav.at(e, s - ALONG / 2 - 1, dir), [bx, bz] = nav.at(e, s + ALONG / 2 + 1, dir), l = Math.hypot(bx - ax, bz - az);
       if (((bx - ax) * dx + (bz - az) * dz) / l < 0.9995) continue;
-      if (Math.abs(H(px + dx * 5, pz + dz * 5) - H(px - dx * 5, pz - dz * 5)) / 10 > STEEP) continue;
+      if (Math.abs(H(px + dx * 5, pz + dz * 5) - H(px - dx * 5, pz - dz * 5)) / 10 > STEEP * hilly) continue;
       const u = (a, c) => (a - px) * dx + (c - pz) * dz, v = (a, c) => (c - pz) * dx - (a - px) * dz, near = new Set([[-8, 0], [8, 0], [-8, 9], [8, 9]].map(([a, b]) => `${Math.floor((px + dx * a - dz * b - X0) / CHUNK)}_${Math.floor((pz + dz * a + dx * b - Z0) / CHUNK)}`)), bits = [...near].map((k) => fixed(...k.split('_').map(Number)));
       if (bits.some((p) => !p)) continue;
       // a wall that runs along the street right behind, long enough for the front
@@ -139,12 +139,12 @@ if (process.argv[1] === import.meta.filename) {
   const { default: real, PAVEMENT = [] } = await import(`./cities/${CITY.id}-fuel.mjs`), rows = [], dm = (v) => Math.round(v * 10) / 10;
   const put = (p, u, v, long, deep, ...more) => rows.push(`  [${[dm(p.x + p.dx * u - p.dz * v), dm(p.z + p.dz * u + p.dx * v), Math.round(Math.atan2(p.dz, p.dx) * 1000), long, deep, ...more].join(', ')}],`), called = (p) => nav.names[p.e.name]?.[0] || '(no name)';
   for (const [lat, lon] of real) {
-    const p = plot(toX(lon), toZ(lat));
+    const p = plot(toX(lon), toZ(lat)) || plot(toX(lon), toZ(lat), FAR, HILLY);
     console.log(p ? `${called(p)}: ${p.long} by ${p.deep} m, ${Math.round(p.off)} m from the real one` : `no room for ${lat}, ${lon}`);
     if (p) put(p, p.long / 2, PUMPS, p.long, p.deep);
   }
   for (const [lat, lon] of PAVEMENT) {
-    const p = paved(toX(lon), toZ(lat));
+    const p = paved(toX(lon), toZ(lat)) || paved(toX(lon), toZ(lat), BLOCK, HILLY);
     console.log(p ? `${called(p)}: on the pavement, ${p.deep.toFixed(1)} m wide, ${Math.round(p.off)} m from the real one` : `no pavement for ${lat}, ${lon}`);
     if (p) put(p, 0, PAVED, ALONG, dm(p.deep), 1);
   }
