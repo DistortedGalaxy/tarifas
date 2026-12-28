@@ -29,6 +29,7 @@ import { heads, South } from './south.js';
 import { Nav } from './game/nav.js';
 import { Pieces } from './game/pieces.js';
 import { PRICES, bought, called } from './game/bought.js';
+import { garage } from './game/garage.js';
 import { Fares } from './game/fares.js';
 import { status } from './game/talk.js';
 import { able } from './clip/able.js';
@@ -412,7 +413,9 @@ const freddo = (cabin.drinker = new Freddo(game, cross.fingers)); // now and the
 const dial = (cabin.tuning = new Dial(game, cross.fingers)); // the hand on the radio
 const moutza = (game.moutza = new Moutza(game, smoke.fingers, cross.fingers)); // the open palm, on 5
 const better = new Better(game, view); // the finer cab, for those with the pass
-const own = new Own(game, view); // and what the driver has bought for it
+const boards = new Inside(game, view, better), seated = boards.first(); // and the dashboard of the car they are in
+game.looks = () => garage.looks(better.id || garage.now(better.due));
+const own = Object.assign(new Own(game, view), { better }); // and what the driver has bought for it
 new Atlas(root, map, { // the map with every shop: for those who have bought it, and for as long as the finer pass runs
   price: PRICES.atlas,
   get has() { return bought.has.has('atlas') || better.due; },
