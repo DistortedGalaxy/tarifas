@@ -101,7 +101,7 @@ export function place(nav, pieces, stop, x, z, a, lights, no) {
 export const facing = (nav, s, a) => { const [, , dx, dz] = nav.at(s.e, s.s, s.dir); return Math.cos(a) * -dx + Math.sin(a) * -dz > 0.8; };
 /** Where a light goes that stood on an island. null: the others show them all they need, or there is no such place. */
 function moved(nav, pieces, gone, [x, z, a, cl, ph], lights) {
-  const stops = nav.stops.filter((s) => s.cl === cl && s.ph === ph && facing(nav, s, a) && sees(nav, s, x, z).length);
+  const stops = nav.stops.filter((s) => s.cl === cl && s.two === ph && facing(nav, s, a) && sees(nav, s, x, z).length);
   const lacks = (s) => { const seen = new Set(lights.filter((l) => l[3] === cl && l[4] === ph && Math.cos(l[2] - a) > 0.8).flatMap((l) => sees(nav, s, l[0], l[1]))); return sees(nav, s, x, z).some((l) => !seen.has(l)); };
   const stop = stops.find(lacks);
   return stop ? place(nav, pieces, stop, x, z, a, lights, (u, v) => gone.some((r) => pointInRing(u, v, r))) : null;

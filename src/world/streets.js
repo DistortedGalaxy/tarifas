@@ -7,7 +7,7 @@ import { stones } from './kerbs.js';
 export const PAVINGS = [null, 'red', 'pale', 'banded'], MIDDLES = [null, 'double', 'none'], EDGES = [null, 'rail', 'hoops', 'posts'];
 /** Where in the first number of a street its things are. wear: 1 hardly worn, 2 nearly gone. right, left: a yellow line along that kerb. lanes: a line between the two lanes of each direction. */
 export const BIT = { guide: 4, noGuide: 8, wear: 16, middle: 64, solid: 256, blue: 512, green: 1024, island: 2048, right: 4096, left: 8192, edge: 16384, lanes: 65536 };
-/** What the last number of a marking says besides `POINT` (2): its colour, white without any, and how worn it is, times 4. */
+/** What the last number of a marking says besides `POINT` (2) and `ARROW` (64, avenues.js): its colour, white without any, and how worn it is, times 4. */
 export const YELLOW = 1, GREEN = 16, BLUE = 32;
 export const TINTED = 20; // from this number on a layer of the ground is a pavement in one of the PAVINGS
 
