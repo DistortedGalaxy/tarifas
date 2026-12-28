@@ -1,6 +1,6 @@
 // How many pictures are under way: our own code is through with them, and the graphics card is not. Chrome takes one after the other from us however far behind the card is, so on 27 Dec 2026 slow Androids had two to four of them waiting, and the street
-// answered to the wheel only after 90 to 170 ms. On iPhones it was 10 to 40. So a phone tries not to begin another while two are under way: picture/costs.js.
-export const MOST = 2;
+// answered to the wheel only after 90 to 170 ms. On iPhones it was 10 to 40. With two under way at the most it was 93 ms and not 159 on 79 machines, but a picture took 47 ms and not 43: the card had to wait for us. So Androids try it with three: picture/costs.js.
+export const MOST = 3;
 /** ms after the last picture from which on the next one begins all the same, should the card never tell. */
 export const ENOUGH = 200;
 
