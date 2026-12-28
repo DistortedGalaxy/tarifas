@@ -509,9 +509,9 @@ figure details > div { max-height: 220px; overflow: auto; margin-top: 8px; }
 .halves > div { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 260px); gap: 0 24px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
 .halves > .h { padding: 4px 0 6px; border-top: 0; font-size: 12.5px; font-weight: 500; color: var(--soft); } .halves > .h i { font-style: normal; font-weight: 400; }
 .halves > .main { font-weight: 700; }
-.halves .bar { display: flex; align-items: center; gap: 8px; height: 17px; }
-.halves .bar i { min-width: 2px; height: 11px; border-radius: 0 4px 4px 0; background: var(--cost); } .halves .bar i.on { background: var(--data); }
-.halves .bar b { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.halves .one { display: flex; align-items: center; gap: 8px; height: 17px; }
+.halves .one i { min-width: 2px; height: 11px; border-radius: 0 4px 4px 0; background: var(--cost); } .halves .one i.on { background: var(--data); }
+.halves .one b { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .halves > div > span:nth-child(2) { padding-right: 52px; }
 .halves .gap { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; align-items: center; } .halves .gap b { text-align: right; font-variant-numeric: tabular-nums; }
 .reach { position: relative; display: block; height: 22px; background: linear-gradient(var(--faint), var(--faint)) 50% / 1px 100% no-repeat; }

@@ -37,7 +37,7 @@ function Halves({ list }: { list: [name: string, c: Compared][] }) {
       {list.map(([name, { what, on, off, apart: a }], i) => (
         <div role="row" key={name} className={i ? undefined : 'main'}>
           <span role="rowheader">{name}</span>
-          <span role="cell">{([[WITH, on, 'on'], [WITHOUT, off, 'off']] as const).map(([half, h, look]) => <span key={look} className="bar" title={`${half}: ${n1(h.n)} από ${n1(h.of)}`}><i className={look} style={{ width: `${h.of ? (h.n / h.of) * 100 : 0}%` }} /><b>{part(h.n, h.of)}</b></span>)}</span>
+          <span role="cell">{([[WITH, on, 'on'], [WITHOUT, off, 'off']] as const).map(([half, h, look]) => <span key={look} className="one" title={`${half}: ${n1(h.n)} από ${n1(h.of)}`}><i className={look} style={{ width: `${h.of ? (h.n / h.of) * 100 : 0}%` }} /><b>{part(h.n, h.of)}</b></span>)}</span>
           <span role="cell" className="gap">{a ? <><b>{points(a.by)}</b>{what !== 'spoke' && <span className="reach" title={`Ανάμεσα σε ${points(a.from)} και ${points(a.to)} στους 100`} style={{ '--from': x(a.from), '--to': x(a.to), '--at': x(a.by) } as CSSProperties}><i /><u /></span>}</> : <span className="soft">–</span>}</span>
         </div>
       ))}
