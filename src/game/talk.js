@@ -8,13 +8,14 @@ import { sight } from './admire.js';
 import { NOTHING, hears } from './aloud.js';
 import { TRACES } from './bougatsa.js';
 import { bought } from './bought.js';
+import { deals, purse } from './haggle.js';
 import { told } from './local.js';
 import { MOMENTS } from './moments.js';
 import { doubts, sends } from './out.js';
 import { scribe, terms } from './scribe.js';
 import { Ears } from '../ui/ears.js';
 import { euros, fetchPass } from '../ui/pay.js';
-import { APP, DEAF, SAFARI, elsewhere, friend, refused, said } from '../ui/where.js';
+import { APP, DEAF, SAFARI, elsewhere, friend, refused, said, tuck } from '../ui/where.js';
 import { ABROAD, ADVICE, ASK, HEARD, HEAVY, LOUD, NODS, OPENERS, OPENERS_EN, PARDON, REACT, isGreek, nodding, worth } from './tales.js';
 import { OWNERS, deal } from './workshop.js';
 
@@ -263,6 +264,18 @@ export class Ear {
   }
 }
 
+const OPENED = 'tarifas-code';
+/** The code out of the address, until the server has said yes or no to it. code: puts it there, or '' takes it away. Says what is there; nothing if the browser keeps nothing. */
+function waiting(code) {
+  try {
+    if (code) sessionStorage.setItem(OPENED, code);
+    else if (code === '') sessionStorage.removeItem(OPENED);
+    return sessionStorage.getItem(OPENED) || '';
+  } catch {
+    return '';
+  }
+}
+
 // ---------------------------------------------------------------- the conversation
 export class Talk {
   constructor(fares) {
@@ -301,12 +314,15 @@ export class Talk {
   }
   /** Somebody comes back from paying, or has opened the link of a code: from now on the pass is in this browser. */
   async bought() {
-    const u = new URL(location), code = u.searchParams.get('code'), what = u.searchParams.get('pay') || code;
+    tuck();
+    const u = new URL(location), code = u.searchParams.get('code') || waiting(), what = u.searchParams.get('pay') || code;
     if (!what) return;
+    if (!APP && waiting(code)) u.searchParams.delete('code'), history.replaceState(history.state, '', u); // before anything else: others may see the address
     const { is, says } = await fetchPass(what, code === what);
     this.told = says;
     this.g.record.note(code === what ? 'code' : 'paid', is);
-    if (APP || is === 'failed' || is === 'enough' || is === 'wait') return; // it stays in the address, for the next time
+    if (APP || is === 'failed' || is === 'enough' || is === 'wait') return; // it stays there, for the next time
+    waiting('');
     u.searchParams.delete('pay'), u.searchParams.delete('code');
     history.replaceState(null, '', u);
   }
@@ -756,7 +772,7 @@ export class Talk {
       told: the driver has just answered what the passenger brought up. That may be the story of the ride, and nothing comes in between. */
   beat(R, asks, told) {
     const paying = this.f.state === 'paying';
-    if (R.host) return 'give'; // they answer, also at the kerb, and ask nothing back
+    if (R.host || purse(this.f, R)) return 'give'; // they answer, also at the kerb, and ask nothing back
     if (R.turns > 2 && !R.recalled && !asks && !told && (paying || R.left < Math.max(NEAR, R.dist / 3))) return 'back';
     if (paying || (R.run > 4 && !asks)) return 'rest';
     if (R.sane > 1 && !R.p?.guest && !R.baited && !asks && !told) return 'odd';
@@ -837,7 +853,8 @@ export class Talk {
     try {
       // the oldest lines go twenty at a time: as long as the beginning stays the same, the server has it in its cache
       const from = Math.max(0, Math.ceil((R.talk.length - 40) / 20) * 20);
-      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }), ...(R.host && { host: this.f.host.pass ? 'pass' : 'none' }) };
+      const money = rhythm === 'alone' ? undefined : purse(this.f, R);
+      const q = { city: CITY.id, session: this.g.record.session, ride: R.key, prompt: R.topic, who: R.p.voice, english: !!R.tourist, person: R.person, scene: this.ride(R), talk: R.talk.slice(from), asked: R.asked, rumour: R.rumour, map: rhythm === 'alone' ? '' : this.f.facts(R), rhythm, ...(this.f.refusal.on && { fresh: true }), ...(this.f.workshop.sells(R) && { sells: true }), ...(R.host && { host: this.f.host.pass ? 'pass' : 'none' }), ...(money && { money }) };
       const res = await post('turn', q, AbortSignal.any([my.signal, net.signal]));
       if (res.status === 429) return this.enough({ message: 'enough', ...(await res.json()) });
       if (!res.ok) throw new Error('talk ' + res.status);
@@ -881,7 +898,8 @@ export class Talk {
           else if (spent) continue;
           else if (m.firm && LOUD.includes(m.mood) && m.marks?.absurd > 3.5 && !astray && !log.asks) react(fits); // it is worth two. Anything else gets the answer alone
           else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
-        } else if (m.t === 'say') {
+        } else if (m.t === 'pays') deals(this.f, m.sum);
+        else if (m.t === 'say') {
           line += m.text;
           if (showAt) show();
         } else if (m.t === 'words') {
