@@ -83,6 +83,14 @@ export default {
   joined: ['Περιφερειακή Δραπετσώνας'],
   /** Streets of the south that are bridges from one end to the other, though nothing passes under most of them (tools/viaducts.mjs), by the place halfway along each: Ηετιώνεια Ακτή above the port of Piraeus, with its slip roads. Photographs show it. */
   viaducts: [[-9500.6, 3489.3], [-9501.1, 3482], [-9863.4, 3578.1], [-9913.4, 3585], [-9847.8, 3584.4], [-9917.4, 3610.2], [-9912.8, 3592.6], [-9841.7, 3558.4]],
+  /** Tunnels that go through a hill (tools/tunnels.mjs), each way by itself: the places halfway along its streets, in the order in which one drives, and between which two places the road runs straight. Those of Κερατσίνι and Δραπετσώνα,
+      550 and 400 m long: Περιφέρεια Αττικής, technical data of its tunnels, 2020. */
+  tunnels: [
+    { streets: [[-10557.4, 2048.5], [-10729.5, 2432.1]], from: [-10606, 2083], to: [-10841, 2544] },
+    { streets: [[-10720.6, 2446.9], [-10636.7, 2135.6]], from: [-10842, 2560], to: [-10618, 2110] },
+    { streets: [[-10051.2, 3289], [-10091, 3088.4]], from: [-10048, 3341], to: [-10070, 3119] },
+    { streets: [[-10100.8, 3095], [-10063.8, 3292.1]], from: [-10081, 3119], to: [-10060, 3339] },
+  ],
   /** Avenues with a guard rail down the middle (tools/dividers.mjs), by what the map calls them, and what stands there: red and white with palms (1), plain steel (0), a hedge (16), where OpenStreetMap or photographs have one nearly all the way, or a wall of concrete (32).
       fits: only where the island is wide enough, so that the lanes stay where they are. bare: where on it nothing stands. */
   divided: [
