@@ -14,7 +14,7 @@ else {
   const { readBuildings, work } = await import('../../world/chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
   await ask({ type: 'init', height: new Uint8Array(readFileSync(inPublic('map/height.bin'))).buffer, look: true, squares: 3, fine: true });
   const { inOrder } = await import('../../world/portraits/checks.js'), { MOVED } = await import('./portraits/moved.js');
-  await inOrder(await import('./portraits/index.js'), MOVED, ask, { more: ['ladadika-axiou park', 'ladadika-votsi music', 'egnatia-agapinou panagia', 'angelaki-svolou ert'] }); // a ramp that winds up over its roof, offices behind a lower front, the tower and dome of a church, and the mast of a broadcaster
+  await inOrder(await import('./portraits/index.js'), MOVED, ask, { more: ['ladadika-axiou park', 'ladadika-votsi music', 'egnatia-agapinou panagia', 'angelaki-svolou ert', 'monastiriou-panton saints'] }); // a ramp that winds up over its roof, offices behind a lower front, the tower and dome of a church, the mast of a broadcaster, and the nave of a church over its aisles
   test('a measured house of the Άνω Πόλη has no oriels but its own, and tiles only if it asks for them', () => {
     const [i, j] = at(590.5, -1165), outline = [[90, 85, 1], [98, 85, 0], [98, 93, 0], [90, 93, 0]];
     const read = (portraits) => [...readBuildings({ i, j, ox: X0 + i * CHUNK, oz: Z0 + j * CHUNK, portraits, shops: [], mapped: [], s: { bld: Uint16Array.from([1, 2, 63, 7481, 55, 1, 4, ...outline.flatMap(([x, z, sort]) => [x * 50, z * 50, sort])]) } })][0];
