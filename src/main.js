@@ -17,6 +17,7 @@ import { Landmarks } from './world/landmarks.js';
 import { addMetro } from './world/metro.js';
 import { Trams } from './actors/trams.js';
 import { View } from './view.js';
+import { Handbrake, Pedal } from './cab/brakes.js';
 import { Cabin, EYE } from './cab/cabin.js';
 import * as flesh from './cab/flesh.js';
 import { driver } from './game/driver.js';
@@ -92,7 +93,7 @@ import { called as shaderOf, refusal, watch as timed } from './made.js';
 
 const DEBUG = import.meta.env.DEV || !!process.env.NEXT_PUBLIC_DEBUG; // window.dbg, for the tests
 const params = new URLSearchParams(location.search);
-const ALONE = DEBUG && params.has('alone'); // for tests: no city server, no other players
+const ALONE = (DEBUG && params.has('alone')) || !!window.trying; // for tests, and for who only tries the first ride (trying.js): no city server, no other players
 const DATE = (DEBUG && Date.parse(params.get('date') + '+02:00')) || undefined; // for tests, with ?alone: ?date=2026-12-31T23:59:40
 const Q = LEVELS[LEVEL];
 
@@ -663,7 +664,7 @@ hud.options.switches = () => {
   ];
 };
 const toggleWindow = () => (record.use('window'), smoke.toggleWindow(), true);
-const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), gear: (by) => change(by), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), slid: () => record.use('slid'), tap: (e) => presses(e, FINGER) });
+const touch = TOUCH && new Touch(root, { horn: (on) => (tips.used('horn'), sound.horn(on)), map: () => (tips.used('map'), map.toggle()), radio: () => (tips.used('radio'), radioButton()), smoke: light, window: toggleWindow, freddo: sip, palm: () => moutza?.ask(), gear: (by) => change(by), hand: () => (tips.used('hand'), pull()), menu, wheel: (end) => record.use(end ? 'wheel end' : 'wheel'), slid: () => record.use('slid'), tap: (e) => presses(e, FINGER) });
 const first = (game.first = new First(game));
 const tips = (game.tips = new Tips(game, touch));
 const flash = (game.flash = new Flash(sound));
@@ -671,7 +672,10 @@ const last = new Last(game);
 hud.onVisit = () => onair.opened();
 hud.note.onclick = () => (tips.used('address'), fares.repeat());
 hud.onKick = () => fares.kick('button');
-const input = { gas: 0, brake: 0, steer: 0, hand: false };
+const input = { gas: 0, brake: 0, steer: 0, hand: false }, handbrake = new Handbrake(), foot = new Pedal();
+let taught = false; // whether they have been told how one goes backwards with a steering wheel
+/** Pulls the handbrake or lets it go. It says so when it stays on, or whoever has only touched it would wonder why the brake does not go backwards. */
+const pull = () => handbrake.press(car.v, input.gas) && hud.toast('Χειρόφρενο. Λύνεται με το γκάζι', 3);
 let aid = null; // brakes for somebody new, see cab/aid.js
 pad.map = map;
 // the one for talking opens the page about the pass when that is what stands there, as with thumbs: nobody brakes with it
@@ -720,6 +724,7 @@ addEventListener('keydown', (e) => {
   tips.used(e.code);
   if (e.code === 'Enter' && hud.shop) e.preventDefault(), browse(hud.shop);
   if (e.code === 'KeyH') sound.horn(true);
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') pull();
   if (e.code === 'Space') fares.talk.press();
   if (e.code === 'KeyR') fares.repeat();
   if (e.code === 'KeyT') fares.arrow();
@@ -809,7 +814,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 addEventListener('resize', () => view.resize());
 
-const pedals = (stuck) => touch && (touch.back(car.v, stuck, car.manual ? car.gear : undefined), touch.go(first.still && !input.gas));
+const pedals = (stuck) => touch && (touch.back(car.v, stuck, car.manual ? car.gear : undefined), touch.park(car.v, handbrake.on), touch.go(first.still && !input.gas));
 function readInput(dt) {
   const on = (...k) => k.some((c) => keys.has(c));
   let gas = on('KeyW', 'ArrowUp') ? 1 : 0, brake = on('KeyS', 'ArrowDown') ? 1 : 0;
@@ -825,8 +830,12 @@ function readInput(dt) {
   if (input.gas < 0.02) input.gas = 0;
   input.steer = steer;
   input.by = pad.holds ? 'wheel' : pad.steer || touch?.steer ? 'thumb' : 'keys';
-  input.stay = fares.state === 'boarding' || fares.state === 'paying'; // nobody rolls back while somebody is getting in or out
-  input.hand = on('ShiftLeft', 'ShiftRight') || !!hud.card?.holds;
+  handbrake.update(gas);
+  foot.update(dt, pad.brake, car.v);
+  const wheel = pad.holds && !car.manual; // its brake only brakes, see cab/brakes.js
+  if (wheel && !taught && foot.waits) (taught = true), hud.toast('Για όπισθεν πατήστε το φρένο δύο φορές γρήγορα', 6);
+  input.stay = fares.state === 'boarding' || fares.state === 'paying' || handbrake.on || (wheel && !foot.back); // nobody rolls back while somebody is getting in or out
+  input.hand = on('ShiftLeft', 'ShiftRight') || handbrake.on || !!hud.card?.holds;
   gaze.glance = on('KeyB') ? OVER : ((on('KeyQ') ? 1 : 0) - (on('KeyE') ? 1 : 0)) * 1.2;
   if (pad.look) {
     if (!gaze.stick) tips.used('look');
@@ -895,7 +904,8 @@ function begin(again) {
   const { done } = fares; // before that: what this browser knows of
   if (!again) fares.reset(), last.clear(), hud.stats(fares), freddo.fill();
   if (!again && was) known.forget();
-  record.start({ touch: !!TOUCH, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.start({ touch: !!TOUCH, fresh: !done, quality: LEVEL, hour: clock.hour, weather: weather.rain > 0.1 ? 'rain' : 'dry', loadMs: hud.readyAt || 0 }, car, again || !was, done); // with nothing to go back to there was nothing yet: they were still choosing their graphics, perhaps
+  void record.ready.then(() => record.tutorial === 'on' && fares.talk.look(true)); // the answers of that passenger are counted apart
   if (touch && done < RIDES) {
     const on = half('brakes');
     aid = on ? new Aid(car, record) : null;

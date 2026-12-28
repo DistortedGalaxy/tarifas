@@ -1,4 +1,4 @@
-// The rare passengers: made-up people whom everybody in Greece has read about, three in every city and five more in Athens. One ride in ten may be one of them, each comes once to a player, and never on the first ride (rare.js).
+// The rare passengers: made-up people whom everybody in Greece has read about, three in every city and some more in Athens. One ride in ten may be one of them, each comes once to a player, and never on the first ride (rare.js).
 // What they look like is in src/cab/guests.js. Each has a voice of their own, which goes by the same name as they do (lib/talk/voices.ts), and everything they say is recorded, so that it is heard without a pass too.
 // It is satire of what people do in public. They are nobody in particular: no real name, no real voice, nothing about anybody's guilt, family or health, and no parties. lib/talk/roles.ts tells the live voice the same.
 // No tourist is among them, so all of it is in Greek.
@@ -7,6 +7,9 @@
  * person: as PEOPLE in tales.js. goes: where they go in each city, as its places.json has it. to: how they ask for one, if not like everybody. before, after: what else they say as they get in.
  * road: what they say on the way, in this order. Those with a `when` wait for their moment: a function of Fares.scene(), where turned is true just after a corner. in: only in this city.
  * ask, among those: a question with two answers, the one on key 1 first: [what the button says, what they reply]. How a driver may say it (without accents, as plain() in out.js): first, second, or yes, where the first is a yes: what else is one.
+ * hint: of all lines with this, one is said in a ride, and which one is chance.
+ * gift: said after that, if the server has given the driver a pass for two hours (lib/gift.ts).
+ * doors: places among those of `goes` that nobody else asks for, in each city: [as in goes, in English, its street as the map has it, x and z there, x and z of the door], in metres. quiet: «Η καριέρα σας» does not count this one among those still to be met.
  * pays: the same, once the cab has arrived. way: once, before directions and after them, or with the arrow; whispers: how those are said. crash, here (they have arrived), bye. mum: whenever there is nothing else for it.
  * stars: always so many. tip: euros at the least. What they write at the foot of the receipt is in remarks.js.
  */
@@ -161,6 +164,28 @@ export const GUESTS = {
     bye: 'Λύνουμε τη συνεργασία μας κοινή συναινέσει. Καλή συνέχεια στην καριέρα σας.', tip: 3,
     mum: 'Εμείς απαντάμε μόνο στο γήπεδο.',
   },
+  // He would like to know how you keep up with the town hall.
+  dimotis: {
+    person: { name: 'Χρήστος', about: 'a man of about thirty with dark curls and thick brows, clean-shaven, in a white T-shirt with the mark of opencouncil.gr on it, friendly, curious and quiet, on his way to a quiet street in Exarchia', woman: false, old: false,
+      facts: ['would like to know how people find out what their town hall decides', 'knows the streets of this city unusually well', 'notices small things that are not right, a sign, a kerb, a traffic light'] },
+    goes: { athens: ['στη Σμολένσκυ 22, στα Εξάρχεια'] },
+    doors: { athens: [['στη Σμολένσκυ 22, στα Εξάρχεια', '22 Smolensky', 'Σμολένσκυ', 438.4, -1203.6, 443, -1206.5]] }, quiet: true,
+    road: [
+      { ask: 'Εσείς πώς ενημερώνεστε για τον δήμο σας;', answers: [['Από το ίντερνετ.', 'Ωραία. Και τα διαβάζετε ως το τέλος;'], ['Δεν ενημερώνομαι.', 'Ειλικρινής. Οι άλλοι μου λένε «από τον κουνιάδο μου».']], first: /^(?!(.* )?(οχι|δεν) )(.* )?(ιντερνετ|ιντερνετ\S*|διαδικτυ\S*|σαιτ|σελιδ\S*|κινητο|φεισμπουκ|facebook|internet|site|εφημεριδ\S*|διαβαζ\S*|νεα|ειδησεισ)( |$)/, second: /(^| )(οχι|δεν|καθολου|πουθενα|ποτε|τιποτα)( |$)/ },
+      { says: 'Αυτή τη στροφή την έχω κάνει πολλές φορές. Μία φορά έλειπε ο δρόμος.', when: (c) => c.turned, hint: true },
+      'Χθες άκουσα συνεδρίαση τρεις ώρες. Στο διπλάσιο, για να προλάβω το τέλος.',
+      { says: 'Αυτό το φανάρι αργεί. Το έχω χρονομετρήσει.', when: (c) => c.stopped > 3 },
+      { says: 'Ωραία πόλη βγήκε τελικά.', hint: true },
+      'Αυτή η λακκούβα κάπου έχει συζητηθεί. Θέλω να βρω πού.',
+      { ask: 'Αν είχατε τρία λεπτά στο δημοτικό συμβούλιο, τι θα λέγατε;', answers: [['Για τις λακκούβες.', 'Τρία λεπτά δεν φτάνουν. Διαλέξτε μία.'], ['Για το πάρκινγκ.', 'Θα σας χειροκροτήσουν. Όσοι βρήκαν να παρκάρουν.']], first: /(^| )(λακκουβ\S*|λακουβ\S*|δρομ\S*|ασφαλτ\S*|πεζοδρομι\S*)( |$)/, second: /(^| )(παρκ\S*|θεσεισ|θεση)( |$)/ },
+    ],
+    way: ['', 'Εγώ από εδώ πάω συνήθως.'],
+    crash: 'Ωχ. Είστε καλά;',
+    here: 'Εδώ είμαστε, στο 22. Ήσυχος δρόμος, δεν ενοχλείτε κανέναν.',
+    bye: 'Ευχαριστώ. Και ρίξτε μια ματιά τι συζητάνε στον δήμο σας.', tip: 1,
+    gift: 'Α, και κάτι ακόμα. Για δύο ώρες μιλάτε με όλους, κερνάω εγώ.',
+    mum: 'Αυτό δεν το ξέρω. Θα το ψάξω.',
+  },
 };
 /** @type {string[]} */
 export const NAMES = Object.keys(GUESTS);
@@ -178,5 +203,5 @@ const both = ({ ask, answers }) => [ask, ...answers.map((a) => a[1])];
 /** All that one of them says aloud, piece by piece, as it is recorded: in one city, or in all of them. */
 export function lines(id, city) {
   const G = GUESTS[id], to = city ? G.goes[city] ?? [] : Object.values(G.goes).flat(), road = G.road.filter((l) => !city || !l.in || l.in === city);
-  return [...new Set([TAXI, G.before, G.after, ...to.map((el) => where(id, el)), ...road.flatMap((l) => (l.ask ? both(l) : l.says ?? l)), ...G.way, G.crash, G.here, ...(G.pays ? both(G.pays) : []), G.bye, G.mum].filter(Boolean))];
+  return [...new Set([TAXI, G.before, G.after, ...to.map((el) => where(id, el)), ...road.flatMap((l) => (l.ask ? both(l) : l.says ?? l)), ...G.way, G.crash, G.here, ...(G.pays ? both(G.pays) : []), G.bye, G.gift, G.mum].filter(Boolean))];
 }

@@ -149,7 +149,7 @@ export class Record {
   /** The page is about to start over because they have chosen other graphics: to us that is still the same visit and the same shift. On 26 Dec 2026 half of all shifts on computers were people trying one level after the other. */
   goesOn() {
     try {
-      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, secs: this.now, at: Date.now() }));
+      sessionStorage.setItem(SAME, JSON.stringify({ visit: this.visit, session: this.session ?? before?.session, tutorial: this.session ? this.tutorial : before?.tutorial, secs: this.now, at: Date.now() }));
     } catch {}
   }
   /** Something went wrong. */
@@ -164,6 +164,10 @@ export class Record {
   thin(to, scale) {
     this.level = to;
     this.note('thin', { to, scale: Math.round(scale * 100) / 100 });
+  }
+  /** They stand in the queue without a pass. True if they get the passes as a choice there (lib/pick.ts), and false also if nobody answers. */
+  async picks() {
+    return (await send('queue', {}).catch(() => ({}))).pick === 'on';
   }
   /** A button or key, counted. */
   use(id) {
@@ -199,9 +203,10 @@ export class Record {
     this.car = car;
     this.note('start', { hour: data.hour, weather: data.weather, ...(done && { done }) });
     this.session = again ? before?.session : undefined;
+    this.tutorial = this.session ? before?.tutorial : undefined; // 'on': their first passenger says how things are done, see host.js
     for (const pause of this.session ? [] : [1000, 3000, 0]) {
       try {
-        this.session = (await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } })).session;
+        ({ session: this.session, tutorial: this.tutorial, drivers: this.drivers } = await send('start', { ...data, ...(!allowed() && { quality: '', loadMs: 0 }), ...this.place, city: CITY.id, visit: this.visit, by: { ...came(), friend: friend() || undefined } }));
         arrived();
         break;
       } catch (e) {
@@ -270,10 +275,11 @@ export class Record {
     R.from = { t: R.t, km: R.km, lines: R.talk.length }; // a ride that goes on after a break: what came before has been sent
     this.ready.then((on) => on && quiet(send('board', { session: this.session, ride: R.key, passenger: R.person?.name || '', voice: R.p.voice || '', tourist: !!R.tourist, destination: R.dest.el })));
   }
-  end(R, outcome, paid, last) {
+  /** then: what to do with the answer, as in pass. */
+  end(R, outcome, paid, last, then) {
     this.ride = null;
     if (!this.session || !R.key) return;
     const { t, km, lines } = R.from;
-    this.pass('ride', { session: this.session, ride: R.key, outcome, seconds: R.t - t, km: R.km - km, talk: R.talk.slice(lines).slice(-200), ...(paid && { paid }) }, last);
+    this.pass('ride', { session: this.session, ride: R.key, outcome, seconds: R.t - t, km: R.km - km, talk: R.talk.slice(lines).slice(-200), ...(paid && { paid }) }, last, then);
   }
 }

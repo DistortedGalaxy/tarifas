@@ -45,3 +45,12 @@ test('but nobody pushes a cab aside that stands across the way and does not lean
     assert.ok(cab < 0.15 && others > 40, `kind ${kind}, ${aside} m aside: the cab ${cab.toFixed(1)} m, and that one ${others.toFixed(1)}`);
   }
 });
+test('a bus is as solid as it looks, from every side', () => {
+  for (const [where, m] of [['side', { x: 30, z: 0, h: SIDE }], ['side, by its nose', { x: 30, z: -4.5, h: SIDE }], ['tail', { x: 36, z: 0, h: 0 }], ['nose', { x: 36, z: 0, h: Math.PI }]]) {
+    const car = new Car({ H: () => 0, around: () => [] }, null), bus = { ...m, v: 0, len: LENS[BUS], hw: 1.27 };
+    car.place(0, 0, 0), (car.v = 11);
+    let worst = 0;
+    for (let k = 0; k < 150; k++) car.update(1 / 30, { gas: 0.3, brake: 0, steer: 0 }, 0, [bus]), car.hits.forEach((h) => (worst = Math.max(worst, h.force)));
+    assert.ok(worst > 8 && car.x < 28.5, `${where}: a blow of ${worst.toFixed(1)}, and the cab is at ${car.x.toFixed(1)}`);
+  }
+});

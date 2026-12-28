@@ -17,7 +17,7 @@ const NO = {
   failed: 'Δεν έγινε. Δείτε αν έχετε σύνδεση και ξαναδοκιμάστε.',
 };
 /** Why it cannot be done, or nothing if it can. */
-export const why = ({ is, at }) => (is === 'ok' ? '' : is === 'wait' ? `Η πρόοδος αλλάζει συσκευή μία φορά τη μέρα. Μπορείτε ξανά ${when(at)}.` : NO[is] || NO.failed);
+export const why = ({ is, at }) => (is === 'ok' ? '' : is === 'wait' ? `Η πρόοδος αλλάζει συσκευή ως τρεις φορές τη μέρα. Μπορείτε ξανά ${when(at)}.` : NO[is] || NO.failed);
 
 /** The address that takes the code along, for the city that they drive in. */
 const link = (code) => `${location.origin}${SIGNS[CITY.id].path}#move=${code.replace('-', '')}`;
@@ -73,7 +73,7 @@ export function gets(sheets, from, moves, note, code, { has, mine }) {
     ${mine ? `<p class="goes">${mine.money || mine.done ? `Εδώ έχετε ${line({ ...mine, stars: 0, pass: false })}. Θα σβηστούν, δεν προστίθενται.` : 'Οι δρόμοι που μάθατε εδώ θα σβηστούν.'}${mine.pass ? ' Το πάσο που έχετε εδώ μένει.' : ''}</p>` : ''}
     ${has.quiet && !mine?.quiet ? '<p class="goes">Στην άλλη συσκευή δεν μπορείτε να μιλήσετε στον ασύρματο. Θα ισχύει και εδώ.</p>' : ''}
     <button class="go">${mine ? 'Σβήστε αυτά και φέρτε τα άλλα' : 'Φέρτε τα εδώ'}</button><p class="wrong" role="status"></p>
-    <p class="small">Η επόμενη αλλαγή γίνεται μετά από 24 ώρες.</p></div>`);
+    <p class="small">Η πρόοδος αλλάζει συσκευή ως τρεις φορές τη μέρα.</p></div>`);
   const b = e.querySelector('.go'), name = b.textContent;
   b.onclick = async () => {
     b.disabled = true;

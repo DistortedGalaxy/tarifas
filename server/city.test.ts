@@ -886,6 +886,24 @@ test('a blow is passed on to the cab that was hit, if it stands right there', ()
   assert.equal(c.got.b.filter((m) => m.t === 'bump').length, 1);
   assert.equal(c.last('a', 'bump'), undefined);
 });
+test('the city says whose fault a crash was, the same to both, and to nobody who does not ask', () => {
+  const asked: number[][] = [], c = open(2, 0, true, { blame: (a, b) => (asked.push([a.at(-1)!.x, b.at(-1)!.x, a.length, b.length]), { share: 1, why: 'behind' }) });
+  c.drive('a', 'b');
+  for (let k = 10; k >= 0; k--) c.city.at('a', [-k, 0, 0, 10, 0, c.t]), c.city.at('b', [4.7 - k * 0.5, 0, 0, 5, 0, c.t]), k && c.skip(100);
+  c.city.bump('a', 2, [1, 0], 99, c.t - 200);
+  assert.deepEqual(asked.map((l) => l.map((v) => v + 0)), [[0, 3.7, 11, 9]]); // b as a page saw it, a moment ago
+  assert.deepEqual(c.last('b', 'bump'), { t: 'bump', licence: 1, way: [1, 0], force: 8, share: 0, why: 'behind' }); // no harder than the two can have met
+  assert.deepEqual(c.last('a', 'fault'), { t: 'fault', licence: 2, force: 8, share: 1, why: 'behind' });
+  c.city.bump('b', 1, [-1, 0], 5, c.t); // the other page has felt the same crash
+  assert.deepEqual([asked.length, c.last('b', 'fault')?.share, c.last('a', 'bump')?.share], [1, 0, 1]);
+  c.skip(1100), c.city.at('a', [0, 0, 0, 10, 0, c.t]), c.city.at('b', [4.7, 0, 0, 5, 0, c.t]);
+  c.city.bump('b', 1, [-1, 0], 3, c.t); // they still push each other
+  assert.deepEqual([asked.length, c.last('b', 'fault')?.share], [1, 0]);
+  const heard = c.got.a.length;
+  c.city.bump('a', 2, [1, 0], 6); // hard once more, and from a page from before
+  assert.deepEqual([asked.length, c.got.a.length, c.last('b', 'bump')?.share], [2, heard, 0]);
+  assert.ok(!JSON.stringify(c.city.save()).includes('behind'), 'nothing of it is handed over');
+});
 test('whoever is muted by one is not heard by that one, and by ten is off the air for ten minutes', () => {
   const c = radio();
   c.city.radio('c', true);
@@ -1111,7 +1129,7 @@ test('the second channel opens when the first is full, and closes when one is en
   assert.deepEqual([!!c.city.two, channels()], [false, [undefined, undefined]], 'half of the time is an ordinary evening');
   const { of: [one, two], opens } = c.city.fill; // what /admin shows of it
   assert.deepEqual([one.full > 0.4 && one.full < opens.full, one.voices, two, opens], [true, 6, { full: 0, voices: 0 }, { full: TURN.full, voices: TURN.voices }]);
-  c.wait(60), c.chat('abc', 360, 1);
+  c.wait(TURN.span / 1000), c.chat('abc', 360, 1); // the pause: the six from before do not count any more
   assert.equal(!!c.city.two, false, 'three who talk a lot are not a crowd');
   c.chat('abcdef', 290, 1);
   assert.deepEqual([!!c.city.two, channels(), c.on('a')], [true, [1, 1], 1], 'and everybody stays where they are');

@@ -167,7 +167,7 @@ export const passes = pgTable('passes', {
   id: text().primaryKey(), // of the Checkout Session at Stripe, or one of ours if nobody paid for it
   code: text().unique(), // what one types in to take the pass to a browser. See lib/codes.ts
   mine: text().unique(), // of a prize, whose code many have seen: another one, for whoever was the first to type that in. Only they see it
-  kind: text().notNull().default('paid'), // or friend, press, gift, prize, referral, test
+  kind: text().notNull().default('paid'), // or friend, press, gift, prize, referral, rider, test
   fine: boolean().notNull().default(false), // the finer of the two passes (src/game/fine.js). A version from before there were two leaves it out, and gives a plain one
   name: text(), // who it is for, if an admin gave it
   hours: integer().notNull().default(24), // how long it is good for, from when it is first used
@@ -199,6 +199,14 @@ export const likes = pgTable('likes', {
   playerId: uuid('player_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
   at: now('at'),
 }, (t) => [primaryKey({ columns: [t.updateId, t.playerId] }), index('likes_player').on(t.playerId)]);
+
+/** Which half of a trial somebody is in (lib/trials.ts), drawn once. Whoever is not in it has no row. Not tied to `players`: a trial may begin before the first shift, in the queue for example. forget() in lib/play.ts and prune() in lib/kept.ts take these out. */
+export const trials = pgTable('trials', {
+  name: text().notNull(),
+  playerId: uuid('player_id').notNull(),
+  arm: text().$type<'on' | 'off'>().notNull(),
+  at: now('at'),
+}, (t) => [primaryKey({ columns: [t.name, t.playerId] }), index('trials_at').on(t.name, t.at), index('trials_player').on(t.playerId)]);
 
 /** Counts by day: what the conversations used, for the limits, and how often the page was opened. */
 export const usage = pgTable('usage', {

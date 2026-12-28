@@ -331,6 +331,97 @@ test('a bus blinks right, stands at its stop, blinks left and drives on', () => 
     until(flow, 40, () => c.route[c.i].e !== town.edges[0], 'it does not get away', () => assert.equal(c.halt, 0));
   }
 });
+test('a bus goes to its stop and back without a swerve: neither its nose nor its tail is out in the next lane, and it stands straight', () => {
+  for (const at of [150, 60, 25]) {
+    const town = lineOf(2, [[0, 1, at * 10, at * 10, 60, 1, 'A', '']]), flow = new Flow(town, 0), c = put(flow, town.edges[0], 1, 8, BUS), y = c.z;
+    let most = 0, out = 0;
+    const watch = () => { if (c.route[c.i].e === town.edges[0]) (most = Math.max(most, Math.abs(c.h))), (out = Math.max(out, y - c.z + Math.abs(Math.sin(c.h)) * half + Math.cos(c.h) * c.hw)); };
+    until(flow, 60, () => c.halt === 2, 'it did not stop', watch);
+    assert.ok(Math.abs(c.h) < 0.05, `it stands ${c.h.toFixed(2)} radians aslant, ${at} m down the street`);
+    until(flow, 60, () => c.halt === 0 && c.x > at + 45, 'it does not leave', watch);
+    assert.ok(most < 0.12 && out < c.hw + 0.65, `${most.toFixed(2)} radians aslant, and ${(out - c.hw).toFixed(2)} m out into the next lane`);
+  }
+});
+test('where a street has two lanes more for a while, a bus stays in its own, unless it stops there', () => {
+  // 2 lanes, 4 lanes, 2 lanes, and a way back
+  const N = [[0, 0], [100, 0], [200, 0], [400, 0], [400, 200], [0, 200]], town = (stops) => new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: [[0, 1, 38, 2], [1, 2, 71, 4], [2, 3, 38, 2], [3, 4, 38, 2], [4, 5, 38, 2], [5, 0, 38, 2]].map(([a, b, hw, lanes]) => [a, b, 1, 0, 1, hw, 50, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0, 4]),
+  }, null).serve(stops);
+  for (const [stops, kerb] of [[[], false], [[[1, 1, 500, 1500, 80, 1, 'A', '']], true]]) {
+    const map = town(stops), flow = new Flow(map, 0), c = put(flow, map.edges[0], 1, 20, BUS), y = c.z, lanes = new Set();
+    let aside = 0, most = 0;
+    until(flow, 90, () => c.x > 245, 'it does not get there', () => { const P = c.route[c.i]; if (P.e === map.edges[1]) lanes.add(P.k); (aside = Math.max(aside, Math.abs(c.z - y))), (most = Math.max(most, Math.abs(c.h))); });
+    assert.deepEqual([...lanes], [kerb ? 3 : 2]);
+    assert.ok(kerb || (aside < 1.3 && most < 0.1), `${aside.toFixed(1)} m aside and ${most.toFixed(2)} radians aslant`);
+  }
+});
+test('who waits at a junction sets off as soon as the one that crosses is past, and not only when it is out of there', () => {
+  const N = [[0, 0], [-160, 0], [160, 0], [0, -160], [0, 160]], town = new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: [[1, 0], [0, 2], [3, 0], [0, 4]].map(([a, b]) => [a, b, 2, 0, 1, 50, 50, 1, 2, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0]),
+  }, null), flow = new Flow(town, 0), [west, east, north, south] = town.edges;
+  const L = flow.lane(west, 1, 0), o = flow.make(L, L.len - 2, {}), M = flow.lane(north, 1, 0), c = flow.make(M, M.len - 3, {}), T = flow.turn(L, flow.lane(east, 1, 0)), P = flow.turn(M, flow.lane(south, 1, 0));
+  o.route.push(T, T.to), c.route.push(P, P.to);
+  assert.ok(flow.clash(P, T, c, o));
+  assert.equal(flow.gone(o, T, c, P, 1), false, 'it has not even come');
+  const [end, begin] = flow.meet(T, P);
+  assert.ok(end > 2 && end <= T.len && begin >= 0 && begin < P.len);
+  (o.i = 1), (o.s = 1), (o.v = 0);
+  assert.equal(flow.gone(o, T, c, P, 1), false, 'it stands in the way');
+  (o.i = 2), (o.s = Math.max(0, end + o.len / 2 + 0.6 - T.len));
+  assert.equal(flow.gone(o, T, c, P, 1), true, 'its tail is past');
+  // and nobody touches anybody
+  for (const c of [o]) (c.i = 0), (c.s = L.len - 40), (c.v = 10), (c.route.length = 1);
+  c.route.length = 1;
+  for (const q of [o, c]) flow.plan(q), flow.add(q);
+  let near = false;
+  for (let k = 0; k < 150; k++) (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0), (near ||= touch(o, c));
+  assert.ok(!near && c.z > 5 && o.x > 5, `${c.z}, ${o.x}`);
+});
+test('where a slip road runs into a big road and lies over it before the junction, they take turns, and nobody drives through anybody', () => {
+  // the big road goes along the x axis, the slip road comes in at a narrow angle and ends on the middle of it, as the map has it
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 45]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, , slip] = town.edges, L = flow.lane(slip, 1, 0), [M] = [0, 1].map((k) => flow.lane(big, 1, k)).filter((M) => flow.joins(L).some((j) => j.key === M.key));
+  assert.ok(M && flow.joins(M).some((j) => j.key === L.key), 'both know of each other');
+  assert.ok(flow.joins(L).every((j) => j.here > 5 && j.here < 60));
+  for (const kinds of [[0, 0], [BUS, 0], [0, BUS]]) {
+    flow.clear();
+    const all = [M, L].flatMap((P, i) => [40, 58, 76].map((back) => { const c = flow.make(P, P.len - back, { kind: kinds[i], think: 0, free: true }); return flow.plan(c), flow.add(c), (c.v = 8), c; })).filter((c, i) => c.len < 8 || i % 3 !== 1);
+    let met = 0;
+    for (let k = 0; k < 600 && all.some((c) => c.x < 40); k++) {
+      (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0);
+      for (const a of all) for (const b of all) if (a.n < b.n && flow.cars.includes(a) && flow.cars.includes(b) && touch(a, b)) met++;
+    }
+    assert.equal(met, 0, `${kinds}: they drive through each other`);
+    assert.ok(all.every((c) => c.x > 40), `${kinds}: somebody waits for ever`);
+  }
+});
+test('a page takes streets away one at a time: whoever still drives there goes with them, and the slip road is known again once it is back', () => {
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 45]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, on, slip] = town.edges, L = flow.lane(slip, 1, 0), c = flow.make(L, L.len - 60, { think: 0, free: true }), nodes = [...town.nodes];
+  flow.plan(c), flow.add(c);
+  town.grown = 1; // as on a page
+  for (const e of [...town.edges]) town.unlink(e);
+  assert.equal(town.nodes[1], null);
+  (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0);
+  assert.ok(!flow.cars.includes(c) && !flow.joins(L).length, 'it drives on without a street');
+  (town.nodes = nodes), [big, on, slip].forEach((e, i) => town.link((town.edges[i] = e)));
+  assert.ok(flow.joins(L).length > 0, 'it was kept from when the junction was not there');
+});
+test('who waits at a red light holds nobody up on the slip road beside it', () => {
+  const N = [[-200, 0], [0, 0], [200, 0], [-150, 20]], street = (a, b, lanes) => [a, b, 0, 0, 1, lanes * 17 + 3, 80, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0];
+  const town = new Nav().read({ names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]), edges: [street(0, 1, 2), street(1, 2, 2), street(3, 1, 1)] }, null);
+  const flow = new Flow(town, 0), [big, , slip] = town.edges, L = flow.lane(slip, 1, 0), M = [0, 1].map((k) => flow.lane(big, 1, k)).find((M) => flow.joins(L).some((j) => j.key === M.key && j.here > 20));
+  M.sig = { s: M.len - 12, cl: 1, ph: 0 };
+  const state = flow.state;
+  flow.state = (P) => (P === M ? 2 : state.call(flow, P));
+  const o = put(flow, big, M.k, M.len - 15, 0), c = put(flow, slip, 0, L.len - 60, 0);
+  until(flow, 30, () => c.x > 20, 'it waits for the one at the red light');
+  assert.ok(o.x < -12, `${o.x}`);
+});
 test('a bus that is not by the kerb drives past, and so do coaches', () => {
   const town = lineOf(2, [[0, 1, 1500, 1500, 60, 1, 'A', '222']]), flow = new Flow(town, 0);
   for (const [k, kind] of [[0, BUS], [1, COACH], [1, 0]]) {
@@ -357,6 +448,26 @@ test('a car goes round a cab that stands alone, and stays behind one that is in 
   until(flow, 60, () => k++ > 400, '', () => { hold(), assert.ok(c.pass === null && Math.abs(c.side) < 0.4 && c.x < cab.x, `after ${k / 10} s it is ${c.side} m to the side`); });
   ahead.s = 166; // now there is one
   until(flow, 40, () => c.x > cab.x + 5 && Math.abs(c.side) < 0.4, 'it does not get past', () => { (ahead.v = 0), assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 })); if (ahead.x < 160) ahead.s = 166; });
+});
+test('those who queue behind a cab at a taxi rank get past it one after the other, with motorcycles among them', () => {
+  for (const [one, lanes, wide] of [[1, 1, 58], [0, 2, 86]]) for (const kinds of [[0, 0, 0], [0, MOTO, 1], [6, MOTO, 0]]) {
+    const town = lineOf(lanes, [], 300, one), [e] = town.edges;
+    (e.hw = wide / 20), (e.free = [-e.hw + 1, e.hw - 1]);
+    const flow = new Flow(town, 0), cab = { x: 160, z: e.hw - 1.02, h: 0, v: 0 }, all = kinds.map((kind, i) => put(flow, e, 0, 146 - i * 8, kind));
+    if (kinds[1] === MOTO) all[1].side = -1.4; // it stands beside the tail of the first one, where motorcycles get to in a queue
+    flow.cabs = [cab];
+    until(flow, 60, () => all.every((c) => c.x > cab.x + 6 || c.route[c.i].e !== e), `${kinds} wait behind it, one way: ${one}`, () => { for (const c of all) assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 }), 'they drive through it'); });
+  }
+});
+test('a car at the kerb drives off though a driver who had begun to go round it stands with their nose beside its tail, and does not touch them', () => {
+  for (const kind of [0, 1, 2, 5]) for (const [back, aside, h] of [[4.2, -1.6, -0.35], [3.6, -1.9, -0.2], [3.2, -2.2, 0]]) {
+    const flow = new Flow(lineOf(2, []), 0), c = put(flow, flow.nav.edges[0], 1, 150, kind);
+    Object.assign(c, { halt: 2, spot: 150, side: 1, berth: 1, left: 2 }), flow.pose(c, true), flow.halts.push(c);
+    const cab = { x: c.x - back, z: c.z + aside, h, v: 0 };
+    flow.cabs = [cab];
+    const secs = until(flow, 40, () => c.x > 175, `kind ${kind} stands there for ever, with a cab ${back} m behind its middle`, () => assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 }, 0.2), 'it drives into the cab'));
+    assert.ok(secs > 6, 'it does not wait to see whether they drive on');
+  }
 });
 test('two buses do not stand nose to nose on both sides of a narrow street', () => {
   const town = lineOf(2, [[0, 1, 1400, 1400, 36, 1, 'A', ''], [0, -1, 1660, 1660, -36, 1, 'B', '']], 300, 0), flow = new Flow(town, 0), [e] = town.edges;
@@ -694,4 +805,38 @@ test('nobody comes out of a side street so close in front of a cab that it has t
     out += c.i > 0 || !flow.cars.includes(c);
   }
   assert.equal(out, runs);
+});
+test('they see a cab that comes round a bend, and on an avenue nobody turns left right in front of one', () => {
+  const town = (N, E) => new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: E.map(([a, b, cls, mid = []]) => [a, b, cls, 0, 0, cls > 3 ? 60 : 90, 50, 1, 2, [N[a], ...mid, N[b]].flatMap(([x, z]) => [Math.round(x * 10), Math.round(z * 10)]), 15, 0, 0]),
+  });
+  // the quay round a small harbour, with a street that comes down to it from outside and one from inside, and an avenue that is straight
+  const R = 80, on = (a) => [R * Math.sin(a), R - R * Math.cos(a)], arc = (from) => Array.from({ length: 13 }, (_, i) => on(from + (i + 1) / 10));
+  const quay = (side) => town([on(-1.4), [0, 0], on(1.4), [0, side * 150]], [[0, 1, 2, arc(-1.4)], [1, 2, 2, arc(0)], [3, 1, 4]]);
+  const avenue = (cls, small) => town([[-400, 0], [0, 0], [400, 0], [0, 150]], [[0, 1, cls], [1, 2, cls], [3, 1, small]]);
+  // who: the street that the other one is in, and which way. to: where it turns, if that matters. cab: the streets that the cab drives through, and which way
+  const cases = {
+    'from outside the bend': [quay(-1), [2, 1], null, [0, 1, 1]], 'from outside, the other way': [quay(-1), [2, 1], null, [1, 0, -1]], 'from inside the bend': [quay(1), [2, 1], null, [0, 1, 1]],
+    'from an avenue onto a larger one': [avenue(1, 2), [2, 1], null, [0, 1, 1]], 'left off an avenue': [avenue(1, 4), [1, -1], [2, -1], [0, 1, 1]],
+  };
+  for (const [name, [nav, [who, dir], to, [c1, c2, way]]] of Object.entries(cases)) for (const kind of [0, MOTO]) for (const v of [14, 16]) for (let far = 30; far <= 120; far += 10) {
+    seed = 3;
+    const flow = new Flow(nav, 0), from = flow.lane(nav.edges[who], dir, 0), c = flow.make(from, from.len - 34, { kind, think: 0 }), says = `${name}, ${kind ? 'a motorcycle' : 'a car'}, a cab at ${v} m/s from ${far} m away`;
+    if (to) { const L = flow.lane(nav.edges[to[0]], to[1], 0); c.route.push(flow.turn(from, L), L); }
+    flow.plan(c), flow.add(c), (c.v = 8);
+    const a = flow.lane(nav.edges[c1], way, 0), b = flow.lane(nav.edges[c2], way, 0), me = flow.make(a, Math.max(2, a.len - far), {}), cab = { h: 0, v, has: 0, want: 0 };
+    me.route.push(flow.turn(a, b), b);
+    let past = false, out = false;
+    for (let k = 0; k < 300 && !out; k++) {
+      me.s += v / 10;
+      while (me.i < 2 && me.s > me.route[me.i].len) me.s -= me.route[me.i++].len;
+      if (!(past ||= me.i === 2 && me.s > b.len - 10)) flow.pose(me);
+      Object.assign(cab, { x: me.x, z: me.z, h: me.h }), (flow.time += 0.1), (flow.cabs = past ? [] : [cab]), flow.step(0.1, [cab], 0);
+      out = !flow.cars.includes(c) || (c.i > 1 && c.s > 15); // from there on it is somebody in the same street, who may be slower
+      const ahead = !past && !out && (c.i > 0 || from.len - c.s < c.len / 2) && flow.blockage(me, c, c.len, 70, 0), close = v - c.v * Math.cos(c.h - me.h);
+      if (ahead && ahead.gap > -4 && close > 0) assert.ok(close ** 2 / (2 * Math.max(ahead.gap, 0.1)) < 5, `${says} has to brake for it: ${ahead.gap.toFixed(1)} m`);
+    }
+    assert.ok(out, `${says}: it never gets out`);
+  }
 });

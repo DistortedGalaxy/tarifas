@@ -237,6 +237,12 @@ function rings(out, { close }) {
     lathe(out, m, [[0.0026, k, C(stone), 0.02], [0.0052, k * 0.8, C(stone), 0.02], [0.0070, k * 0.4, C(stone), 0.02], [0.0074, 0.0002, C(stone), 0.02]], 12, PROP, o);
   });
 }
+/** Printed on a T-shirt: the mark of opencouncil.gr, a line that is drawn once, and once more turned half round. In widths of the whole, from its middle. */
+const MARK = [[-0.357, -0.062], [-0.408, -0.123], [-0.453, -0.193], [-0.47, -0.273], [-0.444, -0.35], [-0.372, -0.386], [-0.289, -0.381], [-0.214, -0.349], [-0.146, -0.303], [-0.089, -0.245], [-0.047, -0.176], [-0.018, -0.099], [-0.001, -0.02], [-0.008, 0.06], [-0.032, 0.139], [-0.066, 0.213], [-0.115, 0.277], [-0.179, 0.328], [-0.251, 0.369], [-0.329, 0.39], [-0.411, 0.376], [-0.465, 0.317], [-0.469, 0.235], [-0.44, 0.159], [-0.395, 0.091], [-0.339, 0.033], [-0.274, -0.017], [-0.203, -0.057], [-0.127, -0.085], [-0.047, -0.1], [0.034, -0.101], [0.115, -0.088], [0.191, -0.061], [0.261, -0.019]];
+function print(out, chest) {
+  const f = (z, y) => [-1, 0, 1].reduce((sum, a) => sum + [-1, 0, 1].reduce((x, b) => x + chest(z + a * 0.012, y + b * 0.012, 0.016).x, 0), 0) / 9, on = (u, v) => [V(f(-u, v) + 0.006, v, -u), V(1, 0.15, -u * 3).normalize()], wide = 0.112, y = -0.275;
+  for (const s of [1, -1]) ink(out, through(MARK.map(([u, v]) => V(u * s * wide, y + v * s * wide, 0))).getPoints(60).map((p) => [p.x, p.y]), 0.0272 * wide, on, BLACK, 0.85);
+}
 /** Something that stands round the neck. at: what is round it, rows: [up, out], shade by row. */
 function round(out, collar, above, rows, part) {
   const n = collar[0].length, ring = Array.from({ length: n + 1 }, (_, c) => { const q = collar.map((row) => row[c % n]).find((q) => above(q.p) < 0) || collar.at(-1)[c % n]; return [V(...q.p), V(...q.n).setY(0).normalize()]; });
@@ -255,7 +261,7 @@ export function* costume(out, who, { P, N, front: face, cloth, thick, fit, left,
   const near = skinAt(P, [...new Set(cloth.flat())].filter((i) => P[i * 3] > -0.12)), chest = (z, y, w) => { const q = near(z, y, w); return { x: q.near < 0 ? -0.05 : q.x + thick * fit(q.x, y) }; }, skin = skinAt(P, face);
   const DO = {
     cap: () => cap(out, reach), turban: () => turban(out, reach), band: () => band(out, reach), hood: () => ((out.coat = who.coat), hood(out)), hoops: () => hoops(out, 0.030), sweat: () => sweat(out, skin, who.drop), cigar: () => cigar(out, skin),
-    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), rings: () => rings(out, arm),
+    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), print: () => print(out, chest), rings: () => rings(out, arm),
     neck: () => round(out, collar, above, [[-0.030, 0.014], [-0.012, 0.021], [0.008, 0.025], [0.030, 0.027], [0.038, 0.026], [0.040, 0.023], [0.036, 0.020], [0.010, 0.016]], (r) => [CUFF, r > 5 ? 0.4 : 1, 0, 0]),
     roll: () => round(out, collar, above, [[-0.030, 0.004], [-0.004, 0.006], [0.004, 0.011], [0.020, 0.012], [0.034, 0.010], [0.037, 0.006], [0.030, 0.003]], (r) => [CUFF, 0.7 + 0.3 * (r % 2), 1, 0]),
   };

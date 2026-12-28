@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { LOOK } from '#look';
 import { LIGHT, SMALL } from '../level.js';
+import { coins } from '../world/letters.js';
 import { spent } from '../world/photo.js';
 import { thrifty } from '../world/rings.js';
 import { U } from '../world/materials.js';
@@ -836,7 +837,7 @@ export class Cabin {
     g.fillRect(40, 186, 88, 52);
     g.fillStyle = '#26241f';
     g.font = '600 25px Arial';
-    ['ΣΗΜΑΙΑ  1,80 €', 'ΤΑΡΙΦΑ 1  0,90 €/χλμ', 'ΤΑΡΙΦΑ 2  1,25 €/χλμ', 'ΕΛΑΧΙΣΤΟ  4,00 €'].forEach((t, i) => g.fillText(t, 168, 116 + i * 40));
+    ['ΣΗΜΑΙΑ  1,80 €', 'ΤΑΡΙΦΑ 1  0,90 €/χλμ', 'ΤΑΡΙΦΑ 2  1,25 €/χλμ', 'ΕΛΑΧΙΣΤΟ  4,00 €'].forEach((t, i) => coins(g, t, 168, 116 + i * 40));
     g.fillStyle = '#8b8472';
     g.font = '500 20px Arial';
     g.fillText(LOOK.town, 24, 292);
@@ -885,7 +886,7 @@ export class Cabin {
       digits(g, fare.toFixed(2), 930, 96, 196, '#ff4320');
       g.fillStyle = '#ff6a45';
       g.font = '700 38px Arial';
-      g.fillText('€', 945, 130);
+      coins(g, '€', 945, 130);
       g.fillText('ΤΑΡΙΦΑ', 40, 62);
       digits(g, String(tariff), 100, 100, 82, '#ff4320');
     } else {
