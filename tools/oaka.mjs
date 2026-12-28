@@ -76,7 +76,7 @@ function bowl(S) {
 }
 /** The masts of the floodlights: white ladders that lean away from the pitch, held by cables. */
 function mast(S, [x, z]) {
-  const [cx, cz] = BOWL.at, d = unit([x - cx, z - cz]), n = [-d[1], d[0]], H = 62, lean = 13, at = (h, u, v) => { const o = lean * (h / H) ** 1.6 + u; return [x + d[0] * o + n[0] * v, h, z + d[1] * o + n[1] * v]; }, wide = (h) => 1.7 - (h / H) * 0.9;
+  const [cx, cz] = BOWL.at, d = unit([x - cx, z - cz]), n = [-d[1], d[0]], H = 62, lean = 13, at = (h, u, v) => { const o = lean * (Math.max(0, h) / H) ** 1.6 + u; return [x + d[0] * o + n[0] * v, h, z + d[1] * o + n[1] * v]; }, wide = (h) => 1.7 - (h / H) * 0.9;
   for (const [u, v] of [[0.5, -1], [0.5, 1], [-1, 0]]) tube(S, [-3, 14, 30, 46, H].map((h) => at(h, u * wide(h), v * wide(h))), 0.26, PAINT, { sides: 4, flood: 0.8 });
   for (let h = 5; h < H; h += 5.2) for (const [p, q] of [[[0.5, -1], [0.5, 1]], [[0.5, 1], [-1, 0]], [[-1, 0], [0.5, -1]]]) tube(S, [p, q].map(([u, v]) => at(h, u * wide(h), v * wide(h))), 0.16, PAINT, { sides: 3, flood: 0.8 });
   const F = at(H, 0, 0), q = (w, k) => [[-w, -k], [w, -k], [w, k], [-w, k]].map(([v, u]) => [F[0] + n[0] * v + d[0] * u, F[2] + n[1] * v + d[1] * u]);
