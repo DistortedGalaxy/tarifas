@@ -14,7 +14,7 @@ import { link, shown } from '@/lib/codes';
 import { cityOf } from '@/lib/city';
 import { held } from '@/lib/hours';
 import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
-import { place, seat, sells, soon, testing } from '@/lib/pay';
+import { place, seat, sells, soon, testing, wallet } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
 import { taste } from '@/lib/taste';
@@ -86,6 +86,7 @@ export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>
     const till = (open: boolean, spent = false) => open && sells() ? {
       ...((!paid || spent) && { passes: wait === 0 ? REDUCED : PLAIN, cents: wanted({})?.cents, ...(wait && { soon: wait }), ...(drove && { drove }) }), // cents: for pages that were opened before one could choose. soon: in so many seconds of driving there is something else here
       ...(fine && !paid?.fine && { fine: { cents: DEAR.cents, hours: DEAR.hours, name: FINE.NAME, more: FINE.WITH, brief: FINE.BRIEF } }),
+      ...(!paid && wallet() && { apple: true }),
     } : {};
     if (S) return json({ ...S.can(), ...air, own: true, paid: pass, ...till(true) });
     const why = await closed(paid), can = HOUSE.can();
