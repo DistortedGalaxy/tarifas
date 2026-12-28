@@ -3,6 +3,7 @@ import Link from 'next/link';
 import type { CSSProperties } from 'react';
 import { requireReader } from '@/lib/admin';
 import type { Asked, Compared, Firsts, Tried } from '@/lib/firsttime';
+import { HOURS, LONG } from '@/lib/firsttime';
 import { TASTES, settled } from '@/lib/settings';
 import { FEW } from '@/lib/trials';
 import { tryLink } from '@/lib/trying';
@@ -18,7 +19,7 @@ import { Greet } from './form';
 export const metadata: Metadata = { title: 'Πρώτη φορά' };
 const TALKS = 12;
 const WITH = 'Με υποδοχή', WITHOUT = 'Όπως πριν';
-const DID: Record<Asked, string> = { again: 'Πήραν δεύτερο πελάτη', paid: 'Πληρώθηκαν για κούρσα', twice: 'Πληρώθηκαν για δύο', spoke: 'Μίλησαν σε πελάτη', next: 'Ξανάπαιξαν την επομένη', bought: 'Αγόρασαν πάσο' };
+const DID: Record<Asked, string> = { again: 'Πήραν δεύτερο πελάτη', paid: 'Πληρώθηκαν για κούρσα', twice: 'Πληρώθηκαν για δύο', long: `Οδήγησαν ${LONG} λεπτά και πάνω`, spoke: 'Μίλησαν σε πελάτη', next: 'Ξανάπαιξαν την επομένη', bought: 'Αγόρασαν πάσο' };
 const players = (n: number) => (n === 1 ? '1 παίκτης' : `${n1(n)} παίκτες`), from = (n: number) => `από ${n === 1 ? '1 παίκτη' : `${n1(n)} παίκτες`}`;
 const part = (n: number, of: number) => (of ? `${n1((n / of) * 100)}%` : '–'), whole = (v: number) => `${Math.round(v * 100)}%`, points = (v: number) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n1(Math.abs(v * 100))}`;
 const SAYS: Record<Tried['says'], [look: string, name: string]> = { early: ['pill pass', 'Νωρίς ακόμα'], uneven: ['pill bad', 'Κάτι δεν πάει καλά'], better: ['pill', 'Η υποδοχή βοηθάει'], worse: ['pill bad', 'Η υποδοχή κάνει κακό'], same: ['pill off', 'Καμία διαφορά'] };
@@ -78,7 +79,7 @@ export default async function Page({ searchParams }: PageProps<'/admin/players/f
           {t.says === 'early' && <Gauge part={Math.min(t.compared[0].on.of, t.compared[0].off.of) / t.per} />}
           <Both />
           <Halves list={[...t.compared.map((c): [string, Compared] => [DID[c.what], c]), ['Δεύτερος πελάτης, σε κινητό', t.phone], ['Δεύτερος πελάτης, σε υπολογιστή', t.computer]]} />
-          <p className="under">Από {at(t.since, { day: 'numeric', month: 'long', ...CLOCK })} {t.drawn === 1 ? 'κληρώθηκε' : 'κληρώθηκαν'} {players(t.drawn)}. Μετράνε {n1(t.halves.on.people)} με υποδοχή και {n1(t.halves.off.people)} όπως πριν, γιατί όσοι κληρώθηκαν την τελευταία ώρα δεν έχουν προλάβει ακόμα.{t.compared[0].apart ? '' : ` Ποσοστά βγαίνουν όταν κάθε μισό φτάσει τους ${FEW}.`} Την απόφαση τη δίνει μόνο η πρώτη γραμμή. Οι άλλες βοηθάνε να καταλάβουμε το γιατί, και κάποια θα διαφέρει πάντα από τύχη. Η γραμμή δίπλα στη διαφορά δείχνει πόση μπορεί να είναι: όσο περνάει πάνω από τη μέση, μπορεί και να μην υπάρχει.</p>
+          <p className="under">Από {at(t.since, { day: 'numeric', month: 'long', ...CLOCK })} {t.drawn === 1 ? 'κληρώθηκε' : 'κληρώθηκαν'} {players(t.drawn)}. Μετράνε {n1(t.halves.on.people)} με υποδοχή και {n1(t.halves.off.people)} όπως πριν, γιατί όσοι κληρώθηκαν την τελευταία ώρα δεν έχουν προλάβει ακόμα.{t.compared[0].apart ? '' : ` Ποσοστά βγαίνουν όταν κάθε μισό φτάσει τους ${FEW}.`} Στα {LONG} λεπτά μετράει ο χρόνος στο τιμόνι με το παιχνίδι μπροστά τους, όχι η ουρά ούτε μια σελίδα που έμεινε ανοιχτή, σε όσους κληρώθηκαν πριν από {HOURS} ώρες και πάνω και πήραν πελάτη. Την απόφαση τη δίνει μόνο η πρώτη γραμμή. Οι άλλες βοηθάνε να καταλάβουμε το γιατί, και κάποια θα διαφέρει πάντα από τύχη. Η γραμμή δίπλα στη διαφορά δείχνει πόση μπορεί να είναι: όσο περνάει πάνω από τη μέση, μπορεί και να μην υπάρχει.</p>
           <p className="under">Πάσο από τότε που κληρώθηκαν: με υποδοχή {bought(t.till.on)}, όπως πριν {bought(t.till.off)}.</p>
         </section>}
         <section className="c6">

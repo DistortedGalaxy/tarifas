@@ -8,14 +8,14 @@ import { fresh } from './fresh';
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
 const { db } = await import('./db'), { firsts, hostedTalk, tried } = await import('./firsttime'), { count } = await import('./guard');
 let n = 0;
-type How = { ago: number; arm?: 'on' | 'off'; touch?: boolean; rides?: ('paid' | 'left' | 'riding')[]; late?: boolean; spoke?: string; next?: boolean; bought?: 'soon' | 'later' | 'back'; lines?: string[]; before?: number };
+type How = { ago: number; arm?: 'on' | 'off'; touch?: boolean; rides?: ('paid' | 'left' | 'riding')[]; late?: boolean; spoke?: string; next?: boolean; bought?: 'soon' | 'later' | 'back'; lines?: string[]; before?: number; drove?: number };
 /** Somebody who came so many hours ago. late: their second ride only after a day. next: drove the day after too. before: they had come, without being drawn, so many hours before that. */
-async function came({ ago, arm, touch = false, rides = [], late, spoke, next, bought, lines = [], before = 0 }: How) {
+async function came({ ago, arm, touch = false, rides = [], late, spoke, next, bought, lines = [], before = 0, drove = 600 }: How) {
   const d = await db(), id = `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`, visit = id.replace('-8000-', '-9000-'), at = (h: number) => sql`now() - ${ago - h}::float8 * interval '1 hour'`;
   await d.execute(sql`insert into players (id, created_at) values (${id}, ${at(-before)})`);
   if (arm) await d.execute(sql`insert into trials (name, player_id, arm, at) values ('tutorial', ${id}, ${arm}, ${at(0)})`);
   if (before) await d.execute(sql`with s as (insert into sessions (player_id, started_at, seconds) values (${id}, ${at(-before)}, 60) returning id) insert into rides (id, session_id, player_id, started_at, outcome) select gen_random_uuid(), id, ${id}, ${at(-before)}, 'left' from s`);
-  const { rows: [{ id: session }] } = (await d.execute(sql`insert into sessions (player_id, started_at, seconds, touch, visit) values (${id}, ${at(0)}, 600, ${touch}, ${visit}) returning id`)) as unknown as { rows: { id: string }[] };
+  const { rows: [{ id: session }] } = (await d.execute(sql`insert into sessions (player_id, started_at, seconds, touch, visit) values (${id}, ${at(0)}, ${drove}, ${touch}, ${visit}) returning id`)) as unknown as { rows: { id: string }[] };
   for (const [i, outcome] of rides.entries()) {
     const ride = `${String(n).padStart(8, '0')}-0000-4000-a000-${String(i).padStart(12, '0')}`, t = late && i ? 25 : (i + 1) * 0.02;
     await d.execute(sql`insert into rides (id, session_id, player_id, started_at, outcome) values (${ride}, ${session}, ${id}, ${at(t)}, ${outcome})`);
@@ -41,7 +41,7 @@ before(async () => {
 
 test('everybody new, for the 24 hours after they came', async () => {
   const f = await firsts(7);
-  assert.deepEqual(f.all, { people: 8, boarded: 6, paid: 4, again: 4, twice: 2, spoke: 2, bought: 1, next: 1, due: 6, minutes: 10, wait: f.all.wait });
+  assert.deepEqual(f.all, { people: 8, boarded: 6, paid: 4, again: 4, twice: 2, spoke: 2, bought: 1, long: 0, ripe: 5, next: 1, due: 6, minutes: 10, wait: f.all.wait });
   assert.ok(Math.abs(f.all.wait! - 72) < 2, 'one of them waited for hours, and the middle one does not know');
   assert.deepEqual([f.phone.people, f.computer.people, f.phone.again, f.days.length, f.days.reduce((sum, d) => sum + d.people, 0)], [2, 6, 1, 7, 8]);
   const day = await firsts(1);
@@ -70,4 +70,15 @@ test('percentages once both halves are large enough, and no forecast before a wh
   assert.deepEqual([t.pace, t.drawn, t.compared[0].apart?.on, t.compared[0].apart?.off], [null, 60, 1, 0.5]);
   await came({ ago: 26, arm: 'on', rides: ['paid'] });
   assert.equal((await tried())!.pace, 30);
+});
+test('half an hour at the wheel, for whoever was there before it was counted too, and only of those who have had the time', async () => {
+  await (await db()).execute(sql`delete from trials`);
+  await came({ ago: 5, arm: 'on', rides: ['paid'], drove: 1800 });
+  await came({ ago: 30, arm: 'on', rides: ['paid'], drove: 1799, next: true }); // what they drove on the next day is within 24 hours only up to then
+  await came({ ago: 5, arm: 'on', rides: ['paid'], drove: 1200, before: 3 }); // the minute before the draw does not count
+  await came({ ago: 1.5, arm: 'on', rides: ['paid'], drove: 2400 }); // not yet
+  await came({ ago: 5, arm: 'off', drove: 2400 }); // nobody got in
+  await came({ ago: 5, arm: 'off', rides: ['left'], drove: 4000 });
+  const c = (await tried())!.compared.find((l) => l.what === 'long')!;
+  assert.deepEqual([c.on, c.off, c.apart], [{ n: 1, of: 3 }, { n: 1, of: 1 }, null]);
 });
