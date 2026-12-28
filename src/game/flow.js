@@ -63,6 +63,16 @@ const ASTEP = 0.8, FARTHEST = 2.6; // metres to the side at once that one sees f
 const softly = (c) => (c.len > 6 ? SLOWLY : SOFTLY);
 const ASTRIDE = 0.45; // metres from the middle of the road within which no motorcycle rides, or its other half would be on the wrong side
 const LEAN = 24; // metres before its end from which on a lane leans over to the one that goes on from it
+const ALONG = 0.8, OVER = 2.2, NEXT = 4, BEFORE = 30; // the cosine of the angle up to which two streets run into each other like that, how close the middles of two lanes are when nobody fits beside anybody and when they still run next to each other, in metres, and how long before it somebody looks who goes first
+/** The place on a lane that is nearest to a point: how far along, and how far away. */
+const nearestOn = ({ pts, cum }, x, z) => {
+  let d = 1e9, s = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const [ax, az] = pts[i - 1], ex = pts[i][0] - ax, ez = pts[i][1] - az, t = clamp(((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1), 0, 1), far = Math.hypot(ax + ex * t - x, az + ez * t - z);
+    if (far < d) (d = far), (s = cum[i - 1] + (cum[i] - cum[i - 1]) * t);
+  }
+  return { d, s };
+};
 const lengthOf = (pts) => { let l = 0; for (let i = 1; i < pts.length; i++) l += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return l; };
 /** The beginning or the end of a line, and which way it goes there. */
 const brink = (pts, end) => { const i = end ? pts.length - 1 : 1, a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, p = end ? b : a; return [p[0], p[1], (b[0] - a[0]) / l, (b[1] - a[1]) / l]; };
@@ -270,6 +280,32 @@ export class Flow {
     p.quays = null; // worked out when a bus first asks
     this.pieces.set(key, p);
     return p;
+  }
+  /** Lanes of other streets that come to the same junction at so narrow an angle that they lie over this one before they get there, as where a slip road joins a big one:
+      { key, here, there } with how many metres before its end that begins in this lane, and in the other. */
+  joins(L) {
+    const { grown } = this.nav;
+    if (L.with && L.withAt === grown) return L.with;
+    const { nodes } = this.nav, N = nodes[L.node], out = [], p = [0, 0, 0, 0];
+    (L.with = out), (L.withAt = grown); // on a page the other street may come in later
+    if (N.deg < 3) return out;
+    const [, , dx, dz] = L.at(L.len, p);
+    for (const e of N.all) if (e !== L.e && e.main && e.cls <= 4) for (const dir of e.one ? [1] : [1, -1]) {
+      if ((dir > 0 ? e.b : e.a) !== L.node) continue;
+      const [, , x, z] = tip(this.nav, e, dir, true);
+      if (dx * x + dz * z < ALONG) continue;
+      for (let k = 0, { n } = this.lanes(e, dir); k < n; k++) {
+        const M = this.lane(e, dir, k);
+        let here = 0, there = 0;
+        for (let s = L.len; s > 0; s -= 2) {
+          const [px, pz] = L.at(s, p), at = nearestOn(M, px, pz);
+          if (at.d > NEXT) break;
+          if (at.d < OVER) (here = L.len - s), (there = M.len - at.s);
+        }
+        if (here > 1) out.push({ key: M.key, here, there });
+      }
+    }
+    return out;
   }
   /** The line of a lane as the map has it: the middle of the street moved sideways. */
   bare(e, dir, k) {
@@ -1742,6 +1778,16 @@ export class Flow {
       }
       if (Q.lane) {
         const left = run + Q.len;
+        // where a slip road comes in over this lane whoever is nearer to the junction goes first, and the next one behind them, from whichever of the two
+        for (const { key, here, there } of this.joins(Q)) {
+          const M = left - half - here < reach && this.pieces.get(key);
+          const line = M?.sig ? M.len - M.sig.s - 0.5 : 1e9; // those who are still before their lights do not count
+          if (M) for (let q = 0; q < M.cars.length; q++) {
+            const o = M.cars[q], to = M.len - M.on[q];
+            if (o === c || to - o.len / 2 > line || o.kind === MOTO || moto || to - o.len / 2 > there + BEFORE || to > left || (to === left && o.n > c.n)) continue;
+            follow(Math.max(left - to - half - o.len / 2, left - half - here, 0.05), o.v, 1.9, 'joins', behind(Math.max(left - to - half - o.len / 2, left - half - here), o.v, o.a));
+          }
+        }
         if (Q.sig) {
           const d = run + Q.sig.s - half + (c.slip ? 1.5 : 0), st = this.state(Q);
           if (d > -1.2) (bar = d), (held ||= st === 2);
