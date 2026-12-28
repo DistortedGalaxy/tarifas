@@ -10,6 +10,7 @@ export type Arm = 'on' | 'off';
 export const TRIALS = {
   tutorial: { per: 1600 }, // enough to see 5 in a hundred more or fewer who take a second passenger, four times out of five, where about six in ten do
   pick: { per: 3800 }, // the passes in the queue as a choice (lib/pick.ts): enough to see half as many buyers again, four times out of five
+  sonnet: { per: 600 }, // who writes for the passengers (lib/writer.ts): enough to see 8 in a hundred more or fewer who drive again the next day, four times out of five, if about four in ten do
 } satisfies Record<string, { per: number }>;
 export type Trial = keyof typeof TRIALS;
 
