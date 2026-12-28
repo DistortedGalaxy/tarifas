@@ -17,6 +17,7 @@ import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import yannis from './yannis.js';
 import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
+import { GONE } from './gone.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
 import { STAIRS } from './stairs-map.js';
@@ -24,7 +25,7 @@ import { BOLLARDS, FREE } from './bollards-map.js';
 
 export default {
   stands: STANDS, stop, fuel: FUEL,
-  gone: { '23_26': [[10446, 0]] }, // part of the grounds of Αγία Σοφία, which the map has as a house before the church
+  gone: { ...GONE, '23_26': [[10446, 0]] }, // the last is a part of the grounds of Αγία Σοφία, which the map has as a house before the church
   known: {}, rim: {}, seen: {}, portraits: portraitsOf,
   levels: '',
   shut: [...MARKETS, ...MARCHES],
