@@ -192,13 +192,13 @@ export function write(b, want, flat) {
 }
 const SAME = 6, LOW = 5; // metres: signs nearer to each other are those of one shop, and a board that begins higher up belongs to a firm upstairs
 /** What is written in a picture: it is drawn once on nothing. */
-function words([w, h, draw]) {
+export function words([w, h, draw]) {
   const said = [], area = () => ({ width: 1, height: 1, data: new Uint8ClampedArray(4), addColorStop() {} });
   const pen = new Proxy({}, { get: (t, k) => (k === 'fillText' || k === 'strokeText' ? (s) => void said.push(String(s)) : k === 'measureText' ? (s) => ({ width: s.length * 8 }) : k in t ? t[k] : /^(create|get)/.test(String(k)) ? area : () => {}) });
   draw(pen, w, h);
   return said;
 }
-const bare = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
+export const bare = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().trim();
 /** Who sells what a driver can have at the cab: a shop for each word on its boards that promises some, as `fronts` in chunk.worker.js has the others. A shop with three signs is one. */
 export function sellers(b) {
   const { frames, boards = [], pictures } = b.portrait, out = [], read = (b.portrait.words ??= {});

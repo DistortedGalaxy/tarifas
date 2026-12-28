@@ -12,6 +12,7 @@ import { GREENS } from './greens-map.js';
 import { stop } from './halts.js';
 import * as kalamaria from './kalamaria.js';
 import { portraitsOf } from './portraits/index.js';
+import * as sold from './portraits/sold.js';
 import * as seafront from './seafront.js';
 import * as works from './works-map.js';
 import yannis from './yannis.js';
@@ -41,6 +42,7 @@ export default {
   },
   folk,
   sites: [
+    sold, // before the others: some move into what a shop leaves
     seafront, // the quay along Νίκης and the new promenade
     egnatia,
     corners, // railings, low walls, stone cubes and the like at the large junctions
