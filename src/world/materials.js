@@ -921,6 +921,10 @@ export async function makeMaterials(csm) {
                 float green = .92 * smoothstep(.43, .63, wide * .55 + a.r * .3 + b.g * .15 + (m.w - .5) * .22 - works * .16 + wood * .09) * (1. - way), straw = smoothstep(.40, .52, wide * .5 + a.b * .3 + b.r * .2) * (1. - way);
                 vec3 soil = mix(vec3(.36, .275, .18), vec3(.47, .385, .28), smoothstep(.35, .65, a.g * .6 + b.b * .4)); soil = mix(mix(soil, vec3(.50, .43, .335), way * .8), vec3(.235, .165, .095), wood * .6);
                 soil = mix(soil, vec3(.41, .36, .20), straw * .6); soil = mix(soil, vec3(.155, .195, .065), green * .9);
+                if (vTurn < .7) { // under pines, never mown: needles, ivy and low scrub, and earth only where it is worn
+                  float low = smoothstep(.36, .56, a.r * .4 + b.g * .35 + wide * .25 + (m.w - .5) * .2), dry = smoothstep(.5, .66, a.b * .5 + b.r * .5);
+                  soil = mix(mix(vec3(.058, .036, .017), vec3(.115, .088, .034), dry), mix(vec3(.011, .024, .005), vec3(.030, .050, .009), b.b), .2 + .7 * low) * (.2 + 1.6 * m.w);
+                }
                 t.rgb = soil * (.70 + .85 * lum) * (.9 + .2 * b.g); m = vec4(mix(vec2(.5), m.xy, .8), .96, m.a);
               }
               if (vLayer == 4 && vTurn > 1.) t.rgb = vec3(.50, .42, .30) * (.82 + .5 * dot(t.rgb, vec3(1.))), m = vec4(mix(vec2(.5), m.xy, .5), .95, m.a); // a beach
