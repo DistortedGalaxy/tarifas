@@ -1,4 +1,5 @@
 // Corners that have been measured on photographs, a file for each. Together they are too much for everybody to wait for, so a piece of the map brings those that stand on it.
+import { brought } from './brought.js';
 import { MOVED } from './moved.js';
 
 /** The pieces of the map that a corner has houses on, and its file. */
@@ -464,9 +465,9 @@ export async function soon(load, most) {
 }
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here, and nothing may wait for long. */
 export async function portraitsOf(piece, corners = CORNERS, most = SILENCE) {
-  const here = Object.values(corners).filter(([pieces]) => pieces.includes(piece));
+  const here = Object.entries(corners).filter(([, [pieces]]) => pieces.includes(piece));
   if (!here.length) return null;
-  const all = (await Promise.all(here.map(([, load]) => soon(load, most)))).map((m) => Object.fromEntries(Object.entries(m?.PORTRAITS || {}).map(([k, of]) => [k, today(k, of)])));
+  const all = (await Promise.all(here.map(([name, [, load]]) => soon(brought ? () => brought(name) : load, most)))).map((m) => Object.fromEntries(Object.entries(m?.PORTRAITS || {}).map(([k, of]) => [k, today(k, of)])));
   // what stands before a house may stand on the next piece already
   const street = all.flatMap((m) => Object.values(m)).flatMap((of) => Object.values(of)).filter((p) => p.street);
   return Object.assign({}, ...all.map((m) => m[piece]), street.length && { street });
