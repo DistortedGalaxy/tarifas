@@ -5,6 +5,7 @@ import { Menu } from './menu.js';
 import { Options } from './options.js';
 import { TOUCH, hold } from './touch.js';
 import { SYSTEM, leave } from './where.js';
+import { PRICES } from '../game/bought.js';
 import { signed } from '../game/doors.js';
 import { PAGE } from '../game/follow.js';
 import { brief } from '../game/onair.js';
@@ -843,7 +844,8 @@ export class PaperMap {
     };
     if (this.guide?.free && !this.guide.goal && !this.pinned) say('Πατήστε όπου θέλετε να σας πάει το GPS', one, PEN);
     // many wait for themselves to show up on it, because the others do. Whoever looks at the one in /admin is not on it
-    if (this.car && !this.guide && !this.here) say('Χωρίς GPS ο χάρτης δεν δείχνει πού είστε', one, '#16150f');
+    // and how one gets a GPS is what drivers ask each other most of all. Upright, a phone has room for the short of it
+    if (this.car && !this.guide && !this.here) say(W > 620 ? `Χωρίς GPS ο χάρτης δεν δείχνει πού είστε. Το πουλάει κάποιος πελάτης, ${PRICES.gps} €` : `Το GPS δείχνει πού είστε: ${PRICES.gps} €, από πελάτη`, one, '#16150f');
     if (this.known.on.size && this.known.ready) {
       const { n, of } = this.known;
       const many = n === 1 ? 'ένας δρόμος' : `${n} δρόμοι`;

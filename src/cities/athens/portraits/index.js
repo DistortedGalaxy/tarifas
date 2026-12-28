@@ -457,8 +457,9 @@ export const CORNERS = {
 /** Where a house stands on the map today: it was measured before tools/aside.mjs took houses out of the lanes, and goes along with all that stands before it. */
 const today = (piece, of = {}) => Object.fromEntries(Object.entries(of).map(([seed, p]) => { const by = MOVED[piece]?.[seed]; return [seed, by ? { ...p, at: [p.at[0] + by[0], p.at[1] + by[1]] } : p]; }));
 /** A connection can go silent without breaking (src/files.js), and what one imports cannot be asked for a second time. */
-const SILENCE = 8e3;
-async function soon(load, most) {
+export const SILENCE = 8e3;
+/** What a file brings, or null if it does not come within `most` milliseconds. */
+export async function soon(load, most) {
   let late;
   try { return await Promise.race([load(), new Promise((ok) => (late = setTimeout(ok, most, null)))]); } catch { return null; } finally { clearTimeout(late); }
 }

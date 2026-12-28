@@ -3,11 +3,11 @@
 import { load } from '../files.js';
 import { el, FONT } from './bits.js';
 
-/** What there is on it, the rarest first: what it is called, its colour, and its sign on a page of 24 by 24. soon: nobody sells it yet, so the offer does not promise it. */
+/** What there is on it, the rarest first: what one gets there (three drivers with the map wondered what a kiosk was for), its colour, and its sign on a page of 24 by 24. soon: nobody sells it yet, so the offer does not promise it. */
 export const KINDS = {
   fuel: { word: 'Βενζίνη', ink: '#5a3d8f', sign: 'M6.4 6.2a1 1 0 0 1 1-1h5.2a1 1 0 0 1 1 1v4.3h.9a1.7 1.7 0 0 1 1.7 1.7v3.1a.5.5 0 0 0 1 0v-5L15.3 8.2l.9-.9 2.3 2.4v5.6a1.8 1.8 0 0 1-3.6 0v-3h-1.3v5.3h1v1.3H5.4v-1.3h1zM8 6.9v3h4v-3z' },
   pie: { word: 'Μπουγάτσα', ink: '#b5730b', sign: 'M5.5 9.3 9.2 5.8h9.6l-3.7 3.5zM5.5 10.6h9.6v2h-9.6zM5.5 13.7h9.6v2h-9.6zM16.3 10.3l3-2.9v2l-3 2.9zM16.3 13.4l3-2.9v2l-3 2.9zM5.5 16.8h9.6v1.5h-9.6zM16.3 16.5l3-2.9v1.5l-3 2.9z' },
-  kiosk: { word: 'Περίπτερο', ink: '#17766b', sign: 'M7.2 5.2h9.6l2.4 4.6H4.8zM6.3 11h11.4v7.6H6.3zM8.2 12.6v2.6h7.6v-2.6z' },
+  kiosk: { word: 'Πούρα', ink: '#17766b', sign: 'M7.2 5.2h9.6l2.4 4.6H4.8zM6.3 11h11.4v7.6H6.3zM8.2 12.6v2.6h7.6v-2.6z' },
   souvlaki: { word: 'Σουβλάκι', ink: '#b8371a', sign: 'M11.4 3.6h1.2v2.3h3.9a.9.9 0 0 1 .9 1.1l-.4 1.6H7l-.4-1.6a.9.9 0 0 1 .9-1.1h3.9zM7.4 9.7h9.2l-.7 2.8H8.1zM8.4 13.6h7.2l-.5 2a1.6 1.6 0 0 1-1.5 1.2h-1v3.6h-1.2v-3.6h-1a1.6 1.6 0 0 1-1.5-1.2z' },
   coffee: { word: 'Καφές', ink: '#6b4226', sign: 'M7.9 9.6h8.2l-.9 9.1H8.8zM7.2 7.4h9.6v1.3H7.2zM11.5 6.6V5.1l4-1.7.6 1.2-3.1 1.3v.7z' },
 };
