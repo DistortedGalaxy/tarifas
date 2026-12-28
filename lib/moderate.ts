@@ -326,7 +326,7 @@ export async function pardon(who: string) {
 /** Who has these passes now. */
 const having = async (passes: string[]) => new Map(passes.length ? (await rows<{ id: string; player: string }>(sql`select id, player_id as player from passes where ${inArray(sql`id`, passes)} and player_id is not null and ${GOOD}`)).map((p) => [p.id, p.player]) : []);
 /** When somebody is back on the air at the latest, if it was the nth strike that cut them off. Longer than that is the word of an admin. */
-const latest = (n: number, { at, back }: Had) => (back === null ? at + LATE + cut(n).mins * 60e3 : back + 1); // a stamp in the table has no fractions of a millisecond
+const latest = (n: number, { at, back }: Had) => (back === null ? at + LATE + Math.min(cut(n).mins, HASTY.mins) * 60e3 : back + 1); // without an end it is from before that was written down, when a day was the most: a week is an admin's word. And a stamp in the table has no fractions of a millisecond
 /** For how long the nth strike took them off the air. It begins when it has been judged, some seconds after what they said. */
 const took = (n: number, { at, back }: Had) => (back === null ? cut(n) : [...CUTS, HASTY].sort((a, b) => b.mins - a.mins).find((c) => back - at >= c.mins * 60e3) ?? BRIEF);
 /** An admin takes one strike back, and if they are off the air for that one they may speak again. False: there is none, or it does not count anyway. */
