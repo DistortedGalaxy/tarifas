@@ -5,7 +5,7 @@ import { sql } from 'drizzle-orm';
 import { fresh } from './fresh';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '' });
-const { db } = await import('./db'), { answers, passes, players, rides, sessions, usage } = await import('../db/schema'), { COPIES, LETTERS, PLAN, RATE, SERVER, answer, kept, machine, money, spent, total, voiced } = await import('./money'), { everyCode } = await import('./codes');
+const { db } = await import('./db'), { answers, passes, players, rides, sessions, usage } = await import('../db/schema'), { COPIES, EMAILS, PLAN, RATE, SERVER, answer, kept, machine, money, spent, total, voiced } = await import('./money'), { everyCode } = await import('./codes');
 const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 0.005, `${a} is not ${b}`);
 
 before(async () => {
@@ -59,8 +59,8 @@ test('a day is what was paid, without VAT, Stripe and what was used', async () =
   near(machine('2026-12-24') * 365, (small * 12) / RATE);
   near(machine(COPIES.since) * 365, ((small + COPIES.month) * 12) / RATE);
   for (const { month, since } of SERVER.slice(0, -1)) near(machine(since) * 365, ((month + COPIES.month) * 12) / RATE);
-  near(machine(LETTERS.since) * 365, ((SERVER[0].month + COPIES.month + LETTERS.month) * 12) / RATE);
-  assert.equal(machine('2027-02-01'), machine(LETTERS.since));
+  near(machine(EMAILS.since) * 365, ((SERVER[0].month + COPIES.month + EMAILS.month) * 12) / RATE);
+  assert.equal(machine('2027-02-01'), machine(EMAILS.since));
   near(first.profit, first.paid - first.vat - first.stripe - first.voice - first.server);
   near(second.voice, voiced(second.day, 0));
   near(second.profit, -4 / RATE - second.voice - second.server);
