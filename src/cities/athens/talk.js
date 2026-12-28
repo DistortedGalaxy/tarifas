@@ -130,6 +130,7 @@ const radio = [
   { name: 'SFERA', fm: '102.2', url: 'https://sfera.live24.gr/sfera4132' },
   { name: 'MAD RADIO', fm: '106.2', url: 'https://mediaserver.mad.tv/stream' },
   { name: 'ΡΥΘΜΟΣ', fm: '94.9', url: 'https://stream.radiojar.com/aw1w2xfx1vduv' },
+  { name: 'ATHENS DJ', fm: '95.2', url: 'https://netradio.live24.gr/athensdeejay' },
   'KOSMOS',
   { name: 'ΡΑΔΙΟ ΠΡΩΤΟ', fm: '91.5', url: 'https://centova.gr-net.gr/proxy/radiokos/stream' }, // of Kos. Not the one of Cyprus, on 99.3, nor the Πρώτο of ΕΡΤ, which has been called ΕΡΤnews Radio since September 2025
   { name: 'PEPPER', fm: '96.6', url: 'https://stream.radiojar.com/pepper' },
