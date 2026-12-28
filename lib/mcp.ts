@@ -71,7 +71,7 @@ import { bought, buyers, kind, played, queues, rate, sorts } from './sold';
 import { byCity, done, guesses, hourly, stats, type Asked, type Shares } from './stats';
 import { KINDS as FOR, given } from './strikes';
 import { RHYTHMS } from './talk/ask';
-import { second } from './talk/referee';
+import { appeal, insults, presses, second, sieve } from './talk/referee';
 import { WRITERS, services, type Writer } from './talk/services';
 import { type Held as Stretch, MOST as HOURS, allHeld, heldWords, hold, release, taped } from './tapes';
 import { EVER, EXTREME, MINOR, type Term, until } from './terms';
@@ -831,9 +831,12 @@ export const TOOLS: Record<string, Tool> = {
     title: 'Try the referee of the radio', reads: true, world: true,
     about: `Asks the AI that listens to the radio between drivers what it would say to made-up lines. Nobody gets a strike and nothing is written down. doubt: what Jev says, from 0 to 1; from ${DOUBT} on Claude is asked, first the small one (claude), and if that one thinks it is a strike, or the doubt is ${SURE} or more, the large one, whose verdict counts (last_word). Here both are always asked, so that they can be compared. reaches_last_word false: in the game the large one would not have been asked, and it is no strike whatever it says here. An insult that is no strike passes once: with talk it also says whether the line is the second one within ten minutes (second_insult), which is a strike. With guard it says whether the speaker would be taken for a child (a_child), whether they speak for Golden Dawn, Kasidiaris or the Nazis, which takes them off for good (extremism), and, with talk, whether several go for one driver there (several_against_one) and whether taxi 7 goes on courting one who does not want it (does_not_let_go), which is a strike. somebody_under_18_there: by what was said another driver may be that young, so both were told that nothing sexual may be said to them, and both hear the line however sure Jev is.`,
     takes: z.strictObject({ guard: z.boolean().default(false).describe('Also ask the questions of wireless_guard, as in the game. Each costs about a cent. asked_in_the_game false: the words did not look like it, so in the game nobody asks'), lines: z.array(z.string().min(1).max(500)).min(1).max(40), before: z.array(z.string().min(1).max(500)).max(6).default([]).describe('What another driver has said just before each of them'),
-      talk: z.array(z.strictObject({ taxi: z.number().int().min(1).max(999), said: z.string().min(1).max(500) })).max(40).default([]).describe('What was said in the ten minutes before each of them. Taxi 7 is the one who says the lines'), city: Where }),
-    async run({ lines, before, talk, city, guard }) {
-      const S = services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITIES[city].air), timed = async <T,>(work: Promise<T>) => { const from = Date.now(); return work.then((v) => ({ ...v, ms: Date.now() - from }), (e) => ({ error: why(e) })); };
+      talk: z.array(z.strictObject({ taxi: z.number().int().min(1).max(999), said: z.string().min(1).max(500) })).max(40).default([]).describe('What was said in the ten minutes before each of them. Taxi 7 is the one who says the lines'), city: Where,
+      swap: z.array(z.strictObject({ from: z.string().min(10).max(2000), to: z.string().max(4000) })).max(12).default([]).describe('Tries other rules before they are in the game: each piece of what Claude is told in lib/talk/referee.ts is replaced, for this call only. from: word for word as it stands there') }),
+    async run({ lines, before, talk, city, guard, swap }) {
+      const { air } = CITIES[city], told = [sieve, appeal, insults, presses].map((f) => f(air)), lost = swap.find((w) => !told.some((t) => t.includes(w.from)));
+      if (lost) return { error: `Δεν υπάρχει στους κανόνες: «${lost.from.slice(0, 80)}»` };
+      const S = services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), air, (rules) => swap.reduce((r, w) => r.replaceAll(w.from, () => w.to), rules)), timed = async <T,>(work: Promise<T>) => { const from = Date.now(); return work.then((v) => ({ ...v, ms: Date.now() - from }), (e) => ({ error: why(e) })); };
       const heard = talk.map((t) => ({ licence: t.taxi, text: t.said, mine: t.taxi === 7 })), own = heard.filter((t) => t.mine), n = own.length + 1;
       const attacks = await Promise.all((guard ? heard : own).map((t) => S.doubt(t.text).then((d) => ({ ...t, attack: d.doubt.attack }), () => ({ ...t, attack: 0 })))), rude = attacks.some((t) => t.mine && t.attack >= RUDE); // only then somebody asks about a second one
       return { tried: await Promise.all(lines.map(async (text) => {
