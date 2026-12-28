@@ -35,8 +35,8 @@ test('an empty place first lets go of what was picked, and only then is picked i
 });
 test('a finger does not have to be as exact as a mouse', () => {
   const m = map(['a', 0, 0]), [a, b] = m.put([22, 0]);
-  assert.equal(m.ring(a, b).length, 0);
-  assert.equal(m.ring(a, b, 9).length, 1);
+  assert.equal(m.near(a, b).length, 0);
+  assert.equal(m.near(a, b, 9).length, 1);
 });
 test('what is under the mouse stays under it when the wheel turns', () => {
   const m = map(), e = { clientX: 650, clientY: 90 }, at = () => [(650 - W / 2) / m.view.k + m.view.x, (90 - H / 2) / m.view.k + m.view.z].map(Math.round), was = at();
