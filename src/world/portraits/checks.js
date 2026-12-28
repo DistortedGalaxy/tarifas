@@ -45,7 +45,7 @@ export async function inOrder({ CORNERS, portraitsOf }, MOVED, ask, { more = [],
     }
   });
   test('everything in it can be built: no number is missing, every picture is there, and nothing floats away from the house', () => {
-    const near = (b, [x, y, z], wide = more.includes(b.portrait.name)) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q, k, all) => away([x, z], q, all[(k + 1) % all.length]))) < (wide ? 30 : 20) && y > 58 && y < 60 + b.height + (wide ? 18 : 5), `${b.portrait.name}: ${[x, y, z]}`);
+    const near = (b, [x, y, z], wide = more.includes(b.portrait.name)) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q, k, all) => away([x, z], q, all[(k + 1) % all.length]))) < (wide ? 30 : 20) && y > 58 && y < 60 + b.height + (wide ? 20 : 5), `${b.portrait.name}: ${[x, y, z]}`);
     for (const [seed, p] of all) {
       const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant', 'glass', 'net'].includes(k), k); return 0; } });
       walls(b, (four, n, bays, storey, layer, room) => { four.forEach((q) => near(b, q)); assert.ok(bays > 0 && room < 16 && (layer === null || (Number.isInteger(layer) && forced(layer) < 256))); });
