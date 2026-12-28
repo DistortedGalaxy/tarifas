@@ -107,7 +107,7 @@ async function game(path, { name, q, date, keys, done = 0, all: owns }) {
   for (const [text, n] of faults) console.log(`  ${n} times:`, text);
   for (const text of told?.stuck || []) console.log('  stuck:', text);
   if (process.env.SAID) console.log(told?.last);
-  return !told || !told.rides || faults.size || told.stuck.length;
+  return !told || !told.states.ride || faults.size || told.stuck.length; // a long ride may be under way at the end, and none finished
 }
 let bad = 0, tried = 0;
 try {
