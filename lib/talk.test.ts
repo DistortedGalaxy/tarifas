@@ -5,6 +5,7 @@ import { ABROAD } from '../src/game/tales.js';
 import { answer, enough } from './talk/answer';
 import { court, judge, passenger, quickAsk, scene, type Question } from './talk/ask';
 import { host } from './talk/roles';
+import { HURRY, SONNET } from './writer';
 import { services, type Quick, type Services, type Trial } from './talk/services';
 
 const said = (...lines: string[]) => lines.map((text, i) => ({ who: i % 2 ? ('p' as const) : ('d' as const), text }));
@@ -114,6 +115,25 @@ test('something sensible that asks for nothing gets a word and no line', () => {
   }
   for (const rhythm of ['ask', 'odd', 'back'] as const) assert.ok(!enough(q({ rhythm, talk }), { mood: 'bored', firm: true, reply: true, marks: plain }), rhythm);
 });
+test('who speaks of paying gets an answer from somebody who knows the meter, and never a recorded word', () => {
+  const money = { meter: 4.7, owes: 4.7 }, now = (m: Question['money']) => scene(q({ money: m })).now;
+  assert.ok(enough(q({ rhythm: 'give' }), { mood: 'wow', reply: false }) && !enough(q({ rhythm: 'give', money }), { mood: 'wow', reply: false }));
+  assert.ok(now(money).includes('4.70 euros') && !now(money).includes('[pays') && !now(undefined).includes('<money>'));
+  assert.ok(now({ ...money, gives: 50 }).includes('[pays 14.70]'));
+  assert.ok(now({ ...money, deal: 17 }).includes('17.00 euros') && !now({ ...money, deal: 17 }).includes('not a cent more'));
+  assert.ok(now({ meter: 9, owes: 6, extra: 3 }).includes('no more than 6.00 euros') && now({ meter: 9, owes: 6, extra: 3 }).includes('9.00 euros in all'));
+});
+test('what a passenger pays who gives in goes to the game, and nobody hears or reads the mark', async () => {
+  const money = { meter: 4.7, owes: 4.7, gives: 50 };
+  for (const words of [['[pays 17] Ορίστε', ' δεκαεφτά.'], ['[', 'pa', 'ys 17', '] ', 'Ορίστε ', 'δεκαεφτά.'], ['Ορίστε ', '[pays 17', '.00]', ' δεκαεφτά.']]) {
+    const { out, line } = await run(fake({ marks, reply: true }, words).S, q({ money }));
+    assert.deepEqual([line, out.filter((m) => m.t === 'say').map((m) => m.text).join('')], ['Ορίστε δεκαεφτά.', 'Ορίστε δεκαεφτά.'], words.join('|'));
+    assert.deepEqual(out.filter((m) => m.t === 'pays'), [{ t: 'pays', sum: 17 }]);
+  }
+  const no = await run(fake({ marks, reply: true }, ['[pays 17] Ορίστε.']).S, q({ money: { meter: 4.7, owes: 4.7 } }));
+  assert.ok(no.line === 'Ορίστε.' && !no.out.some((m) => m.t === 'pays'), 'only who may');
+  assert.equal((await run(fake({ marks, reply: true }, ['[lau', 'ghs] Καλό.']).S, q())).line, '[laughs] Καλό.');
+});
 test('an insult is never answered with a recorded word alone', () => {
   for (const rhythm of ['ask', 'give'] as const) assert.ok(!enough(q({ rhythm }), { mood: 'cold', follow: 'do', sure: true, reply: false }));
 });
@@ -158,6 +178,9 @@ test('what is the same for every passenger stays in the cache for an hour, and t
   assert.equal(await line(), 'Ναι.');
   assert.deepEqual([asked[0].system[0].cache_control, asked[0].messages[0].content.map((c) => c.cache_control).filter(Boolean), asked[0].model], [{ type: 'ephemeral', ttl: '1h' }, [{ type: 'ephemeral' }], 'claude-opus-5-6']);
   assert.deepEqual({ ...used }, { 'claude-in': 100, 'claude-write': 100, 'claude-keep': 2400, 'claude-read': 0, 'claude-out': 9, 'for:line': 100 * 4 + 100 * 5 + 2400 * 8 + 9 * 20, 'asked:line': 1 });
+  await line(SONNET); // for one half of the players (lib/writer.ts): the same rules, one more at the very end, and counted by itself
+  assert.deepEqual([asked[1].model, asked[1].system[0].text === asked[0].system[0].text, asked[1].messages[0].content.at(-1)!.text.endsWith('\n' + HURRY), used['sonnet-out'], used['claude-out']], ['claude-sonnet-5-6', true, true, 9, 9]);
+  asked.splice(1, 1);
   await line({ model: 'claude-haiku-5-5' });
   assert.deepEqual([asked[1].model, 'fallbacks' in asked[1], used['haiku-out']], ['claude-haiku-5-5', false, 9]); // the small one has nobody to stand in for it
   await line({ model: 'claude-haiku-5-5', rules: 'Be brief.', add: 'Now.', thinks: false });

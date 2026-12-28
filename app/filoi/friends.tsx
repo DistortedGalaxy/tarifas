@@ -1,6 +1,7 @@
 'use client';
 import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import type { Friend, State } from '@/lib/friends';
+import { COPY, HIDE, SHOW, covered } from '@/src/ui/secret.js';
 import { Cab } from './cab';
 
 const LONG = 10, ROOM = 3, MORE = 12, EVERY = 20e3; // minutes that each has to drive for longer than; seats; how many others are listed under them; and ms between two looks at how far they are
@@ -26,7 +27,7 @@ export const counts = ({ minutes, counts: is }: Friend) => (is ? 'μετράει
 const Name = ({ children }: { children: ReactNode }) => <header><a className="name" href="/">ΤΑΡΙΦΑΣ</a>{children}</header>;
 
 export function Friends() {
-  const [s, set] = useState<State | null>(), [wrong, fail] = useState(false), [did, say] = useState(''), first = useRef(true), field = useRef<HTMLSpanElement>(null);
+  const [s, set] = useState<State | null>(), [wrong, fail] = useState(false), [did, say] = useState(''), [shown, show] = useState(false), first = useRef(true), field = useRef<HTMLSpanElement>(null);
   const look = useCallback(async () => {
     const key = new URLSearchParams(location.search).get('mine') || undefined, r = await post('friends', { key, ...(first.current && { first: true }) }).catch(() => null);
     if (!r?.ok) return fail(true);
@@ -70,8 +71,9 @@ export function Friends() {
       {wrong && !s && <section className="link"><p role="alert">Δεν μπορέσαμε να φτιάξουμε τον σύνδεσμό σας.</p><button className="send" onClick={look}>Δοκιμάστε ξανά</button></section>}
       {pass && pass.is !== 'over' && (
         <section className="won">
-          <div className="ticket"><b>Πάσο για 3 μέρες</b>{pass.is === 'new' ? 'Αρχίζει όταν το ξεκινήσετε.' : 'Έχει αρχίσει. Με τον κωδικό το παίρνετε και σε άλλη συσκευή.'}<p className="code">{pass.code}</p></div>
-          <a className="send" href={pass.link}>{pass.is === 'new' ? 'Ξεκινήστε το τώρα' : 'Οδηγήστε με το πάσο'}</a>
+          <div className="ticket"><b>Πάσο για 3 μέρες</b>{pass.is === 'new' ? 'Αρχίζει όταν το ξεκινήσετε.' : 'Έχει αρχίσει. Με τον κωδικό το παίρνετε και σε άλλη συσκευή.'}<p className="code">{shown ? pass.code : covered(pass.code)}<span><button onClick={() => show(!shown)}>{shown ? HIDE : SHOW}</button><button onClick={async () => (say((await copy(pass.code)) ? 'code' : 'no code'), setTimeout(() => say(''), 3000))}>{did === 'code' ? 'Αντιγράφηκε' : did === 'no code' ? 'Δεν έγινε' : COPY}</button></span></p></div>
+          {/* no link: a browser writes the address of one on the screen, and the code is in it */}
+          <button className="send" onClick={() => location.assign(pass.link)}>{pass.is === 'new' ? 'Ξεκινήστε το τώρα' : 'Οδηγήστε με το πάσο'}</button>
         </section>
       )}
       {!done && !(wrong && !s) && (

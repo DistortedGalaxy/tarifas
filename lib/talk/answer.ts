@@ -1,14 +1,17 @@
 import { ABROAD } from '../../src/game/tales.js';
 import { LOST, astray, type Question } from './ask';
-import type { Quick, Services, Voice } from './services';
+import type { Quick, Services, Trial, Voice } from './services';
 
 /** For races. unref: whoever has lost one should not keep a process that has nothing else to do. */
 export const late = <T,>(ms: number, v?: T) => new Promise<T | undefined>((ok) => void setTimeout(ok, ms, v).unref());
 
+/** How a passenger who gives in says what they pay, see `paying` in ask.ts. For the game, and never heard. */
+const PAYS = /\s*\[pays\s+(\d+(?:[.,]\d+)?)[^\]]*\]\s*/i;
 const DULL = ['agree', 'bored']; // moods
 /** Whether a recorded word is all the answer that is needed. It costs next to nothing, and the driver can go on at once. */
 export function enough(q: Question, quick: Quick) {
   if (quick.way) return quick.way !== 'other' && quick.way !== 'again'; // the map answers the rest, in the game
+  if (q.money) return false; // «για φαντάσου» is no answer to «δεκαεφτά ευρώ»
   if (q.role || q.guide) return false; // the recorded reactions are in none of these voices
   const said = q.talk.at(-1)?.text || '', asks = /[;?]\s*$/.test(said), drivers = q.talk.filter((l) => l.who === 'd').length;
   if (astray(q)) return !q.talk.some((l) => l.who === 'p' && ABROAD.some(([, en]) => en === l.text)); // «sorry, I don't speak Greek», once. After that they do their best
@@ -23,8 +26,8 @@ export function enough(q: Question, quick: Quick) {
   return quick.reply === false || (!asks && q.asked.length * 5 < drivers);
 }
 
-/** One answer: a quick reaction first, then, if it is due, a line of the passenger's own, as text and as sound. */
-export async function answer(S: Services, q: Question, out: (m: Record<string, unknown>) => void, signal: AbortSignal, voice: Voice | null) {
+/** One answer: a quick reaction first, then, if it is due, a line of the passenger's own, as text and as sound. how: who writes it, if not as always (lib/writer.ts). */
+export async function answer(S: Services, q: Question, out: (m: Record<string, unknown>) => void, signal: AbortSignal, voice: Voice | null, how?: Trial) {
   const t0 = performance.now(), ms = () => Math.round(performance.now() - t0), can = S.can();
   let pieces: string[] = [], wake = () => {}, over = false, begun = 0, failed: Error | null = null, stop = () => {};
   signal.addEventListener('abort', () => stop());
@@ -34,7 +37,7 @@ export async function answer(S: Services, q: Question, out: (m: Record<string, u
     stop = () => mine.abort();
     if (signal.aborted) stop();
     return (async () => {
-      for await (const p of S.think({ ...q, map }, mine.signal, () => now() && (begun = ms()))) into.push(p), now() && wake();
+      for await (const p of S.think({ ...q, map }, mine.signal, () => now() && (begun = ms()), how)) into.push(p), now() && wake();
     })().catch((e) => now() && (failed = e)).finally(() => now() && ((over = true), wake()));
   };
   // Claude starts at once, without the map, which few answers need. If Jev finds that a quick reaction will do, the unfinished line is dropped.
@@ -65,9 +68,14 @@ export async function answer(S: Services, q: Question, out: (m: Record<string, u
   };
   while (true) {
     while (pieces.length) (text += pieces.shift()), (first ||= ms());
-    const m = text.match(mark), tail = text.search(/\s*\n[\s-]*$/);
-    // hold back a possible start of the divider
-    speak(m ? m.index! : over ? text.length : Math.max(sent, tail >= 0 ? tail : text.length));
+    const pays = PAYS.exec(text);
+    if (pays && (over || pays.index + pays[0].length < text.length)) { // not before it is clear what comes after
+      text = text.replace(PAYS, pays.index ? ' ' : '');
+      if (q.money?.gives) out({ t: 'pays', sum: Number(pays[1].replace(',', '.')) });
+    }
+    const m = text.match(mark), open = over ? -1 : text.search(/\s*\[(pays[^\]]*\]\s*|[^\]]*)$/i), tail = text.search(/\s*\n[\s-]*$/);
+    // hold back a possible start of the divider, and what stands in brackets until it is whole
+    speak(m ? m.index! : over ? text.length : Math.max(sent, Math.min(...[tail, open, text.length].filter((n) => n >= 0))));
     if (m && !ended) (ended = true), voice?.end();
     if (over && !pieces.length) break;
     await new Promise<void>((ok) => (wake = ok));
