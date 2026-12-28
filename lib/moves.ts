@@ -12,7 +12,8 @@ import { type Tx, alone, lay, put, row } from './hours';
 import { type Settings, hold, settled } from './settings';
 
 export const LIFE = 10; // minutes that a code is good for
-export const REST = 24; // hours until it can go on to the next one
+export const MOST = 3; // times in 24 hours that it goes to another device, as often as a pass does by its code (OFTEN in lib/pay.ts). src/ui/move.js says so too
+const DAY = 24 * 3600e3;
 const SIGNS = 6; // of a code. That of a friend has five and that of a pass eight, so one field takes all three
 export const moving = (text: string) => read(text, SIGNS);
 const hashed = (code: string) => createHash('sha256').update('move ' + code).digest('base64url');
@@ -25,10 +26,21 @@ const has = (s?: { items: Record<string, string>; streets: Record<string, string
   const { money, done, good, stars } = purse(s.items.tarifas);
   return { money, done, good, stars: stars.length ? stars.reduce((a, b) => a + b, 0) / stars.length : null };
 };
-/** Until when nothing can be moved from or to these, or 0. A number has at most one move behind it: with the next one it changes. Also a browser that did not hear of its new number has had one: with a second, nobody would know the first any more. */
+/** Until when nothing can be moved from or to these, or 0. It counts what they have now and all that it came by, though the number was another one each time: so there and back is two, on both devices.
+ * A browser that did not hear of its new number (gone) waits a whole day: with a second move, nobody would know the first any more. */
 async function rests(players: string[], now: number, t?: Tx) {
-  const ids = sql.param(`{${players.join(',')}}`), [{ at }] = await rows<{ at: number }>(sql`select coalesce(extract(epoch from max(used_at)) * 1000, 0)::float8 as at from moves where from_id = any (${ids}::uuid[]) or to_id = any (${ids}::uuid[]) or gone_id = any (${ids}::uuid[])`, t), until = at + REST * 3600e3;
-  return at && until > now ? until : 0;
+  const since = new Date(now - DAY).toISOString();
+  let until = 0;
+  for (const player of players) {
+    const l = await rows<{ at: number; unheard: boolean }>(sql`
+      with recursive l as (
+        select id, from_id, gone_id, used_at from moves where used_at > ${since}::timestamptz and (from_id = ${player} or to_id = ${player} or gone_id = ${player})
+        union select m.id, m.from_id, m.gone_id, m.used_at from moves m join l on m.to_id in (l.from_id, l.gone_id) where m.used_at > ${since}::timestamptz)
+      select (extract(epoch from used_at) * 1000)::float8 as at, gone_id = ${player} as unheard from l order by used_at desc`, t);
+    const last = l.find((m) => m.unheard) || l[MOST - 1];
+    if (last) until = Math.max(until, last.at + DAY);
+  }
+  return until;
 }
 
 /** Whether one of these is kept out of the city. Then nothing goes from there or comes there: whoever took it would be kept out as well, or bring them back in. */
@@ -79,14 +91,14 @@ export async function look(text: string, player: string): Promise<Seen> {
 }
 
 /** What stands under the number of a player, and goes to the new one with them. */
-const THEIRS = ['sessions', 'rides', 'answers', 'talks', 'likes', 'hearings', 'openings', 'invites', 'invited'];
+const THEIRS = ['sessions', 'rides', 'answers', 'talks', 'likes', 'hearings', 'openings', 'invites', 'invited', 'trials'];
 export type Taken = No | { is: 'ok'; to: string; v: string; take: Record<string, string> };
 /** It goes to this player's browser, all in one step. Two who type it in at the same moment come one after the other, and the second is too late. Whoever did not hear the answer asks again and gets the same. */
 export async function take(text: string, player: string): Promise<Taken> {
   const lists = await settled(), { quiet } = lists;
   const done = await alone(async (t, now): Promise<Taken & { new?: true }> => {
     const is = await good(text, player, now, lists, t);
-    const all = async (id: string): Promise<Taken> => { const [s] = await t.select().from(saves).where(eq(saves.playerId, id)); return s ? { is: 'ok', to: id, v: s.v, take: { ...s.items, ...s.streets } } : { is: 'over' }; };
+    const all = async (id: string): Promise<Taken> => { const [s] = await t.select().from(saves).where(eq(saves.playerId, id)); return s && !s.moved ? { is: 'ok', to: id, v: s.v, take: { ...s.items, ...s.streets } } : { is: 'over' }; };
     if (!('move' in is)) return is;
     if (is.is === 'again') return all(is.move.to!);
     const { from } = is.move, to = randomUUID(), [what] = await t.select().from(saves).where(eq(saves.playerId, from)).for('update');
@@ -119,7 +131,7 @@ async function friends(t: Tx, from: string, player: string) {
   if (off) await t.update(invited).set({ code: on.code }).where(eq(invited.code, off.code)), await t.delete(invites).where(eq(invites.code, off.code));
   if (on?.player === player) await t.update(invites).set({ playerId: from }).where(eq(invites.code, on.code)); // from there it goes with the rest
 }
-/** The same player goes on under another number, because their cookie is gone: what they are kept out of, their strikes, and the day until they can move again go along. */
+/** The same player goes on under another number, because their cookie is gone: what they are kept out of, their strikes, and how often they have moved today go along. */
 export async function follows(t: Tx, from: string, to: string, { banned, quiet }: Settings) {
   for (const [list, on] of [['banned', banned], ['quiet', quiet]] as const) if (on[from] > Date.now()) await hold(list, to, Math.max(on[from], on[to] || 0), t);
   await rows(sql`update talks set player_id = ${to} where player_id = ${from} and strike is not null`, t);

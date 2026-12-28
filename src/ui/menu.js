@@ -68,7 +68,7 @@ function old({ money, stars, secs, rank, spot }) {
 function signs() {
   const open = onwards(CITY.id, document.documentElement.dataset.cities);
   if (!open.length) return '';
-  return `<nav class="signs" aria-label="Άλλη πόλη">${open.map(({ id, km }) => `<a href="${SIGNS[id].path}${friend() ? `?f=${esc(friend())}` : ''}" data-city="${id}"><b>${SIGNS[id].sign}</b> <i lang="en">${SIGNS[id].latin}</i> <em>${km}</em><svg viewBox="-29 -44 58 88"><path d="M-14 14 14-14M-8-14H14V8"/></svg></a>`).join('')}</nav>`;
+  return `<nav class="signs" aria-label="Άλλη πόλη">${open.map(({ id, km }) => `<a href="${SIGNS[id].path}${window.trying ? esc(location.search) : friend() ? `?f=${esc(friend())}` : ''}" data-city="${id}"><b>${SIGNS[id].sign}</b> <i lang="en">${SIGNS[id].latin}</i> <em>${km}</em><svg viewBox="-29 -44 58 88"><path d="M-14 14 14-14M-8-14H14V8"/></svg></a>`).join('')}</nav>`;
 }
 
 const READ = 1000; // milliseconds in which nobody has read why there is no microphone

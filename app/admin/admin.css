@@ -1,5 +1,6 @@
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(../../src/ui/fonts/commissioner-latin.woff2) format('woff2'); font-display: swap; unicode-range: U+0000-00FF, U+2000-206F, U+20AC; }
 @font-face { font-family: Commissioner; font-weight: 100 900; src: url(../../src/ui/fonts/commissioner-greek.woff2) format('woff2'); font-display: swap; unicode-range: U+0370-03FF; }
+@font-face { font-family: 'Game euro'; font-weight: 100 900; src: url(../../src/ui/fonts/game-euro.woff2) format('woff2'); font-display: swap; unicode-range: U+20AC; }
 :root {
   color-scheme: light;
   --cab: #f2b008; --ink: #1b1a17; --soft: #6a675f; --faint: #9a968c; --rule: #e4e0d6; --wash: #f4f2ec; --data: #1f57c3; --sign: #123f94; --bad: #b3261e;
@@ -11,6 +12,7 @@
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--wash); color: var(--ink); font: 14.5px/1.45 var(--text); }
+.coins { --text: 'Game euro', Commissioner, "Avenir Next", "Helvetica Neue", Arial, sans-serif; --head: var(--text); --cond: var(--text); font-family: var(--text); } /* the money of the game, with its € upside down */
 h1, h2, h3, p, ul, ol, dl, dd, fieldset { margin: 0; padding: 0; }
 h1 { font: 700 30px/1.1 var(--head); letter-spacing: -.01em; }
 h2 { font: 700 17px/1.25 var(--head); }
@@ -504,6 +506,19 @@ figure details > div { max-height: 220px; overflow: auto; margin-top: 8px; }
 .steps small { grid-column: 2 / 4; margin: -6px 0 3px; font-size: 12px; color: var(--soft); }
 .steps small.worst { color: var(--bad); font-weight: 600; }
 .steps.of li > i { height: 12px; border-radius: 4px; background: linear-gradient(var(--ink), var(--ink)) left / var(--part) 100% no-repeat #ece8dd; }
+.spoken .steps li { grid-template-columns: minmax(0, 1fr) 90px 104px; padding: 7px 0; }
+/* the two halves of a trial: a bar for each, and how far apart they are, with zero in the middle */
+.halves > div { display: grid; grid-template-columns: 220px minmax(0, 1fr) minmax(0, 260px); gap: 0 24px; align-items: center; padding: 9px 0; border-top: 1px solid var(--rule); }
+.halves > .h { padding: 4px 0 6px; border-top: 0; font-size: 12.5px; font-weight: 500; color: var(--soft); } .halves > .h i { font-style: normal; font-weight: 400; }
+.halves > .main { font-weight: 700; }
+.halves .one { display: flex; align-items: center; gap: 8px; height: 17px; }
+.halves .one i { min-width: 2px; height: 11px; border-radius: 0 4px 4px 0; background: var(--cost); } .halves .one i.on { background: var(--data); }
+.halves .one b { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.halves > div > span:nth-child(2) { padding-right: 52px; }
+.halves .gap { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 10px; align-items: center; } .halves .gap b { text-align: right; font-variant-numeric: tabular-nums; }
+.reach { position: relative; display: block; height: 22px; background: linear-gradient(var(--faint), var(--faint)) 50% / 1px 100% no-repeat; }
+.reach i { position: absolute; top: 10px; left: var(--from); width: calc(var(--to) - var(--from)); height: 2px; background: var(--ink); }
+.reach u { position: absolute; top: 6px; left: var(--at); width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--ink); box-shadow: 0 0 0 2px #fff; }
 .steps + h3 { margin: 16px 0 4px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 13.5px; }
 .steps + .lead { margin: 16px 0 0; }
 /* who came back: a row for each first day */
@@ -884,6 +899,8 @@ section > .upload { margin-top: 30px; }
   .towns .chart { grid-column: span 6; }
   .towns .sum > span { display: none; } .towns .sum .who { grid-column: span 6; }
   .steps li { grid-template-columns: 112px minmax(0, 1fr) 92px; gap: 0 8px; font-size: 13px; }
+  .halves > div { grid-template-columns: minmax(0, 1fr); gap: 5px; } .halves > .h { display: none; } .halves > div > span:nth-child(2) { padding-right: 48px; }
+  .spoken .steps li { grid-template-columns: minmax(0, 1fr) 44px 86px; }
   .listen { bottom: 73px; }
   .player { bottom: 61px; }
 }

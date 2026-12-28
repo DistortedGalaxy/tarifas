@@ -40,13 +40,14 @@ const PLUS = 'M10.6 4h2.8v6.6H20v2.8h-6.6V20h-2.8v-6.6H4v-2.8h6.6z', MINUS = 'M4
 const TAP = 300; // milliseconds
 
 export class Touch {
-  /** on: { horn(down), map(), radio(), smoke(), window(), freddo(), palm(), gear(by), menu(button), wheel(end), slid(): a thumb went from one pedal to the other, tap(event): somebody only touched the place for the thumb, which part of the cab is behind } */
+  /** on: { horn(down), map(), radio(), smoke(), window(), freddo(), palm(), gear(by), hand(), menu(button), wheel(end), slid(): a thumb went from one pedal to the other, tap(event): somebody only touched the place for the thumb, which part of the cab is behind } */
   constructor(root, on) {
     this.gas = this.brake = this.steer = 0;
     const box = document.createElement('div');
     box.className = 'pads';
     box.innerHTML = `<div class="wheel" aria-label="Τιμόνι"><b><i></i></b></div>
       <button class="pedal brake" aria-label="Φρένο και όπισθεν"><b>Φρένο</b></button><button class="pedal gas" aria-label="Γκάζι"><b>Γκάζι</b></button>
+      <button class="park" data-do="hand" aria-label="Χειρόφρενο" aria-pressed="false" hidden><b>P</b></button>
       <div class="gears"><button data-do="up" aria-label="Ταχύτητα πάνω">${icon(PLUS)}</button><output aria-label="Ταχύτητα"></output><button data-do="down" aria-label="Ταχύτητα κάτω">${icon(MINUS)}</button></div>
       <div class="extras"><button data-do="horn" aria-label="Κόρνα">${icon(HORN)}</button><button data-do="map" aria-label="Χάρτης">${icon(MAP)}</button><button data-do="radio" aria-label="Ραδιόφωνο: σταθμός και ένταση">${icon(RADIO)}</button><button data-do="menu" aria-label="Μενού">${icon(MENU)}</button><button data-do="smoke" aria-label="Τσιγάρο">${icon(SMOKE)}</button><button data-do="freddo" aria-label="Φρέντο">${icon(FREDDO)}</button><button data-do="palm" aria-label="Μούντζα">${icon(PALM)}</button><button data-do="window" aria-label="Παράθυρο οδηγού">${icon(WINDOW)}</button></div>`;
     root.append(box);
@@ -115,6 +116,7 @@ export class Touch {
     press(act('palm'), on.palm, null, () => {});
     press(act('up'), () => on.gear(1), null, () => {}); // with the other thumb on the wheel, too
     press((this.lower = act('down')), () => on.gear(-1), null, () => {});
+    press((this.parks = act('hand')), on.hand, null, () => {});
     this.shows = box.querySelector('output');
     act('radio').onclick = on.radio; // this one has to be a click, or iPhones play nothing
     const menu = act('menu'); // and this one, or the finger would press what has just opened under it. With the other thumb on the wheel or the gas there is none
@@ -127,9 +129,15 @@ export class Touch {
     this.gear = gear;
     this.lower.classList.toggle('need', stuck && gear > -1);
     if (gear !== undefined) (stuck = false), (v = 1.1);
-    const to = v < 0.4 ? 'Όπισθεν' : 'Φρένο', b = this.pedal.firstChild;
+    const to = v < 0.4 && !this.parked ? 'Όπισθεν' : 'Φρένο', b = this.pedal.firstChild;
     if ((v < 0.4 || v > 1) && b.textContent !== to) b.textContent = to; // in between it stays as it is
     this.pedal.classList.toggle('need', stuck);
+  }
+  /** The handbrake is there while the cab stands, and for as long as it is on. */
+  park(v, on) {
+    const gone = !on && Math.abs(v) > (this.parks.hidden ? 0.1 : 1);
+    if (gone !== this.parks.hidden) this.parks.hidden = gone;
+    if (on !== this.parked) this.parks.setAttribute('aria-pressed', (this.parked = on));
   }
   /** The gas glows until somebody new has found it. */
   go(on) {

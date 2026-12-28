@@ -26,7 +26,7 @@ function cab({ done = 5, met = [], plain = true } = {}) {
     },
   });
   f.talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, can: { plain }, tales: [], state: 'idle', mic: { open: none }, leave: none, stop: none, update: none, weigh: () => null, streets: async () => {}, tells: none });
-  f.answers = new Answers(f), f.refusal = new Refusal(f), f.rare = new Rare(f);
+  f.answers = new Answers(f), f.refusal = new Refusal(f), f.rare = new Rare(f), f.host = { board() {} };
   f.workshop = { board: () => said.push('workshop'), update() {}, waits() {}, arrive() {}, end() {} }, f.smell = { board() {}, update() {} }, f.treat = f.admire = { update() {} };
   const go = (secs, v = 8) => { for (let i = 0; i < secs * 10 && f.ride; i++) (car.v = v), (car.x += v / 10), (car.travel += v / 10), (f.t += 0.1), (f.stopFor = v < 0.6 ? f.stopFor + 0.1 : 0), f.converse(0.1), f.state === 'paying' ? f.paying(0.1, v) : f.riding(0.1, v), (car.hits = []); };
   /** This one is in the back, and says where to. */
@@ -111,7 +111,7 @@ test('nobody of them gets out for a crash, and each has one thing to say to it',
     assert.equal(r.said.filter((l) => l === GUESTS[id].crash).length, 2, 'in a minute, and not nine times');
   }
 });
-const near = (r) => ((r.car.x = r.f.ride.dest.x - 60), (r.car.z = r.f.ride.dest.z), r.go(3)), arrive = (r) => (near(r), r.go(30, 0), r);
+const near = (r) => ((r.car.x = r.f.ride.dest.x - Math.min(60, r.f.ride.dest.radius * 0.7)), (r.car.z = r.f.ride.dest.z), r.go(3)), arrive = (r) => (near(r), r.go(30, 0), r);
 test('they say where to stop, pay, and leave their own word on the receipt', () => {
   for (const id of NAMES.filter((n) => !GUESTS[n].pays)) {
     const r = arrive(cab().with(id)), G = GUESTS[id], [[how, paid]] = r.ends;
@@ -169,9 +169,33 @@ test('every place that they go to is on the map of that city, and in each city t
   for (const [city, { files, south, roads }] of Object.entries(CITIES)) {
     const of = ['map', ...(south ? ['south'] : [])].map((m) => `public/${files}${m}/places.json`).filter(existsSync);
     const known = new Set([...of.flatMap((f) => JSON.parse(readFileSync(f, 'utf8')).famous || []), ...roads.doors, ...roads.places, ...roads.southern].filter((p) => !roads.sights.includes(p[1])).map((p) => p[0]));
-    for (const id of NAMES) assert.deepEqual((GUESTS[id].goes[city] ?? []).filter((to) => !known.has(to)), [], `${city}, ${id}`);
+    for (const id of NAMES) assert.deepEqual((GUESTS[id].goes[city] ?? []).filter((to) => !known.has(to) && !GUESTS[id].doors?.[city]?.some((d) => d[0] === to)), [], `${city}, ${id}`);
     assert.ok(NAMES.filter((id) => GUESTS[id].goes[city]?.length).length >= 3, city);
   }
+});
+test('a door that only one of them asks for is in the street that it says, and nobody else knows of it', async () => {
+  const { Nav } = await import('./nav.js'), read = (k) => JSON.parse(readFileSync(`public/map/${k}.json`, 'utf8')), nav = new Nav().read(read('graph'), read('places')), rare = new Rare({ g: { nav }, rank: 1, least: 900 });
+  for (const id of NAMES) for (const [to, , street] of GUESTS[id].doors?.athens ?? []) {
+    const [f] = rare.places(id, { x: 100, z: 900 }), e = nav.edges[rare.street(id, f)];
+    assert.deepEqual([f[0], nav.names[e.name][0], e.main], [to, street, 1]);
+    assert.ok(!nav.places.famous.some((p) => p[0] === to));
+    assert.deepEqual(rare.places(id, { x: f[2] / 10 + 500, z: f[3] / 10 }), [], 'too close by');
+  }
+});
+test('of the lines that hint at something one is said in a ride, never two', () => {
+  const seen = new Set();
+  for (let i = 0; i < 30; i++) {
+    const r = cab({ plain: true }).with('dimotis'), hints = GUESTS.dimotis.road.filter((l) => l.hint).map((l) => l.says);
+    r.f.ride.dest.x = r.f.ride.dest.px = 1e5, (r.f.ride.left = 3000);
+    r.go(30), (r.car.h = 1.6), r.go(260);
+    const on = r.said.filter((l) => hints.includes(l));
+    assert.equal(on.length, 1, r.said.join(' | ')), seen.add(on[0]);
+  }
+  assert.equal(seen.size, 2);
+});
+test('what is asked for about the town hall is understood', () => {
+  const ask = (text) => { const r = cab().with('dimotis'); r.f.ride.dest.x = r.f.ride.dest.px = 1e5, (r.f.ride.left = 3000); for (let i = 0; i < 300 && !r.f.asking; i++) r.go(1); assert.ok(r.f.answers.hears(text), text); r.go(4); return r.said.at(-1); }, [reads, not] = GUESTS.dimotis.road[0].answers.map((a) => a[1]);
+  for (const [text, reply] of [['Από το ίντερνετ.', reads], ['Διαβάζω εφημερίδες.', reads], ['Δεν ενημερώνομαι.', not], ['Από πουθενά.', not], ['Δεν διαβάζω νέα.', not]]) assert.equal(ask(text), reply, text);
 });
 test('what stands on a button fits on it, and what they say is short enough for a cab', () => {
   for (const id of NAMES) for (const l of lines(id)) assert.ok(l.length < 100, l);

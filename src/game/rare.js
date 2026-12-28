@@ -34,8 +34,15 @@ export class Rare {
   places(id, { x, z }, all) {
     const { g: { nav }, rank, least } = this.f, far = (q) => Math.hypot(q[2] / 10 - x, q[3] / 10 - z);
     const goes = nav.places.famous.filter((q) => GUESTS[id].goes[CITY.id]?.includes(q[0]) && far(q) > least + (all ? 0 : MORE) && !raised(nav.edges[q[4]], q[2] / 10, q[3] / 10));
+    for (const [to, en, , ...at] of GUESTS[id].doors?.[CITY.id] ?? []) if (Math.hypot(at[0] - x, at[1] - z) > least + (all ? 0 : MORE)) { const [a, b, c, d] = at.map((m) => Math.round(m * 10)); goes.push([to, en, a, b, null, c, d, 34]); }
     const near = goes.filter((q) => far(q) < REACH[+(rank > 0)]).sort(() => Math.random() - 0.5);
     return near.length || !all ? near : goes.sort((a, b) => far(a) - far(b)).slice(0, 1);
+  }
+  /** The street of such a place, as soon as the streets round it are here: a door of their own (guests.js) is found by its name. */
+  street(id, [to, , x, z, i]) {
+    if (i !== null) return i;
+    const { nav } = this.f.g, name = GUESTS[id].doors[CITY.id].find((d) => d[0] === to)[2];
+    return nav.nearest(x / 10, z / 10, 25, (e) => e.main && nav.names[e.name]?.[0] === name)?.e.i;
   }
   /** How they ask for it: see `known` in fares.js. */
   asks(id, to) {
@@ -44,7 +51,7 @@ export class Rare {
   /** One of them has got in. was: the same ride, before the page was closed. */
   board(R, was) {
     const { f } = this, id = R.p.guest;
-    R.rare = was?.rare ?? { said: [], at: FIRST, h: f.g.car.h };
+    R.rare = was?.rare ?? { said: [], at: FIRST, h: f.g.car.h, hint: Math.random() };
     if (was) return;
     this.met = [...this.met, id];
     try {
@@ -52,7 +59,7 @@ export class Rare {
     } catch {}
     f.g.record.note('guest', { who: id });
     const { crash, road } = GUESTS[id];
-    f.g.sound.preload([crash, road[0]], id);
+    f.g.sound.preload([crash, road[0].ask ?? road[0].says ?? road[0]], id);
   }
   /** A new game. */
   forget() {
@@ -75,7 +82,8 @@ export class Rare {
     S.h += bend * Math.min(1, dt / SETTLES);
     if (f.talk.busy) S.at = Math.max(S.at, R.t + 8); // the two of them have something to talk about
     if (d < NEAR || !open(f, R)) return;
-    const left = G.road.filter((l) => !S.said.includes(l.ask ?? l.says ?? l) && (!l.in || l.in === CITY.id)), c = { ...f.scene(), turned: R.t - S.bend < AFTER };
+    const hints = G.road.filter((l) => l.hint), hint = hints[Math.floor((S.hint ?? 0) * hints.length)];
+    const left = G.road.filter((l) => (!l.hint || l === hint) && !S.said.includes(l.ask ?? l.says ?? l) && (!l.in || l.in === CITY.id)), c = { ...f.scene(), turned: R.t - S.bend < AFTER };
     const l = (S.said.length && R.t > S.last + SEIZED && left.find((q) => q.when?.(c))) || (R.t >= S.at && left.find((q) => !q.when));
     if (!l) return;
     const text = l.ask ?? l.says ?? l;

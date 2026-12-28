@@ -37,6 +37,16 @@ export const testing = () => /^[a-z]+_test_/.test(key('STRIPE_SECRET_KEY'));
 /** The key with which the browser shows Stripe's form on a page of ours, or nothing. Every player can read it there: so only what is made for that gets out, whatever somebody has pasted, and only if it goes with the other one. */
 export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|live)_\w+$/.test(k) && k.startsWith('pk_test_') === testing() ? k : '');
 
+let apple = false, asked = 0;
+/** Whether Stripe shows Apple Pay in its form on a page of ours, for which our address has to be registered there. Asked once an hour, and nobody waits for it: until then the page does not promise it. */
+export function wallet(now = Date.now(), at = stripe) {
+  if (shown() && now - asked > HOUR) {
+    asked = now;
+    void at().paymentMethodDomains.list({ domain_name: new URL(SITE).host, enabled: true }).then(({ data }) => (apple = data.some((d) => d.apple_pay.status === 'active')), (e) => console.warn('[pay] Apple Pay:', (e as Error).message.split('\n')[0]));
+  }
+  return apple && !!shown();
+}
+
 /** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it, or have gone to another device with all that they had (lib/moves.ts): it is once for each. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
 export async function soon(player: string): Promise<number | null> {
   const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,

@@ -15,6 +15,7 @@ const OVER = [2.4, 3.2, 0.8, 4.2, -0.4, -1.8, 5.4, -3.2, 6.8, -4.6, 8.2, -6]; //
 const SLIP = [0.9, 2.5, 1.5]; // m/s from which a cab moves and from which it leaves, and metres by which a foot may slip on the gas: nobody goes away for that
 const MEANT = 3.5; // seconds that a cab with a passenger has to stand before it is taken for more than a stop on the way
 const HEARD = 60; // seconds after a passenger has offered something in which they still get a yes for it, spoken or by a button
+const STRIDE = 0.6, MOMENT = 1.2; // metres that they look ahead of their feet, and seconds in which whoever drives there would be upon them
 const AGAIN = 40; // seconds until anybody may come to the window again when the last one did not get there; else as long as carols.js says (ALONE)
 
 export class Caller {
@@ -192,6 +193,14 @@ export class Caller {
     }
     return true;
   }
+  /** Is somebody driving over this place right now, or will be in a moment? `calm` was asked when they set out, and until they are there the light may have changed: they walked into the side of a bus that had just started, too late for it to stop. */
+  comes(x, z) {
+    const { traffic, others } = this.g;
+    return [...traffic.cars, ...others.solid].some((o) => {
+      const v = Math.abs(o.v || 0), c = Math.cos(o.h), s = Math.sin(o.h), dx = x - o.x, dz = z - o.z, u = dx * c + dz * s, half = (o.len ?? 4.6) / 2 + 0.35;
+      return v > 0.5 && u > -half && u < half + v * MOMENT && Math.abs(dz * c - dx * s) < (o.hw ?? 0.95) + 0.35;
+    });
+  }
   along([x0, z0], [x1, z1]) {
     const n = Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 0.7);
     for (let j = 0; j <= n; j++) if (!this.free(x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n)) return false;
@@ -220,12 +229,12 @@ export class Caller {
     for (const k of this.who) {
       const { wait, push } = beware((k.x - car.x) * c + (k.z - car.z) * s, (k.z - car.z) * c - (k.x - car.x) * s, car.v, dt);
       (k.x -= s * push), (k.z += c * push);
-      const to = wait && k.off ? null : k.way[0], dx = to ? to[0] - k.x : car.x + c * -0.2 + s * 0.4 - k.x, dz = to ? to[1] - k.z : car.z + s * -0.2 - c * 0.4 - k.z, d = Math.hypot(dx, dz), want = to ? this.pace : 0;
+      const to = wait && k.off ? null : k.way[0], dx = to ? to[0] - k.x : car.x + c * -0.2 + s * 0.4 - k.x, dz = to ? to[1] - k.z : car.z + s * -0.2 - c * 0.4 - k.z, d = Math.hypot(dx, dz), on = Math.min(d, STRIDE) / (d || 1), holds = !!to && this.comes(k.x + dx * on, k.z + dz * on) && !this.comes(k.x, k.z), want = to && !holds ? this.pace : 0;
       k.v += (want - k.v) * Math.min(1, dt * 7);
       const th = Math.atan2(dz, dx) - k.h, turn = Math.atan2(Math.sin(th), Math.cos(th));
       if (d > 0.05) k.h += turn * Math.min(1, dt * 9);
       if (to) {
-        const go = push ? 0 : Math.min(d, k.v * dt);
+        const go = push || holds ? 0 : Math.min(d, k.v * dt);
         (k.x += (dx / (d || 1)) * go), (k.z += (dz / (d || 1)) * go);
         if (d < 0.12 + go) k.way.shift();
         if (!k.way.length && !k.off) this.there(k);

@@ -372,6 +372,13 @@
       "when": 1798387730815,
       "tag": "0052_two_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798462872860,
+      "tag": "0053_trials",
+      "breakpoints": true
     }
   ]
 }

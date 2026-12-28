@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { answers, events, logs, moves, passes, players, prompts, rides, sessions } from '../db/schema';
+import { answers, events, logs, moves, passes, players, prompts, rides, sessions, trials } from '../db/schema';
 import { worth } from '../src/game/tales.js';
 import { forget as forgetAddresses } from './bans';
 import { forget as forgetFriends } from './friends';
@@ -15,6 +15,7 @@ import { former } from './moves';
 import { settled } from './settings';
 import { RHYTHMS, type Question } from './talk/ask';
 import type { Quick, Verdict } from './talk/services';
+import { HOSTS } from './talk/roles';
 import { VOICE } from './talk/voices';
 
 const words = (max: number) => z.string().transform((s) => s.slice(0, max)), num = (max: number) => z.number().transform((n) => Math.min(max, Math.max(0, n)));
@@ -29,7 +30,7 @@ export const city = z.string().optional().catch(undefined).transform(cityOf);
 export const line = z.object({ who: z.enum(['d', 'p']), text: words(1200), prompt: z.string().regex(/^[\w-]{1,40}$/).optional().catch(undefined) });
 const ride = { session: z.uuid(), ride: z.uuid() };
 
-export const Start = z.object({ touch: z.boolean(), quality: maybe(words(10)), hour: num(24), weather: words(10), loadMs: maybe(num(600_000).transform(Math.round)), visit: z.uuid().optional(), city, ...place });
+export const Start = z.object({ touch: z.boolean(), quality: maybe(words(10)), hour: num(24), weather: words(10), loadMs: maybe(num(600_000).transform(Math.round)), visit: z.uuid().optional(), city, fresh: z.boolean().optional().catch(undefined), ...place }); // fresh: no passenger has paid them yet, as far as the browser knows. A page from before the tutorial says nothing
 export const Beat = z.object({ session: z.uuid(), seconds: num(120), km: num(10), frameMs: num(1000), thinned: z.partialRecord(z.enum(LEVELS), num(120)).optional().catch(undefined), log: Log.optional().catch(undefined), hear: z.boolean().optional().catch(undefined), ...place }); // hear: somebody is there for the answer
 export const Board = z.object({ ...ride, passenger: words(60), voice: words(20), tourist: z.boolean(), destination: words(120) });
 export const Ride = z.object({
@@ -43,10 +44,11 @@ export const Turn = z.object({
   person: z.object({ name: words(60), about: words(260), woman: z.boolean().optional(), away: z.boolean().optional(), facts: z.array(words(120)).max(3).optional() }), scene: words(700), talk: z.array(line).min(1).max(TALK),
   asked: z.array(words(120)).max(40), rumour: words(90).optional(), map: words(4000).optional(), rhythm: z.enum(RHYTHMS),
   prompt: words(40).optional(), fresh: z.boolean().optional(), sells: z.boolean().optional(), typed: z.boolean().default(false),
+  host: z.enum(HOSTS).optional().catch(undefined), // the passenger who says how things are done, and whether the driver has a pass
 });
 export type Turn = z.infer<typeof Turn>;
 
-export async function start(player: string | null, s: z.infer<typeof Start>) {
+export async function start(player: string | null, { fresh: _, ...s }: z.infer<typeof Start>) {
   const d = await db(), id = player || randomUUID();
   await d.insert(players).values({ id }).onConflictDoUpdate({ target: players.id, set: { seenAt: sql`now()` } });
   const [{ session }] = await d.insert(sessions).values({ playerId: id, ...s }).returning({ session: sessions.id });
@@ -129,6 +131,7 @@ async function drop(player: string) {
   await forgetFriends(player); // before their shifts are gone
   await d.delete(players).where(eq(players.id, player));
   await forgetAddresses(player);
+  await d.delete(trials).where(eq(trials.playerId, player));
   await d.delete(moves).where(eq(moves.to, player));
   await d.update(moves).set({ from: randomUUID() }).where(eq(moves.from, player)); // whoever has it now has still got it from somewhere
 }

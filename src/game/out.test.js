@@ -266,7 +266,7 @@ test('after one crash too many they get out where the cab stands, pay nothing an
   r.f.out('voice'); // a word of the driver costs nothing more
   assert.ok((await r.go(5, { until: r.left })) <= 0.5);
   assert.deepEqual([r.ends, r.f.money, r.f.done, r.f.stars, r.notes.at(-1)[0], r.notes.at(-1)[1].stars], [[['left', undefined]], 10, 5, [1], 'had enough', 1]);
-  assert.match(r.toasts.at(-1), /χωρίς να πληρώσει και σας έβαλε ένα αστέρι$/);
+  assert.equal(r.toasts.at(-1), 'Μετά από 4 τρακαρίσματα ο πελάτης κατέβηκε χωρίς να πληρώσει και σας έβαλε ένα αστέρι', 'and the driver reads why');
   assert.ok(ENOUGH.some((l) => l[0] === r.said.at(-1)));
 });
 test('what they promised to a driver who refused is not cut by crashes, but goes with them when they leave', async (t) => {
