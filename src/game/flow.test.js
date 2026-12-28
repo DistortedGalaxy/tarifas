@@ -653,6 +653,19 @@ test('a street that the map lets begin half a metre behind itself does not end t
     assert.ok(straight > 40, `${straight} of 60 go straight on`);
   }
 });
+test('where the map has two points on top of each other, the lanes do not go sideways across the street', () => {
+  const N = [[0, 0], [3000, 0]];
+  for (const [x, z] of [[0, 3], [2, -1], [-1, 2]]) for (const at of [0, 3000]) {
+    const pts = at ? [0, 0, at + x, z, 3000, 0] : [0, 0, x, z, 3000, 0], town = new Nav().read({ names: [['', '']], boundary: [], nodes: N, edges: [[0, 1, 1, 0, 1, 134, 50, 1, 4, pts, 15, 0, 0]] }), flow = new Flow(town, 0);
+    for (let k = 0; k < 4; k++) for (let L = flow.lane(town.edges[0], 1, k), s = 0; s <= L.len; s += 0.5) assert.ok(L.at(s, [0, 0, 0, 0])[2] > 0.97, `lane ${k}, ${s} m along it`);
+  }
+  // and on the map: no lane of an avenue begins or ends across it
+  const flow = new Flow(nav, 0), askew = nav.edges.filter((e) => e?.main && e.cls <= 1 && e.fwd.some((_, k) => [0, 1].some((end) => {
+    const L = flow.lane(e, 1, k), [, , x, z] = L.at(end * L.len, [0, 0, 0, 0]);
+    return ![0, 3, 6, 9, 12].some((far) => { const [, , u, w] = nav.at(e, end ? Math.max(e.len - far, 0.1) : Math.min(far + 0.1, e.len), 1); return x * u + z * w > 0.76; }); // some streets have a bend there
+  })));
+  assert.deepEqual(askew.map((e) => e.i), []);
+});
 test('no big street of the map ends for the cars where it goes straight on', () => {
   const flow = new Flow(nav, 0), lost = [];
   for (const e of nav.edges) if (e?.main && e.cls < 3) for (const dir of e.one ? [1] : [1, -1]) {

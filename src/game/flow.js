@@ -89,13 +89,16 @@ const tip = (nav, e, dir, end = false) => {
   const p = nav.at(e, end ? e.len - 0.1 : 0.1, dir), far = Math.min(1.5, e.len / 2), [, , x, z] = nav.at(e, end ? e.len - far : far, dir);
   return p[2] * x + p[3] * z < 0 ? [p[0], p[1], x, z] : p;
 };
-/** The points of such a street without that one. */
+/** The points of such a street without that one, and without those that lie on top of the one before: two of them a few centimetres apart lead anywhere, and the outer lanes of an avenue went five metres to the side there, right across it. */
 const tidy = (pts) => {
+  const near = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) < TWICE, last = pts[pts.length - 1];
+  if (pts.length > 2) pts = pts.reduce((all, q, i) => (i && i < pts.length - 1 && (near(all[all.length - 1], q) || near(q, last)) ? all : [...all, q]), []);
   const back = ([p, q, r]) => { const x = q[0] - p[0], z = q[1] - p[1]; return Math.hypot(x, z) < 1.2 && x * (r[0] - q[0]) + z * (r[1] - q[1]) < 0; };
   if (pts.length > 2 && back(pts)) pts = pts.filter((_, i) => i !== 1);
   if (pts.length > 2 && back(pts.slice(-3).reverse())) pts = pts.filter((_, i) => i !== pts.length - 2);
   return pts;
 };
+const TWICE = 0.6, STUB = 0.3; // metres: points of a street closer together than that are one, and what is left of one at an end where a lane is cut off, too short to say which way it goes
 const STRAIGHT = 0.955; // the cosine: what turns off by less goes straight on
 /** How far to the right a lane that leans is after s metres: more and more towards the end. */
 const leant = ({ a, b }, s, len) => (a && s < a.far ? a.y * (1 - s / a.far) ** 2 : 0) + (b && len - s < b.far ? b.y * (1 - (len - s) / b.far) ** 2 : 0);
@@ -410,7 +413,7 @@ export class Flow {
       const t = (s - cum[k - 1]) / (cum[k] - cum[k - 1] || 1);
       return [pts[k - 1][0] + (pts[k][0] - pts[k - 1][0]) * t, pts[k - 1][1] + (pts[k][1] - pts[k - 1][1]) * t];
     };
-    return [at(a), ...pts.filter((_, i) => cum[i] > a + 0.05 && cum[i] < b - 0.05), at(b)];
+    return [at(a), ...pts.filter((_, i) => cum[i] > a + STUB && cum[i] < b - STUB), at(b)];
   }
   turn(A, B) {
     const key = `${A.key}>${B.key}`;
@@ -559,9 +562,9 @@ export class Flow {
   keeps(L, o, c) {
     const { n, lo } = this.lanes(o.e, o.dir), kerb = n - 1, end = brink(L.pts, true), to = (q) => joint(end, brink(this.lane(o.e, o.dir, q).pts, false));
     const by = to(kerb);
-    if (kerb === lo || !by || Math.abs(by.s) < ASTEP) return kerb;
-    if (Math.abs(by.s) < FARTHEST && (this.calls(o, c) || this.onward(o.e, o.dir).some((q) => q.e !== o.e && this.calls(q, c) && this.straight(o, q)))) return kerb;
-    let best = kerb, least = Math.abs(by.s) - 0.3;
+    if (kerb === lo || (by && Math.abs(by.s) < ASTEP)) return kerb;
+    if (by && Math.abs(by.s) < FARTHEST && (this.calls(o, c) || this.onward(o.e, o.dir).some((q) => q.e !== o.e && this.calls(q, c) && this.straight(o, q)))) return kerb;
+    let best = kerb, least = by ? Math.abs(by.s) - 0.3 : 9; // none: it is too far to the side for a bus to get there in one go
     for (let q = kerb - 1; q >= lo; q--) { const j = to(q); if (j && Math.abs(j.s) < least) (least = Math.abs(j.s)), (best = q); }
     return best;
   }
