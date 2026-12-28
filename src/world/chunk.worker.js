@@ -268,7 +268,7 @@ function markings(c, ox, oz) {
 
 /** The buildings of a chunk with rings in metres relative to it. Kept only while one message is being answered. */
 const eachBuilding = (c) => (c.list ??= [...readBuildings(c)]);
-function* readBuildings(c) {
+export function* readBuildings(c) {
   const B = c.s.bld || NONE, shops = c.shops.map(([x, z]) => [x * Q, z * Q]);
   let p = 0, no = 0, front = 0;
   while (p < B.length) {
@@ -305,7 +305,7 @@ function* readBuildings(c) {
     const at = [c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]];
     (b.q = quarter(...at)), (b.theirs = theirs(...at)); // a part of town with a look of its own
     if (aged(b)) b.style = 1;
-    GROUND.folk?.mark(b, works(b) || forsaken(b)); // houses that only this city has
+    if (!sat) GROUND.folk?.mark(b, works(b) || forsaken(b)); // houses that only this city has; a measured one brings its own roof and oriels
     const taught = [0, 2, 5].includes(b.style) && c.taught?.includes(b.seed);
     if (taught) (b.style = 5), (b.kept = true), (b.paint = yards.painted(b.seed)); // a school has classrooms, not shops
     const calm = (homes = c.homes) => taught || !!homes?.has(b.seed) || homely(b, !central(c.ox + b.rings[0][0][0], c.oz + b.rings[0][0][1]));
@@ -320,7 +320,7 @@ function* readBuildings(c) {
     b.paint = b.look.wall ?? b.paint ?? paint(b);
     // where only the height was mapped, nobody has rooms of five metres and more
     if ((b.style === 0 || b.style === 2) && b.levels > 1 && (b.height - 4.1) / (b.levels - 1) > 4.6) b.levels = Math.round((b.height - 4.1) / 3.2) + 1;
-    if (sat) portrait.pose(b, sat, c.ox, c.oz), (b.paint = sat.paint);
+    if (sat) portrait.pose(b, sat, c.ox, c.oz), (b.paint = sat.paint), sat.tiles && GROUND.folk && (b.tiled = {});
     yield b;
   }
 }
@@ -692,6 +692,7 @@ function fences(c, ox, oz, tri, idx, p, col) {
   const at = [(ox - X0) / CHUNK, (oz - Z0) / CHUNK];
   for (const [ax, az, bx, bz] of [...yards.walls(...at), ...metro.walls(...at), ...fromSites('walls').flatMap((f) => f(...at))]) col.push(ax, az, bx, bz, Math.max(H(ax, az), H(bx, bz)) + 2);
   for (const b of eachBuilding(c)) if (b.own) for (const [a, z] of lowly.walls(b)) col.push(ox + a[0], oz + a[1], ox + z[0], oz + z[1], b.y + 1.5);
+  for (const b of c.list) if (b.portrait) for (const [a, z] of portrait.stops(b)) col.push(ox + a[0], oz + a[1], ox + z[0], oz + z[1], b.y + 3);
   for (const [ax, az, bx, bz, h] of plots.walls(c.plots)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
   for (const [ax, az, bx, bz, h] of edges.walls(c)) col.push(ox + ax, oz + az, ox + bx, oz + bz, Math.max(H(ox + ax, oz + az), H(ox + bx, oz + bz)) + KERB + h);
   const W = c.s.quay || NONE; // nobody drives into the sea
