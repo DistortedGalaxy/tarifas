@@ -102,4 +102,6 @@ Anybody may use, change and pass on this code, but not commercially: [PolyForm N
 
 Required Notice: Copyright Christos Porios and the contributors to Ταρίφας (https://www.tarifas.cab)
 
+What somebody contributes stays theirs. With a pull request they agree to two things: that their code is given out under this licence, and that Christos Porios may also use it commercially in Ταρίφας, which sells passes to cover its costs.
+
 What comes from others keeps its own terms, whatever that licence says: the data of the maps (OpenStreetMap and Overture Maps, mostly ODbL; ESA WorldCover, CC BY 4.0), the fonts (`src/ui/fonts/LICENSE`, `src/world/fonts/LICENCES`), the photographs, models and signs that are CC0, and the packages from npm. Where each is used stands above.
