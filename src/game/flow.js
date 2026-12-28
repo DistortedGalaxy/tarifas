@@ -1010,6 +1010,8 @@ export class Flow {
       const clear = this.around(c.x, c.z).every((o) => {
         if (o === c || apart(o, c)) return true;
         const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn, w = -dx * sn + dz * cs + c.side - to, oncoming = Math.cos(o.h - c.h) < 0.2, both = c.hw + o.hw, half = (c.len + o.len) / 2 - 4.6;
+        // whoever waits behind it is not beside it: past a cab by the kerb it moves over by less than a metre, so the next one in the queue, and every motorcycle in there, counted as in the way of that, and nobody ever went (28 Dec 2026). The same once it moves and they come along behind it. Nor is who has just gone on ahead in this lane
+        if (!oncoming && (u < 0 ? o.v < Math.max(1, c.v + 0.5) && u < 0.3 - (c.len + o.len) / 2 : o.v > 1 && Math.abs(w + to) < both - 0.1)) return true;
         return Math.abs(w) > both + (oncoming ? 0.4 : 0.05) || u < (oncoming ? -4 : -8 - o.v * 1.6) - half || u > 24 + half + (oncoming ? Math.max(o.v, 5) * 5 : 0);
       });
       if (clear) return to;
@@ -1444,16 +1446,17 @@ export class Flow {
     c.blink = c.halt === OUT ? -1 : bus ? 0 : BOTH;
     if (c.left > 0) return;
     if (c.halt === REST) (c.halt = OUT), (c.left = bus ? 2 : 1.2), (c.wait = 0); // the indicator first
-    else if (this.free(c, bus && c.wait > 6)) bus ? this.served(c) : (c.halt = 0);
+    else if (this.free(c, c.wait > 6)) bus ? this.served(c) : (c.halt = 0);
     else (c.left = 0.3), (c.wait += 0.3);
   }
-  /** Can it get back into the middle of its lane, or is somebody just coming past? Whoever stands behind it, at its bumper even, is not in the way: it leaves forwards. firm: it has blinked for long enough, and now those have to let it out who are not beside it yet, or stand there and wait for it. */
+  /** Can it get back into the middle of its lane, or is somebody just coming past? Whoever stands behind it, at its bumper even, is not in the way: it leaves forwards. firm: it has blinked for long enough, and now those who stand there and wait for it no longer keep it, with their nose beside its tail even: a driver who had begun to go round it waited for it, and it for them, for minutes (28 Dec 2026).
+      A bus is also let out by those who come up behind it and are not beside it yet. */
   free(c, firm) {
     const cs = Math.cos(c.way), sn = Math.sin(c.way);
     const clear = (o) => {
-      const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn, half = (c.len + (o.len || 4.6)) / 2;
+      const dx = o.x - c.x, dz = o.z - c.z, u = dx * cs + dz * sn, half = (c.len + (o.len || 4.6)) / 2, moves = o.v > 0.7;
       if (o === c || apart(o, c) || Math.abs(dz * cs - dx * sn + c.side) > c.hw + (o.hw ?? 0.9) + 0.15 || u > half + 0.5) return true;
-      return -u - half > (firm ? (o.v > 0.7 ? -0.4 : 3 - c.len) : o.v > 0.7 ? 3 + o.v * 1.8 : -0.4);
+      return -u - half > (moves ? (firm && long(c.kind) ? -0.4 : 3 + o.v * 1.8) : firm ? Math.min(3 - c.len, -c.len / 2) : -0.4);
     };
     return this.around(c.x, c.z).every(clear) && this.cabs.every(clear);
   }

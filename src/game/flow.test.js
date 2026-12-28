@@ -358,6 +358,26 @@ test('a car goes round a cab that stands alone, and stays behind one that is in 
   ahead.s = 166; // now there is one
   until(flow, 40, () => c.x > cab.x + 5 && Math.abs(c.side) < 0.4, 'it does not get past', () => { (ahead.v = 0), assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 })); if (ahead.x < 160) ahead.s = 166; });
 });
+test('those who queue behind a cab at a taxi rank get past it one after the other, with motorcycles among them', () => {
+  for (const [one, lanes, wide] of [[1, 1, 58], [0, 2, 86]]) for (const kinds of [[0, 0, 0], [0, MOTO, 1], [6, MOTO, 0]]) {
+    const town = lineOf(lanes, [], 300, one), [e] = town.edges;
+    (e.hw = wide / 20), (e.free = [-e.hw + 1, e.hw - 1]);
+    const flow = new Flow(town, 0), cab = { x: 160, z: e.hw - 1.02, h: 0, v: 0 }, all = kinds.map((kind, i) => put(flow, e, 0, 146 - i * 8, kind));
+    if (kinds[1] === MOTO) all[1].side = -1.4; // it stands beside the tail of the first one, where motorcycles get to in a queue
+    flow.cabs = [cab];
+    until(flow, 60, () => all.every((c) => c.x > cab.x + 6 || c.route[c.i].e !== e), `${kinds} wait behind it, one way: ${one}`, () => { for (const c of all) assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 }), 'they drive through it'); });
+  }
+});
+test('a car at the kerb drives off though a driver who had begun to go round it stands with their nose beside its tail, and does not touch them', () => {
+  for (const kind of [0, 1, 2, 5]) for (const [back, aside, h] of [[4.2, -1.6, -0.35], [3.6, -1.9, -0.2], [3.2, -2.2, 0]]) {
+    const flow = new Flow(lineOf(2, []), 0), c = put(flow, flow.nav.edges[0], 1, 150, kind);
+    Object.assign(c, { halt: 2, spot: 150, side: 1, berth: 1, left: 2 }), flow.pose(c, true), flow.halts.push(c);
+    const cab = { x: c.x - back, z: c.z + aside, h, v: 0 };
+    flow.cabs = [cab];
+    const secs = until(flow, 40, () => c.x > 175, `kind ${kind} stands there for ever, with a cab ${back} m behind its middle`, () => assert.ok(!touch(c, { ...cab, len: 4.6, hw: 0.9 }, 0.2), 'it drives into the cab'));
+    assert.ok(secs > 6, 'it does not wait to see whether they drive on');
+  }
+});
 test('two buses do not stand nose to nose on both sides of a narrow street', () => {
   const town = lineOf(2, [[0, 1, 1400, 1400, 36, 1, 'A', ''], [0, -1, 1660, 1660, -36, 1, 'B', '']], 300, 0), flow = new Flow(town, 0), [e] = town.edges;
   for (const [west, east] of [[60, 100], [100, 60], [90, 90], [100, 20]]) {
