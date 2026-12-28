@@ -139,7 +139,7 @@ for (const s of schools) {
     const worth = (n && n.d < 2.5 ? 100 : 0) + Math.min(l, 30) - street * 4;
     if (street < 12 && (!best || worth > best.worth)) best = { worth, p, d: [(b[0] - a[0]) / l, (b[1] - a[1]) / l] };
   });
-  const seed = seedOf(s.id);
+  const seed = PLACE.looks?.(...ringOf(s.line)[0]) ?? seedOf(s.id);
   if (!best) { lay('school', seed, runs); continue; }
   lay('school', seed, runs.flatMap((r) => opened(r, best.p)));
   // the side of the street is where the name can be read
