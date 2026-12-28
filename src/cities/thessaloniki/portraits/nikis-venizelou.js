@@ -85,7 +85,7 @@ const glass = {
     ['S', 20, 25.9, -0.3, 0.42, 2.7, 3.05, 0xeeede8], ['S', 20, 25.9, 0.98, 1.06, 2.8, 2.88, 0xeeede8], ...[20, 22.9, 25.8].map((u) => ['S', u, u + 0.08, 0.4, 1, 2.8, 2.88, 0xeeede8]), ['S', 16.3, 17.1, -0.2, 0.45, 0.5, 1.1, 0xb98d55], ['S', 17.3, 18, -0.2, 0.55, 0.6, 1.2, 0xc79c63], ['S', 18.2, 18.9, -0.2, 0.9, 0.5, 1.1, 0xe8e4d8], ['S', 15.2, 15.7, -0.2, 1.6, 0.9, 1.3, 0xe2d8c0],
     ...HUM.map(([u, k]) => cooler('S', u, C0 + CH * k + 0.05, 0.3)),
   ],
-  cloths: [['S', -0.1, 11.5, 5.1, 2.7, 1.75, 0x33312e], ['S', 15.2, 19.05, 4.9, 2.1, 0.75, 0x2f97b8], ['S', 19.15, 26.3, 5, 2.4, 0.95, 0x3c3a36]],
+  cloths: [['S', -0.1, 11.5, 5.1, 2.7, 1.75, 0x181716], ['S', 15.2, 19.05, 4.9, 2.1, 0.75, 0x2f97b8], ['S', 19.15, 26.3, 5, 2.4, 0.95, 0x1c1b19]],
   hedges: [['S', 20.2, 25.8, 2.85, 0.75]],
   boards: [
     ...HUM.map(([u, k]) => fan('S', u, C0 + CH * k + 0.05, 0.3)),
@@ -97,7 +97,7 @@ const glass = {
     poster: [360, 102, (g, w, h) => { ground(g, w, h, '#d3d24a'), says(g, 'S&S', 42, 28, 60, 'wide', 32, '#5d5f55'), says(g, 'SECURITY', 66, 80, 110, 'wide', 26, '#5d5f55'), says(g, 'ΥΠΗΡΕΣΙΩΝ', 150, 24, 90, 'plain', 15, '#5d5f55'), says(g, 'ΑΣΦΑΛΕΙΑΣ', 150, 44, 90, 'plain', 15, '#5d5f55'), (g.strokeStyle = '#5d5f55'), (g.lineWidth = 3); for (const x of [225, 262, 300, 336]) for (const y of [28, 72]) g.strokeRect(x - 12, y - 14, 24, 24); (g.fillStyle = '#9da09a'); for (const x of [118, 204, 281]) g.fillRect(x, 0, 3, h); }],
     big: [500, 100, (g, w, h) => { ground(g, w, h, '#d3d24a'), says(g, 'S&S', 105, 26, 110, 'wide', 50, '#6b6d60'), says(g, 'SECURiTY', 295, 62, 370, 'wide', 74, '#6b6d60'), (g.fillStyle = '#9da09a'); for (let k = 1; k < 7; k++) g.fillRect((w * k) / 7, 0, 3, h); }],
     seams: [560, 17, (g, w, h) => { ground(g, w, h, '#e6e6e1'), (g.fillStyle = '#a5a59f'); for (let k = 0; k < 21; k++) g.fillRect((w * k) / 21, 0, 1.5, h); }],
-    name: [700, 160, (g, w, h) => { ground(g, w, h, '#454340'), says(g, '191', 72, 112, 60, 'thin', 44, '#0a0a0b', 400), says(g, '7', 111, 112, 26, 'thin', 44, '#5f9ccc', 400), says(g, 'Thessaloniki', 212, 112, 170, 'brush', 34, '#0a0a0b'), (g.fillStyle = '#0c0c0d'), g.fillRect(140, 132, 150, 2), (g.fillStyle = '#3a3835'); for (const x of [175, 350, 525]) g.fillRect(x, 0, 1.5, h); }],
+    name: [700, 160, (g, w, h) => { ground(g, w, h, '#201f1d'), says(g, '191', 72, 112, 60, 'thin', 44, '#0a0a0b', 400), says(g, '7', 111, 112, 26, 'thin', 44, '#5f9ccc', 400), says(g, 'Thessaloniki', 212, 112, 170, 'brush', 34, '#0a0a0b'), (g.fillStyle = '#0c0c0d'), g.fillRect(140, 132, 150, 2), (g.fillStyle = '#3a3835'); for (const x of [175, 350, 525]) g.fillRect(x, 0, 1.5, h); }],
     book: [350, 126, (g, w, h) => { ground(g, w, h, '#eceae4'), says(g, 'Πρωτοπορία', w / 2, 45, w * 0.92, 'slab', 64, '#c3242c'), (g.fillStyle = '#3a3a3c'), g.fillRect(w * 0.25, 78, w * 0.5, 17), says(g, 'ΒΙΒΛΙΑ-ΠΕΡΙΟΔΙΚΑ-ΚΟΜΙΚΣ', w / 2, 87, w * 0.46, 'plain', 13, '#ffffff'), says(g, 'Bookstore', w * 0.2, 110, w * 0.3, 'plain', 19, '#0a0a0b', 400); }],
     gift: [385, 78, (g, w, h) => { ground(g, w, h, '#2fa79e'), says(g, 'GIFT STORE', w * 0.26, h * 0.52, w * 0.42, 'plain', 32, '#f1f7f5', 400), says(g, 'ART SOUVENIRS', w * 0.75, h * 0.52, w * 0.44, 'plain', 32, '#f1f7f5', 400), (g.fillStyle = '#f1f7f5'), g.fillRect(w * 0.487, h * 0.3, 10, h * 0.42); }],
     nu: [90, 100, (g, w, h) => { ground(g, w, h, '#202122'); [['NU', 22], ['MODERN', 48], ['GREEK', 74]].forEach(([s, y]) => says(g, s, w / 2, y, w * 0.8, 'plain', 21, '#e9e7e0', 400)); }],
