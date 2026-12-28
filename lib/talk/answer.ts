@@ -9,7 +9,7 @@ const DULL = ['agree', 'bored']; // moods
 /** Whether a recorded word is all the answer that is needed. It costs next to nothing, and the driver can go on at once. */
 export function enough(q: Question, quick: Quick) {
   if (quick.way) return quick.way !== 'other' && quick.way !== 'again'; // the map answers the rest, in the game
-  if (q.role) return false; // the recorded reactions are in none of these voices
+  if (q.role || q.guide) return false; // the recorded reactions are in none of these voices
   const said = q.talk.at(-1)?.text || '', asks = /[;?]\s*$/.test(said), drivers = q.talk.filter((l) => l.who === 'd').length;
   if (astray(q)) return !q.talk.some((l) => l.who === 'p' && ABROAD.some(([, en]) => en === l.text)); // «sorry, I don't speak Greek», once. After that they do their best
   if (quick.maybe || quick.mood === 'cold') return false; // they see for themselves what it was about, and an insult gets an answer of their own
