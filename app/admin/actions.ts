@@ -242,6 +242,13 @@ export async function guard(f: FormData) {
   if (to) await changeCity({ guard: to });
   revalidatePath('/admin/wireless/settings');
 }
+/** The same for one part of that alone: whoever goes on courting a driver who does not want it. */
+export async function courting(f: FormData) {
+  await requireAdmin();
+  const to = GUARDS.find((g) => g === text(f, 'to'));
+  if (to) await changeCity({ courting: to });
+  revalidatePath('/admin/wireless/settings');
+}
 /** Whether the wireless has a second channel: only while the first is full, always, or never. */
 export async function second(f: FormData) {
   await requireAdmin();
