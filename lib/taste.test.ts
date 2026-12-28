@@ -10,7 +10,9 @@ const { db, rows } = await import('./db'), { TASTE, limited } = await import('./
 before(async () => void (await fresh()));
 const now = Date.now;
 let who = 0, later = 0;
-beforeEach(() => void (Date.now = () => now() + (later += 60e3))); // the settings are read anew after some seconds
+const wait = () => void (later += 15e3); // the settings are read anew after some seconds. Not a step for each look at the clock: the database looks at it as well, hundreds of times, and soon it is tomorrow
+Date.now = () => now() + later;
+beforeEach(wait);
 const player = () => `00000000-0000-4000-8000-${String(++who).padStart(12, '0')}`, from = (n = 1) => new Headers({ 'x-forwarded-for': `1.2.3.${n}` });
 const ask = async (p: string, kind: 'turn' | 'ear' | 'judge' | 'speak' = 'turn', n = 1) => limited(kind, p, from(n), { taste: (await taste(p))?.most });
 /** They have driven, since so many hours, and this is what became of their ride. */
@@ -45,9 +47,9 @@ test('one address does not get it for ever, and all together no more than an adm
   assert.deepEqual([await ask(player(), 'turn', 2), await ask(player(), 'turn', 3)], ['you', null]);
   const [{ n }] = await rows<{ n: number }>(sql`select n from usage where day = ${day} and key = 'all:taste-turn'`), p = player();
   await settle({ tastes: n + 2 });
-  Date.now = () => now() + (later += 60e3);
+  wait();
   assert.deepEqual([(await taste(p))!.left, await ask(p, 'turn', 4), await ask(p, 'turn', 4), await ask(p, 'turn', 4), (await taste(p))!.left], [2, null, null, 'you', 0]);
   await settle({ tastes: 0 });
-  Date.now = () => now() + (later += 60e3);
+  wait();
   assert.deepEqual([await taste(p), await ask(player(), 'turn', 5)], [null, 'off']);
 });
