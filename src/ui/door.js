@@ -182,10 +182,10 @@ export class Door {
     const e = this.text.querySelector('.hurry') || this.text.appendChild(Object.assign(document.createElement('p'), { className: 'hurry' }));
     e.textContent = secs === null ? '' : `Περιμένει κόσμος. Η άδεια μένει δική σας για ${secs}″ ακόμη.`;
   }
-  /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. */
-  out(why, until) {
+  /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. kept: for so many seconds they get the place in the queue back that they had. */
+  out(why, until, kept) {
     const near = why === 'near', [head, says] = OUT[until && !near ? 'banned' : why], ends = until && !near && until - Date.now() < 366 * 86400e3 && `Μπορείτε να ξαναμπείτε ${till(until)}.`;
-    this.show('out', { head, says: [ends, says], go: until ? '' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Αρχική σελίδα' });
+    this.show('out', { head, says: [ends, says, kept && `<b>Σας κρατάμε τη θέση στην ουρά ως ${till(Date.now() + kept * 1000)}.</b> Πατήστε το κουμπί μόλις γυρίσετε.`], go: until ? '' : kept ? 'Γύρισα' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Αρχική σελίδα' });
   }
   /** The other cabs, while somebody waits. */
   cabs(list) {

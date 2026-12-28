@@ -93,7 +93,7 @@ Each city has a server of its own, which knows only that one: `CITY_ID=thessalon
     menu ─ join ─┬─ licence free ─────────────── explainer ─ driving ─ out ─ menu
                  └─ none free ── waiting room ──────┘
 
-- A licence offered to somebody is held for 45 seconds. The page plays a sound and changes its title. No answer: it goes to the next in line.
+- A licence offered to somebody is held for 45 seconds. The page plays a sound and changes its title. No answer: it goes to the next in line, and whoever has missed it has their old place in the queue back if they press the button within 30 minutes (`missed` in `server/city.ts`). Until they do, nothing is offered to them, so no licence waits for somebody who is not there.
 - Connection lost: the licence, or the place in the queue, is kept for 60 seconds. A reload costs nothing.
 - **Somebody waiting and a driver idle for 3 minutes:** a warning, 30 seconds, then the licence moves on. A hidden tab counts as idle. From 23:50 on New Year's Eve until 00:10 nobody has to touch anything (`watched` in `src/game/season.js`): people park and look at the fireworks. Their tab still has to be open in front.
 - **No limit on a shift.** Whoever is driving drives for as long as they like, however many are waiting. A licence comes free only when its driver stops, goes idle or loses the connection.
