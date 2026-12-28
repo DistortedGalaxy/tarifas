@@ -135,8 +135,9 @@ test('what the passenger agrees to pay is kept for the receipt, and the server i
   Object.assign(t, { log: [], tales: [], can: { think: true, quick: true }, ride: () => '', mic: {} });
   Object.assign(t.f, { ride: R, done: 30, hush: 0, tape: { put() {}, mark() {}, stop() {} }, refusal: { settle() {} }, workshop: { sells: () => false }, facts: () => '', shown: () => 0, show() {}, say() {} });
   t.g = { hud: { thirst() {}, advice() {} }, sound: { ...t.g.sound, deaf: false, say() {} }, record: { ...t.g.record, session: 's', fault: (...e) => assert.fail(e.join()) } };
+  t.f.g = t.g;
   let sent;
-  const rows = [{ t: 'quick', reply: true }, { t: 'pays', sum: 17 }, { t: 'say', text: 'Ορίστε.' }, { t: 'words', line: 'Ορίστε.', other: '' }, { t: 'end' }];
+  const rows = [{ t: 'quick', reply: true, marks: { absurd: 1, real: 5, taxi: 1 } }, { t: 'pays', sum: 17 }, { t: 'say', text: 'Ορίστε.' }, { t: 'words', line: 'Ορίστε.', other: '' }, { t: 'end' }];
   globalThis.fetch = async (_, o) => ((sent = JSON.parse(o.body)), new Response(rows.map((r) => JSON.stringify(r) + '\n').join('')));
   await t.answer(R, 'give', {});
   assert.deepEqual([sent.money, R.deal], [undefined, undefined], 'a story');
