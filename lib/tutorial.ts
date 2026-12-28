@@ -32,7 +32,9 @@ export async function free(player: string | null): Promise<{ left: number; most:
     const [r] = await rows<{ all: number; had: number; old: boolean }>(sql`
       select coalesce((select n from usage where day = ${today} and key = 'all:tutorial-turn'), 0) as all,
         (select coalesce(sum(n), 0)::int from usage where day >= ${today} - 1 and key = ${`player:${player}:tutorial-turn`}) as had, ${old(player)} as old`);
-    return r.old ? null : { left: Math.max(0, Math.min(HOSTED.turn[0] - r.had, most - r.all)), most, as: 'tutorial' };
+    if (r.old) return null;
+    if (tutorial === 'trial' || r.had || r.all < most) return { left: Math.max(0, Math.min(HOSTED.turn[0] - r.had, most - r.all)), most, as: 'tutorial' };
+    // for everybody, but the day has no more of it: whoever comes now has a passenger like any other, and with them what that one gives
   }
   const some = await taste(player);
   return some && { ...some, as: 'taste' };

@@ -84,7 +84,7 @@ export function found(items: Note[]): Row[] {
     else if (what === 'check') add('check', m.ran ? 'ran' : m.left ? 'left' : m.again ? 'again' : m.fine ? 'fined' : 'blew', took(m.secs), undefined, money(m.fine) || undefined);
     else if (what === 'closed') add(m.kind === 'march' ? 'march' : 'market', m.in ? 'in' : 'near');
     else if (what === 'omen') add('omen', word(m.theme));
-    else if (what === 'tutorial') add('host', word(m.line)); // what the first passenger has said of the game, only for lib/firsttime.ts
+    else if (what === 'tutorial') add('host', word(m.line), undefined, typeof m.ride === 'string' && /^[\da-f-]{36}$/.test(m.ride) ? m.ride : undefined); // what the first passenger has said of the game, only for lib/firsttime.ts
     else if (what === 'fireworks') add('fireworks', 'saw');
     else if (what === 'air') add('air', 'spoke');
     else if (what === 'thanks') add('thanks', m.stars ? 'star' : 'full');

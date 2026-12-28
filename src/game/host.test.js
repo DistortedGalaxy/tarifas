@@ -49,8 +49,15 @@ test('whoever has a pass hears that all of them will answer', () => {
 });
 test('without anybody who could answer there is no word about talking', () => {
   const { said, go } = cab({ on: false });
-  go(75), go(20, 200);
+  go(30), assert.deepEqual(said, lines('hello', 'others'), 'there is room for it sooner');
+  go(45), go(20, 200);
   assert.deepEqual(said, lines('hello', 'others', 'more'));
+});
+test('on a short ride the others still come, before the last one', () => {
+  const { R, said, go } = cab();
+  R.dist = R.left = 700;
+  go(25, 340), go(60, 100);
+  assert.deepEqual(said, lines('hello', 'ai', 'pass', 'others', 'more'));
 });
 test('nothing new right before the end, nor over a turn that is close', () => {
   const a = cab(), b = cab();

@@ -20,7 +20,7 @@ export const RADIO = ['Τους μιλάτε στον ασύρματο.', 'You c
 export const ASK = [['Ρωτήστε ό,τι θέλετε για το παιχνίδι.', 'Ask anything about the game.'], ['Πώς βγάζω πιο πολλά λεφτά;', 'How do I make more money?']];
 const START = 2, SPEAKS = 13, TELLS = 40, OTHERS = 62; // seconds into the ride from which the first four may be said
 const GAP = 9, AFTER = 3; // seconds of peace between two of them, and after an answer: the driver may want to ask on
-const NEAR = 320, END = 90; // metres before the end where the last one is due, and where nothing new begins
+const NEAR = 320, SHORT = 220, END = 90; // metres before the end where the last one is due, up to where the one about the others may still come before it on a short ride, and where nothing new begins
 
 /** ?tutorial and ?tutorial=0 choose, to try it out. */
 const wanted = (() => {
@@ -50,7 +50,7 @@ export class Host {
     if (!has('hello')) return 'hello';
     if (this.hears && !has('ai')) return R.t > SPEAKS || half ? 'ai' : undefined;
     if (this.hears && has('ai') && !has('pass') && (R.turns || R.t > TELLS || half)) return 'pass'; // once they have had all their answers the page says it, in talk.js
-    if (!has('others') && !end && (R.t > OTHERS || half)) return 'others';
+    if (!has('others') && (!end || d > SHORT) && (R.t > (this.hears ? OTHERS : SPEAKS) || half)) return 'others';
     return !has('more') && end && d > END ? 'more' : undefined;
   }
   update(R, d) {
@@ -64,7 +64,7 @@ export class Host {
   say(R, id) {
     const { hud, record } = this.f.g;
     R.host.said.push(id);
-    record.note('tutorial', { line: id, t: Math.round(R.t) });
+    record.note('tutorial', { line: id, ride: R.key, t: Math.round(R.t) });
     this.f.say(...(id === 'others' ? this.others : LINES[id === 'pass' && this.pass ? 'has' : id]));
     if (id !== 'ai') return;
     R.invited = true;
@@ -82,7 +82,7 @@ export class Host {
   /** As they pay. */
   bye(R) {
     R.host.said.push('bye');
-    this.f.g.record.note('tutorial', { line: 'bye', t: Math.round(R.t) });
+    this.f.g.record.note('tutorial', { line: 'bye', ride: R.key, t: Math.round(R.t) });
     return LINES.bye;
   }
 }

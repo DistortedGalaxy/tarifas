@@ -71,3 +71,11 @@ test('nobody is drawn while an account of ours is empty', async () => {
   const p = await player('on');
   assert.deepEqual([await hosted(p, true), await written(p)], [null, []]);
 });
+test('for everybody, and none left: whoever comes then is answered like before it', async () => {
+  const p = await player(), next = await player();
+  await settle({ tutorial: 'all' }), wait();
+  assert.equal((await free(p))!.as, 'tutorial');
+  assert.equal(await ask(p), null);
+  await settle({ tutorialAnswers: 0 }), wait();
+  assert.deepEqual([await hosted(next, true), (await free(next))!.as, (await free(p))!], [null, 'taste', { left: 0, most: 0, as: 'tutorial' }]);
+});
