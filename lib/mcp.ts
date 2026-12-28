@@ -43,7 +43,7 @@ import { LATEST, type Message, PAGE, conversations, messages } from './insta';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
-import { CUTS, DOUBT, KEEP, KNOWN, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
+import { CUTS, DOUBT, HASTY, KEEP, KNOWN, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, EMAILS, FEE, MAKING, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
 import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
@@ -133,7 +133,7 @@ const ends = (t: number) => (t === MINOR ? `for good, because they said that the
 /** Who may drive in a city, in the words of the tools. */
 const OPEN_TO = { off: 'nobody', pass: 'pass_holders', all: 'everybody' } as const;
 const Driver = z.string().regex(/^[\da-f]{8}$/), cab = (t: { player: string | null; licence: number | null }) => (t.player ? { driver: t.player.slice(0, 8), taxi: t.licence } : { speaker: 'admin' });
-const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins} minutes, for every later one ${CUTS[2].mins / 60} hours, and for as long at once if they get it in the first ${SOON / 1000} seconds after they are back`;
+const CUT = `${CUTS[0].mins} minutes, for the second one in ${SPAN} days ${CUTS[1].mins / 60} hours, for every later one ${CUTS[2].mins / 1440} days, and for at least ${HASTY.mins / 60} hours if they get it in the first ${SOON / 1000} seconds after they are back`;
 const wrong = (t: Talk) => (t.strike === 'young' ? { said_they_are_a_child: true, reason: t.why } : t.strike ? brief({ strike: t.strike, reason: t.why, does_not_count: !t.counts }) : brief({ would_have_been: t.why }));
 const line = (t: Talk) => ({ at: when(t.at, 19), ...(t.city !== FIRST && { city: t.city }), ...cab(t), ...(t.channel === 2 && { channel: 2 }), seconds: n1(t.secs), ...brief({ said: t.text, trouble: t.trouble, recorded: t.taped }), ...wrong(t), ...(t.role !== null && brief({ id: t.id.slice(0, 8), in_role: n1(t.role, 2), thanks: t.thanks, marked_wrong: t.amiss })) });
 const wrote = (m: Message) => ({ at: when(m.at), by: m.ours ? 'us' : 'them', ...brief({ said: m.text, with_it: m.parts.length ? m.parts.map(brief) : null }) });
