@@ -893,12 +893,14 @@ test('the city says whose fault a crash was, the same to both, and to nobody who
   c.city.bump('a', 2, [1, 0], 99, c.t - 200);
   assert.deepEqual(asked.map((l) => l.map((v) => v + 0)), [[0, 3.7, 11, 9]]); // b as a page saw it, a moment ago
   assert.deepEqual(c.last('b', 'bump'), { t: 'bump', licence: 1, way: [1, 0], force: 8, share: 0, why: 'behind' }); // no harder than the two can have met
-  assert.deepEqual(c.last('a', 'fault'), { t: 'fault', licence: 2, share: 1, why: 'behind' });
+  assert.deepEqual(c.last('a', 'fault'), { t: 'fault', licence: 2, force: 8, share: 1, why: 'behind' });
   c.city.bump('b', 1, [-1, 0], 5, c.t); // the other page has felt the same crash
   assert.deepEqual([asked.length, c.last('b', 'fault')?.share, c.last('a', 'bump')?.share], [1, 0, 1]);
   c.skip(1100), c.city.at('a', [0, 0, 0, 10, 0, c.t]), c.city.at('b', [4.7, 0, 0, 5, 0, c.t]);
+  c.city.bump('b', 1, [-1, 0], 3, c.t); // they still push each other
+  assert.deepEqual([asked.length, c.last('b', 'fault')?.share], [1, 0]);
   const heard = c.got.a.length;
-  c.city.bump('a', 2, [1, 0], 5); // a page from before
+  c.city.bump('a', 2, [1, 0], 6); // hard once more, and from a page from before
   assert.deepEqual([asked.length, c.got.a.length, c.last('b', 'bump')?.share], [2, heard, 0]);
   assert.ok(!JSON.stringify(c.city.save()).includes('behind'), 'nothing of it is handed over');
 });

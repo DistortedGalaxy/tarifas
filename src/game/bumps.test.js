@@ -10,7 +10,7 @@ function drive(crashes, { stays = false, secs = 120 } = {}) {
   for (let i = 0; i < secs * 20 && said.at(-1) !== 'enough'; i++) {
     R.t = i / 20;
     const b = feel(R, crashes.filter(([at]) => Math.round(at * 20) === i).map(([, v]) => (typeof v === 'number' ? wall(v) : v)), 1 / 20, stays);
-    if (b && !b.spared) said.push(b.says);
+    if (b) said.push(b.says);
   }
   return { R, said };
 }
@@ -34,25 +34,13 @@ test('they know whether it was a car, by the harder of two blows that come toget
   const car = (own) => ({ own, force: own, kind: 'car' }), one = (...hits) => { const R = { t: 0, hits: 0 }; feel(R, hits, 0.05); R.t = 1; return feel(R, [], 0.05); };
   assert.deepEqual([one(car(14)), one(wall(14)), one(car(14), wall(3)), one(car(3), wall(14))].map((b) => [b.says, !!b.car]), [['heavy', true], ['heavy', false], ['heavy', true], ['heavy', false]]);
 });
-const met = (own, fault, force = 14) => ({ own, force, kind: 'car', by: own ? {} : null, fault });
-test('with another player only whoever is to blame pays, by how hard it was', () => {
-  for (const [hit, hurt] of [[met(14, 0), 0], [met(14, 1), 0.4], [met(14, 0.5), 0.2], [met(0, 0), 0], [met(0, 1), 0.4], [met(14, 1, 3), 0.1], [met(0, undefined), 0]]) {
-    const { R } = drive([[1, hit]], { secs: 5 });
-    near(R.hurt || 0, hurt), assert.equal(R.hits, hurt ? 1 : 0), near(R.anger > 0 ? 1 : 0, hurt ? 1 : 0);
-  }
-});
-test('what follows from it is the fault of the same one, and what was before it is not', () => {
-  near(drive([[1, met(9, 0)], [1.2, 14]]).R.hurt || 0, 0), near(drive([[1, met(9, 0)], [2.5, 14]]).R.hurt || 0, 0);
-  near(drive([[1, 5], [1.2, met(9, 0)]]).R.hurt, 0.15), near(drive([[1, met(9, 1, 3)], [1.2, 14]]).R.hurt, 0.4);
-  near(drive([[1, met(9, 0)], [4, 14]]).R.hurt, 0.4); // that wall was their own
-});
-test('they wait for the word of the city, and without one each has half', () => {
-  const late = met(14, undefined), R = { t: 1, hits: 0 }, step = (t, hits = []) => ((R.t = t), feel(R, hits, 0.05));
-  assert.deepEqual([step(1, [late]), step(2)], [null, null]);
-  late.fault = 0;
-  const b = step(2.1);
-  assert.deepEqual([b.spared, b.cost, R.hits], [true, 0, 0]);
-  near(drive([[1, met(14, undefined)]]).R.hurt, 0.2);
+test('with another player it costs nothing, nor does what follows from it, until the city says that it was our fault', () => {
+  const met = { own: 14, force: 14, kind: 'car', by: {} }, ours = { own: 14, force: 14, kind: 'car', fault: true };
+  const free = drive([[1, met], [1.5, 14]], { secs: 5 }).R;
+  assert.deepEqual([free.hits, free.hurt || 0, free.anger], [0, 0, 0]);
+  const paid = drive([[1, met], [1.2, ours]], { secs: 5 });
+  assert.deepEqual([paid.R.hits, paid.said], [1, ['heavy']]), near(paid.R.hurt, 0.4);
+  near(drive([[1, met], [1.2, ours], [1.5, 14]]).R.hurt, 0.4); // the wall after it is the same crash
 });
 test('they warn once before they get out, however hard it was', () => {
   assert.deepEqual(drive([[1, 30], [10, 30], [20, 30], [30, 30]]).said, ['heavy', 'heavy', 'last', 'enough']);

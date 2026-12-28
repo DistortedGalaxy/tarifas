@@ -17,8 +17,6 @@ const PATIENCE = 4000; // before we admit that nobody answers
 const AWAY = 170_000; // without touching anything: a little sooner than the city's own three minutes
 const OLD = 60_000; // after this long we ask again what pass they have
 const HOLD = 2000; // for so long nobody sees a price in the queue while the server says in which of two ways they do
-const ONCE = 1000; // what two cabs do to each other for so long is one crash, as in server/city.ts
-const LATEST = 2000; // and after so long nobody waits for its word any more (HEARS in bumps.js)
 const STORE = 'tarifas-city'; // has read what the black screen says
 
 const read = () => {
@@ -38,7 +36,6 @@ export class Licence {
     this.there = 0; // and how many are on the second, while we are on the first
     this.only = null; // who alone may speak on it for now, if we are not one of them: 'paid' or 'closed'
     this.felt = new Map(); // other cabs, and when we last felt them
-    this.met = new Map(); // other cabs that we have run into: { hits, at, share, why }, with those blows of which nobody has said yet whose fault they are
     this.line = new Line((m) => this.hear(m), (b) => this.bytes(b));
     game.traffic.tell = (m) => this.line.say(m);
     door.onGo = (also) => this.pressed(also);
@@ -73,28 +70,19 @@ export class Licence {
     this.travel(to.id);
   }
   /** We have run into another cab, or it into us: its driver should feel it as well. */
-  ran(hit) {
-    const { by, way, force } = hit, now = performance.now(), met = this.met.get(by.licence);
+  ran({ by, way, force }) {
+    const now = performance.now();
     this.felt.set(by.licence, now);
-    if (now - met?.at < ONCE) (hit.fault = met.share), (hit.why = met.why);
-    else this.met.set(by.licence, { hits: [...(met?.hits || []).filter((h) => now - h.when < LATEST), Object.assign(hit, { when: now })] });
     if (now - this.struck < 300) return;
     this.struck = now;
     this.line.say({ t: 'bump', licence: by.licence, way: way.map((w) => +w.toFixed(2)), force: +force.toFixed(1), seen: Math.round(this.g.clock.frame - by.lag) });
   }
-  /** Whose fault it was, says the city: 1 is ours alone, 0 theirs. */
-  judged({ licence, share, why }) {
-    if (!Number.isFinite(share)) return; // a city from before it knew
-    for (const h of this.met.get(licence)?.hits || []) (h.fault = share), (h.why = why);
-    this.met.set(licence, { hits: [], at: performance.now(), share, why });
-    this.g.record.note('blame', { share, why });
-  }
   bumped({ licence, way, force, share, why }) {
     const { others, car } = this.g, now = performance.now();
-    this.judged({ licence, share, why });
+    if (Number.isFinite(share)) this.g.fares.blamed({ licence, force, share, why }); // a city from before does not say whose fault it was
     if (!this.started || others.all.get(licence)?.ghost !== false || now - (this.felt.get(licence) || -1e9) < 500) return; // we drive through each other, or have felt this one already
     this.felt.set(licence, now);
-    car.bumped(way, force, share, why);
+    car.bumped(way, force);
   }
   bytes(b) {
     if (new Uint8Array(b, 0, 1)[0] !== CARS) return this.extra?.sound(b.slice(1));
@@ -234,7 +222,7 @@ export class Licence {
     if (m.t === 'stands') return g.street.piatsa.hear(m);
     if (m.t === 'top') return g.top.hear(m);
     if (m.t === 'bump') return this.bumped(m);
-    if (m.t === 'fault') return this.judged(m);
+    if (m.t === 'fault') return g.fares.blamed(m);
     this.extra?.hear(m);
   }
   /** Something an admin can switch on while the city runs. Its code is only fetched then. since: when, or 0. */

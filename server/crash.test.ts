@@ -7,7 +7,9 @@ import { Nav } from '../src/game/nav.js';
 import { City, type ToPlayer } from './city';
 
 Object.assign(globalThis, { addEventListener() {}, document: { cookie: '', addEventListener() {} }, location: { protocol: 'https:', host: 'x' }, setInterval: () => 0 });
-const { Car } = await import('../src/cab/drive.js'), { Others } = await import('../src/actors/others.js'), { Licence } = await import('../src/game/licence.js'), { feel } = await import('../src/game/bumps.js');
+Object.assign(globalThis, { matchMedia: () => ({ matches: false, addEventListener() {} }), localStorage: { getItem: () => null, setItem() {} } });
+Object.assign(location, new URL('http://localhost/?q=light'), { search: '?q=light', protocol: 'https:' });
+const { Fares } = await import('../src/game/fares.js'), { Car } = await import('../src/cab/drive.js'), { Others } = await import('../src/actors/others.js'), { Licence } = await import('../src/game/licence.js'), { feel } = await import('../src/game/bumps.js');
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../public/map/${f}.json`, import.meta.url), 'utf8')), nav = new Nav().read(read('graph'), read('places'));
 type Edge = { one: number; cls: number; fwd: number[]; len: number; up?: object; contra: number | null; stop?: object };
 const bent = (e: Edge) => { const [, , ax, az] = nav.at(e, 1); for (let s = 2; s < e.len; s += 4) { const [, , bx, bz] = nav.at(e, s); if (ax * bx + az * bz < 0.9999) return true; } return false; };
@@ -26,12 +28,13 @@ function meet(a: Who, b: Who, { road = 40, secs = 6, old = '' } = {}) {
     const clock = { now: ms, frame: ms }, others = new Others(clock, { len: 4.6 }), car = new Car({ H: () => 0, around: () => [] }, null), R = { t: 0, hits: 0 } as { t: number; hits: number; hurt?: number; anger?: number }, heard: ToPlayer[] = [];
     const [x, z, dx, dz] = nav.at(street, s, back ? -1 : 1);
     car.place(x - dz * o, z + dx * o, Math.atan2(dz, dx)), (car.v = v);
-    const l = new Licence({ traffic: {}, hud: {}, record: { note() {} }, clock, others, car }, {}, { move() {}, on() {}, off() {}, buy() {} });
+    const toasts: string[] = [], fares = Object.assign(Object.create(Fares.prototype), { t: 0, stars: Array(30).fill(5), ride: R, fault: null, save() {}, g: { hud: { toast: (s: string) => toasts.push(s), stats() {} }, record: { note() {} } } });
+    const l = new Licence({ traffic: {}, hud: {}, record: { note() {} }, clock, others, car, fares }, {}, { move() {}, on() {}, off() {}, buy() {} });
     Object.assign(l, { state: 'drive', started: true }), others.start(n);
     l.line.say = (m: { t: string; licence: number; way: number[]; force: number; seen: number }) => m.t === 'bump' && later(() => city.bump(id, m.licence, m.way, m.force, old === id ? undefined : m.seen));
     others.soft = 0;
     return {
-      car, R, heard, others,
+      car, R, heard, others, fares, toasts,
       hear: (m: ToPlayer) => (heard.push(m), (m.t === 'bump' || m.t === 'fault') && l.hear(m)),
       step(t: number, dt: number) {
         clock.now = clock.frame = ms;
@@ -39,8 +42,8 @@ function meet(a: Who, b: Who, { road = 40, secs = 6, old = '' } = {}) {
         for (const c of others.all.values()) c.age = 99;
         car.update(dt, { gas: 0, brake: 0, steer: 0, hand: false, ...does?.(t, car) }, 0, others.solid);
         for (const h of car.hits) if (h.by) l.ran(h);
-        R.t = t;
-        feel(R, car.hits, dt, false);
+        R.t = fares.t = t;
+        feel(R, fares.fault ? [...car.hits, fares.fault] : car.hits, dt, false), (fares.fault = null);
       },
       tell: () => { const at = [car.x, car.z, car.h, car.v, 0, ms]; later(() => city.at(id, at)); },
     };
@@ -59,7 +62,10 @@ function meet(a: Who, b: Who, { road = 40, secs = 6, old = '' } = {}) {
   } finally { performance.now = clockNow; }
   const [x, y] = [...pages.values()].map(({ R }) => +(R.hurt || 0).toFixed(3));
   assert.deepEqual([...pages.values()].map(({ R }) => !!R.anger), [x > 0, y > 0], 'angry only where it cost something');
-  return { a: x, b: y, why: [...pages.values()].flatMap((p) => p.heard).map((m) => (m as { why?: string }).why).find(Boolean), heard: [...pages.values()].map((p) => p.heard.map((m) => m.t)) };
+  const lost = [...pages.values()].map(({ fares }) => +(5 - fares.rating).toFixed(3)), toasts = [...pages.values()].map((p) => p.toasts);
+  assert.deepEqual(lost.map((n) => n > 0), [x > 0, y > 0], `stars go where the tip goes: ${lost}`);
+  assert.ok(old || toasts.every((l) => l.length > 0), 'both read it');
+  return { a: x, b: y, lost, toasts, why: [...pages.values()].flatMap((p) => p.heard).map((m) => (m as { why?: string }).why).find(Boolean), heard: [...pages.values()].map((p) => p.heard.map((m) => m.t)) };
 }
 const [o, next] = street.fwd, gas = () => ({ gas: 0.5 });
 
@@ -81,7 +87,12 @@ for (const road of [15, 60, 150]) {
     assert.ok(r.a === 0 && r.b > 0, JSON.stringify(r)), assert.equal(r.why, 'cut');
   });
 }
-test('a page from before hears nothing that it does not know, and the other one is judged all the same', () => {
+test('both read whose fault it was, and what it cost', () => {
+  const r = meet({ s: 30, o, v: 14, does: gas }, { s: 55, o, v: 7 });
+  assert.match(r.toasts[0][0], /^Φταίτε εσείς: πέσατε πάνω του από πίσω\. Χάνετε 0,\d\d αστέρια\.$/);
+  assert.equal(r.toasts[1][0], 'Φταίει το ταξί 1: έπεσε πάνω σας από πίσω. Δεν χάνετε τίποτα.');
+});
+test('a page from before hears nothing that it does not know', () => {
   const r = meet({ s: 30, o, v: 14, does: gas }, { s: 55, o, v: 7 }, { old: 'a' });
   assert.ok(!r.heard[0].includes('fault') && r.b === 0, JSON.stringify(r));
 });

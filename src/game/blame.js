@@ -1,5 +1,5 @@
 // Whose fault it is when the cabs of two players run into each other. The city decides (server/city.ts), from where it knows both of them to have been in the last seconds: so both pages hear the same, and neither can say about itself that it was the victim.
-// Whoever is to blame pays for all of the crash, the other one for nothing. Where nobody can tell, each pays half: for nothing at all it would be a sport, and for the whole of it both would be punished for what one of them did.
+// Whoever is to blame loses stars, and with a passenger also tip as in any crash (`blamed` in fares.js). The other one loses nothing, and where nobody can tell, neither does.
 import { lightState } from './nav.js';
 
 const SLOW = 1.6; // m/s: below this a cab stands
@@ -22,7 +22,7 @@ const course = (p) => (p.v < 0 ? p.h + Math.PI : p.h); // where it moves to, als
 /** Which street each place of a trail is in, of those that lead where the cab goes: at a junction the nearest one may be the one that it crosses. right: metres to the right of the middle of it, s: metres since the beginning of it, both as the cab drives. */
 function along(nav, trail) {
   let deck;
-  return trail.map((p) => {
+  return trail.filter((_, k) => (trail.length - k) % 2).map((p) => { // every second one, up to the last: five looks a second are enough, and cost half
     const c = Math.cos(course(p)), s = Math.sin(course(p)), who = { x: p.x, z: p.z, h: p.h, deck };
     if (nav.decks) deck = nav.decks.follow(who);
     const on = nav.under(who, NEAR, (e) => {
@@ -78,7 +78,7 @@ function wrong(nav, way) {
 }
 
 /** Two cabs that have just met. a, b: the trail of each, [{ t, x, z, h, v }], the oldest first and the last one just before the crash, t in milliseconds of the city.
-    share: how much of it is the fault of a, 1, 0 or 0.5, and the rest that of b. why: what the one who is to blame has done, or 'both'. */
+    share: how much of it is the fault of a: 1, 0, or 0.5 where nobody can tell. The rest is that of b. why: what the one who is to blame has done, or 'both'. */
 export function blame(nav, a, b) {
   const A = a.at(-1), B = b.at(-1), [wa, wb] = [a, b].map((t) => along(nav, t)), is = (share, why) => ({ share, why });
   const [sa, sb] = [A, B].map((p) => Math.abs(p.v) < SLOW), ca = course(A), cb = course(B), off = (from, to, h) => (to.z - from.z) * Math.cos(h) - (to.x - from.x) * Math.sin(h);
