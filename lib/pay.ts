@@ -13,7 +13,7 @@ import { seal, today, type Paid } from './guard';
 import { FINER, HOUR, MOVED, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
-import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, ROSE, reduced, wanted } from './passes';
+import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, reduced, since, wanted } from './passes';
 import { settled } from './settings';
 import { NAME, SITE } from './site';
 import { follow } from './strikes';
@@ -40,7 +40,7 @@ export const shown = (k = key('STRIPE_PUBLISHABLE_KEY').trim()) => (/^pk_(test|l
 /** How many seconds somebody still has to drive until they get the month for less: 0 from then on, and null once they have had it, or have gone to another device with all that they had (lib/moves.ts): it is once for each. Counted here, by what is written down of their shifts, which is never more than the time that has gone by (beat() in lib/play.ts). */
 export async function soon(player: string): Promise<number | null> {
   const [{ secs, had }] = await rows<{ secs: number; had: boolean }>(sql`select (select coalesce(sum(seconds), 0)::int from sessions where player_id = ${player}) as secs,
-    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and cents in (${sql.join(DEALS.map((p) => sql`${p.cents}`), sql`, `)}) and (cents <> ${DEAL.cents} or created_at >= ${new Date(ROSE).toISOString()}::timestamptz) and refunded_at is null)
+    exists (select from passes where player_id = ${player} and kind = 'paid' and not fine and hours = ${DEAL.hours} and (${sql.join(DEALS.map((p) => sql`(cents = ${p.cents} and created_at >= ${new Date(since(p.cents)).toISOString()}::timestamptz)`), sql` or `)}) and refunded_at is null)
       or exists (select from moves where from_id = ${player} and used_at is not null) as had`);
   return had ? null : Math.max(0, DRIVEN - secs);
 }

@@ -8,8 +8,8 @@ export const APART = ['none', 'ground', 'trees', 'cars', 'people', 'rest'];
 /** What nobody has told us about so far, and so comes first. small: all of the street in a picture so small that only its corners take time. calls: the same, with one triangle for each call. mips: the smaller copies of the street's picture. sent: as many numbers as all cars
     and people need in every picture, sent off for nothing (a card may still be drawing with those of the picture before, and then has to make room or wait). glow: only that of what comes after the cab. */
 export const FIRST = ['small', 'calls', 'mips', 'sent', 'glow'];
-/** Before all of them, and with nothing taken out or drawn twice. beat: a picture begins only when the screen asks for one, as it was until 27 Dec 2026, and never by itself (soon.js). ahead: none begins while the card has two others to finish (ahead.js). */
-export const BEFORE = ['beat', 'ahead'];
+/** Before all of them, and with nothing taken out or drawn twice. third: no picture begins while the card has three others to finish (ahead.js). In the night to 28 Dec 2026 phones tried it with two (ahead), and whether it helps to begin a picture without the screen asking for one (beat, soon.js). */
+export const BEFORE = ['third'];
 /** All that is drawn in a picture of its own. */
 export const ALONE = [...APART, 'small', 'calls', 'sent'];
 /** `shadows` and `mirror` are left out, the others are done twice: the cab, the haze and dark corners of the street, and all that comes after the cab. */
@@ -36,7 +36,7 @@ export function told(part) {
 const shuffled = (all, chance) => all.map((v) => [chance(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 
 export class Costs {
-  /** tell({ part, ms, page, calls, tris, late }): each as always and with it, tris in thousands, late only for `ahead`. begins(part): just before the first picture, ends: after the last, whatever came of it. known: parts that this phone has told us about before. */
+  /** tell({ part, ms, page, calls, tris, late }): each as always and with it, tris in thousands, late only for `third`. begins(part): just before the first picture, ends: after the last, whatever came of it. known: parts that this phone has told us about before. */
   constructor({ tell, begins, ends, known = [], chance = Math.random, parts = [BEFORE, FIRST, PARTS.filter((p) => ![...BEFORE, ...FIRST].includes(p))].flatMap((all) => shuffled(all.filter((p) => !known.includes(p)), chance)).slice(0, VISIT) }) {
     Object.assign(this, { tell, begins, ends, parts, wait: PAUSE, now: null });
   }
@@ -51,13 +51,13 @@ export class Costs {
   get part() {
     return this.now && SIDES[this.now.side] ? this.now.part : null;
   }
-  /** What is being tried, or comes next, is when a picture begins. That concerns whoever has much code of our own to run, however long a picture takes them: those that it helps most are no longer slow. */
+  /** What is being tried, or comes next, is when a picture begins. That concerns whoever has much code of our own to run, however long a picture takes them. */
   get timing() {
     return BEFORE.includes(this.now?.part ?? this.parts[0]);
   }
   /** How late the card is with a picture is to be measured, with the trial and without. */
   get late() {
-    return this.now?.part === 'ahead';
+    return this.now?.part === 'third';
   }
   stop() {
     this.now = null;
@@ -82,7 +82,7 @@ export class Costs {
     if (now.side < SIDES.length) return;
     const all = (TURN * SIDES.length) / 2, [m, p, c, t, l] = [0, 1, 2, 3, 4].map((k) => now.sums.map((s) => s[k] / all)), short = (l) => l.map((v) => Math.round(v * 10) / 10);
     this.stop();
-    this.tell({ part: now.part, ms: short(m), page: short(p), calls: c.map(Math.round), tris: t.map((v) => Math.round(v / 1000)), ...(now.part === 'ahead' && { late: l.map(Math.round) }) });
+    this.tell({ part: now.part, ms: short(m), page: short(p), calls: c.map(Math.round), tris: t.map((v) => Math.round(v / 1000)), ...(now.part === 'third' && { late: l.map(Math.round) }) });
   }
 }
 
