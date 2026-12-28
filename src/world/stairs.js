@@ -81,6 +81,7 @@ export function build(P, i, j, H, fine) {
       for (let k = 0; k < m; k++) { const t = ((k + 0.5) / m) * l, y = slope(t); P.box(at(t, 0, y), d, [-d[1], d[0]], r, r, r0, PLAIN, iron); }
       const lo = slope(0) + r0, hi = slope(l) + r0;
       face(at(0, r, lo - 0.05), at(l, r, hi - 0.05), at(l, r, hi), at(0, r, lo), iron), face(at(l, -r, hi - 0.05), at(0, -r, lo - 0.05), at(0, -r, lo), at(l, -r, hi), iron);
+      if (fine) face(at(0, -r, lo), at(0, r, lo), at(l, r, hi), at(l, -r, hi), iron);
     }
   }
   return { glows: [], spots: [] };
