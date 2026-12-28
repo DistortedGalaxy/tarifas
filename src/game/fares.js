@@ -901,7 +901,7 @@ export class Fares {
   bump(R, dt) {
     const { car, hud, record } = this.g, b = feel(R, car.hits, dt, R.first || R.p.guest || this.here);
     if (!b) return;
-    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `${UNPAID}${STARRED}`, STOP, true);
+    if (b.says === 'enough') return this.quit(pick(ENOUGH), 'had enough', `Μετά από ${R.hits} τρακαρίσματα ο${UNPAID.slice(1)}${STARRED}`, STOP, true); // the reason comes first, or it looks like a fault of the game. Never fewer than four, see bumps.js
     const { busy } = this.talk;
     let line = null;
     if (R.p.guest) {
