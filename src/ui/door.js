@@ -136,7 +136,7 @@ export class Door {
   waiting({ place, soon, eta, pass }, extra, sale, held, news, to, brings, first) {
     if (soon) return this.show('calling', { head: 'Η πόλη μόλις ξανάνοιξε.', says: ['Όσοι οδηγούσαν παίρνουν πρώτοι πίσω τα ταξί τους. Μπαίνετε σε λίγα δευτερόλεπτα.'], back: 'Αρχική σελίδα' });
     this.code.hidden = held;
-    const friends = brings && !first && '<a href="/filoi" target="_blank">Φέρτε τρεις φίλους</a> και το πάσο είναι δωρεάν για 3 μέρες.';
+    const friends = brings && !first && '<a href="/filoi" target="_blank">Φέρτε τρεις φίλους</a> και το πάσο είναι δωρεάν για 24 ώρες.';
     const pick = !!sale?.pick && !pass; // what a pass brings, and the friends, stand with the choice itself then
     const told = first && !pass ? 'Σας έστειλε φίλος, γι’ αυτό μπήκατε μπροστά.' : news && `<b>Νέο:</b> <a href="${pageOf(news)}" target="_blank">${esc(news.title)}</a>`;
     // a new city, in its first hours: the queue does not move, so there is no place in it to speak of
@@ -182,10 +182,10 @@ export class Door {
     const e = this.text.querySelector('.hurry') || this.text.appendChild(Object.assign(document.createElement('p'), { className: 'hurry' }));
     e.textContent = secs === null ? '' : `Περιμένει κόσμος. Η άδεια μένει δική σας για ${secs}″ ακόμη.`;
   }
-  /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. */
-  out(why, until) {
+  /** until: an admin does not let them in before that. A time that is years away is for good. near: it is not them that we keep out, and we do not say until when. kept: for so many seconds they get the place in the queue back that they had. */
+  out(why, until, kept) {
     const near = why === 'near', [head, says] = OUT[until && !near ? 'banned' : why], ends = until && !near && until - Date.now() < 366 * 86400e3 && `Μπορείτε να ξαναμπείτε ${till(until)}.`;
-    this.show('out', { head, says: [ends, says], go: until ? '' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Αρχική σελίδα' });
+    this.show('out', { head, says: [ends, says, kept && `<b>Σας κρατάμε τη θέση στην ουρά ως ${till(Date.now() + kept * 1000)}.</b> Πατήστε το κουμπί μόλις γυρίσετε.`], go: until ? '' : kept ? 'Γύρισα' : why === 'elsewhere' ? 'Να συνεχίσω εδώ' : 'Ξανά στην πόλη', back: 'Αρχική σελίδα' });
   }
   /** The other cabs, while somebody waits. */
   cabs(list) {
