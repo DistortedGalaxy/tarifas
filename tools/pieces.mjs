@@ -147,10 +147,11 @@ if (process.argv[1] === import.meta.filename) {
   const all = [...buildings({ inPublic, sheets: SHEETS, rim, RIM })], told = {}, sold = numbers(own('trades.bin') || Buffer.alloc(0));
   for (const [k, v] of numbered(new Nav().read(graph, places), all, told)) files.set(k, v);
   if (sold.length) for (const [k, v] of trade(told, mapped(all), Array.from({ length: sold.length / 2 }, (_, k) => sold.subarray(k * 2, k * 2 + 2)))) files.set(k, v);
+  if ((await import('#ground')).GROUND.portraits) for (const [k, v] of await (await import('./corner-files.mjs')).corners(Object.keys((await import('../src/cities/athens/portraits/index.js')).CORNERS))) files.set(`corners/${k}`, v); // the houses measured on photographs
   rmSync(to, { recursive: true, force: true });
   let sum = 0;
   for (const [name, v] of files) {
-    const plain = v instanceof Uint8Array, path = new URL(name + (!plain ? '.json' : name.endsWith('.bin') ? '' : '.bin'), to), what = plain ? v : JSON.stringify(v);
+    const plain = v instanceof Uint8Array, path = new URL(name + (!plain ? '.json' : /\.(bin|js)$/.test(name) ? '' : '.bin'), to), what = plain ? v : JSON.stringify(v);
     mkdirSync(new URL('.', path), { recursive: true });
     writeFileSync(path, what);
     sum += what.length;
