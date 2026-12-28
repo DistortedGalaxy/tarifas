@@ -444,7 +444,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
   .ticket b { font-size: 18px; }
   .ticket em { margin-left: 12px; padding-left: 14px; font-size: 23px; }
 }
-@media (max-width: 400px) { .ticket em { margin-left: 8px; padding-left: 11px; font-size: 22px; } } /* a price with cents, and the name beside it on one line */
+@media (max-width: 400px) { .ticket em { margin-left: 8px; padding-left: 11px; font-size: 22px; } .door .ticket small { white-space: normal; } .door .pick .ticket svg { display: none; } } /* a price with cents, and the name beside it on one line */
 @media (max-width: 360px) {
   .ticket.fine b { font-size: 15.5px; }
   .ticket.fine em { margin-left: 8px; padding-left: 10px; font-size: 21px; }
@@ -1014,7 +1014,8 @@ body:not(.geared) .with-gears { display: none !important; }
 .door .now button:disabled { background: #3a2f0c; color: #fff; box-shadow: none; cursor: default; }
 /* the passes as a choice, with one button for whichever it is (src/ui/pick.js) */
 .door .pick { margin-top: var(--pay); }
-.door .pick .of { display: grid; gap: 8px; }
+.door .pick .of { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.door .pick .ticket small + small { display: none; } /* that it is real money stands under the button, for all of them */
 .door .pick .of button { --dot: #cfc9b8; padding-left: 54px; }
 .door .pick .of button::after { content: ''; position: absolute; left: 20px; top: 50%; box-sizing: border-box; width: 20px; height: 20px; border: 2px solid var(--dot); border-radius: 50%; translate: 0 -50%; }
 .door .pick .of [aria-checked=true] { --dot: #ffc400; }
@@ -1043,7 +1044,7 @@ body:not(.geared) .with-gears { display: none !important; }
 .door .pick .friends { margin-top: 16px; font-size: 17px; }
 .door .pick + .also { margin-top: 18px; }
 @media (max-height: 760px) { /* the two plain ones beside each other, and the button in sight, however little of the page is */
-  .door .pick .of { grid-template-columns: 1fr 1fr; }
+  .door .pick .of { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .door .pick .of .ticket.fine, .door .pick .plain:only-child { grid-column: 1 / -1; }
   .door .pick .pay { position: sticky; bottom: 10px; z-index: 1; box-shadow: 0 0 0 5px #0b0b0a; }
 }
