@@ -1,12 +1,13 @@
 // The page on which the first ride is only tried: nothing of it stays, and nothing goes out but the talk.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { depart, remember } from './cities/signs.js';
 import { Memory, trying } from './trying.js';
 
 const ID = /~[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/;
 function page() {
   const went = [], has = new Map([['tarifas', 'mine'], ['tarifas-graphics', 'high']]), store = { getItem: (k) => has.get(k) ?? null, setItem: (k, v) => void has.set(k, v), removeItem: (k) => void has.delete(k) };
-  const w = { location: new URL('https://game.example/?try=x'), crypto, navigator: { sendBeacon: () => assert.fail('it was sent') }, localStorage: store, sessionStorage: store, fetch: async (to, how) => (went.push([String(to), how?.headers?.['x-try']]), new Response('{"n":70}')) };
+  const w = { location: new URL('https://game.example/?try=x'), navigator: { sendBeacon: () => assert.fail('it was sent') }, localStorage: store, sessionStorage: store, fetch: async (to, how) => (went.push([String(to), how?.headers?.['x-try']]), new Response('{"n":70}')) };
   trying('pass.signed', w);
   return { w, went, has, ask: (to, how) => w.fetch(to, how).then(async (r) => [r.status, await r.json()]) };
 }
@@ -30,4 +31,12 @@ test('no shift is written down, nobody pays, and the talk says where it comes fr
   const [turn, look, prompts, voice] = went.slice(1).map(([, pass]) => pass);
   assert.ok(turn.startsWith('pass.signed~') && ID.test(turn) && look === turn);
   assert.deepEqual([prompts, voice], [undefined, undefined], 'the pass is for nobody else');
+});
+test('nor does the page remember in which city it was', () => {
+  globalThis.document = { cookie: 'tarifas_city=thessaloniki' }, globalThis.trying = true;
+  remember('athens'), depart('athens', 'thessaloniki');
+  assert.equal(document.cookie, 'tarifas_city=thessaloniki');
+  delete globalThis.trying;
+  remember('athens');
+  assert.match(document.cookie, /^tarifas_city=athens;/);
 });
