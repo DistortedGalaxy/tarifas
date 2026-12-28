@@ -53,6 +53,7 @@ export class Car {
     this.city = city;
     this.nav = nav;
     this.tune = TUNES.plain;
+    this.thirst = 1; // how much petrol it needs next to the first of game/cars.js
     this.brakes = this.tyres = false; // from the workshop
     this.finer = this.dry = false; // what is in the tank: something better, or nothing (game/petrol.js)
     this.x = this.z = 0;

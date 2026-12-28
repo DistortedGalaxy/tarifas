@@ -22,7 +22,7 @@ import { COAT, furs, SHIRT } from './fur.js';
 import { joins } from './joined.js';
 import { again, packing } from './pack.js';
 import { paintMaterial } from './paint.js';
-import { MERCEDES, SKODA, badge } from '../actors/makes.js';
+import { SKODA, badge } from '../actors/makes.js';
 import { Sleeve, Watch } from './sleeve.js';
 import { Soap } from './soap.js';
 
@@ -806,9 +806,10 @@ export class Cabin {
     return spent(t);
   }
   /** Which car this is: the finer cab is of another make. */
-  make(fine) {
+  /** Who made this car: a place in MAKES. */
+  make(make) {
     const { material: m } = this.badge, old = m.map;
-    m.map = this.paintBadge(fine ? MERCEDES : SKODA);
+    m.map = this.paintBadge(make);
     old.dispose();
   }
   /** The number that the others see on the roof: «Ποιο ταξί είμαι;» is what drivers asked each other. On the meter while nobody is in the back, and on the card. */
