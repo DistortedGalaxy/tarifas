@@ -16,9 +16,10 @@ export function natural(text: string) {
     const low = next.toLowerCase();
     if (/^[αεηιουωάέήίόύώϊϋΐΰ]/.test(low) || low === 'και' || (next.length > 1 && next === next.toUpperCase())) return all; // ΚΤΕΛ is read by its letters
     const said = word.slice(0, -1) + ' ';
-    if (VOICED[low[0]] && !/^(μπ|ντ|γκ|τσ|τζ)/.test(low) && !HARD.test(low)) return said + '\0';
+    if (low.startsWith('τσ')) return said + '\0'; // «στη Τζιμισκή»
+    if (VOICED[low[0]] && !/^(μπ|ντ|γκ|τζ)/.test(low) && !HARD.test(low)) return said + '\0';
     return HIM.test(word) && VERB.test(low) ? all : said;
-  }).replace(new RegExp(`\\0([${LETTER}])`, 'gu'), (_, c: string) => {
+  }).replace(/\0(τσ)/giu, (_, c: string) => c[0] + 'ζ').replace(new RegExp(`\\0([${LETTER}])`, 'gu'), (_, c: string) => {
     const v = VOICED[c.toLowerCase()];
     return c === c.toLowerCase() ? v : v[0].toUpperCase() + v[1];
   });
