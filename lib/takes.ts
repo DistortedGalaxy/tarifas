@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { eq, lt, sql } from 'drizzle-orm';
 import { takes } from '../db/schema';
 import { db } from './db';
+import { natural } from './talk/natural';
 import { RATE, SPEAKS, VOICE } from './talk/voices';
 import { why } from './why';
 
@@ -12,8 +13,8 @@ const MOST = 20_000; // of about 140 KB each. The least used go first
 const LETTERS = 240; // longer ones hardly ever come twice
 const SECOND = RATE * 2; // bytes
 
-/** Other words, another voice or another model: another name. */
-export const named = (who: string, english: boolean, text: string) => createHash('sha256').update(`${SPEAKS} ${VOICE[who]} ${english ? 'en' : 'el'} ${text}`).digest('hex').slice(0, 32);
+/** Other words, another voice or another model: another name. So is what is said in another way than it used to be. */
+export const named = (who: string, english: boolean, text: string) => createHash('sha256').update(`${SPEAKS} ${VOICE[who]} ${english ? `en ${text}` : `el ${natural(text)}`}`).digest('hex').slice(0, 32);
 
 /** What there is of it, in pieces of base64 as the voice service sends them. Without the database a live voice reads it. */
 export async function take(id: string, now = Date.now()): Promise<string[] | null> {
