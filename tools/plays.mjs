@@ -63,6 +63,7 @@ async function play({ secs, keys }) {
     const asked = f.answers.now;
     if (asked && asked !== given && Math.random() < STEP / 2) (given = asked), Math.random() < 0.8 && f.answers.give(+(Math.random() < 0.5), 'key');
     if (keys && Math.random() < STEP / 4) key(pick(KEYS)), setTimeout(() => document.querySelector('.card .shut, .card button')?.click(), 0), d.map.open && Math.random() < 0.5 && key('KeyM');
+    if (Math.random() < STEP / 4) document.querySelector('.sheet .back')?.click(); // the menu, or what a pass costs: the game waits behind it for as long as it is open
     tick();
     if (++ticks % 40 === 0) await wait();
   }

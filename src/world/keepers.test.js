@@ -4,7 +4,9 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { CHUNK, X0, Z0 } from '../../tools/geo.mjs';
 import { inPublic } from '../../tools/whole.mjs';
+import { portraitsOf } from '../cities/athens/portraits/index.js';
 import { ROADS, shopsOf } from '../cities/athens/shops/index.js';
+import { beside } from './houses.js';
 import { tend } from './keepers.js';
 import { FACES } from './letters.js';
 
@@ -37,12 +39,14 @@ test('nearly all of them can be read in the street, in the colour of their lette
   await ask({ type: 'init', height: b.buffer.slice(b.byteOffset, b.byteOffset + b.length), look: true, squares: 3, fine: true });
   const all = roads.flatMap(([, shops]) => shops), most = [...Map.groupBy(all, piece)].sort((a, b) => b[1].length - a[1].length).slice(0, 12);
   let there = 0, want = 0;
-  for (const [k, shops] of most) {
+  for (const [k, here] of most) {
     const [i, j] = k.split('_').map(Number);
     drawn.length = 0;
     const { error } = await ask({ type: 'detail', from: 'map', i, j });
     assert.ok(!error, error);
-    const got = shops.filter(([, , name, , , , ink]) => drawn.some(([s, c]) => s === name && c === '#' + ink.toString(16).padStart(6, '0')));
+    // a house that was measured shows what is on its own photographs
+    const measured = Object.values((await portraitsOf(k)) ?? {}).filter((p) => p.ring), own = ([x, z]) => measured.some((p) => p.ring.some((a, q) => beside([x - p.at[0], z - p.at[1]], a, p.ring[(q + 1) % p.ring.length]) < 1));
+    const shops = here.filter((s) => !own(s)), got = shops.filter(([, , name, , , , ink]) => drawn.some(([s, c]) => s === name && c === '#' + ink.toString(16).padStart(6, '0')));
     if (process.env.SHOW) console.log(k, got.length, shops.length, shops.filter((s) => !got.includes(s)).map((s) => s[2] + (s[9] ? '^' : '')).join(', '));
     (there += got.length), (want += shops.length);
   }
