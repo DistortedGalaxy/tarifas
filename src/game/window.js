@@ -8,7 +8,7 @@ export function transmission(open) {
     pan: -.32 * gap,
     engine: .38 * gap,
     town: 190 + 1050 * gap,
-    wind: 500 + 1600 * open,
+    wind: 300 + 1800 * open,
   };
 }
 

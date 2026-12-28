@@ -4,8 +4,8 @@
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 
 export const GEARS = 5, REVERSE = -1;
-/** km/h of each gear at 5,000 turns, and where the automatic one changes up. */
-const AT = [30, 52, 78, 108, 170], UPS = [18, 36, 58, 84, 999];
+const AT = [30, 52, 78, 108, 170]; // km/h of each gear at 5,000 turns
+const SEVEN = [29, 54, 81, 112, 146, 188, 235]; // and of the automatic one, which has seven, as a Škoda Octavia 1.6 TDI
 export const RED = 6; // thousand turns: where the red begins on the dial, and the engine pulls no more
 const LOW = 1.7, WEAK = 4.6; // thousand turns: below the first it hardly pulls, past the second a little less
 const START = [1, 0.55, 0.28, 0.16, 0.09]; // how much of its pull each gear has with the engine all the way down
@@ -78,11 +78,15 @@ export function revved(car, gas) {
   if (rpm >= RED) return RED + 0.2 * Math.sin((car.beat = (car.beat || 0) + 0.9)); // it is let go and taken back, many times a second
   return Math.max(0.82, rpm + (gas ? 0.4 : 0) + (Math.abs(v) < 1.5 ? gas * 1.1 : 0));
 }
-/** The automatic one: which gear it is in now. */
-export function automatic(car, kmh) {
-  const g = car.gear - 1;
-  if (kmh > UPS[g] && car.gear < GEARS) car.gear++;
-  else if (g > 0 && kmh < UPS[g - 1] - 9) car.gear--;
+/** The automatic one changes: with a light foot early, at full gas it lets the engine pull to 4,100 turns and goes back down for more. It is only heard and seen, and pulls the same in every gear. Returns what the rev counter goes to. */
+export function automatic(car, dt, gas) {
+  const v = Math.abs(car.v), at = () => ((v * 3.6) / SEVEN[car.gear - 1]) * 5;
+  if (v < 1 || car.gear < 1) car.gear = 1;
+  else if ((car.changing -= dt) < -0.25) {
+    const now = at(), to = now > 2.6 + 1.5 * gas && car.gear < SEVEN.length ? 1 : now < 1.2 + 0.8 * gas && car.gear > 1 ? -1 : 0;
+    if (to) (car.gear += to), (car.changing = 0.2);
+  }
+  return Math.max(0.82 + (car.gear === 1 ? gas * 0.8 : 0), at() * car.tune.revs);
 }
 
 /** What stands on the small screen between the dials: D3, or 3 for whoever changes by hand, with an arrow when it is time to. */
