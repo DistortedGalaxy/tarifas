@@ -560,7 +560,8 @@ export class Fares {
     };
     for (const f of p?.guest ? this.rare.places(p.guest, car, true) : []) {
       yield [{ x: f[2] / 10, z: f[3] / 10 }];
-      if (open(f[4])) return { ...known(f), ...this.rare.asks(p.guest, f[0]) };
+      const i = this.rare.street(p.guest, f);
+      if (i !== undefined && open(i)) return { ...known(f.with(4, i)), ...this.rare.asks(p.guest, f[0]) };
     }
     const q = Math.random(), BIG = 3, ANY = 5; // an address in a through street, or in any
     const order = [[famous], q < 0.45 ? [famous, landmark] : [landmark, famous], q < 0.7 ? [BIG, landmark] : [landmark, famous], q < 0.8 ? [ANY] : [landmark]][r];
