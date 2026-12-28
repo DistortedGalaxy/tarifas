@@ -96,19 +96,23 @@ kbd { font: 600 12px var(--text); border: 1.5px solid rgba(255,255,255,.75); bor
 .playing .stats, .playing .keys, .playing .prompt { visibility: visible; }
 .credit { position: absolute; right: 12px; bottom: 8px; font-size: 11px; opacity: .72; text-shadow: 0 1px 3px #000; }
 .credit a { color: inherit; }
-.receipt { position: absolute; right: 26px; top: 50%; width: 268px; translate: 330px -50%; transition: translate .45s cubic-bezier(.2,.8,.2,1); background: #fbfaf5; color: var(--ink); padding: 18px 18px 14px; font: 13px/1.55 'Game euro', ui-monospace, "SF Mono", Menlo, monospace; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
+.receipt { position: absolute; right: 26px; top: 50%; width: 300px; translate: 360px -50%; transition: translate .45s cubic-bezier(.2,.8,.2,1); background: #fbfaf5; color: var(--ink); padding: 18px 18px 14px; font: 13px/1.55 'Game euro', ui-monospace, "SF Mono", Menlo, monospace; box-shadow: 0 14px 40px rgba(0,0,0,.45); }
 .receipt.on { translate: 0 -50%; }
-.receipt h2 { font: 700 15px ui-monospace, Menlo, monospace; text-align: center; margin: 0 0 6px; }
+.receipt h2 { font: 600 12px ui-monospace, Menlo, monospace; letter-spacing: .14em; text-align: center; margin: 0 0 3px; opacity: .7; }
+.receipt h2 + p { font-weight: 700; font-size: 15px; line-height: 1.3; text-wrap: balance; }
 .receipt p { margin: 0; text-align: center; }
 .receipt .en { opacity: .65; font-size: 12px; }
 .receipt hr { border: 0; border-top: 1px dashed #8b8879; margin: 9px 0; }
 .receipt div { display: flex; justify-content: space-between; }
+.receipt div { gap: 14px; }
 .receipt div span { text-wrap: balance; }
 .receipt div span + span { white-space: nowrap; }
-.receipt .total { font-weight: 700; font-size: 16px; }
-.receipt .stars { font-size: 19px; margin-top: 8px; color: #a87400; }
+.receipt .total { align-items: baseline; margin-top: 7px; padding-top: 7px; border-top: 1px dashed #8b8879; font-weight: 700; font-size: 15px; }
+.receipt .total span + span { font-size: 24px; line-height: 1.2; }
+.receipt .stars { font: 24px/1.1 var(--text); letter-spacing: .1em; text-indent: .1em; margin-top: 8px; color: #a87400; }
+.receipt .stars span { display: inline-block; text-indent: 0; background: linear-gradient(90deg, currentColor 42%, #a8740040 42%); background-clip: text; -webkit-text-fill-color: transparent; }
 .receipt .charge { font-family: ui-monospace, "SF Mono", Menlo, monospace; /* a pass costs real money */ margin-top: 10px; font-size: 11.5px; line-height: 1.4; text-wrap: balance; }
-.receipt p.charge button { display: inline-block; position: static; width: auto; min-height: 0; margin: 0; padding: 7px 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; box-shadow: none; }
+.receipt p.charge button { display: block; position: static; width: auto; min-height: 0; margin: 0 auto; padding: 6px 0; background: none; color: inherit; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; box-shadow: none; }
 .receipt .charge kbd { margin-right: 5px; }
 .receipt .deal { font-size: 13px; }
 .receipt p.deal button { display: block; margin: 0 auto; }
@@ -613,21 +617,24 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .advice p { margin: 0; }
 .advice b + p { margin-top: 11px; padding-top: 10px; border-top: 1px dashed #a39d8a; }
 .advice p { font: italic 500 15px/1.35 var(--text); }
-.receipt .tale { display: block; border-top: 1px dashed #8b8879; margin-top: 8px; padding-top: 8px; font-family: var(--text); line-height: 1.35; }
+.receipt .tale { display: block; border-top: 1px dashed #8b8879; margin-top: 10px; padding-top: 10px; font-family: var(--text); line-height: 1.35; text-align: center; text-wrap: balance; }
 .receipt .tale b { display: block; font-size: 14px; }
-.receipt .tale i { display: block; margin-top: 7px; font-size: 13px; }
+.receipt .tale i { display: block; margin-top: 3px; font-size: 13px; }
 /* the receipt can be sent to a friend */
-.receipt button { display: block; width: 100%; margin-top: 12px; padding: 10px 12px; border: 0; background: var(--ink); color: var(--cab); font: 700 14px/1.2 var(--text); cursor: pointer; }
+.receipt button { display: block; width: 100%; text-wrap: balance; margin-top: 12px; padding: 10px 12px; border: 0; background: var(--ink); color: var(--cab); font: 700 14px/1.2 var(--text); cursor: pointer; }
 .receipt button:hover { background: #000; }
 .receipt button:disabled { opacity: .6; cursor: default; }
 .receipt button kbd { border-color: currentColor; }
 .touch .receipt button { position: sticky; bottom: 0; min-height: 44px; margin-top: 9px; box-shadow: 0 12px #fbfaf5; } /* a long paper scrolls behind it */
 .touch .receipt kbd { display: none; }
-/* the first receipt of all ends with where the next passenger is */
+/* the first receipt of all has where the next passenger is, and that comes before anything else */
 .receipt .onward { padding: 11px 12px 12px; background: var(--cab); color: var(--ink); font-size: 16px; }
 .receipt .onward:hover { background: color-mix(in srgb, var(--cab) 88%, #000); }
 .receipt .onward span { display: block; text-wrap: balance; margin-top: 3px; font-size: 12.5px; font-weight: 600; }
-.touch .receipt button:has(~ .onward) { position: static; box-shadow: none; }
+.touch .receipt .onward { position: static; box-shadow: none; }
+.receipt .onward + .send { margin-top: 8px; background: none; color: inherit; font-size: 13px; box-shadow: inset 0 0 0 1.5px #8b8879; }
+.receipt .onward + .send:hover { background: #0000000f; }
+.touch .receipt .onward + .send { position: static; }
 /* thumbs */
 body:not(.gps) .with-gps { display: none !important; }
 .no-talk, .plain .with-talk { display: none !important; } /* what there is only for those who talk to the passengers, and only for those who do not */
@@ -720,6 +727,14 @@ body:not(.geared) .with-gears { display: none !important; }
 .touch .credit { right: auto; left: 50%; bottom: 1px; translate: -50% 0; font-size: 9px; white-space: nowrap; }
 .touch .receipt { right: auto; left: 50%; translate: -50% 110vh; z-index: 2; font-size: 12px; padding: 12px 15px; line-height: 1.4; max-height: 96%; overflow: hidden auto; }
 .touch .receipt.on { translate: -50% -50%; }
+/* a phone on its side is low: the bill on the left, what comes after it on the right, between the wheel and the pedals, and nothing to scroll */
+@media (orientation: landscape) and (max-height: 500px) {
+  .touch .receipt:has(section + section > *) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; width: min(460px, calc(100vw - 440px)); min-width: 400px; padding: 16px 18px; }
+  .touch .receipt section + section { position: relative; padding-top: 14px; }
+  .touch .receipt section + section::before { content: ''; position: absolute; inset: 0 auto 0 -13px; border-left: 1px dashed #8b8879; }
+  .touch .receipt section + section > :first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+  .touch .receipt section + section > .onward:first-child, .touch .receipt section + section > .send:first-child { padding-block: 11px; }
+}
 .receipt .shut { display: none; }
 .touch .receipt .shut { display: block; position: absolute; right: 0; top: 0; }
 .touch .receipt .shut button { position: static; width: 44px; margin: 0; padding: 0; background: none; box-shadow: none; color: inherit; font: 400 24px/1 var(--text); }

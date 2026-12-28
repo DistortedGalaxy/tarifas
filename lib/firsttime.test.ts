@@ -59,6 +59,6 @@ test('what the passenger said, and was asked', async () => {
   await count({ 'all:tutorial-turn': 3 });
   const h = await hostedTalk(7);
   assert.deepEqual([h.rides, h.asked, h.answers, h.today], [2, 1, 1, 3]);
-  assert.deepEqual(Object.fromEntries(h.said), { hello: 2, ai: 1, pass: 2, others: 0, more: 0, bye: 1 });
+  assert.deepEqual(Object.fromEntries(h.said), { hello: 2, ai: 1, ask: 0, earn: 0, pass: 2, others: 0, find: 0, more: 0, bye: 1 });
   assert.deepEqual(h.talks.map((k) => [k.text, k.reply]), [['Είσαι αληθινός;', 'Ναι.']], 'and not what was said to any other passenger');
 });
