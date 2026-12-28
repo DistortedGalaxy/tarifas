@@ -331,6 +331,54 @@ test('a bus blinks right, stands at its stop, blinks left and drives on', () => 
     until(flow, 40, () => c.route[c.i].e !== town.edges[0], 'it does not get away', () => assert.equal(c.halt, 0));
   }
 });
+test('a bus goes to its stop and back without a swerve: neither its nose nor its tail is out in the next lane, and it stands straight', () => {
+  for (const at of [150, 60, 25]) {
+    const town = lineOf(2, [[0, 1, at * 10, at * 10, 60, 1, 'A', '']]), flow = new Flow(town, 0), c = put(flow, town.edges[0], 1, 8, BUS), y = c.z;
+    let most = 0, out = 0;
+    const watch = () => { if (c.route[c.i].e === town.edges[0]) (most = Math.max(most, Math.abs(c.h))), (out = Math.max(out, y - c.z + Math.abs(Math.sin(c.h)) * half + Math.cos(c.h) * c.hw)); };
+    until(flow, 60, () => c.halt === 2, 'it did not stop', watch);
+    assert.ok(Math.abs(c.h) < 0.05, `it stands ${c.h.toFixed(2)} radians aslant, ${at} m down the street`);
+    until(flow, 60, () => c.halt === 0 && c.x > at + 45, 'it does not leave', watch);
+    assert.ok(most < 0.12 && out < c.hw + 0.65, `${most.toFixed(2)} radians aslant, and ${(out - c.hw).toFixed(2)} m out into the next lane`);
+  }
+});
+test('where a street has two lanes more for a while, a bus stays in its own, unless it stops there', () => {
+  // 2 lanes, 4 lanes, 2 lanes, and a way back
+  const N = [[0, 0], [100, 0], [200, 0], [400, 0], [400, 200], [0, 200]], town = (stops) => new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: [[0, 1, 38, 2], [1, 2, 71, 4], [2, 3, 38, 2], [3, 4, 38, 2], [4, 5, 38, 2], [5, 0, 38, 2]].map(([a, b, hw, lanes]) => [a, b, 1, 0, 1, hw, 50, 1, lanes, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0, 4]),
+  }, null).serve(stops);
+  for (const [stops, kerb] of [[[], false], [[[1, 1, 500, 1500, 80, 1, 'A', '']], true]]) {
+    const map = town(stops), flow = new Flow(map, 0), c = put(flow, map.edges[0], 1, 20, BUS), y = c.z, lanes = new Set();
+    let aside = 0, most = 0;
+    until(flow, 90, () => c.x > 245, 'it does not get there', () => { const P = c.route[c.i]; if (P.e === map.edges[1]) lanes.add(P.k); (aside = Math.max(aside, Math.abs(c.z - y))), (most = Math.max(most, Math.abs(c.h))); });
+    assert.deepEqual([...lanes], [kerb ? 3 : 2]);
+    assert.ok(kerb || (aside < 1.3 && most < 0.1), `${aside.toFixed(1)} m aside and ${most.toFixed(2)} radians aslant`);
+  }
+});
+test('who waits at a junction sets off as soon as the one that crosses is past, and not only when it is out of there', () => {
+  const N = [[0, 0], [-160, 0], [160, 0], [0, -160], [0, 160]], town = new Nav().read({
+    names: [['', '']], boundary: [], nodes: N.map(([x, z]) => [x * 10, z * 10]),
+    edges: [[1, 0], [0, 2], [3, 0], [0, 4]].map(([a, b]) => [a, b, 2, 0, 1, 50, 50, 1, 2, [N[a], N[b]].flatMap(([x, z]) => [x * 10, z * 10]), 15, 0, 0]),
+  }, null), flow = new Flow(town, 0), [west, east, north, south] = town.edges;
+  const L = flow.lane(west, 1, 0), o = flow.make(L, L.len - 2, {}), M = flow.lane(north, 1, 0), c = flow.make(M, M.len - 3, {}), T = flow.turn(L, flow.lane(east, 1, 0)), P = flow.turn(M, flow.lane(south, 1, 0));
+  o.route.push(T, T.to), c.route.push(P, P.to);
+  assert.ok(flow.clash(P, T, c, o));
+  assert.equal(flow.gone(o, T, c, P, 1), false, 'it has not even come');
+  const [end, begin] = flow.meet(T, P);
+  assert.ok(end > 2 && end <= T.len && begin >= 0 && begin < P.len);
+  (o.i = 1), (o.s = 1), (o.v = 0);
+  assert.equal(flow.gone(o, T, c, P, 1), false, 'it stands in the way');
+  (o.i = 2), (o.s = Math.max(0, end + o.len / 2 + 0.6 - T.len));
+  assert.equal(flow.gone(o, T, c, P, 1), true, 'its tail is past');
+  // and nobody touches anybody
+  for (const c of [o]) (c.i = 0), (c.s = L.len - 40), (c.v = 10), (c.route.length = 1);
+  c.route.length = 1;
+  for (const q of [o, c]) flow.plan(q), flow.add(q);
+  let near = false;
+  for (let k = 0; k < 150; k++) (flow.time += 0.1), flow.step(0.1, [{ x: 0, z: 0, h: 0, has: 0, want: 99 }], 0), (near ||= touch(o, c));
+  assert.ok(!near && c.z > 5 && o.x > 5, `${c.z}, ${o.x}`);
+});
 test('a bus that is not by the kerb drives past, and so do coaches', () => {
   const town = lineOf(2, [[0, 1, 1500, 1500, 60, 1, 'A', '222']]), flow = new Flow(town, 0);
   for (const [k, kind] of [[0, BUS], [1, COACH], [1, 0]]) {
