@@ -93,7 +93,7 @@ undo() {
 
 # Starts another web, and another city if that is not the same, and moves everybody over.
 change() { # <version of the web> <version of the city>
-  local web=$1 city=$2 new line is from=''
+  local web=$1 city=$2 new line is all from=''
   read -r _ _ web0 _ city0 < <(online)
   was='' moved=''
   if [ "$web0" != web ]; then caddy; begin "$city0" || true; fi # the last run may have been cut short: first what it had decided
@@ -106,9 +106,11 @@ change() { # <version of the web> <version of the city>
   new=("$web1")
   if [ "$city1" != "$city0" ]; then new+=("$city1"); fi
   if runs "$city0"; then from=http://$city0:5181; fi
-  WEB=$web CITY=$city CITY_FROM=$from dc up -d --no-deps --force-recreate --wait --wait-timeout 300 $(several "$web1") "${new[@]}"
+  if [ "$COPIES" -gt 1 ]; then new=(--scale "$web1=$COPIES" "${new[@]}"); fi
+  WEB=$web CITY=$city CITY_FROM=$from dc up -d --no-deps --force-recreate --wait --wait-timeout 300 "${new[@]}"
   # They start with little of the processors, so that whoever is playing notices nothing (compose.yaml). From here on it is they who are waited for. It stays with them when they are started again
-  docker update --cpu-shares 4096 $(each "$web1") tarifas-caddy-1 tarifas-db-1 > /dev/null
+  mapfile -t all < <(each "$web1")
+  docker update --cpu-shares 4096 "${all[@]}" tarifas-caddy-1 tarifas-db-1 > /dev/null
   afar athens || docker update --cpu-shares 10240 "tarifas-$city1-1" > /dev/null
 
   systemctl disable --now hello 2> /dev/null || true # it has port 80
@@ -254,16 +256,16 @@ untown() {
 # The web in several copies, because one of them does one thing at a time: $SRV/copies has the number, and without that file it is one, as ever. They share a name, and Docker gives
 # Caddy another one of them each time it asks. What they have to agree on is in the database: for an hour after every release there have always been two.
 COPIES=$(cat "$SRV/copies" 2> /dev/null || echo 1)
-several() { if [ "$COPIES" -gt 1 ]; then echo "--scale $1=$COPIES"; fi; }
 each() { local n; for n in $(seq 1 "$COPIES"); do echo "tarifas-$1-$n"; done; }
 spread() { mkdir -p deploy/caddy/many; if [ "$COPIES" -gt 1 ]; then echo 'import several {args[0]}' > deploy/caddy/many/web; else rm -f deploy/caddy/many/web; fi; } # `several` in the Caddyfile
 copies() {
-  local web
+  local web all
   read -r _ _ web _ < <(online)
   spread
   if [ "$COPIES" = 1 ]; then caddy; sleep 6; fi # fewer: first nobody is sent to those that go
   WEB=$(version "$web") dc up -d --no-deps --no-recreate --wait --wait-timeout 300 --scale "$web=$COPIES" "$web"
-  docker update --cpu-shares 4096 $(each "$web") > /dev/null
+  mapfile -t all < <(each "$web")
+  docker update --cpu-shares 4096 "${all[@]}" > /dev/null
   caddy
   say "the web is $COPIES now"
 }
@@ -320,7 +322,7 @@ outpost() { # <city>
   fi
   # The front's list says where people are sent. Ours is running and is not in it: nobody can get here, and whoever the front has started instead has the same database
   if [ -n "$old" ] && [ "$(obox "$old" State.Running)" = true ] && listed=$(curl -sS -m 5 -w '\n%{http_code}' "$gate/far/$id") && [[ $listed == *$'\n'200 || $listed == *$'\n'404 ]] &&
-    ! tr ' ' '\n' <<< "${listed%$'\n'*}" | grep -qxF "$near:$(port "$old")"; then
+    [[ " $(tr '\n' ' ' <<< "${listed%$'\n'*}") " != *" $near:$(port "$old") "* ]]; then
     docker stop -t 60 "${PROJECT:-tarifas}-city-$old-1" > /dev/null
     touch "$SRV/retired"
     say "the front no longer has this machine in its list for $id: stopped here"
@@ -349,7 +351,7 @@ outpost() { # <city>
   if [ "$from" = "$door" ]; then
     # Nobody is sent here before the front has this place in its list. Somebody has to write it there, so that may take a while. Until then this one waits, and the city is where it was
     for n in $(seq 1 "${PATIENCE:-180}"); do
-      if curl -fsS -m 5 "$gate/far/$id" 2> /dev/null | tr ' ' '\n' | grep -qxF "$near:$(port "$new")"; then n=0; break; fi
+      if [[ " $(curl -fsS -m 5 "$gate/far/$id" 2> /dev/null | tr '\n' ' ') " == *" $near:$(port "$new") "* ]]; then n=0; break; fi
       sleep 10
     done
     [ "$n" = 0 ] || { docker stop "${PROJECT:-tarifas}-city-$new-1" > /dev/null; say "the front does not have $near:$(port "$new") in its list for $id: not begun. Once it has: rm $SRV/tried"; return 1; }
