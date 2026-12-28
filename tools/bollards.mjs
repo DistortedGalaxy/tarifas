@@ -1,5 +1,6 @@
-// Bollards at both ends of the streets that are stairs, from house to house, so that no cab drives up what looks like a street from below. From src/cities/<id>/stairs-map.js, the houses and the streets;
-// src/world/stairs.js draws them and says that they stop a cab. Where one side is open they only close the stairs: the low walls beside those stop a cab too. Writes src/cities/<id>/bollards-map.js.
+// Bollards before the streets that are stairs, so that no cab takes them for a street. They stand on the flat in front of the first step and behind the last one, never on a step, and close what is left beside the stairs up to
+// the next house. Where there is no room for them there are none: the steps and the low walls beside them stop a cab by themselves (`solid` in src/world/stairs.js, which also draws these). From src/cities/<id>/stairs-map.js,
+// the houses and the streets. Writes src/cities/<id>/bollards-map.js.
 //   usage: node tools/bollards.mjs        some seconds. After tools/stairs.mjs, and when streets or houses change
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -7,11 +8,11 @@ import * as G from './geo.mjs';
 import { piece } from './greens.mjs';
 import { inCity, says, whole } from './whole.mjs';
 import { Nav } from '../src/game/nav.js';
-import { CHEEK, sides, stairs, stops } from '../src/world/stairs.js';
+import { bollards, CHEEK, solid, stairs, stops } from '../src/world/stairs.js';
 
 const { CHUNK, X0, Z0 } = G, hyp = Math.hypot;
 export const APART = 1.5, FAR = 10; // metres: between two of them, less than a cab is wide, and how far from the stairs a house still closes the way
-const BACK = 4, STEP = 0.25; // how far up the stairs they may stand, where it is narrower, and how closely we look
+const FRONT = [0.6, 2.4], BACK = 4, STEP = 0.2, WAY = 1.6, NOSE = 5, CLEAR = 0.25; // how far before the steps they stand, how far up beside them, where it is narrower, how closely we look, what is too narrow for a cab, how far onto stairs its nose may come, and how far from any step they stay
 
 const pieces = new Map(), open = (k) => { if (!pieces.has(k)) pieces.set(k, piece(...k.split('_').map(Number))); return pieces.get(k); };
 const box = (r) => ({ r, w: Math.min(...r.map((p) => p[0])), e: Math.max(...r.map((p) => p[0])), n: Math.min(...r.map((p) => p[1])), s: Math.max(...r.map((p) => p[1])) });
@@ -35,23 +36,37 @@ export function along(line, t) {
 }
 export const length = (line) => line.reduce((s, p, k) => (k ? s + hyp(p[0] - line[k - 1][0], p[1] - line[k - 1][1]) : 0), 0);
 
-/** The bollards at the beginning of a line. */
-function row({ half, line }, { house, road, drive }) {
-  const long = length(line);
-  let best = null; // the shortest row, with a house at each end if there is one, and off the pavement if it can be
-  for (let t = 0.3; t <= Math.min(BACK, long / 2); t += STEP) {
-    const [x, z, dx, dz] = along(line, t), at = (o) => [x - dz * o, z + dx * o];
-    /** How far it is to a house on one side, or no further than the stairs are wide. */
-    const side = (way) => { for (let o = 0; o < FAR; o += 0.1) { if (house(...at(o * way))) return { o, shut: 1 }; if (o > half && road(...at(o * way))) break; } return { o: half + CHEEK, shut: 0 }; };
-    const l = side(-1), r = side(1);
-    let cost = l.o + r.o + (2 - l.shut - r.shut) * 100 + t * 0.1;
-    for (let o = -l.o; o <= r.o; o += 0.5) if (road(...at(o))) cost += drive(...at(o)) ? 20 : 1;
-    if (!best || cost < best.cost - 0.05) best = { cost, at, from: -l.o, to: r.o };
+const apart = (x, z, line) => line.reduce((d, q, k) => { if (!k) return d; const p = line[k - 1], u = q[0] - p[0], v = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * u + (z - p[1]) * v) / (u * u + v * v || 1))); return Math.min(d, hyp(x - p[0] - u * t, z - p[1] - v * t)); }, 1e9);
+/** Whether a place is on some stairs, or touches them. */
+export const onSteps = (x, z, all, more = CLEAR) => all.some(({ half, line }) => line.some((q, k) => {
+  if (!k) return false;
+  const p = line[k - 1], l = hyp(q[0] - p[0], q[1] - p[1]) || 1e-6, dx = (q[0] - p[0]) / l, dz = (q[1] - p[1]) / l, t = (x - p[0]) * dx + (z - p[1]) * dz, o = Math.abs((z - p[1]) * dx - (x - p[0]) * dz), wide = half + CHEEK + more;
+  return (t > -more && t < l + more && o < wide) || (k < line.length - 1 && hyp(x - q[0], z - q[1]) < wide); // the ends are straight, and bends round
+}));
+
+/** The bollards at the beginning of a line. all: every stair around there. free: whether a place is on no street. */
+function row({ half, line }, { house, drive }, all, free) {
+  const place = (t) => { const [x, z, dx, dz] = along(line, Math.max(0, t)), u = Math.min(0, t); return (o) => [x + dx * u - dz * o, z + dz * u + dx * o]; };
+  const good = ([x, z]) => !house(x, z) && !drive(x, z) && free(x, z) && !onSteps(x, z, all), out = [];
+  // before the steps: all of them or none
+  for (let t = FRONT[0]; t <= FRONT[1]; t += STEP) {
+    const at = place(-t), n = Math.max(2, Math.ceil((2 * half) / APART)), own = Array.from({ length: n }, (_, k) => at(half * ((2 * k + 1) / n - 1)));
+    if (own.every(good)) { out.push(...own); break; }
   }
-  if (!best) return [];
-  const { from, to, at } = best, n = Math.max(1, Math.ceil((to - from) / APART) - 1), all = [];
-  for (let k = 1; k <= n; k++) all.push(at(from + ((to - from) * k) / (n + 1)));
-  return all.filter(([x, z]) => !drive(x, z) && !house(x, z));
+  // and beside them, where a house closes the way: as near to the street as it is as narrow as further in
+  for (const way of [-1, 1]) {
+    let best = null;
+    for (let t = 0; t <= Math.min(BACK, length(line) / 2); t += STEP) {
+      const at = place(t);
+      let o = half + CHEEK;
+      while (o < FAR && !house(...at(o * way))) o += 0.1;
+      if (o >= FAR) continue;
+      const wide = o - half - CHEEK, n = wide <= WAY ? 0 : Math.max(1, Math.ceil(wide / APART) - 1), own = Array.from({ length: n }, (_, k) => at((half + CHEEK + (wide * (k + 1)) / (n + 1)) * way)), cost = wide + t * 0.3 + own.filter((p) => !good(p)).length * 20;
+      if (!best || cost < best.cost - 0.05) best = { cost, own };
+    }
+    out.push(...(best?.own.filter(good) || []));
+  }
+  return out;
 }
 
 /** How many metres of some stairs a cab gets onto from outside, further than its nose. stop: everything that stops one around there, as [x, z]. A cab is as wide here as in src/cab/drive.js, and goes wherever that fits. */
@@ -61,22 +76,22 @@ export function entered({ half, line }, stop) {
   const disc = (a, b, r) => { const m = Math.ceil(r / D); for (let v = Math.max(0, Math.floor(b) - m); v <= Math.min(N - 1, b + m); v++) for (let u = Math.max(0, Math.floor(a) - m); u <= Math.min(W - 1, a + m); u++) if (hyp(u - a, v - b) * D < r) full[v * W + u] = 1; };
   for (let b = 0; b < N; b++) for (let a = 0; a < W; a++) if (house(...at(a, b))) disc(a, b, WIDE);
   for (const [x, z] of stop) if (x > w - 2 && x < e + 2 && z > n - 2 && z < s + 2) disc((x - w) / D, (z - n) / D, WIDE + 0.09);
-  const beside = (x, z) => line.every((q, k) => { if (!k) return true; const p = line[k - 1], u = q[0] - p[0], v = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * u + (z - p[1]) * v) / (u * u + v * v || 1))); return hyp(x - p[0] - u * t, z - p[1] - v * t) > half + 0.3; });
+  const beside = (x, z) => apart(x, z, line) > half + 0.3;
   const go = (a, b) => { const k = b * W + a; if (a >= 0 && b >= 0 && a < W && b < N && !seen[k] && !full[k]) (seen[k] = 1), next.push([a, b]); };
   for (let b = 0; b < N; b++) for (let a = 0; a < W; a++) if (!a || !b || a === W - 1 || b === N - 1 || (road(...at(a, b)) && beside(...at(a, b)))) go(a, b);
   while (next.length) { const [a, b] = next.pop(); go(a + 1, b), go(a - 1, b), go(a, b + 1), go(a, b - 1); }
   let metres = 0;
-  for (let t = Math.min(BACK + 1, long * 0.4); t <= long - Math.min(BACK + 1, long * 0.4); t += D) {
+  for (let t = Math.min(NOSE, long * 0.4); t <= long - Math.min(NOSE, long * 0.4); t += D) {
     const [x, z, dx, dz] = along(line, t);
     for (let o = D - half; o <= half - D + 0.01; o += D) if (seen[Math.round((z + dx * o - n) / D) * W + Math.round((x - dz * o - w) / D)]) { metres += D; break; }
   }
   return metres;
 }
 
-/** What the tests ask of a city. up: the stairs that a cab still gets onto, each: only every so many of them are tried. met: what stands in a lane of a street. road: where stairs lie on a street, for a cab that has stopped
+/** What the tests ask of a city. up: the stairs that a cab still gets onto, each: only every so many of them are tried. met: what stands in a lane of a street. steps: the bollards that stand on stairs. road: where stairs lie on a street, for a cab that has stopped
  * on them goes on from the nearest street when its shift begins again (asItWas in src/main.js), if they do not. */
 export async function check(each = 1) {
-  const { STAIRS } = await says('stairs-map.js'), { graph, places } = whole(), nav = new Nav().read(graph, places), up = [], met = [], road = [], squares = new Map(), key = (x, z) => `${Math.floor(x / 10)}_${Math.floor(z / 10)}`;
+  const { STAIRS } = await says('stairs-map.js'), { graph, places } = whole(), nav = new Nav().read(graph, places), up = [], met = [], road = [], steps = [], squares = new Map(), key = (x, z) => `${Math.floor(x / 10)}_${Math.floor(z / 10)}`;
   const names = Object.keys(STAIRS).map((k) => k.split('_').map(Number)), stop = (i, j) => { const s = stops(i, j), out = []; for (let k = 0; k < s.length; k += 3) out.push([s[k], s[k + 1]]); return out; };
   let n = 0, tried = 0;
   for (const [i, j] of names) {
@@ -87,6 +102,8 @@ export async function check(each = 1) {
       tried++;
       if (entered(s, near) > 1) up.push(s.line[0].map(Math.round));
     }
+    const all = [-1, 0, 1].flatMap((u) => [-1, 0, 1].flatMap((v) => stairs(i + u, j + v)));
+    for (const p of bollards(i, j)) if (onSteps(...p, all, 0.1)) steps.push(p.map(Math.round));
     for (const p of stop(i, j)) { const k = key(...p); squares.set(k, [...(squares.get(k) || []), p]); }
   }
   for (const e of nav.edges) for (let s = 0; s <= e.len; s += 2) {
@@ -94,24 +111,28 @@ export async function check(each = 1) {
     if (![-10, 0, 10].some((u) => [-10, 0, 10].some((v) => squares.has(key(x + u, z + v))))) continue;
     for (const o of [0.9 - e.hw, 0, e.hw - 0.9]) for (const u of [-10, 0, 10]) for (const v of [-10, 0, 10]) for (const [a, b] of squares.get(key(x + u, z + v)) || []) if (hyp(a - x + dz * o, b - z - dx * o) < 0.97) met.push([a, b].map(Math.round));
   }
-  return { tried, up, met, road };
+  return { tried, up, met, road, steps };
 }
+
+/** Whether what stands there is in the way of a cab at the edge of a street. */
+const inWay = (nav, x, z) => [0, 3, 5, 7].some((least) => { const q = nav.nearest(x, z, 20, (e) => e.hw >= least); return q && hyp(q.x - x, q.z - z) < q.e.hw + 0.08; });
 
 export async function write() {
   const { STAIRS } = await says('stairs-map.js'), { graph, places } = whole(), nav = new Nav().read(graph, places), out = {}, free = {};
   let count = 0;
   for (const k of Object.keys(STAIRS)) {
     const [i, j] = k.split('_').map(Number), own = [];
+    const all = [-1, 0, 1].flatMap((u) => [-1, 0, 1].flatMap((v) => stairs(i + u, j + v))), clear = (x, z) => nav.offRoad(x, z);
     for (const s of stairs(i, j)) {
       const near = around(s.line);
-      for (const p of [...row(s, near), ...row({ ...s, line: s.line.toReversed() }, near)]) if (!own.some((q) => hyp(p[0] - q[0], p[1] - q[1]) < 0.5) && nav.offRoad(...p)) own.push(p);
+      for (const p of [...row(s, near, all, clear), ...row({ ...s, line: s.line.toReversed() }, near, all, clear)]) if (!own.some((q) => hyp(p[0] - q[0], p[1] - q[1]) < 1)) own.push(p);
     }
-    const drive = sides(i, j).flatMap((p, n) => (nav.offRoad(...p) ? [] : [n]));
+    const drive = solid(i, j).flatMap((p, n) => (inWay(nav, ...p) ? [n] : []));
     if (drive.length) free[k] = drive;
     if (own.length) out[k] = own.flatMap(([x, z]) => [Math.round((x - X0 - i * CHUNK) * 10), Math.round((z - Z0 - j * CHUNK) * 10)]);
     count += own.length;
   }
-  fs.writeFileSync(inCity('bollards-map.js'), `// Written by tools/bollards.mjs. The bollards at the ends of the stairs in each piece of the map: x and z of each, in tenths of a metre from the corner of the piece.\n// © OpenStreetMap contributors, ODbL\nexport const BOLLARDS = ${JSON.stringify(out)};\n/** Which places of sides() in src/world/stairs.js are on a street: there nothing stops a cab. */\nexport const FREE = ${JSON.stringify(free)};\n`);
+  fs.writeFileSync(inCity('bollards-map.js'), `// Written by tools/bollards.mjs. The bollards before and behind the stairs in each piece of the map: x and z of each, in tenths of a metre from the corner of the piece.\n// © OpenStreetMap contributors, ODbL\nexport const BOLLARDS = ${JSON.stringify(out)};\n/** Which places of solid() in src/world/stairs.js are on a street: there nothing stops a cab. */\nexport const FREE = ${JSON.stringify(free)};\n`);
   console.log(`${count} bollards`);
 }
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) await write();
