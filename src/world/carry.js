@@ -1,5 +1,5 @@
-// The code of a worker comes over the browser's own connection, and waits for as long as that one is silent: on 27 Dec 2026 a minute or two on one page in 120, with all other files here
-// long before (files.js had taken another way), and most of those people never got in. Here the page brings that code itself.
+// The code of a worker comes over the browser's own connection, and waits for as long as that one is silent: on 27 Dec 2026 one to three minutes on one page in 130, with all other files
+// here long before (files.js had taken another way), and more than a third of them never became a game. Here the page brings that code itself.
 import { load } from '../files.js';
 
 /** The files that make() starts a worker from: the first one, and those that it loads before anything else. As the bundler writes them into the address of the worker. */
