@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { tend } from './sold.js';
+import { measured, tend } from './sold.js';
 
 const board = (...lines) => [100, 50, (g) => lines.forEach((s) => g.fillText(s, 0, 0))];
 const shop = (x, z, name) => [x * 50, z * 50, 0, 0, name, 0];
@@ -17,4 +17,9 @@ test('a shop that a board of a portrait names is there once', () => {
 test('a piece without measured houses keeps its shops', () => {
   const c = { ox: 0, oz: 0, shops: [shop(1, 1, 'Vicko')], portraits: null };
   tend(c), assert.equal(c.shops.length, 1);
+});
+test('it is known where a measured house has its front, until the piece comes without it', () => {
+  left();
+  assert.ok(measured(1005, 2000.3)), assert.ok(!measured(1005, 2010)), assert.ok(!measured(1014, 2000));
+  tend({ ox: 1000, oz: 2000, shops: [], portraits: null }), assert.ok(!measured(1005, 2000.3));
 });
