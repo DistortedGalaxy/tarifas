@@ -1,8 +1,10 @@
-// What looks after the weaker one on the wireless, besides the strikes for a single line (lib/moderate.ts): children, one driver whom several go for together, and whoever is under 18 when somebody says something sexual to them. The words here cost nothing and only find what the large Claude is then asked about (`young`, `pack` and `appeal` in lib/talk/referee.ts): it decides.
+// What looks after the weaker one on the wireless, besides the strikes for a single line (lib/moderate.ts): children, one driver whom several go for together, whoever is under 18 when somebody says something sexual to them, and whoever is courted and does not want it. The words here cost nothing and only find what the large Claude is then asked about (`young`, `pack` and `appeal` in lib/talk/referee.ts): it decides.
 import { bare } from './find';
 
 export const GUARDS = ['off', 'watch', 'on'] as const; // watch: it only writes down what it would have done, and no driver notices
 export type Guard = (typeof GUARDS)[number];
+/** The stricter of two of them, for a part of it that has a switch of its own: it never does more than the whole. */
+export const lower = (a: Guard, b: Guard): Guard => (GUARDS.indexOf(a) < GUARDS.indexOf(b) ? a : b);
 
 export const CHILD = 15; // years, and younger: off the air for good. Whoever says that they are 16 or 17 stays on it since 27 Dec 2026, though the page before it asks for 18
 const LEAST = 5; // years: below that it is a joke, or somebody's child
@@ -38,14 +40,42 @@ export function minor(text: string, at: number, before: { text: string; at: numb
   return childish(text, at, before) || MINOR.some((r) => r.test(t)) || (ALONE.test(t) && t.split(' ').length <= 5 && before.some((b) => !b.own && at - b.at < REPLY && ASKS.test(bare(b.text))));
 }
 const CALLED = said('(?<!\\p{L})(?:μικρε|ο μικροσ|η μικρη|μικρ(?:ουλ|ουτσ)\\S*|πιτσιρικ\\S*|πιτσιριγκ\\S*|παιδακι|αγορακι|κοριτσακι|μπεμπη\\S*|νιανιαρ\\S*|μπομπιρα\\S*|ανηλικ\\S*|εφηβ\\S*|(?:εχεισ|πασ|εισαι)(?: \\S+){0,3}? (?:μωρο|μαθητ|σχολει|δημοτικ|γυμνασι|λυκει)\\S*|τετοια ηλικια|η μαμα σου|στη μαμα|kid|minor|underage)(?!\\p{L})'); // how somebody is treated whose voice is young
-// Support for Golden Dawn or for Kasidiaris: off the air for good, the first time (the owner, 28 Dec 2026). Their names, and the slogan «αίμα, τιμή», which was written down as «ε μα τιμή» or «έμα, τιμή» every time that somebody had called it out.
+// Support for Golden Dawn, for Kasidiaris or for the Nazis: off the air for good, the first time (the owner, 28 Dec 2026). Their names, and the slogan «αίμα, τιμή», which was written down as «ε μα τιμή» or «έμα, τιμή» every time that somebody had called it out.
 const NAMED = said('χρυσ\\S* ?αυγ|χρυσαυγ|κασ+[ιη]δ[ιη]?αρ|μιχαλολιακ|ρουπακια|φυσσα|εγερθ[ηιυε]|golden dawn'), SLOGAN = said('(?<!\\p{L})(?:αιμα|γαιμα|εμμ?α|(?:(?:ρ?ε|αι|α),? )?μα)[\\s,.;!·-]*(?:και |κι |η )?[\\s,]*(?:τιμη|τη μη|τι μη|τιμι)(?!\\p{L})');
+// The same for the Nazis, with what they did and whom they did it to. Without its accent «με νάζι» is among them, and Claude lets it pass.
+const NAZIS = said('(?<!\\p{L})(?:(?:νεο)?ναζι(?!α|αρ)|nazi|εθνικοσοσιαλισ|χαιλ(?!\\p{L})|heil|[σζ]ιγ?κ χα[ιη]|αδολφ|ραιχ|φ[υι]ο?υ?ρερ|f[uü]hrer|σβαστικ|αγκυλωτ|γκεσταπο|(?:εσ[ -]?εσ|(?:τα|των|στα) ss)(?!\\p{L})|βερμαχτ|γκ(?:ε|αι)μπελ|χιμλερ|γκερινγκ|μενγκελε|αουσβιτσ|νταχαου|ολοκαυτωμ|κρεματορι|θαλαμ\\S* αερι|στουσ φουρνουσ|εβραι)|χιτλερ|hitler');
 const AFTER = 30_000; // milliseconds: «μόνο αυτοί» is about them if somebody has just named them
 const LATELY = 2; // lines back, of whoever
 /** Whether somebody may have spoken for them. before: what was said shortly before it, the last one last. */
 export function extremist(text: string, at: number, before: { text: string; at: number }[]) {
-  const names = (s: string) => ((t) => NAMED.test(t) || SLOGAN.test(t))(bare(s).replace(/\s+/g, ' ').trim());
+  const names = (s: string) => ((t) => NAMED.test(t) || SLOGAN.test(t) || NAZIS.test(t))(bare(s).replace(/\s+/g, ' ').trim());
   return names(text) || before.slice(-LATELY).some((b) => at - b.at < AFTER && names(b.text));
+}
+
+// Advances to another driver. One is none, and many of them to one who does not want them are (28 Dec 2026: about eight in seven minutes, each of them mild, and others on the channel had asked for it to stop). Songs and friends are full of these words, so they only find what the large Claude then reads together (`presses` in lib/talk/referee.ts).
+const any = (...parts: string[]) => said(`(?<!\\p{L})(?:${parts.join('|')})(?!\\p{L})`), MAY = (n: number) => `(?: \\S+){0,${n}}?`; // so many words between
+const COURTS = any(
+  '(?:μωρ(?:ο|ακι)|αγαπ(?:η|ουλα)|καρδ(?:ια|ουλα)|ματια|ζωη|ψυχη|χαρα|ομορφια|κοριτσι|κοπελ(?:α|ια)|γλυκ(?:ια|ε)|πριγκιπισσα|βασιλισσα|θεα) μου', 'κουκλ(?:α|αρα|ιτσα|ακι|ε)', 'κοπελια', 'ομορφ(?:η|ε|ουλ(?:α|η|ε))', 'πανεμορφ[ηε]', 'γλυκ(?:ια|εια|ουλα|ουλι|ε)', 'σεξι|σεξυ|sexy|baby|babe', // what they call them
+  '(?:ωραια|αντρικη|ζεστη|τι) φωνη', `(?:αρεσει|εφτιαξε)${MAY(3)} (?:φωνη|γελιο|στυλ) σου`, "[μσ](?:ου|ε|['’])? ?αρεσ(?:εισ|ω)", "σ(?:ου|['’])? ?αρεσ(?:ει|ουν)", "σ(?:ε|['’])? ?(?:αγαπ(?:ω|αω)|λατρευω|θελω|γουσταρω|ποθω|σκεφτομαι)", '[μσ]ου (?:λειπ(?:εισ|ω)|ελειψ(?:εσ|α))', 'ερωτευ\\S*', 'love you|i love', // that they like them
+  'φιλ(?:ι|ακι|ακια|ησ\\S*)', 'αγκαλι\\S*', 'χαδι\\S*|χαιδ\\S*', 'μασαζ', 'κρεβατι\\S*', 'σεξ', 'kiss\\S*', 'γδυ\\S*', 'τι φορασ', // what they want of them
+  'ραντεβου\\S*|date', 'φλερτ\\S*', 'tinder|swipe', '(?:μαζι|διπλα|κοντα) σου', 'για σενα', '(?:οι δυο|μονοι) μασ', `(?:το κανουμε|(?:να|θελεισ|θεσ)${MAY(1)} παμε)${MAY(1)} μαζι`, '(?:στο|απο το) σπιτι [μσ]ου', `παμε${MAY(3)} (?:καφε|ποτο|τσαι|φαγητο|σινεμα)`, 'εναν? (?:καφε|ποτο|τσαι)', 'παντρ(?:εψου|ευτουμε)', // where to
+  `εχ(?:εισ|ει)${MAY(2)} (?:αγορι|κοπελα|γκομεν\\S*|σχεση|αντρα)`, `ε(?:ισαι|ιναι)${MAY(2)} (?:ελευθερ(?:η|οσ)|παντρεμεν\\S*|δεσμευμεν\\S*|μον(?:η|οσ)|single)`, // whether they may
+);
+/** Whether a line may be one. */
+export const courts = (text: string) => COURTS.test(bare(text).replace(/\s+/g, ' '));
+const REFUSES = any(
+  "ασ(?:ε|['’])? ?(?:με|μασ|την?|τον?)", 'αστην', 'αφησε', 'παρατα\\S*', 'ησυχ\\S*', 'κοψ\\S*|κοφ\\S*', 'σταματ\\S*', 'φτανει|αρκετα', 'ξεκολλα\\S*', `μην? μου${MAY(1)} μιλασ`, 'φυγε', 'stop', // enough
+  "δεν? (?:θελ\\S*|ενδιαφερ\\S*|(?:μ(?:ε|ου|['’]) ?)(?:αρεσ|ενδιαφερ)\\S*|σε ξερω|θα παρω)", 'οχι,? ευχαριστω', 'εχω (?:αγορι|κοπελα|αντρα|γυναικα|σχεση)', 'ειμαι (?:παντρεμεν|δεσμευμεν|αντρασ|στρειτ|γκει|λεσβια)\\S*', // no
+  'ενοχλ\\S*', 'πεσιμο|καμακι|σαλια|χυλοπιτα', // what others call it
+), NO_MORE = 4; // words of an answer that begins with «όχι»
+/** Whether somebody may have said no to them, or another one that it is enough. */
+export const refuses = (text: string) => ((t) => REFUSES.test(t) || (/^οχι(?!\p{L})/u.test(t) && t.split(' ').length <= NO_MORE))(bare(text).replace(/\s+/g, ' ').trim());
+const COURTED = 3; // so many of them within ten minutes, or one fewer after a no, and Claude is asked ...
+export const MORE = 2; // ... and once it has said that they do no harm, again after so many more, or after another no
+/** Which of these lines is the first advance, if it is worth asking whether they do not let go, and otherwise -1. lines: of the last ten minutes, up to what they have just said. own: theirs. */
+export function courting(lines: { text: string; own: boolean }[]): number {
+  const those = lines.flatMap((l, i) => (l.own && courts(l.text) ? [i] : [])), first = those[0] ?? -1, no = first >= 0 && lines.slice(first).some((l) => !l.own && refuses(l.text));
+  return those.at(-1) === lines.length - 1 && those.length >= COURTED - (no ? 1 : 0) ? first : -1;
 }
 
 export const EVENING = 3 * 3600_000; // milliseconds for which it counts what somebody has said of their age, while they still talk

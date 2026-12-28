@@ -339,7 +339,7 @@ export const talks = pgTable('talks', {
   at: timestamp({ withTimezone: true }).notNull(),
   secs: real().notNull(),
   text: text().notNull().default(''),
-  strike: text({ enum: ['attack', 'hate', 'filth', 'contact', 'extreme', 'young'] }), // null: nothing wrong with it. extreme: support for Golden Dawn or Kasidiaris, for which one is off the air for good. young: no strike, and it never counts, but they said that they are a child, and are off the air for it
+  strike: text({ enum: ['attack', 'hate', 'filth', 'contact', 'extreme', 'young'] }), // null: nothing wrong with it. extreme: support for Golden Dawn, Kasidiaris or the Nazis, for which one is off the air for good. young: no strike, and it never counts, but they said that they are a child, and are off the air for it
   why: text().notNull().default(''), // for the admin, in Greek. Without a strike: what lib/shield.ts would have done, while it only watches
   counts: boolean().notNull().default(true), // of a strike. Not one for what was said before they were cut off for the one before, and not one that an admin has taken back
   back: timestamp({ withTimezone: true }), // of a strike that took them off the air: until when. Whoever gets another one right after that is off it for longer. null: it did not, or it was before 27 Dec 2026

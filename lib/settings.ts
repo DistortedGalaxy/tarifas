@@ -26,6 +26,7 @@ export const Settings = z.object({
   tape: z.boolean().catch(false), // whether the sound of it is kept for 48 hours as well (lib/tapes.ts), which needs the check
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check
   guard: z.enum(GUARDS).catch('watch'), // whether it also looks after children and after one whom several go for (lib/shield.ts), which needs the check
+  courting: z.enum(GUARDS).catch('on'), // the same for one part of that alone, whoever goes on courting a driver who does not want it: it never does more than guard
   friends: z.enum(STANDS).catch('on'), // three friends, a pass (lib/friends.ts). ending: nobody new gets a link, and those that are out there still count. off: nobody hears of it any more; passes that were earned stay good in all three
   rewards: z.number().int().min(0).max(DAILY).catch(10), // and how many of these passes there are in a day, for all together. Whoever comes later gets theirs the next day
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
