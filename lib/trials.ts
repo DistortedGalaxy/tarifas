@@ -8,7 +8,7 @@ import { db, rows } from './db';
 export type Arm = 'on' | 'off';
 /** per: how many are needed in each half before anything is said about it. That is decided before the trial begins: whoever looks every day and stops when it looks good finds something in every second trial of nothing. */
 export const TRIALS = {
-  tutorial: { per: 1600 }, // enough to see 5 in a hundred more or fewer who take a second passenger, four times out of five, where about six in ten do
+  tutorial: { per: 1500 }, // enough to see 5 in a hundred more or fewer who drive for half an hour, four times out of five, where a bit more than one in three do. Until the evening of its first day it was decided by the second passenger, with 1600
   pick: { per: 3800 }, // the passes in the queue as a choice (lib/pick.ts): enough to see half as many buyers again, four times out of five
 } satisfies Record<string, { per: number }>;
 export type Trial = keyof typeof TRIALS;
@@ -41,7 +41,7 @@ export async function till(name: Trial, days = 365): Promise<Record<Arm, Till>> 
   return { on: of('on'), off: of('off') };
 }
 
-/** With fewer than this in one of the halves there are no percentages and no difference, only how many: one of one is 100%, and says nothing. */
+/** With fewer than this in one of the halves it is always said out of how many, and that they are few: one of one is 100%, and says nothing. */
 export const FEW = 30;
 
 const Z = 1.96; // for 95 in a hundred
