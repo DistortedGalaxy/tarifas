@@ -41,7 +41,9 @@ export const PLAIN = 3;
 const CABS = { plain: /^octavia/, fine: /^e2/ };
 /** Which of these drives in place of this shape, by its place among them, the common ones more often. -1: none.
     It follows from the number alone and never from the day, the device or what has been downloaded: players who meet must see the same cab, and the same cars parked. */
-export function realOf(all, kind, no, { taxi, fine } = {}) {
+export function realOf(all, kind, no, { taxi, fine, fit } = {}) {
+  const own = taxi && fit ? all.findIndex((m) => m.id === fit.car) : -1; // somebody has chosen it (game/garage.js)
+  if (own >= 0) return own;
   const fits = (m) => (taxi ? (fine ? CABS.fine : CABS.plain).test(m.id) : m.as === kind);
   let sum = 0;
   for (const m of all) if (fits(m)) sum += m.often;
