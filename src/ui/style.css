@@ -728,7 +728,7 @@ body:not(.geared) .with-gears { display: none !important; }
 .touch .receipt { right: auto; left: 50%; translate: -50% 110vh; z-index: 2; font-size: 12px; padding: 12px 15px; line-height: 1.4; max-height: 96%; overflow: hidden auto; }
 .touch .receipt.on { translate: -50% -50%; }
 /* a phone on its side is low: the bill on the left, what comes after it on the right, between the wheel and the pedals, and nothing to scroll */
-@media (orientation: landscape) and (max-height: 500px) {
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 780px) {
   .touch .receipt:has(section + section > *) { display: grid; grid-template-columns: 1fr 1fr; column-gap: 26px; align-items: center; width: min(460px, calc(100vw - 440px)); min-width: 400px; padding: 16px 18px; }
   .touch .receipt section + section { position: relative; padding-top: 14px; }
   .touch .receipt section + section::before { content: ''; position: absolute; inset: 0 auto 0 -13px; border-left: 1px dashed #8b8879; }

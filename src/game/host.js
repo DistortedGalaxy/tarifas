@@ -6,10 +6,10 @@ import { open } from './workshop.js';
 export const LINES = {
   hello: ['Πρώτη μέρα; Καλώς ήρθατε. Το βέλος δείχνει τον δρόμο.', 'First day? Welcome. The arrow shows the way.'],
   ai: ['Μην τρομάξετε, είμαι τεχνητή νοημοσύνη. Μιλήστε μου, απαντάω.', "Don't be alarmed, I'm an artificial intelligence. Talk to me, I answer."],
-  ask: ['Ρωτήστε με, ας πούμε, πώς βγαίνουν τα λεφτά εδώ.', 'Ask me, say, how one makes money here.'],
   earn: ['Εδώ πληρώνουν τις καλές ιστορίες. Όσο πιο απίστευτη, τόσο πιο μεγάλο το τιπ.', 'Good stories are paid for here. The harder to believe, the bigger the tip.'],
   pass: ['Σήμερα κερνάω εγώ την κουβέντα. Οι άλλοι πελάτες απαντούν μόνο με πάσο.', 'Today the talk is on me. The other passengers only answer with a pass.'],
   has: ['Έχετε και πάσο, βλέπω. Θα σας απαντούν όλοι.', 'And you have a pass, I see. They will all answer you.'],
+  city: ['Η πόλη είναι όλη ανοιχτή. Χωρίς πελάτη, πάτε όπου θέλετε.', 'The whole city is open. Without a passenger you go wherever you like.'],
   others: ['Τα άλλα ταξί τα οδηγούν αληθινοί παίκτες.', 'The other taxis are driven by real players.'],
   find: ['Πελάτες βρίσκετε όπου σας κάνουν νόημα, και στις πιάτσες.', 'You find passengers wherever somebody waves, and at the taxi ranks.'],
   more: ['Κυκλοφορούν και κάτι παράξενοι πελάτες. Δεν λέω ποιοι, θα τους γνωρίσετε.', "There are some strange passengers about. I won't say who, you will meet them."],
@@ -22,12 +22,12 @@ export const RADIO = ['Τους μιλάτε στον ασύρματο.', 'You c
 /** What the driver could ask, on the note beside the button to talk, and how: whoever has never done it does not know that the button is for this. how: what they talk with, null for the button on a phone. */
 export const ask = (how) => [[how ? `Κρατήστε το ${how} και ρωτήστε ό,τι θέλετε.` : 'Πατήστε «Μιλήστε στον πελάτη» και ρωτήστε ό,τι θέλετε.'], ['Πώς βγάζω πιο πολλά λεφτά;']];
 /** How far they go: metres as the crow flies, and by road. Their lines and the silence between them take about a hundred seconds. The first passenger of all others goes as near as possible, and whoever drove well was there after forty, with half of it unsaid and no moment to ask anything (the owner's first try, 28 Dec 2026). */
-export const FAR = { least: 750, span: [800, 1500], road: [1100, 1700] };
+export const FAR = { least: 750, span: [830, 1500], road: [1100, 1700] };
 const START = 2; // seconds into the ride
-const PEACE = { ai: 2, ask: 14, earn: 9, pass: 7, others: 10, find: 10, more: 10 }, AFTER = 3; // seconds of silence before each of them: the longest is the driver's, right after they were told that they can talk. And before the one about the pass once they have had an answer
+const PEACE = { ai: 2, earn: 14, pass: 8, city: 9, others: 9, find: 9, more: 9 }, AFTER = 3; // seconds of silence before each of them: the longest is the driver's, right after they were told that they can talk. And before the one about the pass once they have had an answer
 const NEAR = 320, END = 90; // metres before the end where the last one is due, and where nothing new begins
-const LAST = ['ai', 'pass', 'others', 'ask']; // what somebody who arrives sooner still has to know, and nothing else holds them up
-const KERB = 0.7, WAITS = 7, MOVES = 0.5; // at the kerb: seconds between two lines, how long they wait there for a first question, and the speed in m/s at which the driver has clearly had enough of it
+const LAST = ['ai', 'pass', 'city', 'others']; // what somebody who arrives sooner still has to know, and nothing else holds them up
+const KERB = 0.7, MIC = 12, MOVES = 3; // at the kerb: seconds between two lines, how long they wait for somebody whose browser is asking for the microphone, and the speed in m/s at which the driver is not only pulling in but has had enough of it
 
 /** ?tutorial and ?tutorial=0 choose, to try it out. */
 const wanted = (() => {
@@ -55,10 +55,10 @@ export class Host {
     const { on, can } = this.f.talk;
     return on && !!can.hear;
   }
-  /** What has not been said yet and is for this driver, in order. Whoever has talked to them needs no second invitation, and wants to know at once whether it goes on like this. */
+  /** What has not been said yet and is for this driver, in order. They invite the driver to talk once, and after that they explain (the owner's word of 28 Dec 2026). Whoever has talked to them wants to know at once whether it goes on like this. */
   left(R) {
-    const { hears } = this, all = R.turns ? ['hello', 'ai', 'pass', 'earn', 'others', 'find', 'more'] : ['hello', 'ai', 'ask', 'earn', 'pass', 'others', 'find', 'more'];
-    return all.filter((id) => !R.host.said.includes(id) && (hears || !['ai', 'ask', 'earn', 'pass'].includes(id)));
+    const { hears } = this, all = ['hello', 'ai', ...(R.turns ? ['pass', 'earn'] : ['earn', 'pass']), 'city', 'others', 'find', 'more'];
+    return all.filter((id) => !R.host.said.includes(id) && (hears || !['ai', 'earn', 'pass'].includes(id)));
   }
   update(R, d) {
     const { f } = this, H = R.host;
@@ -69,29 +69,28 @@ export class Host {
     if (H.said.length && R.t - H.at < (id === 'pass' && R.turns ? AFTER : PEACE[id])) return;
     this.say(R, id);
   }
-  /** They have arrived, and it is quiet: what matters most and has not been said yet comes now, before the receipt, and whoever has not asked anything is asked to. False once they can pay. */
+  /** They have arrived, and it is quiet: what matters most and has not been said yet comes now, before the receipt. False once they can pay. */
   settles(R, dt) {
     const H = R.host;
     if (H.done || R.out || R.quits) return false;
+    if (this.f.talk.asking && (H.mic = (H.mic || 0) + dt) < MIC) return true; // the browser is asking for the microphone: they want to say something
     H.rest = (H.rest || 0) + dt;
     const all = this.left(R), id = LAST.find((l) => all.includes(l));
-    if (id) {
-      if (H.rest > KERB) (H.rest = 0), (H.asked = id === 'ask'), this.say(R, id);
-      return true;
-    }
-    if (H.asked && !R.turns && H.rest < WAITS) return true;
-    return !(H.done = true);
+    if (!id) return !(H.done = true);
+    if (H.rest > KERB) (H.rest = 0), (H.kerb = true), this.say(R, id);
+    return true;
   }
-  /** A driver who moves on while there is still something to say has heard enough, and is paid at once: nobody is taken along for a line. */
+  /** A driver who moves on after they have begun with that has heard enough, and is paid all the same: nobody is taken along for a line. Before that they have only stopped badly, and it goes on at the next stop. */
   enough(R, speed) {
-    return speed > MOVES && !R.host.done && !R.out && !R.quits;
+    const H = R.host;
+    return !!H.kerb && (H.done ||= speed > MOVES) && !R.out && !R.quits;
   }
   say(R, id) {
     const { hud, record, pad, touch } = this.f.g;
     R.host.said.push(id);
     record.note('tutorial', { line: id, ride: R.key, t: Math.round(R.t) });
     this.f.say(...(id === 'others' ? this.others : LINES[id === 'pass' && this.pass ? 'has' : id]));
-    if (id !== 'ai' && id !== 'ask') return;
+    if (id !== 'ai') return;
     R.invited = true;
     if (!R.turns) hud.advice(...ask(pad?.on ? pad.names.lb : touch ? null : 'Space'));
   }

@@ -570,7 +570,7 @@ export class Fares {
     const home = this.done > 0 && middle(car) > OUTSKIRTS && Math.random() < HOMEWARD[Math.min(this.outside, HOMEWARD.length - 1)];
     const long = ROADS.south && nav.towns && !here && r && Math.random() < SOUTHWARD;
     const out = Math.random() < outward.share;
-    for (const f of [haunt, ...(home ? [back] : []), ...(p?.rank && !this.second && Math.random() < VOYAGES ? [voyage] : []), ...(this.done >= SEASONED && !tourist && !p?.guest && Math.random() < ERRANDS ? [errand] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
+    for (const f of [...(host ? [] : [haunt]), ...(home ? [back] : []), ...(p?.rank && !this.second && Math.random() < VOYAGES ? [voyage] : []), ...(this.done >= SEASONED && !tourist && !p?.guest && Math.random() < ERRANDS ? [errand] : []), ...(long ? [over] : []), ...(out ? [outer] : []), ...(tourist ? [] : order), famous, ANY, back]) { // tourists go where everybody goes: their voice has nothing else recorded. The last one for whoever is where nothing is near
       const [l, make, at] = (f > 0 ? address(far ? yield { doors: voice } : P.addresses, f) : f()) || [];
       if (!l?.length) continue;
       const some = !r && (f === famous || f === back) ? [...l].sort(() => Math.random() - 0.5).slice(0, TRIES) : [pick(l)];
@@ -1005,8 +1005,10 @@ export class Fares {
   /** At the kerb: let a story finish, find the wallet, hear what the ride was worth. But they have arrived, and nobody sits there for long. */
   paying(dt, speed) {
     const R = this.ride;
-    if (R.host && !this.talk.busy && this.host.enough(R, speed)) return this.g.sound.hushNow(), (this.hush = 0), this.arrive(R.fare, R.marks?.is);
-    if (speed > 3) return (this.state = 'ride'), (R.purse = false);
+    const off = speed > 3, paid = off && !!R.host && !this.talk.busy && this.host.enough(R, speed); // that one is not taken along because they were still explaining something. Unless the driver is talking to them
+    if (paid && !R.purse) this.g.sound.hushNow(), (this.hush = 0), (R.purse = true);
+    if (paid && !R.turns) return this.talk.stop(), this.arrive(R.fare);
+    if (off && !paid) return (this.state = 'ride'), (R.purse = false);
     this.talk.update(dt, 0);
     if (this.talk.busy) {
       // the driver may talk for as long as they like. The passenger only finishes what they were saying
