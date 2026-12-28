@@ -7,6 +7,7 @@ import { tidy } from '@/lib/bans';
 import { Career, career } from '@/lib/career';
 import { maybeDb } from '@/lib/db';
 import { began, bind, check, due, friendly, invite, news, opened, state } from '@/lib/friends';
+import { gift } from '@/lib/gift';
 import { PLAYER, cookie, count, crowded, limited, ours, sweep, seal, signed } from '@/lib/guard';
 import { secret } from '@/lib/keys';
 import { Log, keep } from '@/lib/log';
@@ -120,7 +121,12 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       return ok({ ...(updates.length && { updates }), ...(friends && { friends }) });
     }
     else if (what === 'board') await board(player, Board.parse(q));
-    else if (what === 'ride') await finish(player, Ride.parse(q)), after(() => check(player, req.headers).catch((e) => console.warn('[play] friends:', why(e))));
+    else if (what === 'ride') {
+      const r = Ride.parse(q);
+      await finish(player, r), after(() => check(player, req.headers).catch((e) => console.warn('[play] friends:', why(e))));
+      const is = r.outcome === 'paid' ? await gift(player, r.ride).catch((e) => void console.warn('[play] gift:', why(e))) : null;
+      if (is) return ok({ gift: is });
+    }
     else if (what === 'forget') await forget(player), jar.delete(PLAYER), drop(jar);
     else return Response.json({ error: 'no such thing' }, { status: 404 });
     return ok();
