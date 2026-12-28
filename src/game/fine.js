@@ -5,4 +5,5 @@ export const CENTS = 990, HOURS = 720; // the price is the owner's choice: 5.50 
 export const MORE = 'Καλύτερο και πιο γρήγορο ταξί, αναλυτικός χάρτης με όλα τα μαγαζιά, χρυσό κομπολόι στον καθρέφτη, και στο ταμπλό ένα πακέτο τσιγάρα που δεν ανοίγει.'; // what the other one does not have
 export const SOLD = 'Με καλύτερο και πιο γρήγορο ταξί, αναλυτικό χάρτη με όλα τα μαγαζιά, και χρυσό κομπολόι στον καθρέφτη.'; // the same on Stripe's page and on the receipt, where a packet of cigarettes would read as if we sold some
 export const WITH = 'με καλύτερο ταξί, χρυσό κομπολόι και τσιγάρα στο ταμπλό', BRIEF = 'με καλύτερο ταξί και αναλυτικό χάρτη'; // the same on its ticket. WITH: only for pages that were opened before there was a week and a month
+export const ADDS = 'Και πιο γρήγορο ταξί, όλα τα μαγαζιά στον χάρτη, χρυσό κομπολόι'; // the same on its ticket where what every pass brings stands right above it (src/ui/pick.js)
 export const PICTURE = '/cab/box.webp';
