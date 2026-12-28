@@ -88,6 +88,7 @@ import { Freddo } from './cab/freddo.js';
 import { Moutza } from './cab/moutza.js';
 import { Cross } from './cab/cross.js';
 import { Better } from './cab/better.js';
+import { Inside } from './cab/inside.js';
 import { Own } from './cab/own.js';
 import { observe } from './stood.js';
 import { called as shaderOf, refusal, watch as timed } from './made.js';
@@ -1087,6 +1088,7 @@ function sunlight() {
   csm.update();
   if (NEW && warm) ambient.update(camera.position.x, camera.position.z); // not while the card is busy with the shaders: the sun never stands still, so this never ends
 }
+  boards.update();
 /** dt: seconds that the city goes on by. A picture that took long would be a jump, so on a slow machine it goes on more slowly. real: by the clock on the wall, for what is counted of the player. */
 function tick(dt, now, real = dt) {
   U.time.value = now / 1000;
@@ -1172,6 +1174,7 @@ function tick(dt, now, real = dt) {
   gaze.pitch += (gaze.tp - gaze.pitch) * Math.min(1, dt * (gaze.free ? 22 : 9));
   look(dt, now, car, gaze);
   better.update(dt, hud.mn?.shown === 'fine');
+  boards.update();
   own.update(dt, playing);
   smoke.update(dt, playing); // smoking: after the cabin, before the sounds
   cross.update(dt, playing);
@@ -1214,6 +1217,7 @@ while (![...city.chunks.values()].some((c) => c.detail === 'on')) {
   await new Promise((go) => setTimeout(go, 30));
   if (stood.blind() > 150) city.update(car.x, car.z, 0.03, 3); // the graphics have no time for pictures while they make the shaders, and the streets do not need them to go on
 }
+await Promise.race([seated, new Promise((go) => setTimeout(go, 3000))]); // a slow one gets it while it drives
 if (lean) await Promise.race([lean, new Promise((go) => setTimeout(go, 3000))]); // best before anything is made of it. A slow one gets them while it drives
 next('compile');
 bringRest = await warmUp(renderer, worlds(), (whole) => ((view.frame = 2), view.render(0.016, mirror, whole)), () => record.fault('picture', 'shaders take over a minute'), next, photos, behind);
