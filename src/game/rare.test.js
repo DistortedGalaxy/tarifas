@@ -11,7 +11,7 @@ const { AWAY, GUESTS, NAMES, lines, opening, where } = await import('./guests.js
 
 /** A cab in Athens with so many rides behind it. All that stands in the way of a ride is left out. */
 function cab({ done = 5, met = [], plain = true } = {}) {
-  localStorage.kept = { 'tarifas-guests': JSON.stringify(met) };
+  localStorage.kept = { 'tarifas-guests': JSON.stringify(met), 'tarifas-gift': '9e15' }; // the pass of the one who leaves one is theirs already
   const said = [], notes = [], ends = [], seen = [], signs = [], none = () => {}, f = Object.create(Fares.prototype), car = { x: 0, z: 0, h: 0, v: 0, travel: 0, hits: [], lateral: 0 };
   const row = (to, x, z) => [to, to, x * 10, z * 10, 0, x * 10, z * 10], famous = [row('στη Βουλή', 1500, 0), row('στο Θησείο', 1500, 300), row('στην Πλάκα', 1500, -300), row('στο Νιάρχος', 9000, 0), row('στο Καλλιμάρμαρο', 1500, 600), row('στην Ομόνοια', 1500, -600), row('στο Μικρολίμανο', 1500, 900)];
   const nav = { places: { famous }, edges: [{ i: 0, len: 100, a: 0, b: 0 }], shut: { off: () => false }, nearest: (x, z) => ({ e: nav.edges[0], s: 50, x, z, d: 0 }), under: () => null, offRoad: () => false, at: () => [0, 0, 1, 0] };
@@ -22,7 +22,7 @@ function cab({ done = 5, met = [], plain = true } = {}) {
       car, nav, people: { setRider: none, send: none, enter: none, path: () => null, walkers: [], actors: [] }, touch: false, first: {}, map: { ride: none }, clock: { hour: 12, now: 0 }, weather: { rain: 0 }, cabin: { drawMeter: none },
       sound: { cash: () => said.push('cash'), meter: none, door: none, hushNow: none, preload: none, left: 0, recorded: () => true, say(text) { said.push(text); return 2; } },
       hud: { prompt: (s) => s && signs.push(s), toast: none, receipt: (r) => r && (f.paper = r), job: none, stats: none, choices: (says) => says && seen.push(says), runs: none, subtitle: none, promise: none, thirst: none },
-      record: { note: (n, m) => notes.push([n, m]), board: none, end: (R, how, paid) => ends.push([how, paid]) },
+      record: { note: (n, m) => notes.push([n, m]), board: none, end: (R, how, paid, last, then) => ends.push([how, paid, then]) },
     },
   });
   f.talk = Object.assign(Object.create(Talk.prototype), { f, g: f.g, can: { plain }, tales: [], state: 'idle', mic: { open: none }, leave: none, stop: none, update: none, weigh: () => null, streets: async () => {}, tells: none });
@@ -200,4 +200,34 @@ test('what is asked for about the town hall is understood', () => {
 test('what stands on a button fits on it, and what they say is short enough for a cab', () => {
   for (const id of NAMES) for (const l of lines(id)) assert.ok(l.length < 100, l);
   for (const { road, pays } of Object.values(GUESTS)) for (const l of [...road, pays].filter((q) => q?.ask)) assert.ok(l.answers.length === 2 && l.answers.every(([mine]) => mine.length < 26));
+});
+test('one of them leaves a pass for two hours: only who gets it hears of it, and whoever got none may meet him again', async () => {
+  const id = NAMES.find((n) => GUESTS[n].gift), { gift } = GUESTS[id], comes = (r) => r.f.rare.next({ x: 0, z: 0 }, 0.01)?.guest === id;
+  /** He has paid, and the server says that. */
+  const told = async (is) => {
+    const r = arrive(cab({ met: NAMES.filter((n) => n !== id) }).with(id));
+    r.f.g.hud.onPaid = async () => ((r.paid = true), { paid: { until: Date.now() + 2 * 3600e3 } });
+    r.f.g.hud.toast = (text) => (r.toast = text);
+    assert.ok(!comes(r), 'not on the same day, whatever the server says');
+    r.f.hush = 0;
+    await r.ends[0][2](is && { gift: is });
+    return r;
+  };
+  const made = await told('made');
+  assert.match(made.toast, /πάσο ως .+ στ(η|ις) \d+:\d\d\./, 'and until when');
+  assert.deepEqual([made.said.at(-1), made.paid, made.note('gift'), comes(made)], [gift, true, [{ is: 'made' }], false]);
+  for (const is of ['had', 'off', 'late', 'no', undefined]) {
+    const r = await told(is);
+    assert.deepEqual([r.said.includes(gift), r.paid, comes(r)], [false, undefined, false], is);
+  }
+  const has = await told('has');
+  assert.ok(!has.said.includes(gift) && comes(has));
+  has.f.talk.can = { paid: true };
+  assert.ok(!comes(has), 'while theirs lasts');
+  const late = await told('late'), { now } = Date;
+  Date.now = () => now() + 25 * 3600e3;
+  assert.ok(comes(late), 'on the next day');
+  Date.now = now;
+  const other = arrive(cab().with('pateras'));
+  assert.ok(!other.ends[0][2], 'the others leave nothing');
 });

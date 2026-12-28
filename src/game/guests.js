@@ -8,6 +8,7 @@
  * road: what they say on the way, in this order. Those with a `when` wait for their moment: a function of Fares.scene(), where turned is true just after a corner. in: only in this city.
  * ask, among those: a question with two answers, the one on key 1 first: [what the button says, what they reply]. How a driver may say it (without accents, as plain() in out.js): first, second, or yes, where the first is a yes: what else is one.
  * hint: of all lines with this, one is said in a ride, and which one is chance.
+ * gift: said after that, if the server has given the driver a pass for two hours (lib/gift.ts).
  * doors: places among those of `goes` that nobody else asks for, in each city: [as in goes, in English, its street as the map has it, x and z there, x and z of the door], in metres. quiet: «Η καριέρα σας» does not count this one among those still to be met.
  * pays: the same, once the cab has arrived. way: once, before directions and after them, or with the arrow; whispers: how those are said. crash, here (they have arrived), bye. mum: whenever there is nothing else for it.
  * stars: always so many. tip: euros at the least. What they write at the foot of the receipt is in remarks.js.
@@ -182,6 +183,7 @@ export const GUESTS = {
     crash: 'Ωχ. Είστε καλά;',
     here: 'Εδώ είμαστε, στο 22. Ήσυχος δρόμος, δεν ενοχλείτε κανέναν.',
     bye: 'Ευχαριστώ. Και ρίξτε μια ματιά τι συζητάνε στον δήμο σας.', tip: 1,
+    gift: 'Α, και κάτι ακόμα. Για δύο ώρες μιλάτε με όλους, κερνάω εγώ.',
     mum: 'Αυτό δεν το ξέρω. Θα το ψάξω.',
   },
 };
@@ -201,5 +203,5 @@ const both = ({ ask, answers }) => [ask, ...answers.map((a) => a[1])];
 /** All that one of them says aloud, piece by piece, as it is recorded: in one city, or in all of them. */
 export function lines(id, city) {
   const G = GUESTS[id], to = city ? G.goes[city] ?? [] : Object.values(G.goes).flat(), road = G.road.filter((l) => !city || !l.in || l.in === city);
-  return [...new Set([TAXI, G.before, G.after, ...to.map((el) => where(id, el)), ...road.flatMap((l) => (l.ask ? both(l) : l.says ?? l)), ...G.way, G.crash, G.here, ...(G.pays ? both(G.pays) : []), G.bye, G.mum].filter(Boolean))];
+  return [...new Set([TAXI, G.before, G.after, ...to.map((el) => where(id, el)), ...road.flatMap((l) => (l.ask ? both(l) : l.says ?? l)), ...G.way, G.crash, G.here, ...(G.pays ? both(G.pays) : []), G.bye, G.gift, G.mum].filter(Boolean))];
 }
