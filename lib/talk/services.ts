@@ -45,8 +45,8 @@ export type Services = ReturnType<typeof services>;
 type Jev = Record<string, { choice: string; confidence: number; score: number; noul: number }>;
 
 /** key: where the keys are. spent: told how much was used, for the statistics. */
-/** air: of the city whose wireless it listens to. Whoever has nothing to do with that needs none. */
-export function services(key: (name: string) => string, spent: (what: string, n: number) => void = () => {}, air?: Air) {
+/** air: of the city whose wireless it listens to. Whoever has nothing to do with that needs none. redo: only for trying it, changes what Claude is told (try_moderation in lib/mcp.ts). */
+export function services(key: (name: string) => string, spent: (what: string, n: number) => void = () => {}, air?: Air, redo = (rules: string) => rules) {
   const there = () => { if (!air) throw new Error('the wireless of which city?'); return air; };
   let claude: Anthropic | undefined, claudeKey = '';
   const client = async () => {
@@ -69,7 +69,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
   /** what: what is asked for, also for the counts. */
   type Form = { rules: string; content: string; schema: object; what: string };
   const form = ({ rules, content, schema }: Form, ttl: '5m' | '1h') => ({
-    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: rules, cache_control: { type: 'ephemeral' as const, ttl } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
+    ask: { max_tokens: 4000, system: [{ type: 'text' as const, text: redo(rules), cache_control: { type: 'ephemeral' as const, ttl } }], messages: [{ role: 'user' as const, content }] }, // the rules are the same every time, and most of what it reads
     format: { type: 'json_schema' as const, schema: schema as Record<string, unknown> },
   });
   const read = <T>(r: Anthropic.Message | Anthropic.Beta.BetaMessage, what: string): T => {
