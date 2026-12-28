@@ -8,6 +8,7 @@ import { RAILS } from './dividers.js';
 import * as garden from './garden.js';
 import { GONE } from './gone.js';
 import { GREENS } from './greens-map.js';
+import { ISLANDS } from './islands.js';
 import { KNOWN } from './known.js';
 import { POSTS } from './lanes-map.js';
 import { PIECES } from './lifts.js';
@@ -46,7 +47,7 @@ export default {
   /** Junctions where a light has a direction: all their posts (tools/lanes.mjs). */
   posts: POSTS,
   /** How streets are marked and paved (tools/lines.mjs, src/world/streets.js), guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
-  streets: STREETS, rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
+  streets: STREETS, islands: ISLANDS, rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   /** Rows of trees in the hedge between the two sides of an avenue (src/world/median.js), where the map has none already: from which x, z to which, their kind (treeKinds in src/world/props.js), metres between two, their least size and how much larger some are.
       On Αλεξάνδρας palms along the park, and tall slender trees further east, as photographs show. */
   planted: [[[-120, -1780, 255, -1680], 4, 14, [0.5, 0.16]], [[669, -1615, 851, -1560], 3, 9, [0.72, 0.24]]],
