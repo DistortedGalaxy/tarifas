@@ -217,6 +217,7 @@ export function build(P, i, j, H, fine) {
   // the walls: the holes that the scaffolds of 390 left, capers and ivy in the joints, and weeds and fallen stones at their foot
   const vine = (a, b, c, d, n, k) => quad(a, b, c, d, n, layer(PIC.bits, fine), k % 3 ? 0xffffff : 0xdfe6c8).part((k % 2) / 2, 0, 0.5, 0.5), step = fine ? 2.6 : 5.2;
   WALLS.forEach(([ruin, ...line], w) => {
+    if (ruin < 0) return;
     let n = 0;
     along(line, step, (x, z, dx, dz) => {
       n++;
