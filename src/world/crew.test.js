@@ -74,6 +74,35 @@ test('when the connection of a silent one breaks, another one is sent for', asyn
   assert.equal(c.workers.length, 1);
 });
 
+test('of two that are sent for the same work only the first to come stays', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [c, [A, B]] = crew(2), [a, b] = c.workers, more = [new FakeWorker(), new FakeWorker()];
+  c.hire({ W: more[0], twin: a }, true), c.hire({ W: more[1], twin: b }, true);
+  assert.ok(ask(c)), assert.equal(a.asked.size, 1);
+  more[0].answers({ up: true });
+  assert.deepEqual([A.over, c.workers.length, c.workers.includes(a), c.chunks.has('1_2')], [true, 2, false, false], 'what the silent one was asked for is asked for again');
+  B.answers({ up: true });
+  assert.deepEqual([B.over, more[1].over, c.workers.includes(b), c.workers.length, c.faults], [undefined, true, true, 2, []]);
+  t.mock.timers.tick(20e3), t.mock.timers.tick(1000);
+  assert.deepEqual([c.workers.length, c.faults], [2, []]);
+});
+
+test('when nobody has come for long, their code is brought for as many as are missing', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const [c, [A, B]] = crew(2), started = [], quiet = async () => { for (let i = 0; i < 40; i++) await new Promise(setImmediate); };
+  Object.assign(globalThis.location, { origin: 'https://taxi.gr', href: 'https://taxi.gr/' });
+  globalThis.Worker = class extends FakeWorker { constructor(url) { super(), started.push([url, this]); } };
+  globalThis.fetch = async () => new Response('');
+  CITY.worker = () => new Worker(new URL('/w.js#params=' + encodeURIComponent('[["/a.js"]]'), location.href));
+  void c.watch(9);
+  A.answers({ up: true });
+  for (let s = 0; s < 9; s++) t.mock.timers.tick(1000), await quiet();
+  assert.equal(started.length, 1);
+  assert.deepEqual(started[0][1].heard, ['init']);
+  started[0][1].answers({ up: true });
+  assert.deepEqual([B.over, c.workers.length, c.faults], [true, 2, []]);
+});
+
 test('on an iPhone a worker that has built its share goes for a fresh one, once that is there and it has nothing left to do', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const [c, all] = crew(2), sent = [];
