@@ -34,8 +34,13 @@ test('a computer on a level that was made for phones has less in its streets, bu
       assert.ok(pc.most > 1.8 * small.most && pc.tile > small.tile && pc.deep < 0.5 && small.deep === undefined, l);
       for (const k of ['radius', 'detail', 'cars', 'traffic', 'people', 'skyline', 'slow']) assert.equal(pc[k], small[k], `${k}: ${l}`);
     }
+    Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true });
+    globalThis.localStorage = { getItem: (k) => (k === 'tarifas-level' ? JSON.stringify({ level: 'light', at: Date.now(), lost: true }) : null), setItem() {}, removeItem() {} };
+    location.search = '';
+    const lost = await import('../level.js?lost');
+    assert.deepEqual([lost.LEVEL, lost.TIGHT, lost.LEVELS.light.tile, lost.LEVELS.light.most], ['light', true, 256, LEVELS.light.most], 'but the small pictures of one, where it has lost its graphics');
     for (let l = 'phone'; BELOW[l]; l = BELOW[l]) assert.ok(phone.LEVELS[BELOW[l]].most <= phone.LEVELS[l].most, l);
-  } finally { was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator; }
+  } finally { was ? Object.defineProperty(globalThis, 'navigator', was) : delete globalThis.navigator; delete globalThis.localStorage; location.search = '?q=low'; }
 });
 test('a phone that closed the game for want of memory comes back with less, a computer does not', () => {
   const now = { after: 137, ago: 7 };

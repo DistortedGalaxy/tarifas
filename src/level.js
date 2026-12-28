@@ -98,7 +98,8 @@ const DESK = {
   least: { pixelRatio: 0.8, most: 0.9e6, least: 0.5, deep: 0.37, screen: 2.6e6, tile: 512, sheet: undefined },
   bare: { pixelRatio: 0.8, most: 0.7e6, least: 0.5, deep: 0.37, screen: 1.4e6, tile: 512, sheet: undefined },
 };
-if (!HANDHELD) for (const [level, more] of Object.entries(DESK)) Object.assign(LEVELS[level], more);
+// where the card lost its graphics, memory may have been what it lacked, and there the pictures stay small
+if (!HANDHELD) for (const [level, { tile, sheet, ...pixels }] of Object.entries(DESK)) Object.assign(LEVELS[level], pixels, known.lost ? null : { tile, sheet });
 /** name: what the card calls itself, for whoever has asked it already. */
 function first(name) {
   // An iPhone does not say which one it is, and is not to be bothered for nothing while it loads
@@ -183,7 +184,7 @@ export function strains(level, { now = LEVEL, name, short = false }) {
 export const LIGHT = LEVEL === 'light' || LEVEL === 'least' || LEVEL === 'bare';
 export const SMALL = LEVEL === 'phone' || LIGHT;
 /** And smaller ones of what the page paints for itself, to save memory. */
-export const TIGHT = SMALL && HANDHELD;
+export const TIGHT = SMALL && (HANDHELD || !!known.lost);
 /** Safari, and every browser on iPhones and iPads: shaders that are asked for while the rest still loads cost it its graphics. On 24 Dec 2026 a Mac lost them
     that way half a minute into the loading, at every level it tried, as iPhones had. And a page on an iPhone gets little memory, and loses them too when it wants much at once. */
 export const APPLE = /^Apple/.test(globalThis.navigator?.vendor) || (SMALL && /iP(hone|ad|od)|Mac/.test(globalThis.navigator?.platform));
