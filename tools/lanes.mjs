@@ -117,7 +117,7 @@ export function lights(nav, known, pieces) {
       const { on, off, ways } = whose[1];
       posts.push([x, z, a, cl, on, bare, arm, ...(off ? [ways[0], ...(arm ? [off, LEFT] : [])] : [0])]); // the one at the end of an arm hangs nearest to them
     }
-    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop, !posts.some((p) => p[4] === m.on && p[6]))) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
+    for (const m of mine) if (m.off) for (const [x, z, a] of beside(nav, pieces, m.stop, !posts.some((p) => p[3] === cl && p[4] === m.on && p[6]))) posts.push([x, z, a, cl, m.off, 0, 0, LEFT]);
   }
   return { plans, greens, walks, posts: posts.map(([x, z, a, cl, light, bare, ...more]) => [round(x * 50), round(z * 50), round(a * 1000), cl, light, +!!bare, ...more]) };
 }
@@ -145,8 +145,9 @@ function beside(nav, pieces, stop, here) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const nav = everything(), { BANS } = await ROADS.bans(), hash = download(process.argv[2] || fileURLToPath(new URL(`../data/raw/${CITY.files}`, import.meta.url)));
   const { list: all, lost } = lanes(nav, hash, BANS), list = all.filter((l) => !faced(nav, l));
+  lost.faced = all.length - list.length;
   const { plans, greens, walks, posts } = lights(nav, list, new Pieces()), says = (name, what, all) => `/** ${what} */\nexport const ${name} = ${JSON.stringify(all)};\n`;
   const rows = list.map(({ stop: { e, dir, s }, ways, lights: own }) => [e.i, +(dir < 0), ways.map((w) => w.toString(16)).join(''), nav.at(e, s, dir).slice(0, 2).map(round), ...(own ? [own] : [])]).sort((a, b) => a[0] - b[0]);
   fs.writeFileSync(new URL(`../src/cities/${CITY.id}/lanes-map.js`, import.meta.url), `// Written by tools/lanes.mjs. The lanes are those of OpenStreetMap (ODbL)\n${says('LANES', 'Which way each lane before the lights leads: [number of the street, 1 against the way it is drawn, one figure per lane as in src/game/turns.js, where that is, which light each has if not all the usual one]', rows)}${says('PLANS', 'Junctions with more than the two usual greens: [their number, which light stands for the first and the second of those]', plans)}${says('GREENS', 'Their greens: seconds of a whole round, from, to', greens)}${says('WALKS', 'Which lights have to be red there before people walk over the end of a street: [street, 1 for its beginning, lights]', walks)}${says('POSTS', 'All their posts, in place of those in the pieces of the map: x, z in 1/50 m, where it looks in 1/1000, junction, light, 1 without a post of its own, metres of its arm, which arrow it shows, and the light and the arrow at the end of the arm if those are others', posts)}`);
-  console.log(rows.length, 'rows of lanes are known;', JSON.stringify({ ...lost, faced: all.length - list.length }), 'plans', plans.length, 'posts', posts.length);
+  console.log(rows.length, 'rows of lanes are known;', JSON.stringify(lost), 'plans', plans.length, 'posts', posts.length);
 }
