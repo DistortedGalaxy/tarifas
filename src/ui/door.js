@@ -155,14 +155,14 @@ export class Door {
     this.town(pass ? null : to);
     this.buy(sale, !pass, pick, friends);
   }
-  /** The licence, for whoever comes with a pass or out of the queue. until: when their pass ends, and the code of it. plain: they do not talk to the passengers. short: they have read it before. */
+  /** The licence, for whoever comes with a pass or out of the queue. until: when their pass ends. code: it has one, which does not stand here: this page comes up by itself, and others may be watching. plain: they do not talk to the passengers. short: they have read it before. */
   offer(licence, until, code, plain, short) {
     this.show('offer', {
       sign: licence, head: until ? `Η άδειά σας είναι η ${licence}, ως ${till(until)}.` : `Ήρθε η σειρά σας. Η άδειά σας είναι η ${licence}.`,
       says: [
         until ? !short && 'Μένει δική σας και αν λείψετε.' : 'Αν λείψετε 3 λεπτά και περιμένει κόσμος, περνάει στον επόμενο.',
         !plain && !short && 'Όσα λέτε στους πελάτες δεν τα ακούν οι άλλοι οδηγοί.',
-        until && code && `Ο κωδικός σας είναι <b>${code}</b>. Με αυτόν παίζετε και από άλλη συσκευή.`,
+        until && code && 'Παίζετε και από άλλη συσκευή, με τον κωδικό σας. Τον βρίσκετε στην αρχική σελίδα.',
       ],
       go: 'Πάμε',
     });
