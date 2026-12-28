@@ -71,7 +71,7 @@ import { Save } from './game/save.js';
 import { terse } from './picture/terse.js';
 import { OURS, Soon } from './picture/soon.js';
 import { Ahead, ENOUGH, MOST } from './picture/ahead.js';
-import { Costs, SLOW, told } from './picture/costs.js';
+import { BEFORE, Costs, SLOW, told } from './picture/costs.js';
 import { onlySeen } from './picture/seen.js';
 import { ahead, AWAY, BEHIND, done, foremost, handEarly, make, mend, SLOWLY, sooner, steps, warmUp } from './warm.js';
 import { breathe, hushed, inSteps } from './breathe.js';
@@ -331,7 +331,7 @@ view.onThin = () => {
 view.onLevel = (to, why) => record.note('level', { to, why });
 /** A phone that is slow on the lowest level finds out what its time goes into and tells us, each thing once: picture/costs.js. */
 const costs = !SMALL ? null : (view.costs = new Costs({
-  known: told(),
+  known: APPLE ? [...told(), ...BEFORE] : told(), // an iPhone is never that far behind
   begins(part) {
     const { ground, paint, leaves, bark } = mats, { material, steel, coat, blobMat } = vehicles;
     view.tries(part, { ground: [ground, paint], trees: [...leaves, bark], cars: [...material, steel, coat, blobMat], people: [people.pool.mesh.material] });
@@ -999,8 +999,8 @@ const kerb = (dt) => street.update(dt, playing);
 function frame(asked, early) {
   if (gone) return; // the card may be back before the page has started over, but what we have let go of cannot be sent to it again
   if (film) return licence.update(), readInput(0); // the city still hears where we stand, and whoever steps on the gas wants to drive
-  const self = wasReady && costs?.part !== 'beat' && soon, busy = !!self && stats.page > OURS, now = busy ? performance.now() : asked; // that long after it was asked, the screen's own time says little
-  if (costs?.late && (undone ??= new Ahead(renderer.getContext())).count(performance.now()) >= MOST && costs.part === 'ahead' && now - then < ENOUGH) return soon.retry();
+  const self = wasReady && soon, busy = !!self && stats.page > OURS, now = busy ? performance.now() : asked; // that long after it was asked, the screen's own time says little
+  if (costs?.late && (undone ??= new Ahead(renderer.getContext())).count(performance.now()) >= MOST && costs.part === 'third' && now - then < ENOUGH) return soon.retry();
   if (!view.due(now, early === true ? null : asked, busy)) return void (self && self.ask(view.pace.drawn, busy));
   if (!wasReady && (hushed() || now - then < 70)) return; // while it loads the menu comes first
   soon?.drop();
