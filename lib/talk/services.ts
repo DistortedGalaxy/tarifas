@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
 import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
-import { GANGS, type Gangs, SORTED, type Sorted, ganging, gangs, sorts, suspect } from './first';
+import { GANGS, type Gangs, SORTED, type Sorted, aimed, ganging, gangs, sorts, suspect } from './first';
 import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, EXTREME, IDLE, INSULTS, PACKED, PRESSES, ROLE, RULING, YOUNG, appeal, asked, chatting, company, extreme, game, idle, insults, numbered, often, pack, presses, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
 import { RATE, SPEAKS, VOICE } from './voices';
@@ -209,7 +209,11 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     insults: (talk: Parameters<typeof talked>[0], again: string) => large<{ lines: number[]; why: string }>({ rules: insults(there()), content: talked(talk, again), schema: INSULTS, what: 'list' }),
     /** Whether the large one has to be asked that at all, and the same for `pack`: see `glance`. */
     suspect: (talk: Parameters<typeof talked>[0], look?: Look) => glance<Sorted>({ rules: sorts(there()), content: talked(talk), schema: SORTED, what: 'first-list' }, (r) => suspect(r, talk.filter((h) => h.mine).length), look),
-    ganging: (talk: Heard[], look?: Look) => glance<Gangs>({ rules: gangs(there()), content: numbered(talk), schema: GANGS, what: 'first-pack' }, (r) => ganging(r, talk.map((h) => h.licence), PACK), look),
+    ganging: (talk: Heard[], look?: Look) => glance<Gangs>({ rules: gangs(there()), content: numbered(talk), schema: GANGS, what: 'first-pack' }, (r) => {
+      const taxis = talk.map((h) => h.licence), yes = ganging(r, taxis, PACK);
+      if (yes && !look && !aimed(r, taxis, PACK)) spent('first:pack:spread', 1);
+      return yes;
+    }, look),
     /** For the counts: the small one has found nothing there. missed: and the large one has. */
     passed: (what: 'list' | 'pack', missed: boolean) => spent(`first:${what}:${missed ? 'missed' : 'none'}`, 1),
     /** Whether somebody does not let go of a driver whom they court. Only asked when the words look like it (lib/shield.ts). */

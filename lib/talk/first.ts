@@ -45,8 +45,10 @@ export const GANGS = {
   properties: { lines: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['line', 'by', 'to'], properties: { line: { type: 'integer' }, by: { type: 'integer' }, to: { type: 'integer' } } } } },
 };
 export type Gangs = { lines: { line: number; by: number; to: number }[] };
-/** Whether the large one has to read it: so many (PACK in lib/shield.ts) may have been unkind to the same driver. taxis: who said each of the lines. If the line and the taxi that it names do not fit together both count, and what may be for anybody counts for everybody. */
-export const ganging = ({ lines }: Gangs, taxis: (number | string)[], many: number) => [...new Set(lines.map((l) => l.to))].some((to) => {
-  const by = lines.filter((l) => l.to === to || !l.to).flatMap((l) => [taxis[l.line - 1], taxis.includes(l.by) ? l.by : undefined]).filter((t) => t !== undefined && t !== to);
-  return new Set(by).size >= many;
-});
+/** Who has said something unkind there, to the driver `to` or to anybody. taxis: who said each of the lines. If the line and the taxi that it names do not fit together both count, and what may be for anybody counts for everybody. */
+const unkind = ({ lines }: Gangs, taxis: (number | string)[], to?: number) =>
+  new Set(lines.filter((l) => to === undefined || l.to === to || !l.to).flatMap((l) => [taxis[l.line - 1], taxis.includes(l.by) ? l.by : undefined]).filter((t) => t !== undefined && t !== to)).size;
+/** Whether the large one has to read it: so many (PACK in lib/shield.ts) have been unkind, no matter to whom. The driver they go for may be called three different things in three lines, and the small one may take them for three. */
+export const ganging = (r: Gangs, taxis: (number | string)[], many: number) => unkind(r, taxis) >= many;
+/** Whether it takes them all to mean the same one. Only counted: it would spare more, and what it would miss is not known yet. */
+export const aimed = (r: Gangs, taxis: (number | string)[], many: number) => r.lines.some((l) => unkind(r, taxis, l.to) >= many);

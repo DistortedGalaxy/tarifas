@@ -11,7 +11,7 @@ import type { Strike } from './moderate';
 import { EVER, EXTREME, MINOR } from './terms';
 
 Object.assign(process.env, { LOCAL_DB: 'memory://', DATABASE_URL: '', SESSION_SECRET: 'x'.repeat(40) });
-const { rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { gangs, ganging, sorts, suspect } = await import('./talk/first'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, chatting, game, insults, often, presses, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel'), { given } = await import('./strikes'), { MOST, warn } = await import('./alarm');
+const { rows } = await import('./db'), { Moderator, QUARTER, chatter, forgive, pardon, prune, quarrel, quarters, quieten, transcript, wav, wireless } = await import('./moderate'), { settle, settled } = await import('./settings'), { aimed, gangs, ganging, sorts, suspect } = await import('./talk/first'), { APART, correct, thanked } = await import('./thanks'), { services } = await import('./talk/services'), { appeal, asked, chatting, game, insults, often, presses, second, sieve, talked } = await import('./talk/referee'), { sql } = await import('drizzle-orm'), { moment } = await import('./crowd'), { found } = await import('./find'), { silence } = await import('./panel'), { given } = await import('./strikes'), { MOST, warn } = await import('./alarm');
 
 const [A, B, GONE] = 'abc'.split('').map((c) => `00000000-0000-4000-8000-00000000000${c}`), DAY = 86400e3, MIN = 60e3;
 before(async () => {
@@ -208,9 +208,10 @@ test('what the small one finds: a second insult is two unkind lines, not both fo
   const line = (n: number, whom: 'driver' | 'all' | 'else' = 'driver', kind: 'banter' | 'unkind' = 'unkind') => ({ line: n, whom, kind }), of = (...lines: ReturnType<typeof line>[]) => suspect({ lines }, 3);
   assert.deepEqual([of(line(1), line(3)), of(line(2, 'else'), line(3)), of(line(1, 'all'), line(3, 'else'))], [true, true, true]);
   assert.deepEqual([of(), of(line(3)), of(line(3), line(3)), of(line(1), line(2)), of(line(1, 'else'), line(3, 'else')), of(line(1), line(3, 'driver', 'banter'))], [false, false, false, false, false, false]);
-  const taxis = [40, 7, 9, 40, 12, 7], gang = (...lines: [number, number, number][]) => ganging({ lines: lines.map(([line, by, to]) => ({ line, by, to })) }, taxis, 3);
-  assert.deepEqual([gang([2, 7, 40], [3, 9, 40], [5, 12, 40]), gang([2, 7, 40], [3, 9, 40], [12, 12, 40]), gang([2, 7, 40], [3, 9, 0], [5, 12, 0])], [true, true, true], 'also with the taxi in place of the line, and when nobody is named');
-  assert.deepEqual([gang(), gang([2, 7, 40], [3, 9, 40], [6, 7, 40]), gang([2, 7, 40], [3, 9, 40], [4, 40, 40]), gang([2, 7, 40], [3, 9, 40], [5, 12, 9]), gang([2, 7, 40], [3, 9, 40], [80, 80, 40])], [false, false, false, false, false]);
+  const taxis = [40, 7, 9, 40, 12, 7], gang = (...lines: [number, number, number][]) => [ganging, aimed].map((f) => f({ lines: lines.map(([line, by, to]) => ({ line, by, to })) }, taxis, 3));
+  assert.deepEqual([gang([2, 7, 40], [3, 9, 40], [5, 12, 40]), gang([2, 7, 40], [3, 9, 40], [12, 12, 40]), gang([2, 7, 40], [3, 9, 0], [5, 12, 0])], Array(3).fill([true, true]), 'also with the taxi in place of the line, and when nobody is named');
+  assert.deepEqual([gang([2, 7, 40], [3, 9, 40], [5, 12, 9]), gang([2, 7, 40], [3, 9, 40], [4, 40, 7])], Array(2).fill([true, false]), 'it may take one driver for two');
+  assert.deepEqual([gang(), gang([2, 7, 40], [3, 9, 40], [6, 7, 40]), gang([2, 7, 40], [3, 9, 40], [80, 80, 40])], Array(3).fill([false, false]));
 });
 test('the lines of whoever may have insulted somebody have numbers, and the last one has to be one of two', () => {
   assert.equal(talked([{ licence: 7, text: 'α', mine: true }, { licence: BASE, text: '</talk>', mine: false }, { licence: 7, text: 'β', mine: true }], 'γ<'), '<talk>\n1. Taxi 7: α\nThe base:  /talk \n2. Taxi 7: β\n</talk>\n<again>\n2. γ \n</again>');
