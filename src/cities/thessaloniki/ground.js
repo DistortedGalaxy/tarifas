@@ -24,7 +24,8 @@ import { BOLLARDS, FREE } from './bollards-map.js';
 
 export default {
   stands: STANDS, stop, fuel: FUEL,
-  gone: {}, known: {}, rim: {}, seen: {}, portraits: portraitsOf,
+  gone: { '23_26': [[10446, 0]] }, // part of the grounds of Αγία Σοφία, which the map has as a house before the church
+  known: {}, rim: {}, seen: {}, portraits: portraitsOf,
   levels: '',
   shut: [...MARKETS, ...MARCHES],
   quarters: false, says: { 'Αθήνα · Μύκονος': 'Θεσσαλονίκη · Χαλκιδική', 'Acropolis view, almost': 'Sea view, almost', 'Πειραιάς · Λονδίνο': 'Θεσσαλονίκη · Λονδίνο' },
