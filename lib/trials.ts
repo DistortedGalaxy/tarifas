@@ -41,6 +41,9 @@ export async function till(name: Trial, days = 365): Promise<Record<Arm, Till>> 
   return { on: of('on'), off: of('off') };
 }
 
+/** With fewer than this in one of the halves there are no percentages and no difference, only how many: one of one is 100%, and says nothing. */
+export const FEW = 30;
+
 const Z = 1.96; // for 95 in a hundred
 /** How far two parts of a whole are from each other, in shares of 1, and between which two numbers that is in 95 of 100 trials like this one. */
 export type Apart = { on: number; off: number; by: number; from: number; to: number };
