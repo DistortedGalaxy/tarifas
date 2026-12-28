@@ -5,7 +5,7 @@ x-app: &app
   restart: unless-stopped
   env_file: ${SRV:-/srv}/env
   environment: &env
-    DATABASE_URL: ${DATABASE_URL:-postgres://tarifas:${DB_PASSWORD}@db:5432/tarifas} # the one here, unless /srv/env names another
+    DATABASE_URL: postgres://tarifas:${DB_PASSWORD}@db:5432/tarifas
   depends_on: { db: { condition: service_healthy } }
   logging: &logging { driver: json-file, options: { max-size: 20m, max-file: "5" } }
 x-web: &web
