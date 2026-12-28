@@ -1,4 +1,5 @@
 // Corners that have been measured on photographs, a file for each. Together they are too much for everybody to wait for, so a piece of the map brings those that stand on it.
+import { brought } from './brought.js';
 import { MOVED } from './moved.js';
 
 /** The pieces of the map that a corner has houses on, and its file. */
@@ -456,16 +457,17 @@ export const CORNERS = {
 /** Where a house stands on the map today: it was measured before tools/aside.mjs took houses out of the lanes, and goes along with all that stands before it. */
 const today = (piece, of = {}) => Object.fromEntries(Object.entries(of).map(([seed, p]) => { const by = MOVED[piece]?.[seed]; return [seed, by ? { ...p, at: [p.at[0] + by[0], p.at[1] + by[1]] } : p]; }));
 /** A connection can go silent without breaking (src/files.js), and what one imports cannot be asked for a second time. */
-const SILENCE = 8e3;
-async function soon(load, most) {
+export const SILENCE = 8e3;
+/** What a file brings, or null if it does not come within `most` milliseconds. */
+export async function soon(load, most) {
   let late;
   try { return await Promise.race([load(), new Promise((ok) => (late = setTimeout(ok, most, null)))]); } catch { return null; } finally { clearTimeout(late); }
 }
 /** The portraits on a piece of the map, by the number that the map has for the house. Without them the street has the houses it had before, so nothing may stop here, and nothing may wait for long. */
 export async function portraitsOf(piece, corners = CORNERS, most = SILENCE) {
-  const here = Object.values(corners).filter(([pieces]) => pieces.includes(piece));
+  const here = Object.entries(corners).filter(([, [pieces]]) => pieces.includes(piece));
   if (!here.length) return null;
-  const all = (await Promise.all(here.map(([, load]) => soon(load, most)))).map((m) => Object.fromEntries(Object.entries(m?.PORTRAITS || {}).map(([k, of]) => [k, today(k, of)])));
+  const all = (await Promise.all(here.map(([name, [, load]]) => soon(brought ? () => brought(name) : load, most)))).map((m) => Object.fromEntries(Object.entries(m?.PORTRAITS || {}).map(([k, of]) => [k, today(k, of)])));
   // what stands before a house may stand on the next piece already
   const street = all.flatMap((m) => Object.values(m)).flatMap((of) => Object.values(of)).filter((p) => p.street);
   return Object.assign({}, ...all.map((m) => m[piece]), street.length && { street });

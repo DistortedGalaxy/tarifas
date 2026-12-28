@@ -118,7 +118,10 @@ test('every picture a machine is asked to draw is there: the first ones for all,
   assert.equal(housePictures(null, false).length, PICTURES.advert - from + 1);
 });
 
-test('arcades, scaffolds and open ground floors stop no car: what is solid is the same on every machine, and nothing has a hole in its numbers', async () => {
+const trees = (r) => r.trees.reduce((n, m) => n + m.length / 16, 0);
+/** What is solid, in threes: x, z and how far round it. */
+const posts = (solid) => Array.from({ length: solid.length / 3 }, (_, k) => solid.slice(k * 3, k * 3 + 3).join());
+test('arcades, scaffolds and open ground floors stop no car: what is solid is the same on every machine but for the trees in front yards, which small ones do not have, and nothing has a hole in its numbers', async () => {
   let more = 0;
   for (const [i, j] of PIECES) {
     const out = [];
@@ -135,7 +138,9 @@ test('arcades, scaffolds and open ground floors stop no car: what is solid is th
       out.push([base.r, detail.r]);
     }
     const [[a, c], [b, d]] = out;
-    assert.deepEqual(a.solid, b.solid), assert.deepEqual(c.solid, d.solid);
+    const small = posts(a.solid), extra = posts(b.solid).filter((p) => !small.includes(p));
+    assert.deepEqual(posts(b.solid).filter((p) => small.includes(p)), small), assert.deepEqual(c.solid, d.solid);
+    assert.ok(extra.length <= trees(b) - trees(a) && extra.every((p) => p.endsWith(`,${Math.fround(0.22)}`)), `${i}_${j}: ${extra}`);
     more += b.bld.idx.length - a.bld.idx.length;
   }
   assert.ok(more > 0); // there was something to compare
@@ -171,9 +176,9 @@ test('the lamps, cars, bins and traffic lights that one sees from afar are those
     const parked = detail.cars.flatMap(({ m, v }) => Array.from(v, (id, k) => [m[k * 16 + 12], m[k * 16 + 14], id]));
     assert.equal(parked.length, cars);
     for (let k = 0; k < cars; k++) assert.ok(parked.some(([x, z, id]) => id === ids[k] && Math.hypot(x - boxes[k * 16 + 12], z - boxes[k * 16 + 14]) < 0.15));
-    for (let k = boxes.length / 16 - bins; k < boxes.length / 16; k++) { // on the road, and solid
+    for (let k = boxes.length / 16 - bins; k < boxes.length / 16; k++) { // solid, and those of photographs may stand on the pavement
       const x = X0 + i * CHUNK + boxes[k * 16 + 12], z = Z0 + j * CHUNK + boxes[k * 16 + 14];
-      assert.ok(Array.from({ length: detail.spots.length / 3 }, (_, q) => detail.spots.slice(q * 3, q * 3 + 3)).some(([X, Z, g]) => g > 0.9 && Math.hypot(X - x, Z - z) < 0.1));
+      assert.ok(Array.from({ length: detail.spots.length / 3 }, (_, q) => detail.spots.slice(q * 3, q * 3 + 3)).some(([X, Z, g]) => g > 0.6 && Math.hypot(X - x, Z - z) < 0.1));
     }
     stood += bins;
   }

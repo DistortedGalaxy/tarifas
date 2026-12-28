@@ -2,9 +2,9 @@
 // Every street gets the height of its surface above (or below) the ground every STEP metres, if any.
 import * as G from './geo.mjs';
 
-const STEP = 5; // metres between two of the numbers
-const CLEAR = 5.2; // metres from the surface of one road to that of the road above it: a lorry, and the slab
-const GRADE = 0.09; // how much steeper than the ground a ramp may get, where there is room
+export const STEP = 5; // metres between two of the numbers
+export const CLEAR = 5.2; // metres from the surface of one road to that of the road above it: a lorry, and the slab
+export const GRADE = 0.09; // how much steeper than the ground a ramp may get, where there is room
 const NONE = 0.02; // metres that nobody sees
 const STEEP = 0.17, SOFT = 8; // how steep a ramp may get that has to be down before it reaches another street, and how many metres it takes to get that steep
 const LAP = 2; // metres that a ramp may reach into the street beside it: that much two lanes have to spare, and it can begin so much earlier
@@ -45,7 +45,7 @@ export function crossings(edges) {
   return [...found.values()];
 }
 
-const ease = (t) => (t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t));
+export const ease = (t) => (t <= 0 ? 1 : t >= 1 ? 0 : 1 - t * t * (3 - 2 * t));
 
 /** The network as points about STEP metres apart. of: which ones a street has. next: for each the ones beside it, with the street and the how manieth piece of it is between them. */
 function network(edges) {

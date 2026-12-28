@@ -105,14 +105,14 @@ export class Petrol {
     if (this.kept - bought.fuel > SAVE || this.dry) this.keep();
   }
   keep() { (this.kept = bought.fuel), bought.save(); }
-  /** Twice in a tank, when nothing else is going on: a needle that nobody looks at is no warning. */
+  /** Twice in a tank, when nothing else is going on: a needle that nobody looks at is no warning. The second time also what it costs to run dry, which many only learnt when it had happened. */
   tell() {
     const { hud, fares, nav, record } = this.g, step = bought.fuel <= LAST ? 2 : this.low ? 1 : 0;
     if (step < this.told) this.told = step;
     if (step === this.told || this.dry || hud.busy || fares.hush > 0.6 || fares.talk.busy || /boarding|paying/.test(fares.state)) return;
     this.told = step;
     const { s, metres: far } = this.next, street = nav.called(s.x, s.z);
-    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Πρατήριο: ${street ? `${street}, ` : ''}${metres(far * 1.2)}${step > 1 ? '' : ' Σταματήστε στις αντλίες και έρχεται ο βενζινάς.'}`, 8);
+    hud.toast(`${step > 1 ? 'Τελειώνει η βενζίνη' : 'Άναψε το λαμπάκι της βενζίνης'}. Πρατήριο: ${street ? `${street}, ` : ''}${metres(far * 1.2)}${step > 1 ? ' Αν μείνετε στον δρόμο, πληρώνετε τα διπλά.' : ' Σταματήστε στις αντλίες και έρχεται ο βενζινάς.'}`, 8);
     record.note('petrol', { low: step, away: Math.round(far) });
   }
   /** What is said when it is done. */
