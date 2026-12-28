@@ -105,6 +105,12 @@ test('the wireless is explained once, with its button, and only to whoever may s
   go(135, 100), assert.equal(f.g.licence.extra.shown, 1);
   assert.equal(said.length, ALL.length);
   const b = cab();
-  (b.f.g.licence.extra.sign = {}), b.go(30), assert.equal(b.said.length, 0, 'nothing is said over its rules');
+  b.go(14), (b.f.g.licence.door = { chosen() {} }), b.go(30), assert.deepEqual([b.said.length, b.host.settles(b.R, 5)], [2, true], 'nothing is said over its rules, and nobody pays');
+  const c = cab();
+  c.go(5), (c.R.talk = [{ text: 'Πώς ανοίγει ο ασύρματος;' }]), c.go(5), assert.equal(c.f.g.licence.extra.shown, 1, 'and whoever asks sooner sees it sooner');
   assert.deepEqual([{ extra }, { extra, only: 'paid' }, { extra: { ...extra, refused: true } }, { extra: null }, null].map(hears), [true, false, false, false, false]);
+  globalThis.trying = true;
+  const t = cab({ licence: null }), told = [];
+  (t.f.g.hud.toast = (l) => told.push(l)), t.go(135, 100), delete globalThis.trying;
+  assert.deepEqual([t.said.includes(LINES.radio[0]), told.length], [true, 1], 'the link to try it has all of it');
 });

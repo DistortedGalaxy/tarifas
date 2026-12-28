@@ -61,7 +61,8 @@ export class Host {
   }
   update(R, d) {
     const { f } = this, H = R.host;
-    if (f.talk.busy || f.hush > 0 || f.g.licence?.extra?.sign) return void (H.at = R.t); // since when it has been quiet, and nobody is reading the rules of the wireless
+    this.meets(R);
+    if (f.talk.busy || f.hush > 0 || this.reads) return void (H.at = R.t); // since when it has been quiet
     if (R.told || !open(f, R) || R.t < START || d < END) return;
     const [id] = this.left(R);
     if (!id || (id === 'more' && R.left > Math.max(NEAR, R.dist * 0.3))) return;
@@ -72,6 +73,7 @@ export class Host {
   settles(R, dt) {
     const H = R.host;
     if (H.done || R.out || R.quits) return false;
+    if (this.reads) return true;
     if (this.f.talk.asking && (H.mic = (H.mic || 0) + dt) < MIC) return true; // the browser is asking for the microphone: they want to say something
     H.rest = (H.rest || 0) + dt;
     const all = this.left(R), id = (H.kerb || 0) < MOST && LAST.find((l) => all.includes(l));
@@ -101,7 +103,20 @@ export class Host {
   /** The wireless, if it is there for this driver and they may speak on it. It is for adults, and whoever has refused its rules does not hear of it again. */
   get radio() {
     const { extra, only } = this.f.g.licence || {};
+    if (globalThis.trying) return { introduce: () => this.f.g.hud.toast('Εδώ μόνο δοκιμάζετε. Στο παιχνίδι ανάβει τώρα το κουμπί του ασυρμάτου.', 7) }; // who only tries the ride (src/trying.js) has no city and no wireless, and is to hear all of it
     return !only && extra?.introduce && !extra.refused ? extra : null;
+  }
+  /** The driver has asked about it before it was explained: what they are told of its button has to be true, so it is there from then on. */
+  meets(R) {
+    const H = R.host, n = R.talk?.length || 0;
+    if (H.met || H.heard === n) return;
+    H.heard = n;
+    if (R.talk?.some((l) => /ασ[υύ]ρμ/i.test(l.text)) && this.radio) (H.met = true), this.radio.introduce();
+  }
+  /** A page with rules is over the street, or the sign of a strike: nobody talks over what has to be read. */
+  get reads() {
+    const { door, extra } = this.f.g.licence || {};
+    return !!(door?.chosen || extra?.sign);
   }
   /** The other players, and how many as far as we know. */
   get others() {

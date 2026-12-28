@@ -796,7 +796,8 @@ export default class Wireless {
     const shut = !this.on && !this.asked, { ears, number, only, there } = this.seat, lit = this.nudge?.lit, now = shut ? 'shut' : this.mine ? 'mine' : this.theirs ? 'theirs' : lit ? 'lit' : 'free', { e } = this, was = e.dataset.now, mute = e.querySelector('.mute'), off = e.querySelector('.off'), ways = e.querySelector('.ways'), { channel } = this;
     // One thing at a time: somebody new first learns to drive. From then on it says that it is off: with only a number and «12 ακούν» on it they took it for on, and heard nothing.
     // Whoever has closed it finds it with the L key, and with thumbs there is only this button to open it again: it goes away only for whoever has refused the rules twice
-    e.hidden = shut ? !this.g.touch || this.away : !this.on && !this.g.fares.done && !this.met;
+    const met = this.met || this.g.fares.ride?.host?.said.includes('radio'); // also after the page was loaded again in the middle of that ride
+    e.hidden = shut ? (!this.g.touch && !this.fresh) || this.away : !this.on && !this.g.fares.done && !met;
     if (now === 'lit' && was === 'free') e.style.setProperty('--row', `${e.offsetWidth}px`);
     if ((was === 'free' && now !== 'free') || (was === 'lit' && now === 'mine')) e.style.setProperty('--wide', `${this.key.offsetWidth}px`);
     if (was === 'lit') this.grown = true;
@@ -819,6 +820,7 @@ export default class Wireless {
   }
   /** Somebody new is being told what it is for (host.js): the button is there from now on, also if it is off, and for a while it stands out and says what to do with it. */
   introduce() {
+    this.away = false;
     this.met = this.fresh = true;
     clearTimeout(this.freshT);
     this.freshT = setTimeout(() => ((this.fresh = false), this.show()), FRESH);
