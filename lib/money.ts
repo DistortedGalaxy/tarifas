@@ -12,6 +12,8 @@ const EAR = 0.22 + 0.2 + 2 * 0.05, PACE = 14;
 const AIR = 0.2 + 0.05;
 /** Dollars a month for the machine that everything runs on, and for the bucket at DigitalOcean Spaces with the nightly copies of its database (deploy/backup.sh): one price for up to 250 GB. The machine was made larger twice, the newest price first: 8 processors and 16 GB, before that 4 and 8. */
 export const SERVER = [{ month: 128, since: '2026-12-27' }, { month: 64, since: '2026-12-26' }, { month: 32, since: '' }], COPIES = { month: 5, since: '2026-12-25' };
+/** And for the plan at Resend, which carries our letters (lib/letters.ts). Until then it was the free one. */
+export const EMAILS = { month: 20, since: '2026-12-28' };
 /** And for the plan at ElevenLabs. Its credits come to about the same as VOICE and EAR, so it is not added to what was used: it is the least that a day costs, because credits that nobody uses are paid for too. */
 export const PLAN = { month: 100, since: '2026-12-25' };
 /** Dollars for one euro. The European Central Bank had 1.0695 on 24 December 2026. */
@@ -43,12 +45,12 @@ export async function answer(): Promise<number | null> {
 
 /** A day's part of what is paid by the month, in euros. */
 const part = (month: number) => (month * 12) / 365 / RATE;
-/** What the machine and the copies cost on a day, in euros. */
-export const machine = (day: string) => part(SERVER.find((s) => day >= s.since)!.month + (day >= COPIES.since ? COPIES.month : 0));
+/** What the machine, the copies and the letters cost on a day, in euros. */
+export const machine = (day: string) => part(SERVER.find((s) => day >= s.since)!.month + [COPIES, EMAILS].reduce((sum, { month, since }) => sum + (day >= since ? month : 0), 0));
 /** What ElevenLabs costs on a day, in euros. dollars: what was used. */
 export const voiced = (day: string, dollars: number) => Math.max(dollars / RATE, day >= PLAN.since ? part(PLAN.month) : 0);
 
-/** paid: what players paid, without what went back to them. voice: ElevenLabs, for speaking and for listening, at least the plan's part of the day. server: with the copies. */
+/** paid: what players paid, without what went back to them. voice: ElevenLabs, for speaking and for listening, at least the plan's part of the day. server: with the copies and the letters. */
 export type Day = { day: string; sold: number; paid: number; vat: number; stripe: number; claude: number; voice: number; server: number; profit: number };
 /** The days one by one, or for 1 the last 24 hours by the hour (lib/period.ts). since: the first day of which we know anything. Those before it cost nothing here, but only because nobody has counted. */
 export async function money(days: number): Promise<{ list: Day[]; since: string | null }> {

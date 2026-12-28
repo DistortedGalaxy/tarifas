@@ -1,6 +1,7 @@
 // Who the rare passengers are is in guests.js. Here: which ride is one of theirs, and how it goes.
 import { CITY } from '#here';
 import { LOOKS } from '../cab/guests.js';
+import { till } from '../ui/pay.js';
 import { means } from './answers.js';
 import { AWAY, GUESTS, NAMES, opening, where } from './guests.js';
 import { plain } from './out.js';
@@ -9,12 +10,19 @@ import { open } from './workshop.js';
 
 export const OFTEN = 1 / 10; // of all who wait at the kerb, until this player has met them all. One in five while there were three of them; with eight in Athens the owner wants them rarer
 const MET = 'tarifas-guests'; // kept in the browser, for all cities together: each comes once
+const GIFT = 'tarifas-gift', DAY = 86400e3, NEVER = 9e15; // from when on whoever leaves a pass may come again to a driver who has met them and got none, in ms since 1970
 const REACH = [3300, 5500], MORE = 150; // metres to where they go, as the crow flies, for a beginner and for the others; and what the cab may still come closer while they wait
 const FIRST = 13, LEAST = 15, MOST = 50, SEIZED = 8; // seconds until the first thing they say on the way, and between two: spread over the way that is left. What waits for its moment may follow sooner
 const NEAR = 200, PACE = 7; // metres before the end where they fall silent, and metres a second that a cab makes with lights and all
 const BEND = 0.9, AFTER = 5, SETTLES = 3; // radians: what counts as a turn, for so many seconds after it, and how fast the heading before it is forgotten
 const AGAIN = 45; // seconds until the same is said to another crash
 const PURSE = 9; // seconds to choose how one is paid. Whoever says nothing gets money
+
+const keep = (what, text) => {
+  try {
+    localStorage.setItem(what, text);
+  } catch {}
+};
 
 export class Rare {
   constructor(fares) {
@@ -25,10 +33,14 @@ export class Rare {
   next(at, luck = Math.random()) {
     const { f } = this;
     if (luck > OFTEN || !f.done || f.stranger) return;
-    const can = NAMES.filter((id) => !AWAY.includes(id) && !this.met.includes(id) && !f.hail.some((p) => p.guest === id) && f.g.sound.recorded(GUESTS[id].mum, id) && this.places(id, at).length), guest = can[Math.floor((luck / OFTEN) * can.length)];
+    const can = NAMES.filter((id) => !AWAY.includes(id) && (!this.met.includes(id) || this.again(id)) && !f.hail.some((p) => p.guest === id) && f.g.sound.recorded(GUESTS[id].mum, id) && this.places(id, at).length), guest = can[Math.floor((luck / OFTEN) * can.length)];
     if (!guest) return;
     const { woman, old } = GUESTS[guest].person;
     return { guest, voice: guest, woman, old, tourist: false, look: { ...LOOKS[guest].look, guest } };
+  }
+  /** Whether this one still has something for the driver: a pass, for whoever has none now. */
+  again(id) {
+    return !!GUESTS[id].gift && !this.f.talk.can?.paid && Date.now() > +(localStorage.getItem(GIFT) || 0);
   }
   /** Where this one may want to go from there: rows of places.json, in no order. all: if none is within reach, the nearest that is a ride at all. */
   places(id, { x, z }, all) {
@@ -53,10 +65,9 @@ export class Rare {
     const { f } = this, id = R.p.guest;
     R.rare = was?.rare ?? { said: [], at: FIRST, h: f.g.car.h, hint: Math.random() };
     if (was) return;
-    this.met = [...this.met, id];
-    try {
-      localStorage.setItem(MET, JSON.stringify(this.met));
-    } catch {}
+    this.met = [...new Set([...this.met, id])];
+    keep(MET, JSON.stringify(this.met));
+    if (GUESTS[id].gift) keep(GIFT, Date.now() + DAY); // until the server has said more
     f.g.record.note('guest', { who: id });
     const { crash, road } = GUESTS[id];
     f.g.sound.preload([crash, road[0].ask ?? road[0].says ?? road[0]], id);
@@ -148,7 +159,20 @@ export class Rare {
   }
   /** What the receipt says of it. free: nothing was paid, in money. */
   ends(R) {
-    const { pays, bye, stars, tip } = GUESTS[R.p.guest], i = R.rare.pays ?? 0;
-    return { bye: [pays ? pays.answers[i][1] : bye, ''], stars, tip: tip ?? 0, free: !!pays && i === 1, line: `${R.p.guest}${i}` };
+    const { pays, bye, stars, tip, gift } = GUESTS[R.p.guest], i = R.rare.pays ?? 0;
+    return { bye: [pays ? pays.answers[i][1] : bye, ''], stars, tip: tip ?? 0, free: !!pays && i === 1, line: `${R.p.guest}${i}`, then: gift && ((is) => this.gives(R.p.guest, is?.gift)) };
+  }
+  /** What the server says of the pass that this one leaves, a moment after the ride: see Given in lib/gift.ts. Only who gets it hears of it. */
+  async gives(id, is) {
+    const { f } = this, { gift } = GUESTS[id];
+    if (!is) return;
+    f.g.record.note('gift', { is });
+    if (is === 'made' || is === 'had' || is === 'off') keep(GIFT, NEVER);
+    else if (is === 'has') keep(GIFT, 0); // on another day, when that one is over
+    if (is !== 'made') return;
+    while (f.hush > 0 && !f.ride) await new Promise((ok) => setTimeout(ok, 100)); // they say goodbye first
+    if (!f.ride) f.show(gift), (f.hush = Math.max(f.hush, f.g.sound.say(gift, id) + 0.4));
+    const end = (await f.g.hud.onPaid?.())?.paid?.until;
+    f.g.hud.toast(`Έχετε πάσο ${end ? `ως ${till(end)}` : 'για 2 ώρες'}. Οι επιβάτες σάς απαντάνε.`, 6);
   }
 }

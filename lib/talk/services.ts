@@ -136,16 +136,16 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** The passenger's own words, piece by piece. begun: called when Claude has read it all and begins. It may think for a moment before the first word. The last one is only for trying something else than what players hear. */
     async *think(q: Question, signal: AbortSignal, begun = () => {}, { model = MODEL, effort = 'low', rules = passenger(q.at), add = '', thinks = true, mark, aside }: Trial = {}) {
-      const { kept, now: last } = scene(q), now = last + (add && '\n' + add), text = (t: string) => ({ type: 'text' as const, text: t }), cache_control = { type: 'ephemeral' as const };
+      const { kept, now: last } = scene(q), now = last + (add && '\n' + add), text = (t: string) => ({ type: 'text' as const, text: t }), cache_control = { type: 'ephemeral' as const }, system = [rules, ...(q.guide ? [`<role>${q.guide}</role>`] : [])];
       const s = (await client()).beta.messages.stream({
         // nobody stands in for the small one
         ...(model === SMALL ? { model, ...(!thinks && { thinking: { type: 'disabled' as const } }) } : { ...ONCE, model }), max_tokens: 1500, output_config: { effort },
-        // two marks for the cache. What is the same for every passenger and every player stays for an hour: it was read in anew after every five quiet minutes. This conversation so far stays for five minutes
-        system: [{ ...text(rules), cache_control: { ...cache_control, ttl: '1h' } }],
+        // two marks for the cache, or three. What is the same for every passenger and every player stays for an hour: it was read in anew after every five quiet minutes. So does what the first passenger of somebody new knows. This conversation so far stays for five minutes
+        system: system.map((t) => ({ ...text(t), cache_control: { ...cache_control, ttl: '1h' as const } })),
         messages: [{ role: 'user', content: [...kept.map((t, i) => ({ ...text(t), ...(i === kept.length - 1 && { cache_control }) })), text(now)] }],
       }, { signal });
       // dropped half way it costs what was read and written until then; before the first word of it arrives, that is a guess
-      let said = '', notes = '', whole = false, u: Used = { input_tokens: Math.round((now.length + kept.at(-1)!.length) / 3), cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round((rules.length + kept.join('').length) / 3), output_tokens: 0 };
+      let said = '', notes = '', whole = false, u: Used = { input_tokens: Math.round((now.length + kept.at(-1)!.length) / 3), cache_creation_input_tokens: 0, cache_read_input_tokens: Math.round((system.join('').length + kept.join('').length) / 3), output_tokens: 0 };
       try {
         for await (const e of s) {
           if (e.type === 'message_start') (u = { ...e.message.usage, output_tokens: 0 }), begun();
