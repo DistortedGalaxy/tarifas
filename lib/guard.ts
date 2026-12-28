@@ -68,7 +68,7 @@ export type Kind = keyof typeof LIMITS;
 export const TASTE = { turn: [6, 300], ear: [14, 700], judge: [6, 300] } as const;
 /** And from the passenger who says how things are done (lib/tutorial.ts): they ask to be asked, so there is a little more of it, in a count of its own. */
 export const HOSTED = { turn: [8, 400], ear: [18, 900], judge: [8, 400] } as const;
-const POTS = { taste: TASTE, tutorial: HOSTED };
+const POTS = { taste: TASTE, tutorial: HOSTED, trying: HOSTED }; // trying: the same for the owner, who only looks (lib/trying.ts)
 /** Which of the two somebody new has. */
 export type Free = keyof typeof POTS;
 const tasted = (kind: Kind, as: Free) => (kind in POTS[as] ? POTS[as][kind as keyof typeof TASTE] : null);

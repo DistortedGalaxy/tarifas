@@ -33,6 +33,7 @@ import { DID, KINDS, type Kind, type Until, met, talk } from './events';
 import { named as rankOf, ranks } from './ranks';
 import { HEAVY, Refused, file, fit, loudness } from './files';
 import { bare } from './find';
+import { tryLink } from './trying';
 import { type Compared, type Firsts, firsts, hostedTalk, tried } from './firsttime';
 import { NEED, STEPS, friendly, numbers as friendsBy } from './friends';
 import { ORDERS as BROUGHT, broughtBy, referrals, worth } from './referrals';
@@ -249,7 +250,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   get_first_time: tool({
     title: 'The first day of new players', reads: true,
-    about: 'How far those who came for the first time in the last 24 hours (days: 1) or the last 7, 14, 30 or 90 days got in their first 24 hours, on phones and computers and day by day. And the trial of the first passenger who says how the game goes: how its two halves differ since it began, with a verdict once there are enough, what each half has paid, how many heard each line of that passenger, and what they were asked. change_settings switches it (tutorial_passenger).',
+    about: 'How far those who came for the first time in the last 24 hours (days: 1) or the last 7, 14, 30 or 90 days got in their first 24 hours, on phones and computers and day by day. And the trial of the first passenger who says how the game goes: how its two halves differ since it began, with a verdict once there are enough, what each half has paid, how many heard each line of that passenger, and what they were asked. change_settings switches it (tutorial_passenger). try_it: a link, good for a week, that shows whoever opens it that first ride, on any device and as often as they like; it counts nowhere and leaves their own progress alone. For whoever runs the game, not for the public',
     takes: z.strictObject({ days: z.union([z.literal(1), z.literal(7), z.literal(14), z.literal(30), z.literal(90)]).default(7).describe('1: the last 24 hours up to this minute, by the hour. The trial is always counted from its first day') }),
     async run({ days }) {
       const [f, t, h, s] = await Promise.all([firsts(days), tried(), hostedTalk(days), settled()]), percent = (v: number) => n1(v * 100);
@@ -259,7 +260,7 @@ export const TOOLS: Record<string, Tool> = {
         warning: PLAYERS, means: 'Everybody is counted for 24 hours from when they came. drove_the_next_day: only of those for whom that day is over.',
         days, new_players: so(f.all), on_phones: so(f.phone), on_computers: so(f.computer),
         by_day: { columns: ['day', 'new_players', 'had_a_passenger', 'were_paid', 'took_a_second_passenger'], rows: f.days.map((d) => [d.day, d.people, d.boarded, d.paid, d.again]) },
-        tutorial_passenger: { is: s.tutorial, share: s.tutorialShare, answers_today: h.today, answers_a_day: s.tutorialAnswers },
+        tutorial_passenger: { is: s.tutorial, share: s.tutorialShare, answers_today: h.today, answers_a_day: s.tutorialAnswers, try_it: tryLink() },
         trial: t && {
           means: 'Decided by took_a_second_passenger alone, of those with a first one. says: early (fewer than needed_in_each_half), uneven (the halves differ too much in size, so something is wrong and nothing here counts), better, worse, or same (no difference that these numbers could show). sure_to_be_between: 95 in a hundred. The other numbers explain and do not decide: of so many, one is always far apart by chance',
           since: when(t.since), says: t.says, needed_in_each_half: t.per, first_passengers_a_day_in_the_smaller_half: t.pace, with_it: so(t.halves.on), without: so(t.halves.off),

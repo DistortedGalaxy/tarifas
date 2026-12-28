@@ -5,7 +5,7 @@ import { cookies } from 'next/headers';
 import { after } from 'next/server';
 import { z } from 'zod';
 import { maybeDb, rows } from '@/lib/db';
-import { PLAYER, closed, cookie, count, crowded, dry, limited, ours, ranDry, seal, signed } from '@/lib/guard';
+import { HOSTED, PLAYER, closed, cookie, count, crowded, dry, limited, ours, ranDry, seal, signed } from '@/lib/guard';
 import { bind, first, friendly, greeting, waiting } from '@/lib/friends';
 import { key, secret } from '@/lib/keys';
 import { about } from '@/lib/news';
@@ -17,6 +17,7 @@ import { DEAR, PLAIN, REDUCED, wanted } from '@/lib/passes';
 import { place, seat, sells, soon, testing } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
+import { TRIES, trying } from '@/lib/trying';
 import { free } from '@/lib/tutorial';
 import { keep, named, take } from '@/lib/takes';
 import { CITIES } from '@/src/cities/all.js';
@@ -76,7 +77,7 @@ export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>
   if ((await params).what !== 'status') return json({ error: 'no such thing' }, 404);
   try {
     if (!secret() || !(await maybeDb())) return json(OFF);
-    const jar = await cookies(), S = own(jar), player = signed(jar.get(PLAYER)?.value, 'player'), paid = await held(player);
+    const jar = await cookies(), only = trying(req.headers), S = only === undefined ? own(jar) : null, player = only === undefined ? signed(jar.get(PLAYER)?.value, 'player') : null, paid = await held(player); // whoever only tries the first ride is nobody, whatever their cookie says
     const code = friendly(new URL(req.url).searchParams.get('f') || ''), friends = await Promise.all([greeting(player, code, req.headers), player ? waiting(player) : false]).then(([sent, pass]) => ({ ...(sent && { sent }), ...(pass && { pass }) }), (e) => (console.warn('[talk] friends:', (e as Error).message), {}));
     const { fine, radio, friends: brings } = await settled(), air = { ...(radio && { air: radio }), apart: true, ...(brings === 'on' && { brings: true }), ...(Object.keys(friends).length && { friends }) }; // no radio: not a word about it. brings: whether they can bring friends for a pass, and friends: what there is to say about that (lib/friends.ts). apart: only pages that were opened on 24 December 2026 or before still read it
     const pass = paid && { until: paid.until, free: paid.free, ...(paid.fine && { fine: paid.fine, name: FINE.NAME }), ...(paid.code && { code: shown(paid.code), link: link(paid.code) }) };
@@ -91,7 +92,7 @@ export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>
     const why = await closed(paid), can = HOUSE.can();
     // nobody pays for passengers who do not answer, unless it is not real money
     const sale = till((can.think && why !== 'dry') || testing(), why === 'you');
-    const some = why === 'off' && can.think && can.hear ? await free(player) : null; // without a pass, but new
+    const some = why === 'off' && can.think && can.hear ? only === undefined ? await free(player) : only && { left: HOSTED.turn[0] } : null; // without a pass, but new
     return json({ ...(why ? OFF : can), ...air, paid: pass, ...sale, ...(some?.left && { taste: { left: some.left, hear: true, think: true, quick: can.quick } }) }); // whoever cannot talk drives all the same
   } catch (e) {
     console.warn('[talk] database:', why(e));
@@ -155,19 +156,19 @@ export async function DELETE(req: Request, { params }: RouteContext<'/talk/[what
 }
 
 export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'>) {
-  const { what } = await params, jar = await cookies(), player = ours(req) && signed(jar.get(PLAYER)?.value, 'player');
-  if (what === 'keys' && ours(req)) return bring(req, jar);
-  if (what === 'join' && ours(req)) return join(req, jar);
+  const { what } = await params, jar = await cookies(), only = trying(req.headers), player = ours(req) && (only === undefined ? signed(jar.get(PLAYER)?.value, 'player') : only?.id);
+  if (what === 'keys' && ours(req) && !only) return bring(req, jar);
+  if (what === 'join' && ours(req) && !only) return join(req, jar);
   if (!player) return json({ error: 'not yours' }, 403);
   if (what === 'hear') return hear(req);
   if (!Object.hasOwn(ASK, what)) return json({ error: 'no such thing' }, 404);
   try {
     const raw = await req.text();
     if (raw.length > 60_000) return json({ error: 'too long' }, 413);
-    const mine = own(jar), S = mine || HOUSE, q = JSON.parse(raw), can = S.can();
+    const mine = only ? null : own(jar), S = mine || HOUSE, q = JSON.parse(raw), can = S.can();
     const parsed = ASK[what as keyof typeof ASK].safeParse(q);
     if (!parsed.success) return json({ error: 'not understood', at: parsed.error.issues[0].path.join('.') }, 400);
-    const paid = mine ? null : await held(player), some = mine || paid ? null : await free(player);
+    const paid = mine || only ? null : await held(player), some = only ? { most: TRIES, as: 'trying' as const } : mine || paid ? null : await free(player);
     const tired = !mine && dry() && what !== 'judge' ? 'dry' : await limited(what as keyof typeof ASK, player, req.headers, mine ? { own: true } : { paid, taste: some?.most, as: some?.as });
     if (tired) return json({ error: 'enough', who: tired }, 429);
     /** Whose account is empty, if that is what went wrong. */
@@ -188,9 +189,9 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
       }
     }
     if (what === 'judge') {
-      const { ride, talk, person, city: at } = parsed.data as z.infer<typeof Judge>, kept = await said(player, ride);
+      const { ride, talk, person, city: at } = parsed.data as z.infer<typeof Judge>, kept = only ? [] : await said(player, ride);
       const v = await S.judge(kept.length ? kept : talk, CITIES[at].talk.prompt, person);
-      after(() => Promise.all([judged(player, ride, v), write()]));
+      after(() => Promise.all([!only && judged(player, ride, v), write()]));
       return json(v);
     }
     if (what === 'speak') {
@@ -213,7 +214,7 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     }
     const t = parsed.data as Turn;
     return lines(req, async (out, gone) => {
-      const voice = can.speak ? S.voice(t.who, t.english) : null, kept = heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
+      const voice = can.speak ? S.voice(t.who, t.english) : null, kept = only ? null : heard(player, t).catch((e) => (console.warn('[talk] not kept:', why(e)), null)), news = await about(t.prompt).catch(() => undefined);
       let quick: Quick = {}, reply = '', failed = '';
       await answer(S, { ...t, at: CITIES[t.city].talk.prompt, role: t.host ? host(t.host) : ROLES[t.who], ride: t.scene, news }, (m) => {
         if (m.t === 'quick') quick = m as Quick;

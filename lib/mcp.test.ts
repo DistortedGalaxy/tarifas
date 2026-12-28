@@ -293,6 +293,7 @@ test('codes', async () => {
 });
 test('the first day of new players', async () => {
   const g = await good('get_first_time', { days: 7 });
+  assert.match(g.tutorial_passenger.try_it, /^https:\/\/game\.example\/\?try=/);
   assert.deepEqual([g.new_players.new_players, g.new_players.were_paid_twice, g.new_players.spoke_to_a_passenger, g.on_computers.new_players, g.by_day.rows.length, g.trial, g.tutorial_passenger.is], [1, 1, 1, 1, 7, null, 'off']);
 });
 test('the city', async () => {

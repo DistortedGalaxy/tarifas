@@ -4,6 +4,7 @@ import { lasts } from '../game/lasts.js';
 import { CREST, esc } from './bits.js';
 
 const WRONG = {
+  try: 'Εδώ μόνο δοκιμάζετε, δεν πληρώνει κανείς.', // src/trying.js
   full: 'Αυτή τη στιγμή δεν χωράει κανέναν άλλο η πόλη, ούτε όποιον πληρώνει. Δοκιμάστε σε λίγο.',
   enough: 'Πολλές προσπάθειες για σήμερα. Ξαναδοκιμάστε αύριο.',
   gone: 'Αυτό το πάσο δεν πουλιέται πια.', // taken out of sale while the page was open

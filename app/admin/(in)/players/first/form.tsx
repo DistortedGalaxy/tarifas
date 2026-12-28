@@ -10,13 +10,15 @@ const TO: Record<Settings['tutorial'], [name: string, means: string]> = {
   all: ['Για όλους', 'Τη βλέπουν όλοι οι νέοι, και η δοκιμή δεν παίρνει άλλους.'],
 };
 /** Whether the first passenger of those who are new says how the game goes, to how many, and how many answers they give in a day. A reader is only told. */
-export function Greet({ now, share, answers, most, each }: { now: Settings['tutorial']; share: number; answers: number; most: number; each: string }) {
+export function Greet({ now, share, answers, most, each, link }: { now: Settings['tutorial']; share: number; answers: number; most: number; each: string; link: string }) {
   const edits = useEdits(), [told, act, busy] = useActionState(greet, null), head = <h2>Διακόπτης <span className="soft">{TO[now][0].toLowerCase()}</span></h2>;
+  const test = <p className="soft"><a href={link} target="_blank" rel="noreferrer">Δείτε την σαν νέος παίκτης</a>, και σε κινητό. Δεν μετράει πουθενά και δεν αγγίζει τη δική σας πρόοδο. Ο σύνδεσμος ισχύει μία εβδομάδα.</p>;
   if (!edits) return (
     <section className="c5">
       {head}
       <p>{TO[now][1]}</p>
       <p className="soft">Στη δοκιμή μπαίνουν {share} στους 100 νέους. Απαντήσεις την ημέρα, για όλους μαζί: {answers.toLocaleString('el')}.</p>
+      {test}
     </section>
   );
   return (
@@ -30,6 +32,7 @@ export function Greet({ now, share, answers, most, each }: { now: Settings['tuto
       <p className="soft">{each} Όταν τελειώσουν, οι επόμενοι νέοι παίζουν όπως πριν ως τα μεσάνυχτα.</p>
       <button className="go" disabled={busy}>Αποθήκευση</button>
       <small className={told?.error ? 'bad' : undefined} role="status">{told?.error || told?.ok}</small>
+      {test}
     </form>
   );
 }
