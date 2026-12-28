@@ -35,8 +35,8 @@ test('an empty place first lets go of what was picked, and only then is picked i
 });
 test('a finger does not have to be as exact as a mouse', () => {
   const m = map(['a', 0, 0]), [a, b] = m.put([22, 0]);
-  assert.equal(m.near(a, b).length, 0);
-  assert.equal(m.near(a, b, 9).length, 1);
+  assert.equal(m.ring(a, b).length, 0);
+  assert.equal(m.ring(a, b, 9).length, 1);
 });
 test('what is under the mouse stays under it when the wheel turns', () => {
   const m = map(), e = { clientX: 650, clientY: 90 }, at = () => [(650 - W / 2) / m.view.k + m.view.x, (90 - H / 2) / m.view.k + m.view.z].map(Math.round), was = at();
@@ -77,12 +77,12 @@ test('only the map of somebody who drives says roughly where they are, and what 
   assert.deepEqual(both(drawn({ car, guide: { line: () => [] } })), [false, false], 'and so does a GPS');
 });
 test('a ride opens with both its ends and the circle on it', () => {
-  const car = { x: 100, z: 100, h: 0 }, { m } = drawn({ car, from: { x: 100, z: 100 }, mark: { x: 100, z: 900 } }), { x, z, k } = m.both(), c = m.near;
+  const car = { x: 100, z: 100, h: 0 }, { m } = drawn({ car, from: { x: 100, z: 100 }, mark: { x: 100, z: 900 } }), { x, z, k } = m.both(), c = m.ring;
   for (const [a, b] of [[100, 100], [100, 900], [c.x - c.r, c.z - c.r], [c.x + c.r, c.z + c.r]]) assert.ok(Math.abs(a - x) * k <= W / 2 && Math.abs(b - z) * k <= H / 2, `${a} ${b}`);
 });
 test('the map stays as they left it, until they are in another circle that it does not show', () => {
   const car = { x: 0, z: 0, h: 0 }, { m } = drawn({ car, mark: { x: 3000, z: 0 } }), view = (m.view = { x: 0, z: 0, k: 0.3 });
-  car.x = m.near.x, car.z = m.near.z, m.turn(); // in the same one still
+  car.x = m.ring.x, car.z = m.ring.z, m.turn(); // in the same one still
   assert.equal(m.view, view);
   car.x = 9000, m.turn();
   assert.equal(m.view, null);
