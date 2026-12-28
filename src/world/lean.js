@@ -3,16 +3,21 @@
 import * as THREE from 'three';
 import { free } from './free.js';
 
-let worker, last = 0;
+let worker, last = 0, leaves;
 const asked = new Map();
+/** Nobody has asked it anything for so long: it goes, and the next who asks gets a new one. What meshoptimizer once took for its largest model, up to 190 MB, it does not give back as long as it lives. */
+const REST = 3000;
+function rest() {
+  if (!asked.size) leaves = setTimeout(() => (worker?.terminate(), (worker = null)), REST);
+}
 /** out: the corners that are left for each of the errors (metres). apart: and in left, only what those corners need. Or null. */
 function ask(g, errors, near, apart) {
   const all = {};
   for (const [k, { array, itemSize, normalized, isInstancedBufferAttribute: each }] of Object.entries(g.attributes)) if (!each) all[k] = { array, itemSize, normalized };
   return new Promise((ok) => {
     const id = ++last, end = setTimeout(() => done({ id }), 20e3);
-    const done = (said) => (clearTimeout(end), asked.delete(id), ok(said.out ? said : null));
-    asked.set(id, done);
+    const done = (said) => (clearTimeout(end), asked.delete(id), clearTimeout(leaves), rest(), ok(said.out ? said : null));
+    asked.set(id, done), clearTimeout(leaves);
     try {
       if (!worker) {
         worker = new Worker(new URL('./thin.worker.js', import.meta.url), { type: 'module' });
