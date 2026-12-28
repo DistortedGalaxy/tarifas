@@ -141,6 +141,7 @@ test('what the passenger agrees to pay is kept for the receipt, and the server i
   globalThis.fetch = async (_, o) => ((sent = JSON.parse(o.body)), new Response(rows.map((r) => JSON.stringify(r) + '\n').join('')));
   await t.answer(R, 'give', {});
   assert.deepEqual([sent.money, R.deal], [undefined, undefined], 'a story');
+  t.f.hush = 0; // nobody counts it down here
   R.talk.push({ who: 'd', text: 'Δεκαεφτά ευρώ μου χρωστάς.' });
   assert.equal(t.beat({ ...R, turns: 5, left: 10, dist: 900 }, false, false), 'give', 'and no old story now');
   await t.answer(R, 'give', {});
