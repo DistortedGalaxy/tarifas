@@ -35,8 +35,12 @@ test('a portrait goes round the way houses of the map do, and its parts fill eac
     }
   }
 });
+/** Those with more to them than the walls of their ring: a glass tower that stands back on the roof, a low wing that the map has as one with the tower, and the bare wall of the neighbour over a car park. */
+const MORE = ['mesogion-h10 lidl', 'liosion-h5 white', 'amalias-filellinon-h3 carpark'];
+/** How far p is from the wall between a and b: a big building has a lot of front that is far from every corner. */
+const away = ([x, z], a, b) => { const u = b[0] - a[0], v = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * u + (z - a[1]) * v) / (u * u + v * v || 1))); return Math.hypot(a[0] + t * u - x, a[1] + t * v - z); };
 test('everything in it can be built: no number is missing, every picture is there, and nothing floats away from the house', () => {
-  const near = (b, [x, y, z]) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q) => Math.hypot(q[0] - x, q[1] - z))) < 20 && y > 58 && y < 60 + b.height + 5, `${b.portrait.name}: ${[x, y, z]}`);
+  const near = (b, [x, y, z], more = MORE.includes(b.portrait.name)) => assert.ok([x, y, z].every(Number.isFinite) && Math.min(...b.rings[0].map((q, k, all) => away([x, z], q, all[(k + 1) % all.length]))) < (more ? 30 : 20) && y > 58 && y < 60 + b.height + (more ? 18 : 5), `${b.portrait.name}: ${[x, y, z]}`);
   for (const [seed, p] of all) {
     const b = sit(seed, p), used = new Set(), L = new Proxy({}, { get: (_, k) => { assert.ok(['plain', 'bars', 'ornate', 'canvas', 'plant', 'glass', 'net'].includes(k), k); return 0; } });
     walls(b, (four, n, bays, storey, layer, room) => { four.forEach((q) => near(b, q)); assert.ok(bays > 0 && room < 16 && (layer === null || (Number.isInteger(layer) && forced(layer) < 256))); });
