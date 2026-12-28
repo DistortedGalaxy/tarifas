@@ -86,7 +86,7 @@ export async function write() {
     for (const r of map.house) add('house', r);
     for (const r of map.old) add('old', r);
   }
-  for (const l of [inPublic('map/landmarks.json'), inCity('more.json'), inCity('more-south.json')].filter((f) => fs.existsSync(f)).flatMap(read)) for (const [a, b, c, d] of l.solid || []) add('solid', [[a, b], [c, d]], true);
+  for (const l of [inPublic('map/landmarks.json'), inCity('more.json'), inCity('more-south.json'), inCity('more-dytika.json')].filter((f) => fs.existsSync(f)).flatMap(read)) for (const [a, b, c, d] of l.solid || []) add('solid', [[a, b], [c, d]], true);
   for (const m of SHEETS) {
     for (const s of [...(read(inPublic(`${m}/graph.json`)).tram?.lines ?? []).map((l) => line(l.pts, 100)), ...read(inPublic(`${m}/rail.json`)).tracks.map((t) => line(t, 10))]) for (let k = 1; k < s.length; k++) add('rail', [s[k - 1], s[k]], true);
   }

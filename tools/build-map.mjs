@@ -22,7 +22,8 @@ import { landmarks as modelled, MODELLED } from './landmarks.mjs';
 import { famous as recognisable } from './famous.mjs';
 import { BERTHS, SEASIDE } from './seaside.mjs';
 import { boats } from './boats.mjs';
-import { busLanes, dieOf, row, rowKind, treeKind, treeOf } from './streets.mjs';
+import { COURTS, trees as planted } from './egaleo.mjs';
+import { busLanes, CYPRESS, dieOf, PLANE, row, rowKind, treeKind, treeOf } from './streets.mjs';
 import { corrected, sort } from './known.mjs';
 import { floors, old as ancient, tall } from './floors.mjs';
 import { lights } from './lights.mjs';
@@ -627,11 +628,12 @@ for (const e of els.values()) {
 const resting = parks.filter((p) => p.kind === 6), atRest = (x, z) => resting.some((p) => G.pointInRing(x, z, p.ring));
 for (const p of peds) if (!p.main && !p.area && p.kind !== 'steps' && atRest(...p.pts[p.pts.length >> 1])) p.kind = 'path';
 for (const b of buildings) if (b.style === 0 && atRest(b.cx, b.cz)) (b.style = 1), (b.levels = 1), (b.height = Math.min(b.height, 4.5));
-for (const pts of PLACE.courts) peds.push({ pts, kind: 'pedestrian', area: true, main: true });
+for (const pts of [...PLACE.courts, ...(DYTIKA ? COURTS : [])]) peds.push({ pts, kind: 'pedestrian', area: true, main: true });
 if (SEA) for (const { pts, area } of coast.piers) peds.push({ pts, kind: 'footway', area, main: true });
 const fences = walls({ parks, peds, edges, inside: insideBuilding, low: [...els.values()].filter((e) => e.type === 'way' && e.tags?.barrier === 'wall' && e.geometry).map((e) => e.geometry.map(P)), log });
 const trees = [];
 for (const e of els.values()) if (e.type === 'node' && e.tags?.natural === 'tree') trees.push([...P(e), treeKind(e.tags, G.rnd(Number(e.id % 32749), 8))]);
+if (DYTIKA) trees.push(...planted({ PLANE, CYPRESS }));
 // and whole rows of them, which are drawn as a line: one kind each
 if (PLACE.rows) for (const e of els.values()) if (e.type === 'way' && e.tags?.natural === 'tree_row' && e.geometry) trees.push(...row(e.geometry.map(P), rowKind(e.tags, e.id % 32749)));
 

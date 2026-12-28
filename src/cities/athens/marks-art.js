@@ -163,3 +163,8 @@ export function dome(F, fine) {
   }
   return [[0, 0, 3, 8, 3.8, 3.3, 2.5]];
 }
+/** A bed of grass and low bushes behind a rim that one can sit on. */
+export function planter(F, fine) {
+  F.block([0, 0], [2.6, 5.2], [2.6, 5.2], -0.6, 0.45, MARBLE), F.block([0, 0], [2.3, 4.9], [2.3, 4.9], 0.45, 0.5, 0x5d7a3a);
+  for (const [u, v, r] of [[-1.2, -3.4, 0.7], [0.9, -2, 0.6], [-0.7, 0.2, 0.75], [1.1, 1.9, 0.65], [-1, 3.5, 0.7]]) F.drum([u, v], [r, r], [r * 0.55, r * 0.55], 0.4, 0.5 + r, fine ? 8 : 5, 0x47682f);
+}
