@@ -1,6 +1,7 @@
 // What the workers lay over the map of Athens, for them, the tools and the tests: shared code knows it as GROUND from '#ground'. Whoever drives never needs it as a whole, so the page does not load it.
 import * as airfield from './airfield.js';
 import * as boards from './boards.js';
+import * as cuts from './cuts.js';
 import * as delta from './delta.js';
 import { ARROWS, CINEMAS, ENDS, GUIDES, OVER, WAYS } from './avenues-map.js';
 import { MARCHES, MARKETS } from './closed.js';
@@ -8,6 +9,8 @@ import { RAILS } from './dividers.js';
 import * as garden from './garden.js';
 import { GONE } from './gone.js';
 import { GREENS } from './greens-map.js';
+import { SLOPES } from './slopes-map.js';
+import { STAIRS } from './stairs-map.js';
 import { KNOWN } from './known.js';
 import { POSTS } from './lanes-map.js';
 import { PIECES } from './lifts.js';
@@ -45,8 +48,8 @@ export default {
   shut: [...MARKETS, ...MARCHES],
   /** Junctions where a light has a direction: all their posts (tools/lanes.mjs). */
   posts: POSTS,
-  /** How streets are marked and paved (tools/lines.mjs, src/world/streets.js), guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
-  streets: STREETS, rails: RAILS, greens: GREENS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
+  /** How streets are marked and paved (tools/lines.mjs, src/world/streets.js), guard rails (tools/dividers.mjs), trees on open ground (tools/greens.mjs), hills that are no woods (tools/slopes.mjs), stairs (tools/stairs.mjs), schools, fences and groves (tools/yards.mjs), arrows, boards over the lanes, what else the boards say, and cinemas (tools/avenues.mjs), the building sites of the metro (tools/works.mjs). */
+  streets: STREETS, rails: RAILS, greens: GREENS, slopes: SLOPES, stairs: STAIRS, yards: { GROVES, LINES, SCHOOLS, TAUGHT }, arrows: ARROWS, over: OVER, ways: WAYS, ends: ENDS, guides: GUIDES, cinemas: CINEMAS,
   /** Rows of trees in the hedge between the two sides of an avenue (src/world/median.js), where the map has none already: from which x, z to which, their kind (treeKinds in src/world/props.js), metres between two, their least size and how much larger some are.
       On Αλεξάνδρας palms along the park, and tall slender trees further east, as photographs show. */
   planted: [[[-120, -1780, 255, -1680], 4, 14, [0.5, 0.16]], [[669, -1615, 851, -1560], 3, 9, [0.72, 0.24]]],
@@ -60,6 +63,6 @@ export default {
   },
   /** Parts of the city that somebody has drawn by hand. Each has some of these, all of them for piece i, j of the map:
       tend(c, i, j, fine) changes the piece as it comes in; walls(i, j) says what stops a cab there; draw(i, j, H, fine, quad) goes into the mesh of the houses, and build(P, i, j, H, fine, edge) into the props;
-      boards(i, j, H) are its signs, masts(ox, oz, H) its floodlights. They import nothing that asks '#ground'. */
-  sites: [garden, { ...seafront, masts, tend: (c, i, j, fine) => pave(c, c.ox, c.oz, fine) }, airfield, delta, boards, marks],
+      boards(i, j, H) are its signs, masts(ox, oz, H) its floodlights, and raise(x, z) how far its rock lifts what grows there. They import nothing that asks '#ground'. */
+  sites: [garden, { ...seafront, masts, tend: (c, i, j, fine) => pave(c, c.ox, c.oz, fine) }, airfield, delta, boards, marks, cuts],
 };

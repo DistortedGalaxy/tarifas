@@ -27,6 +27,8 @@ import { aged, AWNINGS, CLOTH, dishes, EXARCHIA, HOMELY, KOLONAKI, KOUKAKI, loca
 import * as yards from './yards.js';
 import * as metro from './works.js';
 import * as greens from './greens.js';
+import * as slopes from './slopes.js';
+import * as stairs from './stairs.js';
 import { arrows, END, gantry, hangs, last, POINT, says } from './avenues.js';
 import { roofNames } from './roofnames.js';
 import { cinemasIn, marquee, stretch } from './cinema.js';
@@ -64,6 +66,8 @@ const files = new Map(), levels = new Set(GROUND.levels.split(' ')); // those wi
 const fromSites = (kind) => sites.flatMap((s) => s[kind] || []);
 /** Shops that one sees right into: inside.js. */
 const ROOMS = fromSites('rooms');
+/** How far rock that somebody has built lifts the trees on it. */
+const RAISES = fromSites('raise'), raised = (x, z) => RAISES.reduce((y, f) => y + f(x, z), 0);
 /** The shops under the arcades of modelled buildings: arcades.js. */
 const ARCADES = fromSites('arcades'), under = (c, ox, oz) => (c.under ??= ARCADES.length ? arcades(ARCADES, eachBuilding(c), ox, oz, CHUNK, H, KERB) : []);
 /** What is hollow behind wall i of a house on the ground floor: such a shop, or an arcade. ri: which of its outlines. */
@@ -84,7 +88,9 @@ async function load(i, j, from = 'map') {
     palms(c, i, j);
     for (const s of sites) s.tend?.(c, i, j, FINE);
     metro.tend(c, i, j);
+    slopes.tend(c, i, j, FINE);
     greens.tend(c, i, j, FINE);
+    stairs.tend(c, i, j);
     portrait.tend(c, CHUNK, fell);
     arrows(c, c.ox, c.oz);
     if (!LIST) streets.lines(c, c.ox, c.oz), edges.edges(c);
@@ -132,9 +138,9 @@ function groundNormal(x, z) {
 }
 
 // ------------------------------------------------------------------ base
-const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run', 'lot'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
-/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. And the asphalt round the pumps of a petrol station (station.js), as high as the pavement. */
-const AIRFIELD = { site: [4, 128], track: [4, 150], tar: [YARD, 0], run: [5, 255], lot: [0, 0] };
+const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run', 'lot', 'earth', 'wood'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
+/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. Earth and wood are the ways and the floor of the woods on the hills (slopes.js), as high as the ground beside them. And the asphalt round the pumps of a petrol station (station.js), as high as the pavement. */
+const AIRFIELD = { site: [4, 128], track: [4, 150], earth: [4, 150], wood: [4, 134], tar: [YARD, 0], run: [5, 255], lot: [0, 0] };
 const BED = -1.6; // metres: a wall in the sea goes down to here
 
 function surfaces(c, ox, oz, road) {
@@ -727,7 +733,7 @@ function base(c, i, j) {
   const solid = [];
   for (let k = 0; k < T.length; k += 4) {
     const x = T[k] * Q, z = T[k + 1] * Q;
-    byKind[T[k + 2]].push([x, H(ox + x, oz + z) + KERB - 0.05, z, T[k + 3] / 100, k]);
+    byKind[T[k + 2]].push([x, H(ox + x, oz + z) + raised(ox + x, oz + z) + KERB - 0.05, z, T[k + 3] / 100, k]);
     if (T[k + 2] < 6 || T[k + 2] === 8) solid.push(ox + x, oz + z, 0.22); // a bush gives way
   }
   for (const { x, z } of polesIn(ox, oz)) solid.push(x, z, 0.12);
@@ -1815,7 +1821,7 @@ function detail(c, i, j) {
     const [px, pz] = s.at((s.u0 + s.u1) / 2, 1.4);
     glows.push(px, H(ox + px, oz + pz) + KERB, pz, Math.min(3.4, 1.8 + (s.u1 - s.u0) / 5), ...(t < 0.3 ? [2.1, 1.55, 0.95] : [1.5, 1.7, 1.8]));
   }
-  for (const own of [yards.build, metro.build, hedges, ...fromSites('build')].map((f) => f(P, i, j, H, FINE, c.s.quay))) glows.push(...own.glows), spots.push(...own.spots);
+  for (const own of [yards.build, metro.build, stairs.build, hedges, ...fromSites('build')].map((f) => f(P, i, j, H, FINE, c.s.quay))) glows.push(...own.glows), spots.push(...own.spots);
   const WR = c.s.wires || NONE, more = poles(P, c.list, ox, oz, (x, z) => H(x, z) + KERB, FINE, FEW), wires = new Float32Array(WR.length + more.length);
   wires.set(more, WR.length);
   for (let k = 0; k < WR.length; k += 3) {
