@@ -122,6 +122,12 @@ test('the walls of a measured house are drawn by its own plan', async () => {
   assert.ok(ware.some((v, k) => k % 4 === 3 && v === 128 && !ware[k - 3]));
 });
 
+test('plain walls reach the ground where it lies lower than when they were measured, and only those that stood on it', () => {
+  const b = house({ plain: [['N', 0, 4, -0.8, 4, 0, 1], ['N', 4, 8, -2, 4, 0, 1], ['N', 0, 8, 4, 5, 0, 1]] }), low = [];
+  b.y0 = b.y - 1.3, walls(b, ([p]) => low.push(+(p[1] - b.y).toFixed(3)));
+  assert.deepEqual(low, [-1.3, -2, 4]);
+});
+
 test('a front that stands beyond the outline of the map stops a cab', async () => {
   const p = sits[0], [front] = Object.keys(p.frames).filter((f) => !p.frames[f].from), long = ({ bld: { col } }) => { const out = []; for (let k = 0; k < col.length; k += 5) out.push(Math.hypot(col[k + 2] - col[k], col[k + 3] - col[k + 1])); return out; };
   const without = long(await piece('base'));
