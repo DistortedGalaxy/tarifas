@@ -19,7 +19,10 @@ export const MARKS = [
   ['spheres', 574.2, -28.2, 1.74], ['crete', 958, -17.7, 0], ['globe', -1734, -306, 0.96], ['teacher', 1417, 32, -1.87], ['anzac', 84.4, -1802.3, 1.73], ['imia', 693, 36, -1.42], ['khachkar', 1050, 143, -2.28],
   // whoever stands, sits or rides on a pedestal
   ['truman', 778, 311, 0.86], ['canning', -312, -1110, 2.5], ['pericles', -652, -737, 0.19], ['venizelos', 159, -46, -1.41], ['trikoupis', -146.6, -229.4, -0.61], ['gladstone', -145, -559, 2.55], ['sailor', -8303, 4057, -2.29], ['thinker', -87, -496, 2.55], ['thinker', -83, -492, 2.55],
-  ['centaur', -475, -1970, -2.95], ['constantine', -122, -1833, 2.74], ['emperor', -3746, 5738, -0.69], ['general', -1354, 8060, -0.19], ['papagos', 4350, -2557, -2.38],
+  ['centaur', -475, -1970, -2.95], ['constantine', -122, -1833, 2.74], ['emperor', -3746, 5738, -0.69], ['general', -1354, 8060, -0.19], ['papagos', 4350, -2557, -2.38], ['boxer', -2478, -4130, 1.12],
+  // the square of the town hall of Peristeri, and what lights it
+  ['dome', -3404.6, -4139.6, 0],
+  ['lantern', -3462, -4128, 0], ['lantern', -3461, -4147, 0], ['lantern', -3466, -4180, 0], ['lantern', -3433, -4166, 0], ['lantern', -3436, -4142, 0], ['lantern', -3417, -4122, 0], ['lantern', -3440, -4100, 0], ['lantern', -3430, -4146, 0], ['uplight', -3476.5, -4119, 3.14], ['uplight', -3467, -4131, 3.14], ['uplight', -3464.5, -4140, 3.14], ['uplight', -3464.5, -4150, 3.14], ['uplight', -3468, -4162, 3.14], ['uplight', -3464.8, -4173, 3.14], ['uplight', -3470.5, -4180, 3.14], ['uplight', -3429.5, -4185, 0.35], ['uplight', -3426, -4172.5, 0.8], ['uplight', -3420, -4163, 0.9], ['uplight', -3403, -4162, 1.9],
 ];
 /** Of each sort: who builds it, how high it is, how near no tree stands, all in metres, and what stops a cab: half as long and wide, and where its middle is. */
 export const SORTS = {
@@ -30,7 +33,8 @@ export const SORTS = {
   anzac: [art.anzac, 14.4, 6, [3.2, 3.2]], imia: [art.imia, 3.7, 3, [0.6, 0.95]], khachkar: [art.khachkar, 3.5, 3, [0.5, 0.85]],
   truman: [people.truman, 5.3, 3, [1.15, 1.15]], canning: [people.canning, 5.4, 3, [1.05, 1.05]], pericles: [people.pericles, 4.6, 3, [0.85, 0.85]], venizelos: [people.venizelos, 4.9, 3, [1.3, 1.3]], trikoupis: [people.trikoupis, 7.3, 3.5, [1.9, 1.9]],
   gladstone: [people.gladstone, 5.5, 3, [1.2, 1.2]], sailor: [people.sailor, 4.2, 3, [1.05, 1.05]], thinker: [people.thinker, 4.2, 2.5, [1.35, 1]],
-  centaur: [people.centaur, 7, 4, [2.6, 2.6]], constantine: [people.constantine, 11, 11, [9.6, 6.9]], emperor: [people.emperor, 9.8, 6, [4.2, 3.2]], general: [people.general, 5.8, 4, [2.2, 1.3]], papagos: [people.papagos, 7.4, 4, [2.6, 1.7]],
+  centaur: [people.centaur, 7, 4, [2.6, 2.6]], constantine: [people.constantine, 11, 11, [9.6, 6.9]], emperor: [people.emperor, 9.8, 6, [4.2, 3.2]], general: [people.general, 5.8, 4, [2.2, 1.3]], papagos: [people.papagos, 7.4, 4, [2.6, 1.7]], boxer: [people.boxer, 9.5, 23, [5.2, 5.2]],
+  dome: [art.dome, 6.4, 9, [7.4, 7.4]], lantern: [art.lantern, 5.5, 3, [0.2, 0.2]], uplight: [art.uplight, 0.4, 2, [0.2, 0.3]],
 };
 /** What of them goes into the mesh of the houses. */
 export const FAR = { katehaki: tall.katehaki, kalamaki: tall.kalamaki, kifisias: tall.kifisias, olympic: tall.olympic, lighthouse: tall.lighthouse };
