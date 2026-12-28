@@ -8,6 +8,7 @@ export type Question = {
   at: Local; who: string; english: boolean; person: Person; ride: string; talk: Said[]; asked: string[];
   rumour?: string; news?: string; map?: string; rhythm: (typeof RHYTHMS)[number];
   role?: string; // of one who is not like the others, see roles.ts. Whoever asks brings it along
+  guide?: string; // the same for the first passenger of somebody new (host() in roles.ts). It is long and says nothing about who they are, so it stands with the rules and stays in the cache for all of them
   fresh?: boolean; // the passenger has just said where to go, and the driver may still refuse (src/game/refuse.js)
   sells?: boolean; // they have a GPS for sale, and the driver has the money (src/game/dealer.js)
 };

@@ -4,6 +4,7 @@ import { CITIES } from '../src/cities/all.js';
 import { ABROAD } from '../src/game/tales.js';
 import { answer, enough } from './talk/answer';
 import { court, judge, passenger, quickAsk, scene, type Question } from './talk/ask';
+import { host } from './talk/roles';
 import { services, type Quick, type Services, type Trial } from './talk/services';
 
 const said = (...lines: string[]) => lines.map((text, i) => ({ who: i % 2 ? ('p' as const) : ('d' as const), text }));
@@ -137,6 +138,16 @@ test('a reaction is certain or not, and a cold one is only ever certain', async 
   const S = services(() => 'key'), of = async (choice: string, confidence: number) => ((mood = { choice, confidence }), await S.quick(q()));
   assert.deepEqual([(await of('wow', 0.5)).mood, (await of('wow', 0.5)).firm, (await of('wow', 0.7)).firm, (await of('wow', 0.3)).mood], ['wow', false, true, null]);
   assert.deepEqual([(await of('cold', 0.5)).mood, (await of('cold', 0.7)).mood], [null, 'cold']);
+});
+test('what the first passenger of somebody new knows stands with the rules, the same for all of them, and not with who they are', async (t) => {
+  const asked: { system: { text: string; cache_control: { ttl?: string } }[]; messages: { content: { text: string }[] }[] }[] = [];
+  t.mock.method(globalThis, 'fetch', async (_: unknown, init: RequestInit) => (asked.push(JSON.parse(String(init.body))), new Response('', { headers: { 'content-type': 'text/event-stream' } })));
+  const S = services(() => 'key', () => {}), guide = host('none');
+  for (const more of [{ guide }, { guide, person: { name: 'Μάκης', about: 'a plumber' } }, {}]) await S.think(q(more), new AbortController().signal).next().catch(() => {}); // nobody answers, and what was asked is enough
+  assert.deepEqual(asked[0].system, asked[1].system);
+  assert.deepEqual([asked[0].system.length, asked[0].system.map((s) => s.cache_control.ttl), asked[0].system[0], asked[0].system[1].text.includes(guide)], [2, ['1h', '1h'], asked[2].system[0], true]);
+  assert.equal(asked.some((a) => a.messages[0].content.some((c) => c.text.includes(guide))), false);
+  assert.equal([enough(q({ guide }), { follow: 'then', sure: true, reply: false } as Quick), enough(q(), { follow: 'then', sure: true, reply: false } as Quick)].join(), 'false,true', 'no recorded word is an answer from them');
 });
 test('what is the same for every passenger stays in the cache for an hour, and that is counted by itself', async (t) => {
   const asked: { system: { text: string; cache_control: object }[]; model: string; fallbacks?: string; thinking?: object; messages: { content: { text: string; cache_control?: object }[] }[] }[] = [], used: Record<string, number> = {};
