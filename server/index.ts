@@ -67,7 +67,7 @@ const city = new City({
     }
   },
   outside: (m, channel) => {
-    const what = m instanceof Uint8Array ? Buffer.concat([VOICE, m]) : JSON.stringify(m), self = m instanceof Uint8Array && city.voice === BASE ? desk : null; // nobody hears themselves
+    const what = m instanceof Uint8Array ? Buffer.concat([VOICE, m]) : JSON.stringify(m), self = m instanceof Uint8Array && city.speaks(channel || 1)?.licence === BASE ? desk : null; // nobody hears themselves
     for (const l of ears) if (l.ws.readyState === 1 && l.ws.bufferedAmount < SLOW && l !== self && (!channel || channel === tuned(l))) l.ws.send(what);
   },
   ears: (channel): number => new Set([...ears].flatMap((l) => (l.still || city.people.has(l.player) || tuned(l) !== channel ? [] : [l.player]))).size, // people, not pages
@@ -304,10 +304,12 @@ function connected(ws: WebSocket, id: string, ip: string) {
     }
     if (ears.has(l) && t === 'channel') return (l.channel = chosen(l, n)), onto(l);
     if (ears.has(l) && t === 'talk' && web(voice, DESK)) {
-      const n = city.base();
-      if (n === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
+      const to = n === 0 ? 0 : n === undefined ? tuned(l) : chosen(l, n); // 0: all. A page from before 29 Dec 2026 says nothing: then it is the one that they hear
+      if (to !== (n ?? to)) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer)), onto(l); // it has closed a moment ago, and those on the first are not whom they meant
+      const many = city.base(to);
+      if (many === null) return post(l, JSON.stringify({ t: 'busy' } satisfies ToPlayer));
       desk = l;
-      return post(l, JSON.stringify({ t: 'mine', ears: n + [...ears].filter((o) => o !== l && !o.still).length, ...(city.settings.moderate && { fine: true }) } satisfies ToPlayer));
+      return post(l, JSON.stringify({ t: 'mine', ears: many + [...ears].filter((o) => o !== l && !o.still && (!to || tuned(o) === to)).length, ...(city.settings.moderate && { fine: true }) } satisfies ToPlayer));
     }
     if (l === desk && t === 'over') return city.over(BASE);
     if (here.get(id) !== l) return;
