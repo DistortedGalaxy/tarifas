@@ -133,6 +133,10 @@ test('a channel is chosen by its number, also while the wireless is off, and a c
   d.hear({ t: 'set', radio: 1 }), assert.deepEqual(now(), [0, 1, SHUT], 'it has closed while we were on it');
   d.say(''), said.splice(0), d.to(1), assert.deepEqual([...now(), said], [0, 1, '', []]);
   d.to(2), assert.deepEqual([...now(), said], [0, 1, SHUT, []]);
+  d.hear({ t: 'set', radio: 1, third: 1 }), d.to(2), assert.deepEqual([...now(), said], [1, 1, SHUT, []], 'only the third is there');
+  d.to(3), assert.deepEqual(said.splice(0), [{ t: 'channel', n: 3 }]);
+  d.hear({ t: 'set', radio: 1, third: 3 }), assert.deepEqual(now(), [3, 3, SHUT]);
+  d.hear({ t: 'set', radio: 1 }), assert.deepEqual(now(), [0, 1, 'Το 3 είναι κλειστό. Ακούτε το 1']);
 });
 test('the page that comes next goes on with the same channel', () => {
   const kept = {}, { d } = desk(), next = desk().d;
