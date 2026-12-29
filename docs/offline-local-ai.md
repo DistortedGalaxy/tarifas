@@ -5,7 +5,7 @@ This mode keeps passenger replies and microphone recognition on your PC.
 - Ollama + `qwen2.5:3b`: writes new passenger replies locally.
 - whisper.cpp: transcribes your microphone locally (Greek or English).
 - Existing recorded passenger audio is unchanged and continues to play.
-- Piper is not used. New AI replies are displayed as text; this patch does not synthesize new speech.
+- Piper provides locally generated Greek passenger speech. The voice runs on your PC; no paid speech API is used.
 
 ## 1. Configure the project
 
@@ -27,9 +27,13 @@ Official project and server API documentation:
 
 The server must expose `POST http://127.0.0.1:8178/inference`. The app sends WAV audio as multipart form data, as required by whisper.cpp's server endpoint.
 
-## 3. Start local AI
+## 3. Install the Greek voice once
 
-Double-click `scripts/start-local-ai.bat`. It starts the Whisper server. Ollama normally runs in the background on Windows; if it is not running, start Ollama before playing.
+Double-click `scripts/install-piper.bat` and let it finish. It installs the free Piper speech engine and downloads the Greek `rapunzelina` medium voice (about 63 MB) into `models/`. Python 3 and the Windows Python launcher are required. This is a one-time setup.
+
+## 4. Start local AI
+
+Double-click `scripts/start-local-ai.bat`. It starts Whisper and the Greek Piper voice server. Ollama normally runs in the background on Windows; if it is not running, start Ollama before playing.
 
 Check Ollama in PowerShell with:
 
@@ -43,7 +47,7 @@ Check Whisper in a browser at:
 
 Leave the Whisper window open.
 
-## 4. Start the game
+## 5. Start the game
 
 Use the usual two terminals from the project root:
 
@@ -64,9 +68,9 @@ Open the local game as usual.
 - Speech recognition: local Whisper.cpp.
 - Passenger-generated text: local Ollama.
 - Prerecorded passenger voices and lines: preserved.
-- Newly generated replies: text only (no Piper or cloud voice).
+- Newly generated replies: spoken locally by Piper, using the Greek medium voice.
 - Cloud moderation, live ElevenLabs transcription, and cloud voice generation are not called in this local turn path.
 - The offline turn path uses the current ride context and passenger prompt, but does not write cloud conversation analytics or paid usage records.
 - Keep the local services bound to `127.0.0.1`; do not expose them to the public internet.
 
-If the passenger screen says the local service is unavailable, check that Ollama is running and that the Whisper server window has loaded its model.
+If the passenger screen says the local service is unavailable, check that Ollama is running and that the Whisper and Piper server windows have loaded. Piper listens only on `127.0.0.1:5000`.
