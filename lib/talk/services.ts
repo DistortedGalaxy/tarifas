@@ -13,9 +13,10 @@ import { MAYBE } from '../../src/game/out.js';
 import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { GANGS, type Gangs, SORTED, type Sorted, aimed, ganging, gangs, sorts, suspect } from './first';
+import { naturally } from './natural';
 import { type Used, type Who, bill as billed } from './prices';
 import { DOUBTS, EXTREME, IDLE, INSULTS, PACKED, PRESSES, ROLE, RULING, YOUNG, appeal, asked, chatting, company, extreme, game, idle, insults, numbered, often, pack, presses, sieve, talked, young, type Air, type Heard, type Ruling } from './referee';
-import { RATE, SPEAKS, VOICE } from './voices';
+import { CAREFUL, RATE, SPEAKS, VOICE } from './voices';
 
 export const MODEL = 'claude-opus-5-6';
 /** Forty times cheaper, and good enough to give marks. */
@@ -246,6 +247,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
         ws.onopen = () => (send({ voices: [id], xi_api_key: key('ELEVENLABS_API_KEY'), voice_settings: { stability: 0.45 } }), ok());
         ws.addEventListener('error', () => ok());
       });
+      const say = (text: string) => void (text && (spent('voice-letters', text.length), spent('letters:' + what, text.length), send({ inputs: [{ text, voice_id: id }] }))), greek = english ? null : naturally(CAREFUL.has(who));
       const v = {
         onaudio: null as ((base64: string) => void) | null,
         error: undefined as string | undefined,
@@ -261,8 +263,8 @@ export function services(key: (name: string) => string, spent: (what: string, n:
           ws.onerror = () => ok();
           ws.onclose = (e) => ((v.error ??= e.reason || undefined), ok());
         }),
-        write: async (text: string) => (await open, spent('voice-letters', text.length), spent('letters:' + what, text.length), send({ inputs: [{ text, voice_id: id }] })),
-        end: async () => (await open, send({ flush: true }), send({ close_socket: true })),
+        write: async (text: string) => (await open, say(greek ? greek.more(text) : text)),
+        end: async () => (await open, say(greek?.end() ?? ''), send({ flush: true }), send({ close_socket: true })),
         close: () => ws.close(),
       };
       return v;
