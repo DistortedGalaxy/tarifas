@@ -1,7 +1,7 @@
 // Turns chunk files into GPU-ready geometry off the main thread.
 import earcut from 'earcut';
 import { GROUND } from '#ground';
-import { X0, Z0, CHUNK, CELL, SOUTH, central, makeHeight, pointInRing, rnd, TINTS, tintIndex, yard } from '../../tools/geo.mjs';
+import { X0, Z0, CHUNK, CELL, SOUTH, DYTIKA, central, dytika, makeHeight, pointInRing, rnd, TINTS, tintIndex, yard } from '../../tools/geo.mjs';
 import { apace } from '../apace.js';
 import { arriving, load as fetched } from '../files.js';
 import { FACES, openLetters, type } from './letters.js';
@@ -52,6 +52,7 @@ import { gone, leaning, RISE, up } from './halfup.js';
 import { forecourt, front as garage, garagesIn, garaged } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
 import { skips } from './skips.js';
+import { renamed } from './renamed.js';
 import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
 import { aside } from '../street/late.js';
@@ -129,7 +130,7 @@ function unpack(buf) {
   const s = {};
   const T = { i2: Int16Array, u2: Uint16Array, u4: Uint32Array };
   for (const [name, [t, off, len]] of Object.entries(head.s)) s[name] = new T[t](buf, 4 + n + off, len);
-  return { ...head, s };
+  return { ...head, shops: head.shops && renamed(head.shops), s };
 }
 
 const NONE = new Int16Array(0);
@@ -141,9 +142,9 @@ function groundNormal(x, z) {
 }
 
 // ------------------------------------------------------------------ base
-const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run', 'lot', 'earth', 'wood', 'scrub'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
-/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. Earth and wood are the ways and the floor of the woods on the hills (slopes.js), as high as the ground beside them. And the asphalt round the pumps of a petrol station (station.js), as high as the pavement. And the floor of a wood with undergrowth (campus-grounds.js). */
-const AIRFIELD = { site: [4, 128], track: [4, 150], earth: [4, 150], wood: [4, 134], tar: [YARD, 0], run: [5, 255], lot: [0, 0], scrub: [4, 100] };
+const LAYERS = ['asphalt', 'walk', 'ped', 'grass', 'forest', 'pitch', 'water', 'rock', 'ground', 'sand', 'site', 'track', 'tar', 'run', 'lot', 'earth', 'wood', 'scrub', 'pit', 'dell'], SAND = 9, YARD = 10, STRIP = 12, YELLOW = 13; // sand is drawn as the ground under trees is, and has a mark; a yard is the cracked asphalt of photo.js; the strip for the blind is drawn as a kerbstone is, and has a mark, and so is a painted kerb
+/** Those of the old airport of Athens (airfield.js), each drawn as another one with a mark: which one, and the mark. Earth and wood are the ways and the floor of the woods on the hills (slopes.js), as high as the ground beside them. And the asphalt round the pumps of a petrol station (station.js), as high as the pavement. And the floor of a wood with undergrowth (campus-grounds.js). And the floors of digs, bare and with grass (src/cities/thessaloniki/digs.js). */
+const AIRFIELD = { site: [4, 128], track: [4, 150], earth: [4, 150], wood: [4, 134], tar: [YARD, 0], run: [5, 255], lot: [0, 0], scrub: [4, 100], pit: [4, 0], dell: [3, 0] };
 const BED = -1.6; // metres: a wall in the sea goes down to here
 
 function surfaces(c, ox, oz, road) {
@@ -159,6 +160,7 @@ function surfaces(c, ox, oz, road) {
   LAYERS.forEach((l, li) => {
     const P = c.s[l + 'P'], I = c.s[l + 'I'], kinds = li === 1 && split;
     if (!P) return;
+    const sunk = c.sunk?.[l]; // the floor of a dig is level, and lies where its site says
     const lift = li === 0 || l === 'track' ? 0 : li === 6 ? -0.1 : KERB;
     const base = v;
     if (NEW && (li === 1 || li === 2 || li === 8)) turn.set(li === 1 ? slabs : turns(P, I), v);
@@ -168,9 +170,9 @@ function surfaces(c, ox, oz, road) {
     for (let k = 0; k < P.length; k += 2, v++) {
       const x = P[k] * Q, z = P[k + 1] * Q;
       pos[v * 3] = x;
-      pos[v * 3 + 1] = H(ox + x, oz + z) + lift;
+      pos[v * 3 + 1] = sunk ?? H(ox + x, oz + z) + lift;
       pos[v * 3 + 2] = z;
-      const n = groundNormal(ox + x, oz + z);
+      const n = sunk === undefined ? groundNormal(ox + x, oz + z) : [0, 1, 0];
       nrm[v * 4] = n[0] * 127;
       nrm[v * 4 + 1] = n[1] * 127;
       nrm[v * 4 + 2] = n[2] * 127;
@@ -1887,14 +1889,14 @@ function transfers(o, out = []) {
 }
 
 const heights = (b) => Float32Array.from(new Int16Array(b), (h) => h / 10);
-let there = null; // how high the ground is in the south, while that is here
+let there = null, west = null; // how high the ground is in the south, and in the western suburbs, while they are here
 let told = 0; // which way to the server the page last told us of
 let letters = null, written; // when the letters for the signs are here, or nobody waits for them any longer
 /** What city.js asks for. post(message, what goes along instead of being copied): the answer. */
 export async function work(data, post) {
   if (data.type === 'init') {
     const here = makeHeight(heights(data.height));
-    H = (x, z) => (!there || central(x, z) ? here(x, z) : there(x, z));
+    H = (x, z) => (west && dytika(x, z) ? west(x, z) : !there || central(x, z) ? here(x, z) : there(x, z));
     NEW = data.look;
     FINE = !!data.fine;
     FEW = !!data.few;
@@ -1907,6 +1909,7 @@ export async function work(data, post) {
     return post({ up: true });
   }
   if (data.type === 'letters') return openLetters(data.data).catch(() => {}).then(written);
+  if (data.type === 'dytika') return void (west = data.height && makeHeight(heights(data.height), DYTIKA));
   if (data.type === 'south') return void (there = data.height && makeHeight(heights(data.height), SOUTH));
   const { i, j, type, from, way = 0 } = data;
   if (way !== told) arriving.way = told = way;

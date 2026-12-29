@@ -44,6 +44,7 @@ function radio({ jev = true, now = Date.now, report, held, two, free }: { jev?: 
       },
       async young({ text }, again) { const yes = [text, again].every((t) => !t.includes('joke')); return { young: yes, why: yes ? 'Είπε ότι είναι 13 χρονών.' : '' }; },
       async extreme({ text }, again) { asked.push(text); const yes = [text, again].every((t) => /τιμή|Κασιδιάρη|Χίτλερ/.test(t) && !t.includes('price')); return { supports: yes, why: yes ? 'Φώναξε σύνθημα της Χρυσής Αυγής.' : '' }; },
+      async grim({ text }, again) { asked.push(text); const yes = [text, again].every((t) => /καραμπίνα/.test(t)); return { danger: yes, why: yes ? 'Είπε ότι θα σκοτώσει κάποιον.' : '' }; },
       async pack(talk) { packs.push(talk.map((l) => `${l.licence} ${l.text}`)); return { ...gang, why: 'Κορόιδευαν τον 5.' }; },
       async appeal({ text }, again, before, hunted, youth) {
         large.push(text), hunted && shouted.push(text);
@@ -63,7 +64,7 @@ function radio({ jev = true, now = Date.now, report, held, two, free }: { jev?: 
       },
     },
   });
-  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null, channel?: 0 | 1 | 2) => ((next = words), (again = twice), m.heard({ id, licence, at, ...(channel !== undefined && { channel }), pieces: typeof secs === 'number' ? voice(secs) : secs }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null, channel?: 0 | 1 | 2 | 3) => ((next = words), (again = twice), m.heard({ id, licence, at, ...(channel !== undefined && { channel }), pieces: typeof secs === 'number' ? voice(secs) : secs }));
   return { say, told, where, claude, large, shields, thanks, read, kind, alarms, packs, shouted, roomy, barred, asked, idled, companies, chats, wooed, first, gang: (target: number, ...lines: number[]) => void (gang = { target, lines }) };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -122,7 +123,7 @@ test('in a quarrel nobody waits until the others have been judged, but all know 
     ears: {
       async words(_, __, how) { return how ? 'bad' : texts[i++]; }, async doubt() { return { doubt: { attack: 0.95, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { throw new Error('nobody asks it'); },
       async appeal({ text }, _, before) { seen.push([text, ...before.map((b) => b.text)].join('|')); if (text === 'bad 1') await slow; return { verdict: 'attack', why: '' }; },
-      async insults() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
+      async insults() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async grim() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
     },
   });
   const one = m.heard({ id: A, licence: 7, at: t, pieces: voice(1) }), two = m.heard({ id: B, licence: 9, at: t + 1e3, pieces: voice(1) }), three = m.heard({ id: A, licence: 7, at: t + 2e3, pieces: voice(1) });
@@ -155,7 +156,7 @@ test('what else was said before they were cut off is no first insult, and a sign
   const m = new Moderator({
     now: () => t.now, told: (_, s) => void signs.push(s),
     ears: {
-      async words() { return 'rude'; }, async doubt() { return { doubt: { attack: 0.25, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { return { verdict: 'none', why: '' }; }, async appeal() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async pack() { throw new Error('nobody asks it'); }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
+      async words() { return 'rude'; }, async doubt() { return { doubt: { attack: 0.25, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { return { verdict: 'none', why: '' }; }, async appeal() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async grim() { throw new Error('nobody asks it'); }, async pack() { throw new Error('nobody asks it'); }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
       async insults(talk) { return { lines: talk.map((_, i) => i + 1), why: '' }; },
     },
   });
@@ -254,7 +255,7 @@ test('whoever does it again in the first two minutes after they are back is off 
     now: () => t, told: (_, s) => void signs.push(s as Strike),
     ears: {
       async words() { return 'bad'; }, async doubt() { return { doubt: { attack: 0.95, hate: 0, filth: 0, contact: 0 }, role: null }; }, async referee() { throw new Error('nobody asks it'); }, async appeal() { return { verdict: 'attack', why: '' }; },
-      async insults() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
+      async insults() { throw new Error('nobody asks it'); }, async suspect() { return true; }, async ganging() { return true; }, passed() {}, async presses() { throw new Error('nobody asks it'); }, async young() { throw new Error('nobody asks it'); }, async extreme() { throw new Error('nobody asks it'); }, async grim() { throw new Error('nobody asks it'); }, async pack() { return { target: 0, lines: [], why: '' }; }, async idle() { throw new Error('nobody asks it'); }, async company() { throw new Error('nobody asks it'); },
     },
   });
   const say = (id: string, secs: number) => ((t = from + secs * 1000 + 4000), make().heard({ id, licence: id === A ? 7 : 9, at: from + secs * 1000, pieces: voice(1) })); // it takes four seconds to judge it
@@ -263,7 +264,7 @@ test('whoever does it again in the first two minutes after they are back is off 
   await say(A, 3604 + 119), await say(B, 3604 + 120);
   assert.deepEqual(signs.splice(0), [{ secs: 86400, next: 604800, again: true, kind: 'attack' }, { secs: 43200, next: 604800, kind: 'attack' }]);
   const { strikes, off: silent } = await wireless();
-  assert.deepEqual([strikes.map((s) => `${s.licence}: ${s.nth}, ${s.off}`).sort(), silent.map((o) => [o.player, o.strikes, o.ai])], [['7: 1, 1 ώρα', '7: 2, 1 μέρα', '9: 1, 1 ώρα', '9: 2, 12 ώρες'], [[A, 2, true], [B, 2, true]]]);
+  assert.deepEqual([strikes.map((s) => `${s.licence}: ${s.nth}, ${s.off}`).sort(), silent.map((o) => [o.player, o.strikes, o.ai])], [['7: 1, 1 ώρα', '7: 2, 1 μέρα', '9: 1, 1 ώρα', '9: 2, 12 ώρες'], [[B, 2, true], [A, 2, true]]]);
   await say(B, 3604 + 124 + 43200 + 30);
   assert.deepEqual(signs.splice(0), [{ secs: 604800, next: 604800, kind: 'attack' }], 'the third one is a week anyway');
   assert.deepEqual([await forgive(strikes.find((s) => s.licence === 7 && s.nth === 2)!.id), (await settled()).quiet[A]], [true, undefined], 'an admin takes it back, and they may speak');
@@ -274,9 +275,18 @@ test('an admin sees which strike it was, and who may not speak because of it', a
   await r.say(A, 12, t - 2000, 'bad 2'), await r.say(A, 12, t - 1000, 'bad 3'), await r.say(B, 9, t - 500, 'καλησπέρα'), await quieten(B, t + DAY);
   const w = await wireless();
   assert.deepEqual([w.on, w.strikes.map((s) => [s.licence, s.text, s.nth, s.off])], [true, [[12, 'bad 3', 0, ''], [12, 'bad 2', 2, '12 ώρες'], [7, 'bad 1', 1, '1 ώρα']]]);
-  assert.deepEqual([w.drivers.map((d) => [d.player, d.licence, d.at.length, d.kinds[0], d.since]), w.off.map((o) => [o.player, o.licence, o.strikes, o.ai])], [[[A, 12, 2, 'attack', 0]], [[A, 12, 2, true], [B, null, 0, false]]]);
+  assert.deepEqual([w.drivers.map((d) => [d.player, d.licence, d.at.length, d.kinds[0], d.since]), w.off.map((o) => [o.player, o.licence, o.strikes, o.ai])], [[[A, 12, 2, 'attack', 0]], [[B, null, 0, false], [A, 12, 2, true]]]);
   await quieten(A, t + 7 * DAY);
   assert.equal((await wireless()).off.find((o) => o.player === A)!.ai, false, 'an admin made it longer');
+});
+test('those who may not speak are listed with the last one first', async () => {
+  const t = Date.now(), r = radio(), C = '00000000-0000-4000-8000-00000000000d', D = '00000000-0000-4000-8000-00000000000e', HOUR = 3600e3, order = async () => (await wireless()).off.map((o) => o.player);
+  await rows(sql`insert into addresses (player_id, ip, cut_at) values (${C}, '10.0.0.1', now() - interval '3 hours'), (${D}, '10.0.0.2', now() - interval '156 hours') returning ip`);
+  await r.say(A, 7, t - 2000, 'bad');
+  await settle({ quiet: { [D]: t + 12 * HOUR, [C]: EVER, [B]: t + DAY - HOUR, ...(await settled()).quiet } });
+  assert.deepEqual(await order(), [A, B, C, D], 'a strike just now, a day by hand an hour ago, for good three hours ago, and a week that is almost over');
+  await rows(sql`delete from addresses returning ip`);
+  assert.equal((await order()).at(-1), C, 'nobody knows since when');
 });
 test('a strike counts for a week, and an admin sees it for as long', async () => {
   const t = Date.now(), r = radio(), put = (hours: number) => rows(sql`insert into talks (player_id, licence, at, secs, text, strike) values (${A}, 7, now() - make_interval(hours => ${hours}), 2, 'bad', 'hate') returning id`);
@@ -335,10 +345,10 @@ test('who has got a star for news of the street gets no other thanks for it, nor
   await settle({ thanks: 'off' }), await r.say(A, 7, t + 4e3, 'a check'), await settle({ thanks: 'on' });
   assert.equal(heard.length, 3);
 });
-test('news of the street count only on the first channel', async () => {
+test('news of the street count on the first channel and the third, and not on the one for chatter', async () => {
   const heard: string[] = [], r = radio({ report: (_, text) => (heard.push(text), true) }), t = Date.now() - 20e3;
-  await r.say(A, 7, t, 'a check 1'), await r.say(A, 7, t + 1e3, 'a check 2', 2, null, 1), await r.say(A, 7, t + 2e3, 'a check 3', 2, null, 2);
-  assert.deepEqual(heard, ['a check 1', 'a check 2']);
+  await r.say(A, 7, t, 'a check 1'), await r.say(A, 7, t + 1e3, 'a check 2', 2, null, 1), await r.say(A, 7, t + 2e3, 'a check 3', 2, null, 2), await r.say(A, 7, t + 3e3, 'a check 4', 2, null, 3);
+  assert.deepEqual(heard, ['a check 1', 'a check 2', 'a check 4']);
 });
 test('whoever keeps singing or chattering on the first channel hears of the second, once Claude has named the lines, and never by one line or two', async () => {
   let open = true;
@@ -425,7 +435,7 @@ test('who is off the air stays so with the same pass in another browser, and onl
   assert.deepEqual([r.told.at(-1), await air(), (await wireless()).strikes.map((s) => s.nth)], [[C, 10080, 10080, 'attack'], [720, 0, 10080], [3, 2, 1]], 'it is their third');
   assert.ok(!JSON.stringify([(await (await import('./kept')).copy(A)).wireless, (await wireless()).strikes]).includes('carried'), 'the ids of passes are told to nobody: with one of them anybody could take the pass');
   await claim(other, C), await claim(other, B);
-  assert.deepEqual([await air(), (await wireless()).off.map((o) => [o.player, o.strikes, o.ai])], [[720, 10080, 10080], [[A, 2, true], [C, 1, true], [B, 3, true]]], 'whichever pass it is, and all of the others that came with it');
+  assert.deepEqual([await air(), (await wireless()).off.map((o) => [o.player, o.strikes, o.ai])], [[720, 10080, 10080], [[C, 1, true], [B, 3, true], [A, 2, true]]], 'whichever pass it is, and all of the others that came with it');
   assert.deepEqual([await forgive((await wireless()).strikes[0].id), await air()], [true, [720, 0, 0]], 'taken back for one, taken back for all');
   await pardon(B);
   assert.deepEqual((await wireless()).strikes.map((s) => s.counts), [false, false, false], 'they start anew');
@@ -472,7 +482,7 @@ test('a channel is what whoever is on it has heard: its own lines and those of a
   assert.deepEqual([await texts({ city: 'athens' }), await texts({ city: 'athens', channel: 1 }), await texts({ channel: 2 })], [['δουλειά', 'κουβέντα', 'κέντρο'], ['δουλειά', 'κέντρο'], ['κουβέντα', 'κέντρο']]);
   assert.deepEqual([count(await quarters()), count(await quarters({ channel: 1 })), count(await quarters({ channel: 2 }))], [[4, 1], [3, 0], [2, 1]]);
   const on = Object.fromEntries((await chatter()).map((c) => [c.city, c.on.map(({ hour, last }) => [hour, last && Math.round((now - last + 2000) / 60e3)])]));
-  assert.deepEqual(on, { athens: [[1, 0], [0, 60]], thessaloniki: [[1, 15], [0, 0]] });
+  assert.deepEqual(on, { athens: [[1, 0], [0, 60], [0, 75]], thessaloniki: [[1, 15], [0, 0], [0, 0]] });
 });
 test('a time of Athens is a moment, in winter and in summer', () => {
   assert.deepEqual(['2026-12-25 01:20', '2026-07-01T10:00', '2026-12-25T01:20:30', '2026-10-25 02:30', '25/12', ''].map((t) => { const m = moment(t); return m && new Date(m).toISOString(); }), ['2026-12-24T23:20:00.000Z', '2026-07-01T07:00:00.000Z', '2026-12-24T23:20:30.000Z', '2026-10-24T23:30:00.000Z', null, null]);
@@ -537,6 +547,18 @@ test('somebody who is cut off for a while is gone for good for it all the same, 
   assert.deepEqual([line.strike, line.why, r.barred.length, await off(B)], [null, 'Δοκιμή, δεν κόπηκε κανείς. Φώναξε σύνθημα της Χρυσής Αυγής.', 1, 0]);
   await settle({ guard: 'off' }), await r.say(B, 9, t + 3e3, 'ζήτω ο Κασιδιάρης');
   assert.deepEqual([r.asked.length, await off(B)], [2, 0]);
+});
+test('an admin hears of it at once when somebody may mean to kill a real person, strike or not', async () => {
+  const from = Date.now(), r = radio({});
+  await r.say(A, 7, from, 'θα τον σκοτώσω αυτόν με το μηχανάκι'), await r.say(A, 7, from + MIN, 'καλησπέρα');
+  await settled();
+  assert.deepEqual([r.asked, r.alarms], [['θα τον σκοτώσω αυτόν με το μηχανάκι'], []], 'swearing is none, and nobody asks about a greeting');
+  await r.say(A, 7, from + 2 * MIN, 'πάω να τη σκοτώσω, έχω την καραμπίνα');
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual([r.alarms, r.told], [['danger'], []], 'also when it is no strike');
+  await settle({ guard: 'watch' }), await r.say(A, 7, from + 3 * MIN, 'έχω την καραμπίνα');
+  await new Promise((done) => setTimeout(done, 20));
+  assert.deepEqual(r.alarms, ['danger']);
 });
 test('an admin hears of it when a child is asked for an account, before they said how old they are or after', async () => {
   const from = Date.now();
