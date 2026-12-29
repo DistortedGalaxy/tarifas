@@ -16,7 +16,7 @@ import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { CHATS, type Heard, ROLE, type Ruling, chatting, second } from './talk/referee';
 import type { Services } from './talk/services';
-import { EXTREME, MINOR } from './terms';
+import { EVER, EXTREME, MINOR } from './terms';
 import { ENOUGH, type Outcome, due, tally } from './thanks';
 import { why } from './why';
 
@@ -391,7 +391,7 @@ export const chatter = async () => (await rows<{ city: string; lines: number; ho
 
 /** One of the drivers with strikes. at: of those that count, the first one first. since: what they have said after the first one that was no strike, as far as it is still kept. */
 export type Struck = { player: string; licence: number; at: number[]; kinds: Kind[]; since: number };
-/** For /admin/wireless. strikes: all of the last week, also those that do not count, without the words once those are gone; nth: which one of theirs in SPAN it was, 0 if it does not count, and for how long that one took them off the air. And in off who may not speak now, and whether it was for a strike (ai), one of those that are for good (extreme), because they said that they are a child (young) or by an admin. */
+/** For /admin/wireless. strikes: all of the last week, also those that do not count, without the words once those are gone; nth: which one of theirs in SPAN it was, 0 if it does not count, and for how long that one took them off the air. And in off who may not speak now, and whether it was for a strike (ai), one of those that are for good (extreme), because they said that they are a child (young) or by an admin; the last one first (since). */
 export async function wireless() {
   const [bad, after, { quiet, radio, moderate, tape: taping, thanks, guard, courting: own, second, third }] = await Promise.all([
     rows<Talk & { player: string; licence: number; carried: string[]; back: number | null }>(sql`select ${talk}, t.carried, (extract(epoch from t.back) * 1000)::float8 as back, case when ${fresh} then t.text else '' end as text, case when ${fresh} then t.why else '' end as why, null as trouble from talks t where t.strike is not null and t.at > now() - make_interval(days => ${KNOWN}) order by t.at desc limit 200`),
@@ -406,9 +406,14 @@ export async function wireless() {
     d.at.push(t.at), d.kinds.push(t.strike as Kind), (d.licence = t.licence), drivers.set(t.player, d);
     nth.set(t.id, 1 + count.slice(0, i).filter(still(t.at)).filter((s) => theirs(t.player)(s) || s.carried.some((p) => t.carried.includes(p))).length); // those that came with a pass made it longer
   }
-  const off = Object.entries(quiet).filter(([, until]) => until > now).map(([who, until]) => {
-    const own = count.filter(theirs(who)), last = own.at(-1);
-    return { player: who, until, young: until === MINOR, extreme: until === EXTREME, licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: last ? own.filter(still(last.at)).length : 0, ai: !!last && until <= latest(nth.get(last.id)!, last) };
-  });
+  const silent = Object.entries(quiet).filter(([, until]) => until > now), day = 86400e3;
+  const cut = new Map((await rows<{ id: string; at: number }>(sql`select player_id::text as id, (extract(epoch from max(cut_at)) * 1000)::float8 as at from addresses where cut_at is not null and player_id::text = any (${sql.param(`{${silent.map(([who]) => who).join(',')}}`)}::text[]) group by 1`)).map((c) => [c.id, c.at]));
+  const off = silent.map(([who, until]) => {
+    const own = count.filter(theirs(who)), last = own.at(-1), young = until === MINOR, extreme = until === EXTREME, ai = !!last && until <= latest(nth.get(last.id)!, last), noted = cut.get(who) || 0;
+    // Since when, or 0. By hand it is for a day or a week (TERMS), so the end tells the beginning. With less than a day left it may have been the week: then their address has noted an earlier moment
+    const week = until - now > day || (noted > until - 7 * day - 60e3 && noted < until - day - 60e3);
+    const since = ai ? last.at : young || extreme ? (bad.find((t) => theirs(who)(t) && t.strike === (young ? 'young' : 'extreme'))?.at ?? noted) : until >= EVER ? noted : until - (week ? 7 : 1) * day;
+    return { player: who, until, since, young, extreme, licence: bad.find((t) => t.player === who)?.licence ?? null, strikes: last ? own.filter(still(last.at)).length : 0, ai };
+  }).sort((a, b) => b.since - a.since || b.until - a.until);
   return { on: !!radio && moderate, radio: !!radio, moderate, tape: taping, thanks, guard, courting: own, second, third, strikes: bad.map(({ carried, back, ...t }) => { const n = nth.get(t.id) || 0; return { ...t, nth: n, off: !n ? '' : t.strike === 'extreme' ? 'για πάντα' : took(n, { at: t.at, back }).is }; }), drivers: [...drivers.values()], off };
 }
