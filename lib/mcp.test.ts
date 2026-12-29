@@ -307,7 +307,9 @@ test('the city', async () => {
   assert.deepEqual([(await good('change_settings', { wireless_second_channel: 'auto' })).now.wireless_second_channel, (await good('get_city')).second_channel_opens_at], ['auto', { percent_full: 65, drivers_who_spoke: 5 }]);
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', { refund_from_days: 1 }, /nvalid|more/);
-  assert.deepEqual(await good('list_refunds'), { from_days: 7, refunds: [] });
+  process.env.STRIPE_SECRET_KEY = ''; // or it would ask Stripe itself
+  assert.deepEqual(await good('list_refunds'), { from_days: 7, stripe_allows_it: 'not known', refunds: [] });
+  process.env.STRIPE_SECRET_KEY = SECRETS.STRIPE_SECRET_KEY;
   await bad('keep_pass', { id: ride(1) }, /Δεν υπάρχει/);
   await bad('change_settings', {}, /καμία αλλαγή/);
   await bad('change_settings', { licences: 0 }, /nvalid|mall/);

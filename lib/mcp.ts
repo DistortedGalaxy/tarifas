@@ -36,7 +36,7 @@ import { bare } from './find';
 import { tryLink } from './trying';
 import { type Compared, type Firsts, LONG as AWHILE, firsts, hostedTalk, tried } from './firsttime';
 import { HOURS as EARNED, NEED, STEPS, friendly, numbers as friendsBy } from './friends';
-import { keepPass, pending } from './refunds';
+import { allowed, keepPass, pending } from './refunds';
 import { ORDERS as BROUGHT, broughtBy, referrals, worth } from './referrals';
 import { count as use } from './guard';
 import { HEARD, lines, understood } from './hearing';
@@ -489,10 +489,10 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_refunds: tool({
     title: 'Refunds by themselves', reads: true,
-    about: 'Who gets money back by itself, because they have paid for a pass and were then taken off the wireless or kept out of the city for long (refund_from_days in change_settings): how much, when it goes, whether they have had the email, and what became of it. Refunds that somebody made by hand at Stripe are not here. failed: Stripe refused five times, and somebody has to do it there.',
+    about: 'Who gets money back by itself, because they have paid for a pass and were then taken off the wireless or kept out of the city for long (refund_from_days in change_settings): how much, when it goes, whether they have had the email, and what became of it. Refunds that somebody made by hand at Stripe are not here. failed: Stripe refused five times, and somebody has to do it there; the owner gets an email. stripe_allows_it: whether our key at Stripe may give money back, asked without moving any. While it is false nobody gets an email, and all of them wait.',
     takes: z.strictObject({}),
     async run() {
-      return { from_days: (await settled()).refundDays, refunds: (await pending()).map((r) => ({ id: r.id, ...brief({ driver: r.player?.slice(0, 8) }), because: r.why === 'banned' ? 'kept out of the city' : 'off the wireless', cut_off: when(r.at), euros: euro(r.cents), of_euros: euro(r.price), state: { waits: `goes ${when(r.due)}`, done: 'the money went back, and the pass is over', kept: 'they keep the pass, no money went', failed: 'failed' }[r.state], told_by_email: !!r.told, ...brief({ stripe_said: r.trouble }) })) };
+      return { from_days: (await settled()).refundDays, stripe_allows_it: (await allowed()) ?? 'not known', refunds: (await pending()).map((r) => ({ id: r.id, ...brief({ driver: r.player?.slice(0, 8) }), because: r.why === 'banned' ? 'kept out of the city' : 'off the wireless', cut_off: when(r.at), euros: euro(r.cents), of_euros: euro(r.price), state: { waits: `goes ${when(r.due)}`, done: 'the money went back, and the pass is over', kept: 'they keep the pass, no money went', failed: 'failed' }[r.state], told_by_email: !!r.told, ...brief({ stripe_said: r.trouble }) })) };
     },
   }),
   keep_pass: tool({
