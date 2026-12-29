@@ -13,6 +13,7 @@ import { seal, today, type Paid } from './guard';
 import { FINER, HOUR, MOVED, alone, lay, main, own, put, row } from './hours';
 import { key } from './keys';
 import { post, type Bought } from './mail';
+import { OURS } from './money';
 import { type Asked, DEAL, DEALS, DRIVEN, OLD, type Pass, reduced, since, wanted } from './passes';
 import { GOOD, settled } from './settings';
 import { NAME, SITE } from './site';
@@ -129,14 +130,15 @@ export async function grant(s: Session) {
   if (made) void post(s.customer_details?.email, made);
   return true;
 }
-/** The money went back, or the bank took it back. Also when it was only some of it: who changes their mind gets the hours that are left, and those are over (app/(text)/oroi). */
-export async function revoke(payment: string) {
+/** The money went back, or the bank took it back. Also when it was only some of it: who changes their mind gets the hours that are left, and those are over (app/(text)/oroi). cents: how much of it so far, for the money pages (lib/money.ts). Left out: all. */
+export async function revoke(payment: string, cents?: number) {
   await alone(async (t, now) => {
     const [p] = await t.select().from(passes).where(eq(passes.payment, payment));
     if (!p) return void (await t.insert(usage).values({ day: today as never, key: BACK + payment, n: 1 }).onConflictDoNothing()); // it may still come, or it was for something else
-    if (p.refundedAt) return;
+    const back = Math.min(p.cents, Math.max(p.back ?? 0, cents ?? p.cents)); // more may go back later
+    if (p.refundedAt) return void (back !== p.back && (await t.update(passes).set({ back }).where(eq(passes.id, p.id))));
     const has = await row(t, p.playerId, now);
-    await t.update(passes).set({ refundedAt: new Date(now) }).where(eq(passes.id, p.id));
+    await t.update(passes).set({ refundedAt: new Date(now), back }).where(eq(passes.id, p.id));
     await lay(t, p.playerId, has.filter((o) => o.id !== p.id), now);
   });
 }
@@ -187,7 +189,7 @@ export async function hear(text: string, signature: string) {
   if (e.type !== 'charge.refunded' && e.type !== 'charge.dispute.created') return;
   if (e.type === 'charge.dispute.created' && e.data.object.status.startsWith('warning_')) return; // their bank only asks, and we still have the money
   const payment = name(e.data.object.payment_intent);
-  if (payment) await revoke(payment);
+  if (payment) await revoke(payment, e.type === 'charge.refunded' ? e.data.object.amount_refunded : undefined);
 }
 
 /** Tells the city who has paid. It sees to it that one pass is not in two cabs. Then until when the others see a finer cab, and last whether money was paid for any of it, or it was all given to them: a city from before does not read that far. */
@@ -202,7 +204,7 @@ const BOUGHT = eq(passes.kind, 'paid');
 export async function sales() {
   const d = await db();
   const [[sum], last] = await Promise.all([
-    d.select({ n: sql<number>`count(*)::int`, cents: sql<number>`coalesce(sum(cents), 0)::int` }).from(passes).where(and(BOUGHT, isNull(passes.refundedAt), gt(passes.createdAt, sql`now() - interval '30 days'`))),
+    d.select({ n: sql<number>`count(*) filter (where refunded_at is null)::int`, cents: sql<number>`coalesce(sum(${OURS}), 0)::int` }).from(passes).where(and(BOUGHT, gt(passes.createdAt, sql`now() - interval '30 days'`))),
     d.select({ ...getTableColumns(passes), fine: FINER }).from(passes).where(BOUGHT).orderBy(desc(passes.createdAt)).limit(20),
   ]);
   return { ...sum, last: last.map((p): Sale => ({ id: p.id, fine: p.fine, at: p.createdAt, until: p.until!, cents: p.cents, refunded: !!p.refundedAt })) };

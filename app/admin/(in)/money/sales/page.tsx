@@ -14,13 +14,13 @@ import { Refunds } from './form';
 
 export const metadata: Metadata = { title: 'Όλες οι αγορές' };
 const MOST = 500, when = (d: Date) => at(+d, { day: 'numeric', month: 'short', ...CLOCK }), day = (d: Date) => at(+d, { weekday: 'long', day: 'numeric', month: 'long' });
-const state = (c: Code) => (c.is === 'gone' ? 'Τα χρήματα γύρισαν πίσω' : c.is === 'good' ? `Ισχύει ως ${when(c.until!)}` : c.is === 'over' ? `Έληξε ${when(c.until!)}` : 'Δεν έχει χρησιμοποιηθεί');
+const state = (c: Code) => (c.is === 'gone' ? (c.back < c.cents ? `Γύρισαν πίσω ${cents(c.back / 100)}` : 'Τα χρήματα γύρισαν πίσω') : c.is === 'good' ? `Ισχύει ως ${when(c.until!)}` : c.is === 'over' ? `Έληξε ${when(c.until!)}` : 'Δεν έχει χρησιμοποιηθεί');
 const TO = { waits: 'Θα γίνει', done: 'Έγινε', kept: 'Δεν έγινε, το πάσο συνεχίζει', failed: 'Απέτυχε, κάντε την στη Stripe' };
 
 /** Every payment, the latest first: when, what was bought and for how much, who it was, and whether the pass is still good. */
 export default async function Page() {
   const edits = (await requireReader()).role === 'admin'; // whoever sees a code can use it, so a reader does not
-  const [list, owed, { refundDays }] = await Promise.all([everyCode(MOST, 'paid'), pending(), settled()]), kept = list.filter((c) => c.is !== 'gone'), sum = kept.reduce((n, c) => n + c.cents, 0) / 100, more = list.length >= MOST; // more: there may be older ones, so the sum would not be that of all
+  const [list, owed, { refundDays }] = await Promise.all([everyCode(MOST, 'paid'), pending(), settled()]), kept = list.filter((c) => c.is !== 'gone'), sum = list.reduce((n, c) => n + c.cents - c.back, 0) / 100, more = list.length >= MOST; // more: there may be older ones, so the sum would not be that of all
   return (
     <>
       <Head title="Χρήματα" />
