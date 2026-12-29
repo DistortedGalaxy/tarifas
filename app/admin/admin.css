@@ -134,8 +134,9 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .listen option { background: #fff; color: var(--ink); }
 .listen button { white-space: nowrap; }
 @media (hover: none) { .listen kbd { display: none; } }
+@media (max-width: 1240px) { .listen { max-width: min(740px, calc(100vw - 24px)); flex-wrap: wrap; justify-content: flex-end; gap: 8px 12px; } .listen p { flex: 1 1 0; min-width: 200px; } .app:has(.listen) .page { padding-bottom: 130px; } }
 @media (max-width: 560px) { /* the words above, so that the button does not move from under a thumb */
-  .listen { left: 12px; right: 12px; bottom: 12px; flex-wrap: wrap; gap: 8px 10px; padding: 9px; }
+  .listen { max-width: none; left: 12px; right: 12px; bottom: 12px; flex-wrap: wrap; gap: 8px 10px; padding: 9px; }
   .listen:not(:has(p))::before { display: none; }
   .listen p { flex: 1 0 calc(100% - 20px); }
   .listen button { flex: 1 1 0; min-height: 48px; line-height: 1.2; white-space: normal; }
@@ -913,7 +914,7 @@ section > .upload { margin-top: 30px; }
   .steps li { grid-template-columns: 112px minmax(0, 1fr) 92px; gap: 0 8px; font-size: 13px; }
   .halves > div { grid-template-columns: minmax(0, 1fr); gap: 5px; } .halves > .h { display: none; } .halves > div > span:nth-child(2) { padding-right: 132px; }
   .spoken .steps li { grid-template-columns: minmax(0, 1fr) 44px 86px; }
-  .listen { bottom: 73px; }
+  .listen { bottom: 73px; } .app:has(.listen) .page { padding-bottom: 290px; }
   .player { bottom: 61px; }
 }
 @media (max-width: 360px) { .side .full > i { display: none; } .side .is { overflow: hidden; } .side { grid-template-columns: 28px minmax(76px, 1fr) minmax(0, 40%) 34px; } }

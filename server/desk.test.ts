@@ -50,6 +50,18 @@ test('only whom the web has signed it for speaks as the base, and those on that 
     assert.deepEqual(await send(2), [[{ t: 'busy' }, none], [], [], []], 'the second is closed, and nobody on the first hears what was meant for it');
     desk.say({ t: 'channel', n: 3 }), await desk.heard();
     for (const n of [3, undefined]) assert.deepEqual(await send(n), [[air, { t: 'mine', ears: 1 }], [], [air, [SOUND, 5]], [air, [SOUND, 5]]], 'only on the third, also from a page that does not say so, and they do not hear themselves');
+    // from the desk of another city, whose page only watches here (Far in src/game/desk.js)
+    const far = async (n: number) => {
+      eye3.say({ t: 'channel', n: n || 3 }), await eye3.heard();
+      eye3.say(talk(stamp(DESK), n)), eye3.ws.send(Buffer.from([6]));
+      const got = [await eye3.heard(), await ear.heard(), await third.heard()];
+      eye3.say({ t: 'over' }), await eye3.heard(), await ear.heard(), await third.heard(), await desk.heard();
+      return got;
+    };
+    assert.deepEqual(await far(1), [[air, { t: 'mine', ears: 1 }], [air, [SOUND, 6]], []]);
+    assert.deepEqual(await far(3), [[air, { t: 'mine', ears: 2 }], [], [air, [SOUND, 6]]], 'the desk listens there too');
+    assert.deepEqual(await far(2), [[air, { t: 'mine', ears: 0 }], [], []], 'the second is closed here: nobody hears it');
+    assert.deepEqual(await far(0), [[all, { t: 'mine', ears: 3 }], [all, [SOUND, 6]], [all, [SOUND, 6]]]);
     third.ws.close(), eye3.ws.close(), desk.say({ t: 'channel', n: 1 }), await desk.heard();
     desk.say(talk(stamp(DESK))), await desk.heard(), desk.ws.close(); // the page is closed in the middle of a word
     assert.deepEqual(await ear.heard(), [air, { t: 'air', licence: null }]);

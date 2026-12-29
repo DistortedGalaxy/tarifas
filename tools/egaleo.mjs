@@ -2,6 +2,8 @@
 // The outlines are the map's. The church is by Georgios Nomikos, 1945-65, after Δαφνί (a dome as wide as the nave) and the Παντάνασσα of Mystras (small domes over the corners, a tall bell tower).
 // That much is written down (palmosaegaleocity.blogspot.com, 2016). We have no photograph of it: heights, colours, and on which side the tower stands are guesses.
 import { ARCHED, MARBLE, ROUGH, SLABS, circle, grow, range } from './site.mjs';
+import { STADIUM } from './egaleo-stadium.mjs';
+import { OPEN } from './open-air.mjs';
 import { across, dome, facing, light, mid, roofed } from './more.mjs';
 
 /** Between Ιερά Οδός and Σμύρνης, and from there to the houses behind the church. The pavements round them are the map's. */
@@ -46,4 +48,4 @@ export function estavromenos(S, [b]) {
   S.prism(apse(3.1), A - 0.2, 10.6, WALL, { pat: [ARCHED, 1.6, 2.6], from: A + 0.4, lit: 0.5 }), S.prism(apse(3.4), 10.5, 12.4, TILE, { shape: 5, rh: 1.8 });
 }
 /** For the sheet of the western suburbs, public/dytika: as MORE in more.mjs. */
-export const DYTIKA = [['Ναός Εσταυρωμένου Αιγάλεω', [-4611, -1918], ['w82482959'], estavromenos, 2600]];
+export const DYTIKA = [['Ναός Εσταυρωμένου Αιγάλεω', [-4611, -1918], ['w82482959'], estavromenos, 2600], ...STADIUM, ...OPEN];
