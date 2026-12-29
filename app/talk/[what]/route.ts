@@ -193,8 +193,10 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     if (key('OFFLINE_AI') === '1' && what === 'turn') {
       const t = parsed.data as Turn;
       return lines(req, async (out, gone) => {
-        await answer(HOUSE, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, 'shut') } : { role: ROLES[t.who] }) }, out, gone, null)
-          .catch((e) => out({ t: 'end', error: (e as Error).message }));
+        const voice = HOUSE.can().speak ? HOUSE.voice(t.who, t.english) : null;
+        await answer(HOUSE, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, 'shut') } : { role: ROLES[t.who] }) }, out, gone, voice)
+          .catch((e) => out({ t: 'end', error: (e as Error).message }))
+          .finally(() => voice?.close());
       });
     }
     const paid = mine || only ? null : await held(player), some = only ? { most: TRIES, as: 'trying' as const } : mine || answered(paid) ? null : await free(player);
