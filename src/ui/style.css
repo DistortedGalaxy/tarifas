@@ -212,7 +212,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .tick > span { padding: 14px 16px 12px; }
 .tick b { display: block; font-size: 21px; line-height: 1.08; font-weight: 900; letter-spacing: -.025em; }
 .tick i { display: block; margin-top: 5px; font-style: normal; font-size: 14px; line-height: 1.32; font-weight: 500; text-wrap: balance; }
-.tick em { display: flex; align-items: center; justify-content: space-between; margin: 0 14px; border-top: 2px dashed; font-style: normal; }
+.tick em { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 14px; border-top: 2px dashed; font-style: normal; }
 .tick strong { font-size: 25px; font-weight: 900; letter-spacing: -.04em; color: var(--red); white-space: nowrap; }
 .tick small { font-size: 13px; font-weight: 600; white-space: nowrap; }
 .tick s { display: block; }
@@ -905,10 +905,19 @@ body:not(.geared) .with-gears { display: none !important; }
 @media (max-width: 720px) and (min-height: 521px) { /* a line more, as for whoever was sent by a friend: the road sign stays off the name, and the foot on the screen */
   .menu:has(.pal:not(:empty)) { --title: min((100vw - 40px) / 3.7, 10.5vh); }
 }
+@media (max-width: 480px) and (min-height: 521px) { /* two prices of more than ten euros side by side */
+  .two .tick { --tear: 48px; }
+  .two .tick em { gap: 5px; margin: 0 11px; }
+  .two .tick strong { font-size: 19px; }
+  .two .tick small { font-size: 10.5px; line-height: 1.15; }
+}
+@media (max-width: 384px) and (min-height: 521px) { /* no room beside such a price: how long stands under it */
+  .tickets.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .two .tick { --tear: 68px; }
+  .two .tick em { flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; }
+}
 @media (max-width: 374px) and (min-height: 521px) { /* 360 across: the whole address on one line with the rest */
   .foot { gap: 0 9px; }
-  .two .tick strong { font-size: 20.5px; }
-  .two .tick small { font-size: 11.5px; }
 }
 @media (max-width: 359px) and (min-height: 521px) { /* 320 across */
   .about .lead > span + span { display: none; }

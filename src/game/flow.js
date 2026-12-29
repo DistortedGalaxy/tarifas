@@ -139,7 +139,8 @@ const WHEEL = [0.32, 0.32, 0.32, 0.32, 0.31, 0.325, 0.4, 0.48, 0.48, 0.48, 0.48]
 export const spun = (c, way) => way / (WHEEL[c.kind] || 0.32);
 export const USUAL = 90; // cars around one driver in the centre at an ordinary hour, on a good computer and for everybody on the city's streets
 // How many of them belong to a metre of lane, by the class of the street: most of the traffic is on the avenues.
-const CROWD = [1 / 48, 1 / 48, 1 / 60, 1 / 95, 1 / 260];
+const CROWD = [1 / 48, 1 / 48, 1 / 60, 1 / 95, 1 / 260], CALM = 0.35; // and of that in the grounds of a university
+const crowd = (e) => CROWD[e.cls] * (e.quiet ? CALM : 1);
 const MORE = 1.25; // times as many as belong to them, at most, while those left behind are not gone yet
 const CENTRE = 130; // so many come together around a driver in the centre
 const SPURNED = 0.6; // how much emptier a lane that only turns off has to be than one that goes straight on, for somebody who could take either
@@ -853,9 +854,9 @@ export class Flow {
       if (Math.hypot(x - p.x, z - p.z) > R + e.len / 2) continue;
       for (const dir of e.one ? [1] : [1, -1]) {
         const { n } = this.lanes(e, dir), o = checks.lines.get(id(e, dir));
-        if (!this.mine(e, dir)) theirs += o ? Math.max(o.s * CROWD[e.cls], DRAW) * n : e.len * n * CROWD[e.cls];
-        else if (o) list.push({ e, dir, long: o.s }), cum.push((sum += Math.max(o.s * CROWD[e.cls], DRAW) * n)); // there is a queue, also where hardly anybody comes by at night
-        else list.push({ e, dir }), cum.push((sum += e.len * n * CROWD[e.cls]));
+        if (!this.mine(e, dir)) theirs += o ? Math.max(o.s * crowd(e), DRAW) * n : e.len * n * crowd(e);
+        else if (o) list.push({ e, dir, long: o.s }), cum.push((sum += Math.max(o.s * crowd(e), DRAW) * n)); // there is a queue, also where hardly anybody comes by at night
+        else list.push({ e, dir }), cum.push((sum += e.len * n * crowd(e)));
       }
     }
     return (p.streets = { x: p.x, z: p.z, turn, mark, list, cum, sum, all: sum + theirs });
@@ -871,7 +872,7 @@ export class Flow {
       for (let l = 0; l < e.len; l += STEP) {
         const long = Math.min(STEP, e.len - l), [x, z] = this.nav.at(e, l + long / 2), dx = x - p.x, dz = z - p.z, d = Math.hypot(dx, dz);
         if (d < SIGHT || d > RIM || dx * c + dz * s < d * 0.35) continue;
-        for (const dir of e.one ? [1] : [1, -1]) if (this.mine(e, dir)) list.push({ e, dir, from: dir > 0 ? l : e.len - l - long, long }), cum.push((sum += long * this.lanes(e, dir).n * CROWD[e.cls]));
+        for (const dir of e.one ? [1] : [1, -1]) if (this.mine(e, dir)) list.push({ e, dir, from: dir > 0 ? l : e.len - l - long, long }), cum.push((sum += long * this.lanes(e, dir).n * crowd(e)));
       }
     }
     return { list, cum, sum };
