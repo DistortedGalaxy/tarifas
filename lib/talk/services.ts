@@ -10,6 +10,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
+import { streamOllama } from './offline';
 import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { GANGS, type Gangs, SORTED, type Sorted, aimed, ganging, gangs, sorts, suspect } from './first';
@@ -49,6 +50,8 @@ type Jev = Record<string, { choice: string; confidence: number; score: number; n
 /** air: of the city whose wireless it listens to. Whoever has nothing to do with that needs none. redo: only for trying it, changes what Claude is told (try_moderation in lib/mcp.ts). */
 export function services(key: (name: string) => string, spent: (what: string, n: number) => void = () => {}, air?: Air, redo = (rules: string) => rules) {
   const there = () => { if (!air) throw new Error('the wireless of which city?'); return air; };
+  const offline = () => key('OFFLINE_AI') === '1';
+  const whisperReady = () => !!key('WHISPER_CPP_URL') || offline();
   let claude: Anthropic | undefined, claudeKey = '';
   const client = async () => {
     const k = key('ANTHROPIC_API_KEY');
@@ -104,8 +107,10 @@ export function services(key: (name: string) => string, spent: (what: string, n:
   };
   return {
     can: () => ({
-      hear: !!key('ELEVENLABS_API_KEY'), speak: !!key('ELEVENLABS_API_KEY'), quick: !!key('TYPESAFE_API_KEY'),
-      think: !!key('ANTHROPIC_API_KEY') || existsSync(join(homedir(), '.config/anthropic/credentials')),
+      hear: offline() ? whisperReady() : !!key('ELEVENLABS_API_KEY'),
+      speak: !offline() && !!key('ELEVENLABS_API_KEY'),
+      quick: !offline() && !!key('TYPESAFE_API_KEY'),
+      think: offline() || !!key('ANTHROPIC_API_KEY') || existsSync(join(homedir(), '.config/anthropic/credentials')),
     }),
     /** The least that Claude can be asked, to see whether the key works. */
     async hello() {
@@ -113,6 +118,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** Passes for one press of the key: for writing it down as it is said, and for the whole of it afterwards. */
     async ear(): Promise<{ token: string; whole: string }> {
+      if (offline()) return { token: 'local', whole: 'local' };
       const [token, whole] = await Promise.all(['realtime_scribe?max_session_duration_seconds=120', 'batch_scribe'].map(async (what) => {
         const r = await fetch('https://api.elevenlabs.io/v1/single-use-token/' + what, { method: 'POST', headers: { 'xi-api-key': key('ELEVENLABS_API_KEY') } });
         if (!r.ok) throw new Error('ElevenLabs ' + r.status + ' ' + (await r.text()).slice(0, 300));
@@ -121,6 +127,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       return { token, whole };
     },
     async quick(q: Question): Promise<Quick> {
+      if (offline()) return {};
       const said = q.talk.at(-1)!.text, before = q.talk.at(-2)?.text || '';
       const a = await jev({ passenger_said: before, driver_said: said, already_asked: q.asked }, { ...quickAsk(q.at), ...(MAYBE.test(said) && outAsk), ...(q.fresh && noAsk), ...(q.sells && takeAsk) }, 1400), ten = (s: { score: number }) => Math.round((s.score / 3) * 100) / 10;
       // The map answers a question about the way, and at length. On 27 Dec 2026 one about the passenger's own life got the way explained, and then the address once more with a «καλησπέρα». So it has to be certain, or have the words for it. Of anything in between the passenger makes what they can, with the map in hand.
@@ -139,6 +146,20 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** The passenger's own words, piece by piece. begun: called when Claude has read it all and begins. It may think for a moment before the first word. The last one is for whoever is not written for as always (lib/writer.ts), and for trying something else. */
     async *think(q: Question, signal: AbortSignal, begun = () => {}, { model = MODEL, effort = 'low', rules = passenger(q.at), add = '', thinks = true, mark, aside }: Trial = {}) {
+      if (offline()) {
+        const { kept, now } = scene(q);
+        const system = [rules, ...(q.guide ? [`<role>${q.guide}</role>`] : []), q.english ? 'Reply only in natural spoken English.' : 'Απάντησε μόνο στα φυσικά, καθημερινά ελληνικά.'];
+        const prompt = [...kept, now + (add ? '\\n' + add : '')].join('\\n');
+        begun();
+        for await (const bit of streamOllama({
+          baseUrl: key('OLLAMA_URL') || 'http://127.0.0.1:11434',
+          model: key('OLLAMA_MODEL') || 'qwen2.5:3b',
+          system: system.join('\\n'),
+          prompt,
+          signal,
+        })) yield bit;
+        return;
+      }
       const { kept, now: last } = scene(q), now = last + (add && '\n' + add), text = (t: string) => ({ type: 'text' as const, text: t }), cache_control = { type: 'ephemeral' as const }, system = [rules, ...(q.guide ? [`<role>${q.guide}</role>`] : [])];
       const s = (await client()).beta.messages.stream({
         // nobody stands in for the small one
