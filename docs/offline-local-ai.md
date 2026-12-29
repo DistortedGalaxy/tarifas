@@ -15,13 +15,9 @@ The model name must match the one installed in Ollama. The default is `qwen2.5:3
 
 ## 2. Install whisper.cpp runtime files
 
-Place the Windows `whisper-server.exe` at:
+Download the Windows x64 CPU release archive from the [official whisper.cpp release](https://github.com/ggml-org/whisper.cpp/releases/download/b5907/whisper-bin-x64.zip). Extract its contents into `tools/whisper/` so `whisper-server.exe` and its accompanying DLL files are together there.
 
-`tools/whisper/whisper-server.exe`
-
-Place a multilingual model at:
-
-`models/ggml-small.bin`
+Download the multilingual `ggml-small.bin` model (about 488 MB) from [Hugging Face](https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin) and save it as `models/ggml-small.bin`.
 
 Use a multilingual model (not a `.en` model), because the game supports Greek and English. The small model is a reasonable starting point for CPU use; transcription speed depends on the PC.
 
