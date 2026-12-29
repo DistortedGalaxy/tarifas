@@ -17,7 +17,8 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { GIFTS, HOLDERS, MODES, SECONDS, THIRDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
+import { keepPass as holdPass } from '@/lib/refunds';
+import { GIFTS, HOLDERS, LEAST, MODES, MONTHS, SECONDS, THIRDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -290,6 +291,21 @@ export async function leavePasses(_: Told, f: FormData): Promise<Told> {
   await changeCity({ gifts });
   revalidatePath('/admin/codes');
   return { ok: 'Αποθηκεύτηκε.' };
+}
+/** From how many days without the wireless or outside of the city the money goes back by itself (lib/owed.ts). */
+export async function refundMuted(_: Told, f: FormData): Promise<Told> {
+  await requireAdmin();
+  const refundDays = Number(text(f, 'days') || NaN);
+  if (!Number.isInteger(refundDays) || refundDays < 0 || refundDays > MONTHS || (refundDays && refundDays < LEAST)) return { error: `Οι μέρες είναι από ${LEAST} ως ${MONTHS}, ή 0.` };
+  await changeCity({ refundDays });
+  revalidatePath('/admin/money/sales');
+  return { ok: 'Αποθηκεύτηκε.' };
+}
+/** One of them keeps the pass, and gets no money. */
+export async function keepPass(f: FormData) {
+  await requireAdmin();
+  await holdPass(text(f, 'id', 36));
+  revalidatePath('/admin/money/sales');
 }
 /** With how many players holding a pass no more are sold (sold() in lib/pay.ts). */
 export async function capPasses(_: Told, f: FormData): Promise<Told> {
