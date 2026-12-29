@@ -460,6 +460,7 @@ test('what drivers said on the radio, and what came of it', async () => {
   await d.delete(s.passes).where(eq(s.passes.playerId, YOU));
   assert.match((await good('give_things', { driver: '11111111', things: ['gps'] })).ok, /^GPS:/), assert.match((await good('give_things', { driver: '11111111', things: ['gps', 'brakes'] })).ok, /^Φρένα:/), await bad('give_things', { driver: '11111111', things: ['gps', 'brakes'] }, /Τα έχει ήδη/);
   assert.deepEqual([(await good('get_player', { driver: '11111111' })).in_the_cab, JSON.parse((await d.select().from(s.saves).where(whose))[0].items.tarifas).money], [['brakes', 'gps'], 87.4]);
+  assert.match((await good('give_things', { driver: '11111111', things: ['patatoulis'] })).ok, /^Αυτοκόλλητο Πατατούλης:/), assert.ok((await good('get_player', { driver: '11111111' })).in_the_cab.includes('patatoulis'));
   await d.delete(s.saves).where(whose);
   await bad('give_things', { driver: '11111111', things: ['gps'] }, /Δεν έχουμε ακόμα/);
   assert.deepEqual((await settled()).quiet, {});
