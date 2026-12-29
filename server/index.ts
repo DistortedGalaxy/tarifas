@@ -10,6 +10,7 @@ import { lent, look as machine, meter, pulse, stroll, ticks } from '../lib/box';
 import { DESK, FRESH, type OnAir, WEB, stamp } from '../lib/city';
 import { note as credits } from '../lib/credits';
 import { key, secret } from '../lib/keys';
+import { circle } from '../lib/mates';
 import { Moderator, prune } from '../lib/moderate';
 import { lastBreak, spots, wasHeard, wasOpened, wentOut } from '../lib/radio';
 import { settled } from '../lib/settings';
@@ -220,11 +221,12 @@ const server = createServer(async (req, res) => {
   if (req.url === '/city/drivers') return say(200, { ...city.counts, drivers: city.drivers, ranks: city.ranks, second: city.two, fill: city.fill, handover: city.handover, traffic: traffic.state });
   if (req.url === '/city/streets') return say(200, Object.fromEntries(city.drivers.flatMap((d) => (d.at ? [[d.licence, traffic.street(...d.at)]] : []))));
   if (req.url === '/city/radio') return say(200, { radios: adverts.dials.size, air: adverts.air, next: adverts.next } satisfies OnAir);
-  if (!['/city/out', '/city/till', '/city/ad'].includes(req.url || '') || req.method !== 'POST') return say(404);
+  if (!['/city/out', '/city/till', '/city/ad', '/city/whom'].includes(req.url || '') || req.method !== 'POST') return say(404);
   try {
     let text = '';
     for await (const some of req) if ((text += some).length > 1000) return say(413), void req.destroy();
-    const id = String(JSON.parse(text).id);
+    const { id: who, licence, ago } = JSON.parse(text), id = String(who);
+    if (req.url === '/city/whom') return say(200, { is: city.whom(id, +licence, Math.max(0, +ago || 0)) });
     if (req.url === '/city/till') return say(200, { room: city.reserve(id) });
     if (req.url === '/city/ad') return await plan(), say(200, { out: adverts.play(id) }); // it may have been uploaded a second ago
     say(200, { out: city.out(id, 'admin') });
@@ -274,7 +276,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       m = JSON.parse(String(data));
     } catch {}
     if (Array.isArray(m)) return void (here.get(id) === l && city.at(id, m)); // where the cab is: the only thing that comes often
-    const { t, ticket, paid, first, near, stands, top, voice, on, two, licence, car, n, mean, back, at, way, three, force, seen: saw, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'three' | 'force' | 'seen' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
+    const { t, ticket, paid, first, near, stands, top, mates, voice, on, two, licence, car, n, mean, back, at, way, three, force, seen: saw, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'mates' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'three' | 'force' | 'seen' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
     if (t === 'join' && !l.joined) {
       const other = here.get(id);
       l.joined = true;
@@ -284,7 +286,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       adverts.dial(id, false); // the other page's: this one says so itself
       if (other) post(other, JSON.stringify({ t: 'out', why: 'elsewhere' } satisfies ToPlayer)), other.ws.close(1000);
       if (key('DATABASE_URL')) void seen(id, ip).catch((e) => console.warn('[city] address:', why(e))); // also of whoever is kept out: that is how we know them again
-      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass, stands === true, early(first, id), top === true);
+      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass, stands === true, early(first, id), top === true, mates === true);
       if (until < Date.now() || pass || city.barred(id) || city.people.has(id)) return come();
       return void played(id).catch(() => true).then((yes) => {
         if (closing || here.get(id) !== l) return;
@@ -390,6 +392,7 @@ if (key('DATABASE_URL')) {
     if (!closing) city.books(back, of), city.change(now), city.tell(news, (id, n) => isFor(n, been.get(id), CITY.id)); // who has handed over changes nothing any more
     if (silent && !closing) for (const [id, until] of Object.entries(now.quiet)) if (until > Date.now() && until > (silent[id] || 0)) city.silenced(id, until);
     silent = now.quiet;
+    if (!closing) await circle([...city.people.keys()]).then((c) => closing || city.mates(c)).catch((e) => console.warn('[city] friends:', why(e))); // on its own, so that it cannot keep a ban from getting here
     await plan(now.breaks);
     doors = await shut();
     city.waits = await newcomers(now.quiet);

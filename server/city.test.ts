@@ -1550,3 +1550,41 @@ test('the leaderboard goes to whoever knows what it is, when it has changed, and
   c.city.alive('c'), c.wait(170), c.city.alive('c'), c.wait(20), c.city.rank(books);
   assert.deepEqual(c.last('c', 'top')?.euros, { list: [], of: 0 }, 'nobody who has not touched anything for minutes');
 });
+test('friends who drive here are told of each other, by a page that knows what it is, and only when something has changed', () => {
+  const c = open(4), NO = { friends: [], asks: [], blocked: [] }, two = (since = 0) => ({ ...NO, friends: [{ id: 'tie', of: 'a', is: 'b', was: 9, since }, { id: 'tie', of: 'b', is: 'a', was: 8, since }] }), told = (id: string) => c.got[id].filter((m) => m.t === 'mates');
+  const drive = (id: string, knows = true) => { c.city.join(id, undefined, null, true, false, true, knows), c.city.take(id); };
+  drive('a'), drive('b'), drive('old', false);
+  c.city.mates({ ...NO, asks: [{ of: 'old', was: 5, at: 1 }] });
+  assert.deepEqual([told('a'), told('old')], [[], []]);
+  c.skip(10 * T.fresh), c.city.mates(two(-1)), c.city.mates(two(-1));
+  assert.deepEqual([told('a'), told('b')], [[{ t: 'mates', here: [['tie', 2]], asks: 0 }], [{ t: 'mates', here: [['tie', 1]], asks: 0 }]]);
+  assert.ok(!JSON.stringify(told('a')).includes('"b"'), 'not who it is');
+  c.city.mates({ ...two(-1), asks: [{ of: 'a', was: 5, at: 1 }, { of: 'a', was: 7, at: 2 }] });
+  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2]], asks: 2, last: 7 }, 1]);
+  c.city.leave('b'), c.city.mates(two(-1));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [], asks: 0 });
+  drive('b'), c.city.mates(two(c.t));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2, 1]], asks: 0 }, 'only just');
+  drive('a'), c.city.mates(two(-1));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2]], asks: 0 }, 'a page that comes back hears it again');
+});
+test('whom somebody has blocked they do not hear, on any day, and the others do', () => {
+  const c = radio();
+  c.city.radio('c', true), c.city.mates({ friends: [], asks: [], blocked: [{ by: 'b', whom: 'a' }] });
+  c.city.talk('a'), c.city.sound('a', SOME);
+  assert.deepEqual([c.air('b'), c.air('d'), c.heard.at(-1)], [undefined, 1, 'cd']);
+  c.city.over('a'), c.wait(3), c.city.talk('b'), c.city.sound('b', SOME);
+  assert.equal(c.heard.at(-1), 'acd', 'the other way round it is as before');
+  c.city.over('b'), c.wait(3), c.city.mates({ friends: [], asks: [], blocked: [] }), c.city.talk('a'), c.city.sound('a', SOME);
+  assert.equal(c.heard.at(-1), 'bcd');
+});
+test('who is meant by the number of a taxi: whoever sat in it when it was heard', () => {
+  const c = open(3);
+  c.drive('a', 'b'), c.city.join('w'), c.wait(100);
+  assert.deepEqual(c.city.whom('a', 2, 50_000), { cab: 1, whom: { id: 'b', licence: 2, deaf: false } });
+  assert.deepEqual([c.city.whom('a', 1), c.city.whom('a', 7), c.city.whom('w', 1), c.city.whom('nobody', 1)], [{ cab: 1, whom: null }, { cab: 1, whom: null }, null, null]);
+  c.city.leave('b'), c.city.leave('w'), c.drive('new'), c.wait(10);
+  assert.deepEqual([c.city.whom('a', 2, 50_000)?.whom, c.city.whom('a', 2, 5000)?.whom?.id], [null, 'new']);
+  c.city.mates({ friends: [], asks: [], blocked: [{ by: 'new', whom: 'a' }] });
+  assert.equal(c.city.whom('a', 2)?.whom?.deaf, true);
+});
