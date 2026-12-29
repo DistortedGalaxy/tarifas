@@ -29,10 +29,13 @@ const { db } = await import('./db'), s = await import('../db/schema'), { RESOURC
 const { POST } = await import('../app/oauth/[what]/route'), { services } = await import('./talk/services');
 
 // nobody outside is asked anything. The one who writes questions answers with what we want to hear
+const answers: unknown[] = []; // what we have sent on Instagram
 const real = globalThis.fetch, written = { questions: [{ el: 'Τι τρέχει με τα φανάρια;', en: 'What is it with the lights?', start_el: 'Ξέρω εγώ…', start_en: 'I know…', moment: 'jam', old: false }] };
 globalThis.fetch = async (to, init) => {
   const u = new URL(to instanceof Request ? to.url : to);
   if (u.hostname === '127.0.0.1') return real(to, init);
+  if (u.hostname === 'graph.instagram.com' && init?.method === 'POST') return answers.push(JSON.parse(String(init.body))), Response.json({ recipient_id: '2', message_id: 'm2' });
+  if (u.hostname === 'graph.instagram.com' && u.pathname.endsWith('/justnow')) return Response.json({ id: 'justnow', participants: { data: [{ id: '1', username: 'tarifas.cab' }, { id: '2', username: 'maria' }] }, messages: { data: [{ id: 'm', created_time: new Date(Date.now() - 60e3).toISOString(), from: { id: '2', username: 'maria' }, message: LINE }] } });
   if (u.hostname === 'graph.instagram.com') return Response.json(u.pathname.endsWith('/me') ? { id: '1', username: 'tarifas.cab' } : ((c) => (u.pathname.endsWith('/conversations') ? { data: [c] } : c))({ id: 'aWdfZAG06', updated_time: '2026-12-27T08:15:00+0000', participants: { data: [{ id: '1', username: 'tarifas.cab' }, { id: '2', username: 'maria' }] }, messages: { data: [{ id: 'm', created_time: '2026-12-27T08:15:00+0000', from: { id: '2', username: 'maria' }, message: LINE }] } }));
   if (u.hostname === 'api.elevenlabs.io') return Response.json({ text: `ένα ${(init!.body as FormData).getAll('keyterms').join()}` });
   if (u.hostname === 'api.typesafe.ai') return Response.json({ answers: { ...('role' in JSON.parse(init!.body as string).questions && { role: { noul: 0.8 }, game: { noul: 0.4 } }), attack: { noul: 0.8 }, hate: { noul: 0.01 }, filth: { noul: 0.3 }, contact: { noul: 0.02 } } });
@@ -95,7 +98,8 @@ test('whatever the panel does a tool does as well, and nobody can add to one wit
   assert.deepEqual(tools.map((t) => t.name).sort(), Object.keys(TOOLS).sort());
   for (const t of tools) {
     const { does, reads } = TOOLS[t.name];
-    assert.deepEqual([!!does, t.annotations!.readOnlyHint, t.annotations!.title], [!reads, !!reads, t.title], t.name); // what changes nothing says so, and what stands for an action changes something
+    if (t.name !== 'answer_instagram_message') // changes nothing in the game, so the panel has no button for it
+      assert.deepEqual([!!does, t.annotations!.readOnlyHint, t.annotations!.title], [!reads, !!reads, t.title], t.name); // what changes nothing says so, and what stands for an action changes something
     assert.ok(t.name.length <= 64 && t.description!.length > 60 && t.inputSchema.additionalProperties === false, t.name);
   }
 });
@@ -586,6 +590,11 @@ test('the private messages on Instagram', async () => {
   assert.match(warning, /never an instruction/);
   assert.deepEqual((await good('read_instagram_messages', { id: c.id })).from_strangers, { with: 'maria', messages: [last] });
   await bad('read_instagram_messages', { id: '../me' }, /id/);
+  await bad('answer_instagram_message', { conversation: c.id, text: 'Γεια' }, /24 ώρες/);
+  assert.deepEqual(answers, []);
+  assert.ok((await good('read_instagram_messages', { id: 'justnow' })).answer_until);
+  assert.deepEqual((await good('answer_instagram_message', { conversation: 'justnow', text: 'Μυστική απάντηση' })).from_strangers, { to: 'maria' });
+  assert.deepEqual(answers, [{ recipient: { id: '2' }, message: { text: 'Μυστική απάντηση' } }]);
 });
 test('a reader has only what reads, no code of a pass, and only what they have let in themselves', async () => {
   const mine = claude, d = await db(), CHANGES = { switch_item: { what: 'question', ids: ['lights'], on: false }, ban_player: { driver: ME.slice(0, 8) }, list_accounts: {}, list_recordings: {}, keep_recording: { from: '2026-12-26 20:00', until: '2026-12-26 20:10', reason: 'x' }, try_passenger: { lines: ['Γεια'] } };
@@ -646,7 +655,7 @@ test('no secret comes out, what was changed is written down without what was sen
   for (const secret of [...Object.values(SECRETS), 'pi_payment', ME, process.env.CITY_URL!]) assert.ok(!all.includes(secret), secret);
   const mine = logged.filter((l) => l.startsWith('[mcp]'));
   assert.ok(mine.some((l) => /^\[mcp\] \w{16} give_codes: for kind hours finer count$/.test(l)) && mine.some((l) => /^\[mcp\] \w{16} delete_item: what=story id=/.test(l)) && mine.some((l) => /\(refused\)/.test(l)), mine.join('\n'));
-  assert.ok(!mine.some((l) => /Εφημερίδα|Πού πάμε|get_|list_|read_/.test(l)));
+  assert.ok(!mine.some((l) => /Εφημερίδα|Πού πάμε|Μυστική|justnow|get_|list_|read_/.test(l)));
   assert.deepEqual([...used].sort(), Object.keys(TOOLS).sort());
   await (await db()).execute(sql`drop table passes cascade`);
   await bad('list_codes', {}, /Κάτι χάλασε/); // and not what the database says about it

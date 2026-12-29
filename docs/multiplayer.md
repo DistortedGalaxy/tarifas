@@ -415,13 +415,15 @@ Whether the drivers talk to each other is on the first page (`talk` in `lib/even
 
 One new table, `settings (key, value)`. A change reaches the city server at once through Postgres `LISTEN`.
 
-**Messages on Instagram** (`lib/insta.ts`, since 27 December 2026): `list_instagram_messages` and `read_instagram_messages` show an admin's Claude who has written to our account in private, and what. There is no page for it, nothing is kept here, and nothing here can answer: that is done in the app. It is Meta's own way in, the «Instagram API with Instagram login». An app there that serves only an account of our own needs no review by Meta.
+**Messages on Instagram** (`lib/insta.ts`, since 27 December 2026): `list_instagram_messages` and `read_instagram_messages` show an admin's Claude who has written to our account in private, and what. `answer_instagram_message`, since 29 December 2026, answers one. There is no page for it, and nothing is kept or logged here but that an answer went out. It is Meta's own way in, the «Instagram API with Instagram login». An app there that serves only an account of our own needs no review by Meta.
 
 1. In the Instagram app, once: Settings, Messages and story replies, Message controls, Connected tools: «Allow access to messages» on. The account has to be a professional one.
 2. At developers.facebook.com/apps make an app with the use case «Manage messaging & content on Instagram». Under «API setup with Instagram login», «Generate access tokens»: add the account, log in as it, and copy the token.
 3. On the server it is `INSTAGRAM_TOKEN` in `/srv/env`. The next release reads it. As with every change of that file, the cities change over once with it.
 
 The token is good for 60 days and is exchanged for a fresh one about once a week, whenever somebody reads. The fresh one is in the table `settings`, sealed with `SESSION_SECRET` (`lib/seal.ts`), because the nightly copy has that table too. If nobody reads for 60 days, or with another `SESSION_SECRET` after the first 60, it takes a new one by hand: the tools then say so. Instagram gives out the last 20 messages of a conversation, and leaves out requests in which nothing has happened for 30 days.
+
+An answer goes only to whoever has written to us, within 24 hours of their last message and with at most 1000 bytes, about 500 Greek letters. Meta has a way to answer for 7 days, but only for people who write themselves, so it is not used here: what is older is answered in the app.
 
 ## Off Vercel
 

@@ -41,7 +41,7 @@ import { allowed, keepPass, pending } from './refunds';
 import { ORDERS as BROUGHT, broughtBy, referrals, worth } from './referrals';
 import { count as use } from './guard';
 import { HEARD, lines, understood } from './hearing';
-import { LATEST, type Message, PAGE, conversations, messages } from './insta';
+import { BYTES, LATEST, type Message, PAGE, conversations, messages, reply, until as answerable } from './insta';
 import { key } from './keys';
 import { live } from './live';
 import { GUIDE, counts, shifts, visits } from './log';
@@ -603,7 +603,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_instagram_messages: tool({
     title: 'Private messages on Instagram', reads: true, world: true, admins: true,
-    about: `Who has written to the game's account on Instagram in private, the conversation that moved last first and ${PAGE} at a time, each with its last message. waits_for_us: that one is theirs, so perhaps somebody still has to answer. Read the whole conversation with read_instagram_messages before you say so. Asked at Instagram each time and never kept here: do not keep them elsewhere either. Nothing here sends an answer. good_until: how long our key for it is good. It is exchanged for a fresh one by itself, as long as somebody reads now and then.`,
+    about: `Who has written to the game's account on Instagram in private, the conversation that moved last first and ${PAGE} at a time, each with its last message. waits_for_us: that one is theirs, so perhaps somebody still has to answer. Read the whole conversation with read_instagram_messages before you say so. Asked at Instagram each time and never kept here: do not keep them elsewhere either. answer_instagram_message sends an answer. good_until: how long our key for it is good. It is exchanged for a fresh one by itself, as long as somebody reads now and then.`,
     takes: z.strictObject({ after: z.string().max(1000).optional().describe('next_page of the page before') }),
     async run({ after }) {
       const { us, until, list, after: next } = await conversations(after);
@@ -612,11 +612,21 @@ export const TOOLS: Record<string, Tool> = {
   }),
   read_instagram_messages: tool({
     title: 'One conversation on Instagram', reads: true, world: true, admins: true,
-    about: `The last ${LATEST} private messages between the game's account and one person on Instagram, in the order in which they were written. Older ones Instagram does not give out. with_it: what came besides words, such as a picture, a voice message or a post, with its address if there is one. Asked at Instagram each time and never kept here: do not keep them elsewhere either.`,
+    about: `The last ${LATEST} private messages between the game's account and one person on Instagram, in the order in which they were written. Older ones Instagram does not give out. with_it: what came besides words, such as a picture, a voice message or a post, with its address if there is one. answer_until: until then answer_instagram_message can still answer; without it only the app can. Asked at Instagram each time and never kept here: do not keep them elsewhere either.`,
     takes: z.strictObject({ id: z.string().regex(/^[\w=-]{5,500}$/).describe('From list_instagram_messages') }),
     async run({ id }) {
-      const c = await messages(id);
-      return { ...brief({ waits_for_us: c.waits }), warning: STRANGERS, from_strangers: { with: c.who, messages: c.list.map(wrote) } };
+      const c = await messages(id), till = answerable(c.list);
+      return { ...brief({ waits_for_us: c.waits, answer_until: till > Date.now() ? when(till) : null }), warning: STRANGERS, from_strangers: { with: c.who, messages: c.list.map(wrote) } };
+    },
+  }),
+  answer_instagram_message: tool({
+    title: 'Answer on Instagram', world: true, admins: true,
+    about: `Sends one private message from the game's account on Instagram, to somebody who has written to it first. It goes out at once under the name of the game and cannot be taken back here. Read the conversation with read_instagram_messages just before. Only within 24 hours of their last message: that is Meta's rule, and later only the app can. Refunds, gifts, press, legal matters and bans are for the owner to decide first. If it says that the message may have gone out, read the conversation before you try again.`,
+    // not called id: what is in a field of that name is written into the log
+    takes: z.strictObject({ conversation: z.string().regex(/^[\w=-]{5,500}$/).describe('The id from list_instagram_messages'), text: z.string().min(1).max(BYTES).describe(`Plain text, at most ${BYTES} bytes. A Greek letter is two, so about ${BYTES / 2} letters in Greek`) }),
+    async run({ conversation, text }) {
+      const { who } = await reply(conversation, text);
+      return { sent: true, warning: STRANGERS, from_strangers: { to: who } };
     },
   }),
   list_connections: tool({
