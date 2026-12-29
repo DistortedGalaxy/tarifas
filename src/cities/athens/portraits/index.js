@@ -456,6 +456,7 @@ export const CORNERS = {
   'odos-valaoritou': [['18_25', '18_26'], () => import('./odos-valaoritou.js')],
   'odos-smolensky': [['20_22', '19_22'], () => import('./odos-smolensky.js')],
   'syngrou-h1': [['13_33', '12_33'], () => import('./syngrou-h1.js')],
+  'syngrou-h10': [['12_34'], () => import('./syngrou-h10.js')],
   'pireos-h1': [['-3_35'], () => import('./pireos-h1.js')],
   'ermou-h1': [['13_26'], () => import('./ermou-h1.js')],
   'amerikis-h1': [['18_25'], () => import('./amerikis-h1.js')],
