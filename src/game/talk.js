@@ -994,7 +994,7 @@ export class Talk {
       if (voice || my.signal.aborted) return;
       this.g.record.fault('talk speak', 'too slow');
       my.abort();
-    }, lines.every((l) => sound.clips(l[i], R.p.voice).length) ? 2500 : 7000);
+    }, this.can.offline ? 20_000 : lines.every((l) => sound.clips(l[i], R.p.voice).length) ? 2500 : 7000); // Piper makes a whole WAV before its first PCM chunk
     try {
       const res = await post('speak', { who: R.p.voice, english: !!R.tourist, text: lines.map((l) => l[i]).join(' ') }, my.signal);
       if (!res.ok) throw new Error('speak ' + res.status);
