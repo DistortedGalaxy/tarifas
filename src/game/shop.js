@@ -176,11 +176,15 @@ export class Shop {
   code(from) {
     const { hud, record } = this.g;
     record.use('sale code');
+    let got;
     codePage(this.sheets, from, async (text) => {
-      const wrong = await hud.onCode(text, true);
-      if (!wrong) (this.by = 'code'), void this.hears();
-      return wrong;
-    });
+      const wrong = await hud.onCode(text, true), { talk } = this.g.fares || {};
+      if (wrong) return wrong;
+      this.by = 'code';
+      if (talk) (got = talk.got), (talk.got = null);
+      if (got && this.sheets.e) this.then = () => void (got.skip || this.hears()); // they read first what it has brought
+      else if (!got?.skip) void this.hears();
+    }, undefined, () => got);
   }
   /** They have a pass now: time for the microphone. */
   hears() {
