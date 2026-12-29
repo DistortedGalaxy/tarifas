@@ -82,7 +82,7 @@ const driven = async (player: string) => (await rows<{ hours: number }>(sql`sele
 export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>) {
   if ((await params).what !== 'status') return json({ error: 'no such thing' }, 404);
   try {
-    if (key('OFFLINE_AI') === '1') return json({ hear: true, speak: false, quick: false, think: true, offline: true });
+    if (key('OFFLINE_AI') === '1') return json({ hear: true, speak: HOUSE.can().speak, quick: false, think: true, offline: true });
     if (!secret() || !(await maybeDb())) return json(OFF);
     const jar = await cookies(), only = trying(req.headers), S = only === undefined ? own(jar) : null, player = only === undefined ? signed(jar.get(PLAYER)?.value, 'player') : null, paid = await held(player); // whoever only tries the first ride is nobody, whatever their cookie says
     const code = friendly(new URL(req.url).searchParams.get('f') || ''), friends = await Promise.all([greeting(player, code, req.headers), player ? waiting(player) : false]).then(([sent, pass]) => ({ ...(sent && { sent }), ...(pass && { pass }) }), (e) => (console.warn('[talk] friends:', (e as Error).message), {}));
@@ -193,8 +193,10 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     if (key('OFFLINE_AI') === '1' && what === 'turn') {
       const t = parsed.data as Turn;
       return lines(req, async (out, gone) => {
-        await answer(HOUSE, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, 'shut') } : { role: ROLES[t.who] }) }, out, gone, null)
-          .catch((e) => out({ t: 'end', error: (e as Error).message }));
+        const voice = HOUSE.can().speak ? HOUSE.voice(t.who, t.english) : null;
+        await answer(HOUSE, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, 'shut') } : { role: ROLES[t.who] }) }, out, gone, voice)
+          .catch((e) => out({ t: 'end', error: (e as Error).message }))
+          .finally(() => voice?.close());
       });
     }
     const paid = mine || only ? null : await held(player), some = only ? { most: TRIES, as: 'trying' as const } : mine || answered(paid) ? null : await free(player);
