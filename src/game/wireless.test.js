@@ -554,3 +554,19 @@ test('whoever has said that they are a child reads kind words, and the wireless 
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
   }
 });
+test('how loud the wireless is stays in the browser, is never nothing, and is heard at once', () => {
+  const kept = new Map(), before = globalThis.localStorage, said = [];
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) } });
+  try {
+    const w = Object.setPrototypeOf({ on: false, theirs: null, mine: false, speaker: { turned: () => said.push('turned') }, click: () => said.push('click') }, Wireless.prototype), { knob } = w;
+    assert.deepEqual([knob.now(), knob.there()], [7, false]);
+    w.on = true, assert.ok(knob.there());
+    knob.set(3), assert.deepEqual([knob.now(), said.splice(0)], [3, ['turned', 'click']]);
+    w.theirs = 21, knob.set(10), assert.deepEqual([knob.now(), said.splice(0)], [10, ['turned']], 'they hear it by whoever speaks');
+    w.theirs = null, w.mine = 1, knob.set(9), assert.deepEqual(said.splice(0), ['turned'], 'nothing goes into their own microphone');
+    for (const odd of ['0', '11', '-3', 'x', '']) kept.set('tarifas-air-volume', odd), assert.equal(knob.now(), 7, odd);
+    assert.equal(knob.least, 1);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: before });
+  }
+});

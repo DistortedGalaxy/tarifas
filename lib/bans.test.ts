@@ -158,3 +158,19 @@ test('the pass of somebody who is kept out is good for nobody, until they may co
   await ban(B, 0);
   assert.deepEqual([await claim(code, C), !!(await held(C))], ['ok', true]);
 });
+test('a city that has this release before the database has the column takes people off the air as ever, and only nobody new waits', async () => {
+  await seen(A, '9.9.9.9');
+  await rows(sql`alter table addresses drop column cut_at`), await rows(sql`alter table addresses drop column erased`);
+  try {
+    await quieten('quiet', A, Date.now() + DAY), await quieten('banned', C, Date.now() + DAY);
+    const { quiet, banned: out } = await settled();
+    assert.deepEqual([quiet[A] > Date.now(), out[C] > Date.now(), (await newcomers(quiet)).size], [true, true, 0]);
+    await seen(B, '9.9.9.9'), assert.equal((await shut()).size, 0);
+    await assert.rejects((await import('./db')).rows(sql`select nothing from nowhere`), 'any other trouble is still one');
+  } finally {
+    await rows(sql`alter table addresses add column cut_at timestamptz`), await rows(sql`alter table addresses add column erased boolean default false not null`);
+  }
+  await quieten('quiet', A, 0), await quieten('quiet', A, Date.now() + DAY), await rows(sql`delete from addresses where player_id = ${B} returning ip`);
+  await rows(sql`delete from players where id = ${B} returning id`), await seen(B, '9.9.9.9');
+  assert.deepEqual([...(await newcomers((await settled()).quiet)).keys()], [B], 'and once it is there they wait');
+});

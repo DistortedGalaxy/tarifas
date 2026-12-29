@@ -1,8 +1,9 @@
 // Who is kept out of the city, and the addresses by which somebody is known who comes back in another browser. Reads neither lib/panel.ts nor lib/moderate.ts, which both need it.
 // An address is kept for 30 days after it was last seen, and of whoever is kept out for as long as that lasts. Whoever is off the wireless cannot get rid of it by having everything deleted: it goes when they may speak again, and after the 30 days at the latest. The page /aporrito says so. They are in no copy of the database (deploy/backup.sh), and nobody but an admin sees them.
 import { sql } from 'drizzle-orm';
-import { rows } from './db';
+import { early, rows } from './db';
 import { home } from './guard';
+import { owe } from './owed';
 import { type Settings, hold, settled } from './settings';
 
 export const DAYS = 30;
@@ -14,7 +15,9 @@ export const LATER = 7; // days that somebody new waits for the wireless at most
 export const both = async (player: string) => (await rows<{ id: string }>(sql`with recursive l (id) as (select ${player}::uuid union select to_id from moves join l on from_id = l.id where used_at > now() - interval '1 hour') select id from l`)).map((l) => l.id);
 /** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without its cookie and its memory, they are somebody else. If they have just gone to another device, it is meant for them there as well. */
 export async function ban(who: string, until: number) {
-  for (const one of await both(who)) await hold('banned', one, until);
+  const all = await both(who);
+  for (const one of all) await hold('banned', one, until);
+  await owe('banned', all, until);
 }
 /** Until when this player is kept out, or 0. */
 export async function banned(who: string | null, now = Date.now()) {
@@ -68,7 +71,7 @@ export async function newcomers(quiet: Settings['quiet'], now = Date.now()): Pro
     select distinct b.player_id as id, a.player_id as by, (extract(epoch from f.first) * 1000)::float8 as first
     from addresses a join addresses b on b.ip = a.ip
     cross join lateral (select least(min(first_at), (select created_at from players where id = b.player_id), (select created_at from saves where player_id = b.player_id)) as first from addresses where player_id = b.player_id) f
-    where a.player_id = any (${ids(off)}::uuid[]) and f.first > a.cut_at and ${CROWD}::int > ${strangers(ids(off))}`);
+    where a.player_id = any (${ids(off)}::uuid[]) and f.first > a.cut_at and ${CROWD}::int > ${strangers(ids(off))}`).catch((e) => { if (early(e)) return []; throw e; }); // nobody waits until the main machine has brought the column
   for (const p of l) until.set(p.id, Math.max(until.get(p.id) || 0, Math.min(quiet[p.by], p.first + LATER * 86400e3)));
   return new Map([...until].filter(([, t]) => t > now));
 }

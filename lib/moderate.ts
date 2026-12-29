@@ -10,6 +10,7 @@ import { both } from './bans';
 import { rows } from './db';
 import { CHANNELS, type Channel } from '../server/turns';
 import { holds } from './find';
+import { owe } from './owed';
 import { GOOD, hold, settled } from './settings';
 import { APART as QUIET, EVENING, type Guard, HARD, JOINS, MORE, READ, WITHIN, childish, courting, courts, crowded, deadly, extremist, hunters, lower, minor, refuses, youths } from './shield';
 import { behind, retire } from './strikes';
@@ -323,7 +324,9 @@ function last(all: { player: string; at: number; city: string }[]) {
 
 /** Off the air until then, or longer if they were already, or with 0 back on it. Also on the device to which they have just gone: it takes some seconds until what they said is judged. */
 export async function quieten(who: string, until: number) {
-  for (const one of await both(who)) await hold('quiet', one, until && Math.max(until, (await settled()).quiet[one] || 0));
+  const all = await both(who);
+  for (const one of all) await hold('quiet', one, until && Math.max(until, (await settled()).quiet[one] || 0));
+  await owe('quiet', all, until);
 }
 /** An admin lets them speak again: they start anew. */
 export async function pardon(who: string) {

@@ -177,7 +177,23 @@ export const passes = pgTable('passes', {
   cents: integer().notNull(),
   payment: text(), // finds it again when Stripe says that the money went back
   refundedAt: timestamp('refunded_at', { withTimezone: true }), // the money went back, or an admin took the code back
+  back: integer(), // how many of the cents went back, if it was not all. null: all of them, or nobody wrote it down (before 29 December 2026)
 }, (t) => [index('passes_player').on(t.playerId), index('passes_payment').on(t.payment)]);
+
+/** Money that goes back by itself, because whoever has the pass may not speak on the wireless, or not come in, for long (lib/owed.ts writes it down, lib/refunds.ts does it). Whose pass it is stands in `passes` alone. */
+export const refunds = pgTable('refunds', {
+  id: uuid().primaryKey().defaultRandom(), // for the panel: the id of the pass opens it
+  passId: text('pass_id').notNull().unique(),
+  why: text({ enum: ['quiet', 'banned'] }).notNull(),
+  at: now('at'), // when they were cut off
+  least: timestamp({ withTimezone: true }).notNull(), // so long it has to last for the money to go back: if an admin ends it sooner, it does not
+  due: timestamp({ withTimezone: true }).notNull(), // when the money goes, or when we try again
+  cents: integer().notNull(), // how much of the price
+  state: text({ enum: ['waits', 'done', 'kept', 'failed'] }).notNull().default('waits'), // kept: the pass goes on, because it was taken back or an admin said so
+  told: timestamp({ withTimezone: true }), // when we wrote to them
+  tries: integer().notNull().default(0),
+  trouble: text(), // what Stripe said the last time it refused
+}, (t) => [index('refunds_state').on(t.state)]);
 
 /** What is new in the game, in our own words: /nea and the menu show it, and whoever is driving hears of it. What is for one city only does not stand in the menu. Not the news of the day: those are in `prompts`. See lib/updates.ts. */
 export const updates = pgTable('updates', {
