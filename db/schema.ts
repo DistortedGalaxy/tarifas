@@ -1,4 +1,4 @@
-import { boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { type AnyPgColumn, boolean, customType, date, index, integer, jsonb, pgTable, primaryKey, real, smallint, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 const bytes = customType<{ data: Buffer; driverData: Uint8Array }>({ dataType: () => 'bytea', fromDriver: (b) => Buffer.from(b) });
 /** One of src/cities. What is older than the second city was in the first. */
@@ -27,7 +27,16 @@ export const mates = pgTable('mates', {
   fromSays: text('from_says'), toSays: text('to_says'), // what `from` calls `to`, and the other way round, once they are friends. Only whoever wrote it sees it
   at: now('at'), // when they asked
   since: timestamp({ withTimezone: true }), // when they became friends
-}, (t) => [uniqueIndex('mates_pair').on(t.from, t.to), index('mates_to').on(t.to)]);
+  as: uuid('as_id').references((): AnyPgColumn => mates.id, { onDelete: 'cascade' }), // only for the number that somebody left behind when they went to another device: it may not ask either, or is not heard, just as in that other line
+}, (t) => [uniqueIndex('mates_pair').on(t.from, t.to), index('mates_to').on(t.to), index('mates_as').on(t.as)]);
+/** Every time that somebody asks, whatever comes of it: how many that are in a day, and what stands about it in their own copy. The taxi that they meant, and not who was in it. */
+export const mateAsks = pgTable('mate_asks', {
+  id: uuid().primaryKey().defaultRandom(),
+  from: uuid('from_id').notNull().references(() => players.id, { onDelete: 'cascade' }),
+  cab: integer().notNull(),
+  city: text().notNull(),
+  at: now('at'),
+}, (t) => [index('mate_asks_from').on(t.from, t.at)]);
 
 /** One shift: from the start button until the page is closed. */
 export const sessions = pgTable('sessions', {

@@ -385,6 +385,12 @@ if (CITY_VETERANS) setInterval(() => city.veterans(city.younger), 1000);
 if (key('DATABASE_URL')) {
   let last = Promise.resolve(), next: Promise<void> | null = null; // however many ask while one look goes on, one more is enough for all of them
   let silent: Record<string, number> | null = null; // who was off the wireless when we last looked: whoever is new there has just been taken off it
+  let meeting = false; // on its own, so that it cannot keep a ban from getting here, and one after the other
+  const meet = () => {
+    if (closing || meeting) return;
+    meeting = true;
+    void circle([...city.people.keys()]).then((c) => closing || city.mates(c)).catch((e) => console.warn('[city] friends:', why(e))).finally(() => (meeting = false));
+  };
   const look = () => (next ??= last = last.then(async () => {
     next = null;
     const of = await books(new Map([...city.people.values()].flatMap((p) => (p.paid ? [[p.id, p.paid] as const] : [])))), back = await returned(), now = await settled(CITY.id), news = await recent();
@@ -392,7 +398,7 @@ if (key('DATABASE_URL')) {
     if (!closing) city.books(back, of), city.change(now), city.tell(news, (id, n) => isFor(n, been.get(id), CITY.id)); // who has handed over changes nothing any more
     if (silent && !closing) for (const [id, until] of Object.entries(now.quiet)) if (until > Date.now() && until > (silent[id] || 0)) city.silenced(id, until);
     silent = now.quiet;
-    if (!closing) await circle([...city.people.keys()]).then((c) => closing || city.mates(c)).catch((e) => console.warn('[city] friends:', why(e))); // on its own, so that it cannot keep a ban from getting here
+    meet();
     await plan(now.breaks);
     doors = await shut();
     city.waits = await newcomers(now.quiet);

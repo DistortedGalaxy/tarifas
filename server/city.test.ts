@@ -1584,10 +1584,32 @@ test('whom somebody has blocked they do not hear, on any day, and the others do'
 test('who is meant by the number of a taxi: whoever sat in it when it was heard', () => {
   const c = open(3);
   c.drive('a', 'b'), c.city.join('w'), c.wait(100);
-  assert.deepEqual(c.city.whom('a', 2, 50_000), { cab: 1, whom: { id: 'b', licence: 2, deaf: false } });
-  assert.deepEqual([c.city.whom('a', 1), c.city.whom('a', 7), c.city.whom('w', 1), c.city.whom('nobody', 1)], [{ cab: 1, whom: null }, { cab: 1, whom: null }, null, null]);
+  assert.deepEqual(c.city.whom('a', 2, 50_000), { cab: 1, mum: false, whom: { id: 'b', licence: 2, deaf: false } });
+  assert.deepEqual([c.city.whom('a', 1), c.city.whom('a', 7), c.city.whom('w', 1), c.city.whom('nobody', 1)], [{ cab: 1, mum: false, whom: null }, { cab: 1, mum: false, whom: null }, null, null]);
   c.city.leave('b'), c.city.leave('w'), c.drive('new'), c.wait(10);
   assert.deepEqual([c.city.whom('a', 2, 50_000)?.whom, c.city.whom('a', 2, 5000)?.whom?.id], [null, 'new']);
   c.city.mates({ friends: [], asks: [], blocked: [{ by: 'new', whom: 'a' }] });
   assert.equal(c.city.whom('a', 2)?.whom?.deaf, true);
+});
+test('a block in the middle of a word ends it for whoever has blocked them, and is there at once after a release', () => {
+  const c = radio(), block = { friends: [], asks: [], blocked: [{ by: 'b', whom: 'a' }] };
+  c.city.radio('c', true), c.city.talk('a'), c.city.sound('a', SOME);
+  assert.deepEqual([c.air('b'), c.air('d')], [1, 1]);
+  c.city.mates(block);
+  assert.deepEqual([c.air('b'), c.air('d')], [null, 1]);
+  const n = c.got.b.length;
+  c.city.mates(block), c.city.sound('a', SOME), c.city.over('a');
+  assert.deepEqual([c.got.b.length, c.heard.at(-1)], [n, 'cd']);
+  const next = open(3, c.t, false), was = JSON.parse(JSON.stringify(c.city.save()));
+  next.city.load(was);
+  assert.equal(next.city.whom('b', 1)?.whom?.deaf, false), assert.equal(next.city.whom('a', 2)?.whom?.deaf, true);
+  delete was.shut, open(3, c.t, false).city.load(was); // the one before does not know of it
+});
+test('whoever is off the wireless, by whomever, is said to be so when they ask to be friends', () => {
+  const c = radio();
+  crowd(c, 'efghijk');
+  for (const id of 'bdefghijk') c.city.mute(id, 1, true);
+  assert.equal(c.city.whom('a', 2)?.mum, false);
+  c.city.radio('c', true), c.city.mute('c', 1, true);
+  assert.equal(c.city.whom('a', 2)?.mum, true);
 });

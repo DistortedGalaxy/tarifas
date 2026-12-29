@@ -66,7 +66,7 @@ export async function reserve(id: string, city: string = FIRST): Promise<boolean
   }
 }
 /** Which driver of a city a player means by the number of a taxi, and which one they drive themselves (`whom` in server/city.ts). is: null if they do not drive there. Null when the city does not answer. */
-export async function whom(id: string, licence: number, ago: number, city: string = FIRST): Promise<{ is: { cab: number; whom: { id: string; licence: number; deaf: boolean } | null } | null } | null> {
+export async function whom(id: string, licence: number, ago: number, city: string = FIRST): Promise<{ is: { cab: number; mum?: boolean; whom: { id: string; licence: number; deaf: boolean } | null } | null } | null> {
   try {
     const r = await ask(city, '/city/whom', { method: 'POST', body: JSON.stringify({ id, licence, ago }) });
     return r.ok ? await r.json() : null;

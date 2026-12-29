@@ -213,13 +213,13 @@ export class City {
   /** Everything the next city needs to go on from here (server/index.ts), as JSON can hold it. Who is on the radio at this moment has to press again. */
   save() {
     return {
-      born: this.born, back: [...this.back], tills: [...this.tills], missed: [...this.missed], quiet: [...this.quiet], ai: [...this.ai], enough: [...this.enough].map(([id, who]) => [id, [...who]] as const),
+      born: this.born, shut: [...this.shut].map(([id, who]) => [id, [...who]] as const), back: [...this.back], tills: [...this.tills], missed: [...this.missed], quiet: [...this.quiet], ai: [...this.ai], enough: [...this.enough].map(([id, who]) => [id, [...who]] as const),
       people: [...this.people.values()].map((p) => ({ ...p, muted: [...p.muted], ...(p.channel === 3 && { channel: 1 as Channel, away: true as const }) })), // away: on the third. A version that knows only two would leave them on one that nobody hears
       reports: this.reports.save(), stands: this.stands.save(), second: this.second, airtime: this.airtime.save(),
     };
   }
   /** Goes on from there. Everybody has just been cut off, and calls again in a moment. */
-  load(was: Omit<Saved, 'reports' | 'ai' | 'second' | 'airtime' | 'missed'> & Partial<Saved>) {
+  load(was: Omit<Saved, 'reports' | 'shut' | 'ai' | 'second' | 'airtime' | 'missed'> & Partial<Saved>) {
     const now = this.io.now();
     this.born = was.born;
     this.moved = now;
@@ -230,6 +230,7 @@ export class City {
     this.second = was.second || 0, this.airtime.load(was.airtime);
     if (!this.second) for (const p of this.people.values()) if (p.channel === 2) p.channel = 1; // a version that knew only one has kept that word of ours, and nothing else about it
     this.reports.load(was.reports);
+    this.shut = new Map((was.shut || []).map(([id, who]) => [id, new Set(who)]));
     if (was.stands) this.stands.load(was.stands); // the one before may not know them yet
   }
 
@@ -594,9 +595,10 @@ export class City {
 
   /** What the books say of friends, requests and blocks among those who are here (lib/mates.ts). */
   mates({ friends, asks, blocked }: Circle) {
-    const now = this.io.now();
+    const now = this.io.now(), before = this.airs.map((air) => [air, this.listeners(air.channel, air.id)] as const);
     this.shut = new Map();
     for (const { by, whom } of blocked) this.shut.set(by, (this.shut.get(by) || new Set()).add(whom));
+    for (const [air, heard] of before) for (const p of heard) if (p.id !== air.id && this.deaf(p, air.id)) this.io.send(p.id, { t: 'air', licence: null }); // in the middle of a word: for them it ends here, or they would wait for the end of it and could not speak
     for (const p of this.all('drive')) {
       if (!p.mates || p.lost) continue;
       const here = friends.filter((f) => f.of === p.id).flatMap((f): [string, number, 0 | 1, string?][] => { const o = this.people.get(f.is); return o?.state === 'drive' ? [f.says ? [f.id, o.licence, now - f.since < T.fresh ? 1 : 0, f.says] : [f.id, o.licence, now - f.since < T.fresh ? 1 : 0]] : []; }).sort((a, b) => a[1] - b[1]);
@@ -606,11 +608,11 @@ export class City {
       this.io.send(p.id, { t: 'mates', here, asks: mine.length, ...(mine.length && { last: mine[0].was }) });
     }
   }
-  /** Which driver somebody means who asks to be friends with a taxi. ago: milliseconds since they heard or saw it. If somebody else has sat down in it since then, it is nobody. deaf: that one has muted them, or blocked them. */
+  /** Which driver somebody means who asks to be friends with a taxi. ago: milliseconds since they heard or saw it. If somebody else has sat down in it since then, it is nobody. deaf: that one has muted them, or blocked them. mum: they may not speak on the wireless themselves now. */
   whom(id: string, licence: number, ago = 0) {
     const p = this.people.get(id), o = this.all('drive').find((o) => o.licence === licence);
     if (p?.state !== 'drive') return null;
-    return { cab: p.licence, whom: o && o !== p && o.started <= this.io.now() - ago ? { id: o.id, licence, deaf: this.deaf(o, id) } : null };
+    return { cab: p.licence, mum: this.off(id).until > this.io.now() || (this.waits.get(id) || 0) > this.io.now(), whom: o && o !== p && o.started <= this.io.now() - ago ? { id: o.id, licence, deaf: this.deaf(o, id) } : null };
   }
 
   // ---- the radio. While it is off nothing in here ever answers

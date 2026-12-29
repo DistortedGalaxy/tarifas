@@ -22,7 +22,7 @@ const named = ({ says }, n, what) => (says ? [esc(says), `Ταξί ${n}. ${what}
 const name = (f) => `<form class="name"><label for="mate-name">Δικό σας όνομα. Το βλέπετε μόνο εσείς.</label><input id="mate-name" name="says" maxlength="${LONG}" autocomplete="off" enterkeyhint="done" value="${esc(f.says || '').replace(/"/g, '&quot;')}"><button>Αποθήκευση</button></form>`;
 
 /** Those who have asked. */
-export const asks = ({ asks: l }, now = Date.now()) => (l.length ? `<h3>Θέλουν να γίνετε φίλοι</h3><ul>${l.map((a) => row(a.id, '', `Ταξί ${a.now?.licence ?? a.was}`, `${a.now && a.now.licence !== a.was ? `Σας το ζήτησε ως ταξί ${a.was}, ` : 'Σας το ζήτησε '}${ago(now - a.at)}`, button('yes', 'Ναι', 'main') + button('no', 'Όχι') + button('block', 'Αποκλεισμός'))).join('')}</ul>` : '');
+export const asks = ({ asks: l }, now = Date.now()) => (l.length ? `<h3>Θέλουν να γίνετε φίλοι</h3><ul>${l.map((a) => row(a.id, '', `Ταξί ${a.was}`, `Σας το ζήτησε ${ago(now - a.at)}`, button('yes', 'Ναι', 'main') + button('no', 'Όχι') + button('block', 'Αποκλεισμός'))).join('')}</ul>` : '');
 /** The friends, those who drive first. open: the one whose buttons are there. */
 export function friends({ friends: l }, open) {
   if (!l.length) return '';
@@ -51,8 +51,13 @@ export function mates(sheets, from, street) {
     if (hoped && is?.friends.some((f) => f.now?.licence === hoped && f.now.city === street.city)) (hoped = 0), (add.querySelector('[role=status]').textContent = ''); // they have said yes
     for (const part of parts) {
       const html = is ? part[1](is, part[1] === friends ? open : undefined) : '';
-      if (part.was !== html && !(open && part[0].contains(document.activeElement) && document.activeElement.name === 'says')) part[0].innerHTML = part.was = html;
+      const on = part[0].contains(document.activeElement) && document.activeElement, typed = part[0].querySelector('[name=says]');
+      if (part.was === html || (open && on.name === 'says')) continue; // they are writing
+      const id = on && on.closest('li')?.dataset.id, wrote = typed && typed.value !== typed.defaultValue && typed.closest('li').dataset.id === open && typed.value;
+      part[0].innerHTML = part.was = html;
       part[0].hidden = !html;
+      if (wrote) part[0].querySelector('[name=says]').value = wrote;
+      if (id) part[0].querySelector(`[data-id="${id}"] [data-does="${on.dataset.does}"]`)?.focus({ preventScroll: true }); // where they were
     }
     shy.hidden = !is || is.nobody;
     shy.setAttribute('aria-checked', !!is?.shy);
@@ -73,7 +78,7 @@ export function mates(sheets, from, street) {
   page.addEventListener('click', async (c) => {
     const b = c.target.closest?.('[data-does]'), id = b?.closest('li').dataset.id, does = b?.dataset.does;
     if (!b || busy) return;
-    if (does === 'more' || !does) return (open = does ? id : null), draw(), page.querySelector(`[data-id="${id}"] ${does && !matchMedia('(pointer: coarse)').matches ? 'input' : '[data-does=""], [data-id="' + id + '"] button'}`)?.focus({ preventScroll: true }); // on a phone the keyboard would cover it
+    if (does === 'more' || !does) return (open = does ? id : null), draw(), page.querySelector(`[data-id="${id}"] ${!does ? 'button' : matchMedia('(pointer: coarse)').matches ? '[data-does=""]' : 'input'}`)?.focus({ preventScroll: true }); // on a phone the keyboard would cover it
     busy = b.disabled = true;
     street?.onUse('mates ' + does);
     const heard = await ask({ id, does });

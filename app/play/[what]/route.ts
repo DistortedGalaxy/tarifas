@@ -120,9 +120,10 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       if (id && says !== undefined) await call(player, id, says);
       let said: Asked | 'gone' | 'out' | undefined;
       if (cab) {
+        if (await crowded(req.headers, 'mates')) return Response.json({ error: 'enough' }, { status: 429 });
         const is = await whom(player, cab, ago, city);
         if (!is) throw new Error('the city does not answer');
-        said = !is.is ? 'out' : !is.is.whom ? 'gone' : await befriend(player, is.is.cab, is.is.whom, city);
+        said = !is.is ? 'out' : !is.is.whom ? 'gone' : await befriend(player, is.is.cab, is.is.whom, city, is.is.mum);
       }
       const where = new Map((await everywhere()).flatMap(({ city, now }) => now.drivers.map((d) => [d.id, { city, licence: d.licence }] as const)));
       return ok({ ...(await mates(player, where)), ...(said && { said }) });

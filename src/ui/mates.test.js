@@ -11,7 +11,6 @@ test('how long ago', () => assert.deepEqual([0, 5 * MIN, 61 * MIN, 5 * HOUR, 26 
 test('a request says by which number they know them, and has its three answers', () => {
   const at = Date.now();
   assert.equal(text(asks({ asks: [{ id: 'q', was: 31, met: 'athens', at: at - 5 * MIN }] }, at)), 'Θέλουν να γίνετε φίλοι Ταξί 31 Σας το ζήτησε πριν 5 λεπτά Ναι Όχι Αποκλεισμός');
-  assert.match(text(asks({ asks: [{ id: 'q', was: 31, met: 'athens', at, now: { city: 'athens', licence: 8 } }] }, at)), /Ταξί 8 Σας το ζήτησε ως ταξί 31, μόλις τώρα/);
   assert.equal(asks({ asks: [] }), '');
 });
 test('a friend: where they drive, or since when it has been', () => {

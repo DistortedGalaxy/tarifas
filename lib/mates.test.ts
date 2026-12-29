@@ -24,7 +24,7 @@ const has = async (a: Who, where?: Map<string, { city: string; licence: number }
 const NONE = { asks: [], friends: [], blocked: [] };
 const first = async (a: Who, of: 'asks' | 'friends' | 'blocked') => (await M.list(a.id))[of][0].id;
 const befriend = async (a: Who, b: Who) => { await ask(a, b); assert.ok(await M.answer(b.id, await first(b, 'asks'), 'yes')); };
-const later = (days: number) => rows(sql`update mates set at = at - ${days}::int * interval '1 day'`);
+const later = async (days: number) => { for (const t of ['mates', 'mate_asks']) await rows(sql`update ${sql.identifier(t)} set at = at - ${days}::int * interval '1 day'`); };
 
 test('nothing happens until the other one says yes, and then both see it', async () => {
   const [a, b, c] = await Promise.all([driver(), driver(), driver()]);
@@ -146,7 +146,7 @@ test('whoever is blocked does not come back in another browser', async () => {
   for (let n = 0; n < 5; n++) await seen((await driver()).id, '7.7.7.7'); // a school, or a mobile network
   const third = await driver();
   await seen(third.id, '7.7.7.7'), await ask(third, b);
-  assert.deepEqual((await has(b)).asks, [third.licence, other.licence]);
+  assert.deepEqual((await has(b)).asks, [other.licence, third.licence]);
 });
 test('the city learns who is there with whom, each from their own side', async () => {
   const [a, b, c, away] = [await driver(), await driver(), await driver(), await driver()];
@@ -171,8 +171,60 @@ test('whoever has everything deleted is nobody’s friend, and their own copy sa
   const [a, b, c] = [await driver(), await driver(), await driver()];
   await befriend(a, b), await ask(a, c), await M.answer(c.id, await first(c, 'asks'), 'no');
   const text = JSON.stringify(await copy(a.id)), own = await M.own(a.id);
-  assert.deepEqual(own.map((o) => [o.taxi, o.is]), [[b.licence, 'friends'], [c.licence, 'you asked']], 'not that it was refused');
+  assert.deepEqual(own.map((o) => [o.taxi, o.is]), [[b.licence, 'you asked'], [c.licence, 'you asked'], [b.licence, 'friends']], 'not that it was refused');
   assert.ok(!text.includes(b.id) && !text.includes(c.id));
   await forget(a.id);
   assert.deepEqual([await has(b), await rows(sql`select 1 from mates where from_id = ${a.id} or to_id = ${a.id}`)], [NONE, []]);
+});
+test('nobody can find out who has refused them, by asking everybody again', async () => {
+  const a = await driver(), [no, blocks, shy, child, plain] = [await driver(), await driver(), await driver(), await driver(), await driver()];
+  await ask(a, no), await M.answer(no.id, await first(no, 'asks'), 'no'), await ask(a, blocks), await M.answer(blocks.id, await first(blocks, 'asks'), 'block');
+  await M.hide(shy.id, true), await settle({ quiet: { [child.id]: MINOR } }), await later(1);
+  const whom = [no, blocks, shy, child, plain], said = [];
+  for (const b of whom) said.push(await ask(a, b));
+  assert.deepEqual(said, whom.map(() => 'sent'));
+  assert.deepEqual((await M.own(a.id)).slice(-5).map((o) => [o.taxi, o.is]), whom.map((b) => [b.licence, 'you asked']), 'nor in their copy');
+  for (let n = 5; n < M.DAILY; n++) await ask(a, no);
+  for (const b of whom) assert.equal(await ask(a, b), 'enough');
+});
+test('of whoever has asked it does not say where they drive', async () => {
+  const [a, b] = [await driver(), await driver()], where = new Map([[a.id, { city: 'athens', licence: 5 }], [b.id, { city: 'athens', licence: 6 }]]);
+  await ask(a, b);
+  assert.equal('now' in (await M.list(b.id, where)).asks[0], false);
+});
+test('of a child nobody sees when they drive, also not a friend from before, and they do not get new ones', async () => {
+  const [a, child, c] = [await driver(), await driver(), await driver()], where = new Map([a, child].map((d) => [d.id, { city: 'athens', licence: d.licence }]));
+  await befriend(a, child), await ask(c, child), await ask(child, c);
+  const [x, y] = [await driver(), await driver()];
+  await ask(x, child), await ask(child, y);
+  const [fromX, toY] = [(await M.list(child.id)).asks.at(-1)!.id, await first(y, 'asks')];
+  await settle({ quiet: { [child.id]: MINOR } });
+  assert.deepEqual([(await M.list(a.id, where)).friends.map((f) => f.now), (await M.circle([a.id, child.id, x.id, y.id]))], [[undefined], { friends: [], asks: [], blocked: [] }]);
+  assert.deepEqual([await M.answer(child.id, fromX, 'yes'), await M.answer(y.id, toY, 'yes'), await ask(y, child), await has(y)], [false, false, 'sent', NONE]);
+});
+test('asking somebody whom one has blocked does not take the block back', async () => {
+  const [a, b] = [await driver(), await driver()];
+  await ask(b, a), await M.answer(a.id, await first(a, 'asks'), 'block');
+  assert.deepEqual([await ask(a, b), await has(a), await has(b)], ['sent', { ...NONE, blocked: [b.licence] }, NONE], 'they know them by another number today');
+});
+test('whoever goes to another device is still refused and blocked in the browser they left', async () => {
+  const [a, dev, no, blocks] = [await driver(), await driver(), await driver(), await driver()];
+  await S.save(a.id, S.Save.parse({ me: randomUUID(), v: [], all: true, items: { tarifas: JSON.stringify({ money: 90, done: 10, good: 10, stars: [5] }) }, streets: {} }));
+  await ask(a, no), await M.answer(no.id, await first(no, 'asks'), 'no'), await ask(a, blocks);
+  const id = await first(blocks, 'asks');
+  await moves.take(((await moves.ask(a.id)) as { code: string }).code, dev.id);
+  assert.deepEqual((await has(blocks)).asks, [a.licence], 'once');
+  await M.answer(blocks.id, id, 'block');
+  for (const left of [a, dev]) {
+    assert.deepEqual([await ask(left, no), await ask(left, blocks), await has(no)], ['sent', 'sent', NONE]);
+    assert.deepEqual((await M.circle([left.id, blocks.id])).blocked, [{ by: blocks.id, whom: left.id }]);
+  }
+  assert.deepEqual((await has(blocks)).blocked, [a.licence], 'one line for all of them');
+  await M.answer(blocks.id, id, 'free');
+  assert.deepEqual((await M.circle([a.id, dev.id, blocks.id])).blocked, []);
+});
+test('no more than ten wait for the same driver', async () => {
+  const b = await driver();
+  for (let n = 0; n < 12; n++) assert.equal(await ask(await driver(), b), 'sent');
+  assert.equal((await has(b)).asks.length, 10);
 });
