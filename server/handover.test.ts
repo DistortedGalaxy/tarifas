@@ -160,7 +160,7 @@ test('two city servers: the page is told to call again, and the new one has ever
   };
   const old = createServer((req, res) => { if (deaf) return; res.writeHead(req.url === '/city' ? 200 : 404).end(); }); // a city from before all this
   let deaf = false;
-  const door = createServer((_, res) => void res.writeHead(503).end()); // Caddy, when none of the cities it knows is open
+  const door = createServer((_, res) => void setTimeout(() => res.writeHead(503).end(), 4000)); // Caddy, when none of the cities it knows is open: it says so after trying for 4 s (lb_try_duration)
   const call = (port: number, path: string) => fetch(`http://127.0.0.1:${port}/city${path}`, { method: path ? 'POST' : 'GET', headers: { authorization: stamp() } });
   const page = async (port: number, id: string, what = 'join') => {
     const ws = new WebSocket(`ws://127.0.0.1:${port}/city`, { origin: 'http://127.0.0.1', headers: { cookie: `${PLAYER}=${seal(id, 'player')}` } }), got: any[] = [];

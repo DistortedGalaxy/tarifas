@@ -23,12 +23,14 @@ export const GIFTS = 500; // the most passes in a day that a passenger can leave
 export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const SECONDS = ['auto', 'on', 'off'] as const;
+export const THIRDS = ['on', 'off'] as const;
 export const Settings = z.object({
   licences: z.number().int().min(1).max(MOST).catch(FREE), // how many drive in this city at the same time, with and without a pass. With as many at the wheel only whoever has a pass still gets in, and nobody is put out (server/city.ts). Until 27 Dec 2026 it counted only those without one
   fine: z.boolean().catch(true), // whether the finer pass is for sale (src/game/fine.js). Whoever has one keeps it
   radio: z.number().catch(0), // when it was switched on, or 0: everybody is asked again after each time
   speak: z.enum(MODES).catch('open'), // who may speak on it in this city: everybody who drives, only who drives with a pass that was paid for, or nobody but an admin. Everybody hears it all the same (server/city.ts)
   second: z.enum(SECONDS).catch('auto'), // whether there is a second channel on it: only while the first is full (server/turns.ts), always, or never
+  third: z.enum(THIRDS).catch('on'), // whether those who have driven for long have a channel of their own on it (lib/veterans.ts): always, or never
   moderate: z.boolean().catch(false), // whether what is said on it is written down and checked (lib/moderate.ts)
   tape: z.boolean().catch(false), // whether the sound of it is kept for 48 hours as well (lib/tapes.ts), which needs the check
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check

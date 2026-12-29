@@ -17,7 +17,7 @@ import { GONE, ban as keepOut, breaks as setBreaks, change as changeCity, dropQu
 import { voiced } from '@/lib/prompts';
 import { drop as dropAd, turnOn } from '@/lib/radio';
 import { UNGIVEN, give, restore } from '@/lib/saves';
-import { GIFTS, HOLDERS, MODES, SECONDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
+import { GIFTS, HOLDERS, MODES, SECONDS, THIRDS, DAILY as MOST_REWARDS, type Mode, STANDS, TASTES, TUTORIALS } from '@/lib/settings';
 import { GUARDS } from '@/lib/shield';
 import { type Term, isTerm, until } from '@/lib/terms';
 import { hold as holdStretch, release as letGo } from '@/lib/tapes';
@@ -254,6 +254,13 @@ export async function second(f: FormData) {
   await requireAdmin();
   const to = SECONDS.find((s) => s === text(f, 'to'));
   if (to) await changeCity({ second: to });
+  revalidatePath('/admin/wireless');
+}
+/** Whether those who have driven for long have a channel of their own: always, or never. */
+export async function third(f: FormData) {
+  await requireAdmin();
+  const to = THIRDS.find((s) => s === text(f, 'to'));
+  if (to) await changeCity({ third: to });
   revalidatePath('/admin/wireless');
 }
 /** Whether players can bring three friends for a pass, and how many of these there are in a day. */

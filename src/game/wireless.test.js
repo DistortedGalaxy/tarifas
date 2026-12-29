@@ -311,14 +311,42 @@ test('the other channel and the key right after it, before the city has answered
   }
 });
 test('the switch shows where one is, and is not under the thumb of whoever speaks', () => {
-  const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { of: [b(), b()], querySelectorAll() { return this.of; }, querySelector: () => small } }, small = {}, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];
-  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { started: true, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype), look = (o) => (Object.assign(w, o), w.show(), ways.hidden ? null : ways.of.map((b) => +b.classList.on).join(''));
+  const b = () => ({ classList: { toggle(name, on) { this[name] = on; } } }), parts = { '.ways': { of: [b(), b(), b()], dataset: {}, querySelectorAll() { return this.of; }, querySelector: (q) => (q === '.there' ? small : elders) } }, small = {}, elders = {}, part = (q) => (parts[q] ??= {}), ways = parts['.ways'];
+  const w = Object.setPrototypeOf({ e: { dataset: {}, style: { setProperty() {} }, querySelector: part }, on: true, key: { querySelector: part }, hush() {}, seat: { started: true, air() {} }, g: { fares: { done: 1 } } }, Wireless.prototype), look = (o) => (Object.assign(w, o), w.show(), ways.hidden ? null : ways.of.map((b) => (b.hidden ? '' : +b.classList.on)).join(''));
   assert.deepEqual([look({}), look({ channel: 1 }), look({ channel: 2 }), look({ theirs: 7 }), look({ theirs: null, mine: 1 }), look({ mine: false, on: false })], [null, '10', '01', '01', null, null]);
   assert.equal(ways.ariaLabel, 'Κανάλι 2 από 2. Αλλάξτε στο 1, για δουλειά');
   assert.equal(small.textContent, '');
   w.seat.there = 3, look({ on: true, channel: 1 }), assert.deepEqual([small.textContent, ways.ariaLabel], [3, 'Κανάλι 1 από 2. Αλλάξτε στο 2, για κουβέντα. Εκεί 3 ακούν'], 'so many are on the second');
   w.g.fares.done = w.seat.there = 0;
   assert.deepEqual([look({ on: true, channel: 1 }), look({ channel: 2 })], [null, '01'], 'not before the first passenger has paid, but whoever is on the second can always get back');
+  assert.deepEqual([look({ channel: 1, third: true, alone: true }), ways.dataset.of, look({ channel: 3 }), ways.ariaLabel], ['10', 2, '01', 'Κανάλι 3. Αλλάξτε στο 1, για δουλειά'], 'whoever has the third is not new, and the second is not there');
+  w.seat.elders = 4, w.seat.there = 0;
+  assert.deepEqual([look({ channel: 2, alone: false }), ways.dataset.of, elders.textContent, small.textContent, ways.ariaLabel], ['010', 3, 4, '', 'Κανάλι 2. Αλλάξτε στο 3, για έμπειρους ταρίφες. Εκεί 4 ακούν']);
+});
+test('whoever has driven for long has a third channel, also while the second is closed', () => {
+  const w = cab(), says = (...how) => (w.band(...how), [w.took(), w.channel]);
+  assert.deepEqual([says(1, true, false), w.open, w.switches.map((s) => s.name)], [[[], 1], [1, 3], ['Κανάλι 3']]);
+  w.learn(), w.crowned = true, assert.deepEqual(w.took(), [], 'nothing about a second one');
+  w.go(), w.go(1), w.go(3), assert.deepEqual(w.took(), ['channel 3', 'channel 3', 'channel 3'], 'of two it is always the other one');
+  assert.deepEqual([says(3, true, false), says(1, true, false), says(3, true, false)], [[['(air third)', 'Στο 3 μιλούν μόνο έμπειροι ταρίφες. Οι καινούριοι σας ακούν στο 1.'], 3], [['(air other)'], 1], [['(air third)'], 3]]);
+  assert.deepEqual([says(3, true, true), w.open], [[[], 3], [1, 2, 3]], 'the second opens');
+  w.go(), w.go(2), w.go(3), assert.deepEqual(w.took(), ['channel 1', 'channel 2'], 'and of three the one that they press');
+  w.switches[1].turn(), w.switches[0].turn(), assert.deepEqual(w.took(), ['channel 1', 'channel 2']);
+  assert.deepEqual([says(2, true, true)[1], says(1, true, false)], [2, [['Το κανάλι 2 έκλεισε. Είστε ξανά στο 1.'], 1]]);
+  says(3, true, false), assert.deepEqual([says(undefined), w.open], [[['Το κανάλι 3 έκλεισε. Είστε ξανά στο 1.'], undefined], []]);
+});
+test('that the third is theirs they read once, in a quiet moment, and also while the wireless is off', () => {
+  const kept = {}, real = globalThis.localStorage, shown = [], own = (more) => { const w = cab({ channel: 1, third: true, ...more, shine: (text, head) => shown.push([head, text.split('. ').at(-1)]) }); return w; }, took = () => shown.splice(0);
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: { getItem: (k) => kept[k] ?? null, setItem: (k, v) => (kept[k] = v) } });
+  try {
+    const w = own();
+    w.third = false, w.crown(), w.third = true, (w.g.fares.state = 'riding'), w.crown(), assert.deepEqual(took(), [], 'not theirs yet, and not with a passenger');
+    w.g.fares.state = 'free', w.crown(), w.crown(), own().crown(), assert.deepEqual([took(), kept], [[['Κανάλι 3: δικό σας', 'Αλλάζετε κανάλι με Tab.']], { 'tarifas-third': '1' }], 'nor on the next shift');
+    const other = (more, g) => { delete kept['tarifas-third']; const w = own(more); Object.assign(w.g, g), w.crown(); return took()[0]?.[1]; };
+    assert.deepEqual([other({ on: false }), other({}, { touch: true }), other({}, { pad: { on: true } }), other({ channel: 3 }), other({ away: true })], ['Ανοίξτε τον ασύρματο για να μπείτε.', 'Πατήστε το 3.', 'Θα το βρείτε στο μενού.', undefined, undefined]);
+  } finally {
+    Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
+  }
 });
 test('whoever keeps singing on the first channel reads once where there is room for it, in a quiet moment, and else not at all', (c) => {
   let now = 1000;
@@ -427,13 +455,13 @@ test('nobody has the wireless on, or hears it in the queue or on the menu, befor
     }
     w.turn(true);
     asked(true), assert.deepEqual([w.on, now()], [true, { since: 5, on: true, rules: RULES }]);
-    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, two: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
+    assert.deepEqual(told.filter((m) => m.on), [{ t: 'radio', on: true, two: true, three: true, rules: RULES }], 'and the city hears which rules they have agreed to: only then may it record them');
     w.turn(false), assert.deepEqual([w.on, now()], [false, { since: 5, on: false, rules: RULES }]);
-    assert.deepEqual(told.at(-1), { t: 'radio', on: false, two: true });
+    assert.deepEqual(told.at(-1), { t: 'radio', on: false, two: true, three: true });
     w = make(), w.begin(), w.turn(true), assert.deepEqual([w.on, asked], [true, null], 'once is enough');
     assert.ok(RULES >= TAPED);
     was({ since: 5, on: true, rules: 1 }), (told.length = 0), (w = make()), w.begin(), assert.ok(asked && !w.on && !told.length, 'who agreed before it was recorded is asked again, and the city is told nothing until then');
-    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, two: true, rules: RULES }]);
+    asked(true), assert.deepEqual([w.on, told.at(-1)], [true, { t: 'radio', on: true, two: true, three: true, rules: RULES }]);
     was({ since: 5, on: false, rules: 1 }), (w = make()), w.begin(), assert.deepEqual([w.on, asked], [false, null], 'or once they press');
     w.press(), assert.ok(asked && !w.on);
     was({ since: 5, on: true }), (w = make()), w.begin(), assert.ok(asked && !w.on, 'who had it on before there were rules reads them as the shift begins');
