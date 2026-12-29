@@ -426,7 +426,7 @@ sweep() {
 packs() {
   [ -d .git ] || return 0
   git config gc.auto 0
-  works() { ps -C git -o stat= | grep -qv '^Z'; } # somebody by hand
+  works() { ps -C git -o stat= | awk '!/^Z/ { n = 1 } END { exit !n }'; } # somebody by hand
   works || rm -f .git/*.lock .git/gc.log
   git reflog expire --expire=now --all
   nice -n 19 git repack -adq || return 1 # first the new one, and only then the old ones go
