@@ -554,6 +554,12 @@ test('whoever has said that they are a child reads kind words, and the wireless 
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
   }
 });
+test('who has swapped contacts for the first time reads that it is not allowed, and that they may go on speaking', () => {
+  const signs = [], w = Object.assign(Object.create(Wireless.prototype), { scold: (...sign) => signs.push(sign) });
+  w.swap(3600);
+  const [[text, head, kind, use]] = signs;
+  assert.match(text, /Instagram.*Τώρα δεν σας κλείνουμε τον ασύρματο\..*για μία ώρα\.$/), assert.match(head, /στοιχεία/), assert.deepEqual([kind, use], [true, 'air swap']);
+});
 test('how loud the wireless is stays in the browser, is never nothing, and is heard at once', () => {
   const kept = new Map(), before = globalThis.localStorage, said = [];
   Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, String(v)) } });
