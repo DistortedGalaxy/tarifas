@@ -171,9 +171,8 @@ overtaken() {
   local this new
   this=$(git rev-parse HEAD)
   if [ -n "${UNTESTED:-}" ] || [ "$this" != "$(cat "$SRV/tried" 2> /dev/null)" ]; then return 1; fi # `follow` writes down which one it has given us
-  timeout 60 git fetch -q --depth 1 origin "$(cat "$SRV/branch")" 2> /dev/null || return 1
-  new=$(git rev-parse FETCH_HEAD)
-  [ "$new" != "$this" ] || return 1
+  new=$(timeout 60 git ls-remote origin "refs/heads/$(cat "$SRV/branch")" 2> /dev/null | cut -f 1) # only its name: with `fetch` comes all of it, half a gigabyte
+  [ -n "$new" ] && [ "$new" != "$this" ] || return 1
   timeout 60 docker manifest inspect "$IMAGE:$new" > /dev/null 2>&1 || return 1 # asks where the image is, and not GitHub, which counts our questions
   [ "$(github passed "$new")" = success ]
 }
@@ -418,8 +417,21 @@ sweep() {
       if [ -f "$SRV/before" ]; then sed '1 { s/^/tarifas:/; s/ /\ntarifas-city:/; b }; s/.* /tarifas-town:/' "$SRV/before"; fi)" | xargs -r docker rmi > /dev/null || true
     docker image prune -f > /dev/null || true
     docker builder prune -af > /dev/null || true # all of it: what `fetch` builds holds on to every layer of the image it began with, packed and unpacked, long after that image is gone
+    packs || true
   } 2>&1 | tail -c 600) || true
   weigh "$was" "$trouble" || say "what is on the disk: not written down"
+}
+# `follow` fetches every version whole, half a gigabyte each, and git keeps them all. Its own clean-up starts with a fetch and ends with `follow`, in the middle, which leaves behind what it had written and a
+# lock that stops the next one: by 29 December 2026 that was 103 GB. So we do it, and only what this version needs stays. Nobody fetches meanwhile: we have $SRV/.lock
+packs() {
+  [ -d .git ] || return 0
+  git config gc.auto 0
+  works() { ps -C git -o stat= | grep -qv '^Z'; } # somebody by hand
+  works || rm -f .git/*.lock .git/gc.log
+  git reflog expire --expire=now --all
+  nice -n 19 git repack -adq || return 1 # first the new one, and only then the old ones go
+  works || rm -f .git/objects/pack/tmp_*
+  git prune --expire=now
 }
 taken() { df --output=used -m . | tail -n 1 | tr -d ' '; } # megabytes
 # What takes up the disk, for get_server, one of the tools for Claude: nobody has to come here to see it. lib/box.ts reads it
