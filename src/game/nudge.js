@@ -83,7 +83,7 @@ export class Nudge {
     if (now - this.looked > 5 * S) this.trail.length = 0; // the page was asleep
     this.looked = now;
     if (air.theirs || air.mine) this.silent = now;
-    if (!air.marks || air.seat.only || air.channel === 2) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said, they may only listen, or they are on the second channel, which is for chatter
+    if (!air.marks || air.seat.only || air.channel > 1) return lit ? this.out() : undefined; // it brings nothing: nobody writes down what is said, they may only listen, or they are on another channel than the first, which is the one for it
     this.see(now);
     if (lit) return air.talks ? this.out(true) : now > lit.until ? (this.keep({ missed: (this.kept.missed || 0) + 1 }), this.out()) : this.known(lit) || !air.on ? this.out() : undefined;
     const { met } = this, left = met && now - met.at;
