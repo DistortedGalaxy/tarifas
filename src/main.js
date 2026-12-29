@@ -686,19 +686,22 @@ pad.now = (id) => (id === 'lb' && hud.shop ? 'Enter' : id === 'b' && !map.open ?
 // while somebody changes gears, the two buttons that answer do other things too, but not then
 pad.asked = (id) => !!fares.answers.now || (id === 'b' && (map.open || !!hud.tuner));
 /** Whether the driver changes gears by hand: what the menu says. The automatic one has two more. */
+let withClutch = false; // and with the pedal for it, if there is one
 const byHand = (on = gears.hand.on) => {
+  withClutch = on && gears.hand.clutch;
+  gears.foot(car, null);
   car.manual = pad.hand = on;
   car.gear = on && Math.abs(car.v) < 1 ? 1 : Math.min(gears.GEARS, Math.max(1, car.gear));
   car.lever = null; // where the stick of a steering wheel is
   pad.turned();
   document.body.classList.toggle('geared', on);
 };
-hud.onGears = (on) => (byHand(on), record.note('gears', { hand: on }));
+hud.onGears = (on) => (byHand(on), record.note('gears', { hand: on, ...(withClutch && { clutch: true }) }));
 hud.onWheel = (is) => record.note('wheel', is);
 /** One gear up or down. to: or into this one, as with a stick. */
 function change(by, to) {
   if (!car.manual || !playing || hud.card) return;
-  const was = car.gear, went = to === undefined ? gears.shift(car, by) : gears.put(car, to);
+  const was = car.gear, went = gears.change(car, by, to);
   if (went !== null && (car.gear !== was || !went)) sound.gear(went);
   if (went) record.use('gear');
 }
@@ -833,6 +836,8 @@ function readInput(dt) {
   if (input.gas < 0.02) input.gas = 0;
   input.steer = steer;
   input.by = pad.holds ? 'wheel' : pad.steer || touch?.steer ? 'thumb' : 'keys';
+  gears.foot(car, withClutch ? pad.clutch : null);
+  if (gears.slidesIn(car)) sound.gear(true), record.use('gear');
   handbrake.update(gas);
   foot.update(dt, pad.brake, car.v);
   const wheel = pad.holds && !car.manual; // its brake only brakes, see cab/brakes.js
@@ -1096,11 +1101,16 @@ function tick(dt, now, real = dt) {
   if (playing && !door.open && !licence.extra?.sign) readInput(dt);
   else if (playing) (input.gas = input.steer = 0), (input.hand = true); // reads something on the black screen, or the sign that a strike brings
   else input.gas = input.brake = input.steer = 0;
+  if (car.clutch !== null && (!playing || door.open || licence.extra?.sign)) car.clutch = 1; // it does not die while they read
 
   const movers = [...traffic.cars, ...others.solid, ...trams.solid, ...street.closed.solid, ...street.police.solid, ...street.onward.solid], does = aid && playing && fares.done < RIDES ? aid.drives(dt, input, weather.wet, movers) : input;
   car.update(dt, does, weather.wet, movers);
   if (playing) for (const h of car.hits) sound.crash(h.force), pad.shake(h.force / 9), record.hit(h, car, does), h.by && licence.ran(h);
   if (car.pulse) playing && (sound.abs(), pad.shake(0.12, 50)), (car.pulse = false);
+  if (car.told) {
+    if (playing) sound.stall(car.told === 'died'), car.told === 'died' && (pad.shake(0.4, 160), hud.toast('Έσβησε. Πατήστε τον συμπλέκτη και ξαναπαίρνει', 4));
+    car.told = null;
+  }
   if (car.kerb) sound.kerb(car.kerb), pad.shake(car.kerb * 0.3, 70), (car.kerb = 0);
   view.rest(wasReady && cramped(now));
   if (!view.rests) city.update(car.x, car.z, dt, playing ? 1 : 3);
