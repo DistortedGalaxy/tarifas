@@ -669,7 +669,7 @@ test('no secret comes out, what was changed is written down without what was sen
   const all = heard.join('\n');
   for (const secret of [...Object.values(SECRETS), 'pi_payment', ME, process.env.CITY_URL!]) assert.ok(!all.includes(secret), secret);
   const mine = logged.filter((l) => l.startsWith('[mcp]'));
-  assert.ok(mine.some((l) => /^\[mcp\] \w{16} give_codes: for kind hours finer count$/.test(l)) && mine.some((l) => /^\[mcp\] \w{16} delete_item: what=story id=/.test(l)) && mine.some((l) => /\(refused\)/.test(l)), mine.join('\n'));
+  assert.ok(mine.some((l) => /^\[mcp\] \w{16} give_codes: for kind hours finer only_past_the_queue count$/.test(l)) && mine.some((l) => /^\[mcp\] \w{16} delete_item: what=story id=/.test(l)) && mine.some((l) => /\(refused\)/.test(l)), mine.join('\n'));
   assert.ok(!mine.some((l) => /Εφημερίδα|Πού πάμε|Μυστική|justnow|get_|list_|read_/.test(l)));
   assert.deepEqual([...used].sort(), Object.keys(TOOLS).sort());
   await (await db()).execute(sql`drop table passes cascade`);

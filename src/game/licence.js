@@ -258,9 +258,9 @@ export class Licence {
   paint() {
     const { door, extra } = this, { talk } = this.g.fares, offer = this.state === 'offer';
     talk.check(offer && !this.knows ? door.ear : null); // time to see whether the microphone works
-    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to, talk.can.brings, !!this.line.first);
+    if (this.state === 'wait') return door.chosen ? undefined : door.waiting(this.last, extra?.waiting, this.sale, !!talk.can.paid, this.g.updates.next, this.towns.to, talk.can.brings, !!this.line.first, talk.got);
     if (!offer || this.knows) return;
-    door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read());
+    door.offer(this.offered, this.paid, talk.can.paid?.code, talk.plain, !!read(), talk.got);
     if (!this.loaded) door.progress(this.done || 0);
     door.hurry(this.left);
   }
@@ -330,6 +330,7 @@ export class Licence {
     this.g.others.soft = Math.max(this.g.others.soft, 5);
     this.door.close();
     this.g.fares.talk.check(null);
+    this.g.fares.talk.got = null; // they have read what their code brought
     this.on();
     this.extra?.begin();
   }
