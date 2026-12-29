@@ -432,6 +432,12 @@ test('what drivers said on the radio, and what came of it', async () => {
   const { before_a_new_game: { until: ____, ...had } } = await good('get_player', { driver: '11111111' });
   await good('bring_progress_back', { driver: '11111111' });
   assert.deepEqual([had, (await d.select().from(s.saves).where(whose))[0].items], [{ euros: 87.4, rides: 12 }, own(87.4, 12)]);
+  const before = (await d.select().from(s.passes)).length;
+  await bad('give_pass', { driver: '11111112', hours: 168 }, /Δεν/), await bad('give_pass', { driver: '11111111', hours: 5 }, /./);
+  assert.match((await good('give_pass', { driver: '11111111', hours: 168 })).ok, /^Έχει πάσο ως [^.]+ στις \d+:\d\d\.$/), await bad('give_pass', { driver: '11111111', hours: 24 }, /Έχει ήδη πάσο/);
+  const { passes: [given], pass: now, paid_euros } = await good('get_player', { driver: '11111111' });
+  assert.deepEqual([given.kind, given.hours, given.not_told_yet, now.kind, paid_euros, (await d.select().from(s.passes)).length - before], ['gift', 168, true, 'gift', 0, 1]);
+  await d.delete(s.passes).where(eq(s.passes.playerId, YOU));
   assert.match((await good('give_things', { driver: '11111111', things: ['gps'] })).ok, /^GPS:/), assert.match((await good('give_things', { driver: '11111111', things: ['gps', 'brakes'] })).ok, /^Φρένα:/), await bad('give_things', { driver: '11111111', things: ['gps', 'brakes'] }, /Τα έχει ήδη/);
   assert.deepEqual([(await good('get_player', { driver: '11111111' })).in_the_cab, JSON.parse((await d.select().from(s.saves).where(whose))[0].items.tarifas).money], [['brakes', 'gps'], 87.4]);
   await d.delete(s.saves).where(whose);

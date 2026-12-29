@@ -63,7 +63,7 @@ import { BOTH } from './game/flow.js';
 import { Follow } from './game/follow.js';
 import { Last, recall, revive } from './game/last.js';
 import { Tips } from './game/tips.js';
-import { Updates, brought } from './game/updates.js';
+import { Updates, brought, gifts } from './game/updates.js';
 import { Top } from './game/top.js';
 import { Shop } from './game/shop.js';
 import { Streets } from './game/streets.js';
@@ -450,6 +450,8 @@ hud.onPaid = async (renew) => {
   if (renew) licence.line.renew();
   return can;
 };
+// a pass from /admin comes to whoever is at the wheel. The city has to hear of it as well, unless they came with it
+record.onGift = gifts({ ready: () => !fares.talk.busy && !licence.extra?.mine, look: () => hud.onPaid(!fares.talk.can.paid), tell: (what) => updates.tell(what), read: () => record.gifted() });
 hud.hears();
 hud.onAllow = () => (sound.start(), fares.talk.allow());
 fares.talk.mic.wide = fill;
