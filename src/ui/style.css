@@ -575,6 +575,7 @@ body:not(.touch) .thumbs { display: none; }
 .legend { display: flex; background: #fbf6e8; box-shadow: 0 0 0 1.5px #a58e63, 0 6px 22px rgba(60,45,15,.25); }
 .legend > * { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: #2b2417; font: 700 15px var(--text); }
 .legend button { cursor: pointer; }
+@media (max-width: 1440px) { body:not(.touch) .legend { display: grid; grid-template-columns: repeat(3, auto); } } /* two rows: in one, six of them would lie on what the map says beside them (hud.js) */
 .legend svg { width: 24px; height: 24px; flex: none; }
 @media (hover: hover) { .legend button:not([aria-pressed=true]):hover { background: #efe4c8; } .atlas:enabled:hover u { background: #fff; } } /* a finger leaves no mouse behind */
 .legend button[aria-pressed=true] { background: #16150f; color: #fff; }
