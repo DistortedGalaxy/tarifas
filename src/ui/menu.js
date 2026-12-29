@@ -78,7 +78,9 @@ function signs() {
 /** The same in words, right under the start button: the road sign alone was taken for scenery, also by those who looked for the other city (29 Dec 2026). */
 function change() {
   const open = onwards(CITY.id, document.documentElement.dataset.cities);
-  return open.length ? `<p class="change">Είστε ${where(CITY.id)}. ${open.map(({ id }) => `<a href="${to(id)}" data-city="${id}">Αλλαγή σε ${SIGNS[id].is}</a>`).join(' ')}</p>` : '';
+  if (!open.length) return '';
+  const link = ({ id }, says = '') => `<a href="${to(id)}" data-city="${id}">${says}${SIGNS[id].is}</a>`;
+  return `<p class="change">Είστε ${where(CITY.id)}. ${open.length > 1 ? `Αλλαγή σε ${open.slice(0, -1).map((o) => link(o)).join(', ')} ή ${link(open.at(-1))}` : link(open[0], 'Αλλαγή σε ')}</p>`;
 }
 
 const READ = 1000; // milliseconds in which nobody has read why there is no microphone
