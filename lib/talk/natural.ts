@@ -12,7 +12,7 @@ const WORDS = 'τον|την|στον|στην|έναν|δεν|μην|αυτόν
 const FIRST = new RegExp(`(?<![${LETTER}])(${WORDS}) (?=([${LETTER}]+))`, 'giu');
 const OTHER = new RegExp(`(?<![${LETTER}])(των|εκατόν) (?=([${LETTER}]+))`, 'giu');
 /** What a word may do to the next one, or to the one before: a line in pieces is never cut between them. */
-const OPEN = new RegExp(`(?<![${LETTER}${LATIN}])(?:(?:${WORDS}|των|εκατόν|από|και|σε|με|για|το|τα|θα|να|που|δύο) )*[${LETTER}${LATIN}]*$`, 'iu');
+const OPEN = new RegExp(`(?<![${LETTER}${LATIN}])(?:\\[[^\\]]*|(?:(?:${WORDS}|των|εκατόν|από|και|σε|με|για|το|τα|θα|να|που|δύο) )*[${LETTER}${LATIN}]*)$`, 'iu');
 
 const before = (words: string, next: string) => new RegExp(`(?<![${LETTER}])(${words}) (?=(?:${next}))`, 'giu'), END = `(?![${LETTER}])`;
 /** Words that lose a vowel to the next one when people talk among themselves: «απ’ την Αθήνα», «το ’χω», «κι εγώ». Names stay whole: «Λιοσίων και Αγίου Μελετίου». */
@@ -29,6 +29,8 @@ const COUNT: Record<string, string> = { επτά: 'εφτά', οκτώ: 'οχτ�
 const NUMBER = new RegExp(`(?<![${LETTER}])(?:${Object.keys(COUNT).join('|')})${END}`, 'giu');
 /** «δυο ώρες», but «τις δύο» and «δύο και μισή». */
 const TWO = new RegExp(`(?<![${LETTER}])(δ)ύο (?=(?!(?:και|κι|με|σε|στ[οηα]ν?|στις|στους|τοις|από|για|ή|παρά)${END})[α-ωά-ώ])`, 'giu');
+/** How something is to be said, «[out of breath]», is for the voice service alone. */
+const TAG = /\[[a-z ]+\]/g;
 const like = (was: string, now: string) => (was[0] === was[0].toLowerCase() ? now : now[0].toUpperCase() + now.slice(1));
 
 function talk(text: string) {
@@ -38,7 +40,8 @@ function talk(text: string) {
 
 /** One line, as it is said. careful: by somebody who swallows nothing (CAREFUL in voices.ts). */
 export function natural(text: string, careful = false) {
-  const words = foreign(text).replace(NUMBER, (w) => like(w, COUNT[w.toLowerCase()])).replace(TWO, '$1υο ');
+  const tags: string[] = [], bare = text.replace(TAG, (t) => (tags.push(t), '\u0001'));
+  const words = foreign(bare).replace(NUMBER, (w) => like(w, COUNT[w.toLowerCase()])).replace(TWO, '$1υο ');
   return (careful ? words : talk(words)).replace(OTHER, (all, word: string, next: string) => {
     const low = next.toLowerCase(), voiced = VOICED[low[0]] && !/^(μπ|ντ|γκ|τζ|τσ)/.test(low) && !HARD.test(low);
     if (next.length > 1 && next === next.toUpperCase()) return all;
@@ -53,7 +56,7 @@ export function natural(text: string, careful = false) {
   }).replace(/\0(τσ)/giu, (_, c: string) => c[0] + 'ζ').replace(new RegExp(`\\0([${LETTER}])`, 'gu'), (_, c: string) => {
     const v = VOICED[c.toLowerCase()];
     return c === c.toLowerCase() ? v : v[0].toUpperCase() + v[1];
-  });
+  }).replace(/\u0001/g, () => tags.shift()!);
 }
 
 /** The same for a line that comes piece by piece: what is not yet sure waits for the next piece, a word or two. */
