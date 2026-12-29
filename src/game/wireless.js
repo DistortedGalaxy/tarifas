@@ -26,11 +26,11 @@ const TAIL = 150; // milliseconds: the last syllable often comes after the finge
 const TAP = 450; // milliseconds: whoever lets go sooner has only tapped the button, and has said nothing
 const HELD = 500; // milliseconds: a city that answers later than this has let others go first
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
-const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
+const WRONG = { attack: 'προσβολή ή επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
 const OTHERS = { attack: 'βρισιές ή απειλές', hate: 'μίσος', filth: 'χυδαιότητες', contact: 'προσωπικά στοιχεία', press: 'επίμονο φλερτ' }; // the same, for those who hear that somebody was cut
 const YEARS = 3 * 365 * 86400; // from here on it is for good
 const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
-const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
+const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // where neither was clear enough alone
 const PRESS = 'επίμονο φλερτ σε οδηγό που δεν το θέλει'; // a compliment passes, and so do two
 const PACK = 'πολλοί μαζί εναντίον ενός οδηγού'; // also for what would pass alone
 export const AI = 'Το αποφάσισε αυτόματα το AI που ελέγχει τον ασύρματο.\nΔεν σας ανέφερε κανένας παίκτης.'; // on the sign. On 26 Dec 2026 several thought that somebody had reported them, and went for that one. Nobody can
@@ -570,9 +570,9 @@ export default class Wireless {
     if ((this.fine &&= line.waiting < most)) line.send(finer);
   }
   /** Over most of the screen, until they have put it away. They were driving, and now they see nothing: the cab stands at once, and stays where it is (main.js asks for `sign`). A cab that stands runs into nobody. */
-  scold(text, head = 'Παρακαλώ να μιλάτε όμορφα στους συναδέλφους', kind = false) {
+  scold(text, head = 'Παρακαλώ να μιλάτε όμορφα στους συναδέλφους', kind = false, use = kind ? 'air young' : 'air strike') {
     const { car, record } = this.g;
-    record.use(kind ? 'air young' : 'air strike');
+    record.use(use);
     void this.release();
     this.sign?.remove();
     Object.assign(car, { v: 0, side: 0, yaw: 0 });
@@ -593,6 +593,10 @@ export default class Wireless {
     this.agreed = false;
     this.choose(false);
     this.tune(false);
+  }
+  /** They have asked a colleague for a contact or given one out, for the first time and in a friendly way (lib/moderate.ts). They may go on speaking. next: for how long they may not if they do it again. */
+  swap(next) {
+    this.scold(`Στον ασύρματο ακούνε και άγνωστοι. Γι’ αυτό δεν ζητάμε και δεν δίνουμε Instagram, τηλέφωνα, email ή άλλα στοιχεία, ούτε φιλικά. Τώρα δεν σας κλείνουμε τον ασύρματο. Αν ξαναγίνει, δεν θα μιλάτε για ${long(next)}.`, 'Όχι στοιχεία επικοινωνίας στον ασύρματο', true, 'air swap');
   }
   /** They have spoken for Golden Dawn, Kasidiaris or the Nazis (lib/shield.ts). For good, and it says so. They go on hearing it. The sign comes once for as long as the page is open: whoever presses the key again reads a line. */
   extreme({ who }) {

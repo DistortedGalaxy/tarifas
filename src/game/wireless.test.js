@@ -481,11 +481,11 @@ test('a strike says for how long, what it was for and what the next one brings',
   w.hear = Wireless.prototype.hear;
   for (const [secs, next, more] of [[3600, 43200], [43200, 86400], [86400, 86400], [3600, 43200, { soon: 86400, within: 120 }], [86400, 86400, { again: true }]]) w.hear({ t: 'quiet', secs, next, kind: 'attack', ...more });
   assert.deepEqual([signs, said], [[
-    'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: 12 ώρες.',
-    'Για 12 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: 24 ώρες.',
-    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη.',
-    'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη. Την επόμενη φορά: 12 ώρες. Αν γίνει στα πρώτα 2 λεπτά αφού επιστρέψετε: 24 ώρες.',
-    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: επίθεση σε άλλον παίκτη, μόλις επιστρέψατε.',
+    'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: προσβολή ή επίθεση σε άλλον παίκτη. Την επόμενη φορά: 12 ώρες.',
+    'Για 12 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: προσβολή ή επίθεση σε άλλον παίκτη. Την επόμενη φορά: 24 ώρες.',
+    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: προσβολή ή επίθεση σε άλλον παίκτη.',
+    'Για μία ώρα ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: προσβολή ή επίθεση σε άλλον παίκτη. Την επόμενη φορά: 12 ώρες. Αν γίνει στα πρώτα 2 λεπτά αφού επιστρέψετε: 24 ώρες.',
+    'Για 24 ώρες ακούτε τον ασύρματο, αλλά δεν μιλάτε. Λόγος: προσβολή ή επίθεση σε άλλον παίκτη, μόλις επιστρέψατε.',
   ], []]);
   const kinds = readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g);
   for (const kind of kinds) signs.length = 0, w.hear({ t: 'quiet', secs: 300, next: 3600, kind }), assert.match(signs[0], /Λόγος: [α-ωά-ώ ]+\. Την/, kind); // each one that the referee knows has its word here
@@ -553,6 +553,12 @@ test('whoever has said that they are a child reads kind words, and the wireless 
   } finally {
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, writable: true, value: real });
   }
+});
+test('who has swapped contacts for the first time reads that it is not allowed, and that they may go on speaking', () => {
+  const signs = [], w = Object.assign(Object.create(Wireless.prototype), { scold: (...sign) => signs.push(sign) });
+  w.swap(3600);
+  const [[text, head, kind, use]] = signs;
+  assert.match(text, /Instagram.*Τώρα δεν σας κλείνουμε τον ασύρματο\..*για μία ώρα\.$/), assert.match(head, /στοιχεία/), assert.deepEqual([kind, use], [true, 'air swap']);
 });
 test('how loud the wireless is stays in the browser, is never nothing, and is heard at once', () => {
   const kept = new Map(), before = globalThis.localStorage, said = [];
