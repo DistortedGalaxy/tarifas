@@ -603,7 +603,7 @@ export const TOOLS: Record<string, Tool> = {
   }),
   list_instagram_messages: tool({
     title: 'Private messages on Instagram', reads: true, world: true, admins: true,
-    about: `Who has written to the game's account on Instagram in private, the conversation that moved last first and ${PAGE} at a time, each with its last message. waits_for_us: that one is theirs, so perhaps somebody still has to answer. Read the whole conversation with read_instagram_messages before you say so. Asked at Instagram each time and never kept here: do not keep them elsewhere either. answer_instagram_message sends an answer. good_until: how long our key for it is good. It is exchanged for a fresh one by itself, as long as somebody reads now and then.`,
+    about: `Who has written to the game's account on Instagram in private, the conversation that moved last first and ${PAGE} at a time, each with its last message. waits_for_us: that one is theirs, so perhaps somebody still has to answer. Read the whole conversation with read_instagram_messages before you say so. Asked at Instagram each time and never kept here: do not keep them elsewhere either. answer_instagram_message sends an answer. good_until: how long our key for it is good, if it runs out at all. Then it is exchanged for a fresh one by itself, as long as somebody reads now and then.`,
     takes: z.strictObject({ after: z.string().max(1000).optional().describe('next_page of the page before') }),
     async run({ after }) {
       const { us, until, list, after: next } = await conversations(after);

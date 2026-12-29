@@ -17,7 +17,7 @@ globalThis.fetch = async (to, init) => {
   const u = new URL(String(to));
   asked.push(u);
   if (init?.method === 'POST') sent.push({ path: u.pathname + u.search, key: new Headers(init.headers).get('authorization'), body: JSON.parse(String(init.body)) });
-  assert.equal(u.origin, 'https://graph.instagram.com');
+  assert.equal(u.origin, (u.searchParams.get('access_token') ?? new Headers(init?.headers).get('authorization')!.slice(7)).startsWith('IG') ? 'https://graph.instagram.com' : 'https://graph.facebook.com');
   const { status = 200, ...is } = (says(u) ?? (u.pathname.endsWith('/me') ? { id: '1', user_id: '777', username: 'tarifas.cab' } : u.pathname === '/refresh_access_token' ? no(10, 'too young') : no(1))) as { status?: number };
   return Response.json(is, { status });
 };
@@ -99,11 +99,23 @@ test('what is wrong is said, and never with the key in it', async () => {
   await fails(/λείπει το INSTAGRAM_TOKEN/);
   assert.equal(asked.length, 0);
 });
-const talk = (...data: object[]): Says => (u) => (u.pathname === '/v26.0/aWdfZAG06' ? { ...THREAD, messages: { data } } : u.pathname === '/v26.0/777/messages' ? { recipient_id: '42', message_id: 'm' } : undefined);
+const talk = (...data: object[]): Says => (u) => (u.pathname === '/v26.0/aWdfZAG06' ? { ...THREAD, messages: { data } } : /^\/v26\.0\/(me|900)\/messages$/.test(u.pathname) ? { recipient_id: '42', message_id: 'm' } : undefined);
 test('an answer goes to whoever wrote to us, with the key in the header and not in the address', async () => {
   says = talk(wrote(us, '08:20:00', { message: 'Ένα λεπτό' }), wrote(them, '08:15:00', { message: 'Καλησπέρα' }));
   assert.deepEqual(await reply('aWdfZAG06', ' Γεια σας! ', now), { who: 'maria' });
-  assert.deepEqual(sent, [{ path: '/v26.0/777/messages', key: `Bearer ${FIRST}`, body: { recipient: { id: '42' }, message: { text: 'Γεια σας!' } } }]);
+  assert.deepEqual(sent, [{ path: '/v26.0/me/messages', key: `Bearer ${FIRST}`, body: { recipient: { id: '42' }, message: { text: 'Γεια σας!' } } }]);
+});
+test('a key of the newer kind goes to the other address, finds our account by its name and is never exchanged', async () => {
+  process.env.INSTAGRAM_TOKEN = 'EAAnew';
+  const at = talk(wrote(them, '08:15:00', { message: 'Καλησπέρα' })), accounts = (...data: object[]): Says => (u) => (u.pathname === '/v26.0/me/assigned_instagram_accounts' ? { data } : u.pathname === '/v26.0/900/conversations' ? { data: [THREAD] } : at(u));
+  says = accounts({ id: '800', username: 'another' }, { id: '900', username: 'tarifas.cab' });
+  const r = await conversations(undefined, now);
+  assert.deepEqual([r.us, r.until, r.list.map((c) => c.who), fresh()], ['tarifas.cab', undefined, ['maria'], 0]);
+  assert.equal((await messages('aWdfZAG06', now)).who, 'maria');
+  await reply('aWdfZAG06', 'Γεια', now);
+  assert.deepEqual(sent.map((m) => [m.path, m.key]), [['/v26.0/900/messages', 'Bearer EAAnew']]);
+  says = accounts({ id: '800', username: 'another' });
+  await assert.rejects(conversations(undefined, now), /δεν είναι για το @tarifas\.cab/);
 });
 test('no answer after a day, to nobody, twice, or too long', async () => {
   const fails = async (text: string, why: RegExp, at = now) => { await assert.rejects(reply('aWdfZAG06', text, at), why); assert.equal(sent.length, 0); };
