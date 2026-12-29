@@ -78,6 +78,21 @@ test('a page that is loaded anew goes on listening, if the one before did and a 
   d.leave(), (d.on = false), d.leave();
   assert.equal(next(), false); // it had been switched off
 });
+test('it is said on the channel that is on, and on all of them only once each time that is asked for', async () => {
+  const { d } = desk(), to = [];
+  d.line.n = 3, (d.line.say = (m) => m.t === 'talk' && to.push(m.n));
+  const say = async () => { void d.press(), await soon(), d.hear({ t: 'mine', ears: 1 }), await d.release(); };
+  await say(), d.every(true), await say(), await say();
+  assert.deepEqual([to, d.all], [[3, 0, 3], false]);
+  d.every(true), void d.press(), await soon(), d.every(false), assert.equal(d.all, true, 'not in the middle of it');
+  d.hear({ t: 'busy' }), assert.equal(d.all, true, 'nobody has heard it yet');
+});
+test('if the channel closes while they speak on it they are not heard on the first', async () => {
+  const { d } = desk();
+  d.line.n = 2, void d.press(), await soon(), d.hear({ t: 'mine', ears: 1 });
+  d.hear({ t: 'set', radio: 1 });
+  assert.deepEqual([d.mine, d.note, d.line.n], [false, 'Το 2 είναι κλειστό τώρα. Ακούτε το 1', 1]);
+});
 test('where the browser wants a press first, any will do', () => {
   const { d } = desk();
   let asked = 0;
@@ -133,6 +148,10 @@ test('a channel is chosen by its number, also while the wireless is off, and a c
   d.hear({ t: 'set', radio: 1 }), assert.deepEqual(now(), [0, 1, SHUT], 'it has closed while we were on it');
   d.say(''), said.splice(0), d.to(1), assert.deepEqual([...now(), said], [0, 1, '', []]);
   d.to(2), assert.deepEqual([...now(), said], [0, 1, SHUT, []]);
+  d.hear({ t: 'set', radio: 1, third: 1 }), d.to(2), assert.deepEqual([...now(), said], [1, 1, SHUT, []], 'only the third is there');
+  d.to(3), assert.deepEqual(said.splice(0), [{ t: 'channel', n: 3 }]);
+  d.hear({ t: 'set', radio: 1, third: 3 }), assert.deepEqual(now(), [3, 3, SHUT]);
+  d.hear({ t: 'set', radio: 1 }), assert.deepEqual(now(), [0, 1, 'Το 3 είναι κλειστό. Ακούτε το 1']);
 });
 test('the page that comes next goes on with the same channel', () => {
   const kept = {}, { d } = desk(), next = desk().d;

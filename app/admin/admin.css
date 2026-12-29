@@ -126,6 +126,8 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .listen[data-now=mine] .hold { background: #fff; color: var(--bad); }
 .listen .ways { display: flex; gap: 2px; padding: 2px; border: 1px solid currentColor; border-radius: 3px; }
 .listen .ways button { min-width: 30px; padding: 3px 9px; border: 0; border-radius: 2px; font-weight: 700; } .listen .ways button[aria-pressed=true] { background: #fff; color: var(--ink); opacity: 1; }
+.listen .hold b { font-weight: 700; white-space: nowrap; }
+.listen .every[aria-pressed=true] { background: var(--cab); border-color: var(--cab); color: var(--ink); opacity: 1; } .listen[data-now=theirs] .every[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .listen .ways [data-shut] { opacity: .45; text-decoration: line-through; }
 .listen kbd { margin-right: 8px; padding: 0 6px; border-radius: 3px; background: rgb(128 128 128 / .4); font: inherit; }
 .listen select { width: auto; padding: 5px 8px; border: 1px solid currentColor; border-radius: 3px; background: none; font-size: inherit; font-weight: inherit; cursor: pointer; }
@@ -592,6 +594,14 @@ h2 + .list { margin-top: 10px; }
 .item summary { font-size: 14px; color: var(--soft); width: max-content; }
 @media (max-width: 620px) { .item { grid-template-columns: 1fr; } .item .act { justify-content: flex-start; } }
 
+/* who may not speak on the wireless: everybody on one line, in columns */
+.muted li { display: grid; grid-template-columns: 30px 64px 106px minmax(0, 1fr) auto; gap: 0 8px; align-items: center; min-height: 38px; padding: 4px 0; border-top: 1px solid var(--rule); font-size: 13.5px; }
+.muted .plate { width: 30px; height: 20px; border-width: 1.5px; border-radius: 4px; font-size: 12.5px; } .muted .plate.none { visibility: hidden; }
+.muted .whom { justify-self: start; font-variant-numeric: tabular-nums; } .muted .till { white-space: nowrap; } .muted .soft { font-size: 12.5px; }
+.muted .plain { padding: 4px 9px; font-size: 12.5px; white-space: nowrap; } .muted .acts:has(.note:not(:empty)) { grid-column: 1 / -1; justify-items: end; }
+section > .find:has(+ .muted) { margin: 10px 0; } .rest { margin: 6px 0 2px; } .muted ~ .fold { margin-top: 6px; border-top: 1px solid var(--rule); padding-top: 4px; }
+@media (max-width: 620px) { .muted li { grid-template-columns: 30px auto minmax(0, 1fr) auto; gap: 1px 10px; padding: 7px 0; } .muted .till { grid-area: 2 / 1 / 3 / 3; } .muted .soft { grid-area: 2 / 3 / 3 / 4; } .muted .acts { grid-area: 1 / 4 / 3 / 5; } .muted .plain { min-height: 36px; } .muted .acts:has(.note:not(:empty)) { grid-area: 3 / 1 / 4 / -1; } }
+
 /* the sign of a cab, as on the map */
 .plate { display: grid; place-content: center; width: 38px; height: 27px; padding: 0; border: 2px solid #16150f; border-radius: 6px; background: #c9c5ba; color: #16150f; font: 800 15px/1 var(--text); }
 a.plate { text-decoration: none; }
@@ -677,7 +687,8 @@ a.plate { text-decoration: none; }
 /* a channel of the wireless is its number: the first pale, the second dark, and so are its bars in the strip of hours */
 .way { display: inline-grid; place-content: center; justify-self: start; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 4px; background: #cdd9f4; color: var(--ink); font-weight: 800; font-size: 12px; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .way[data-n="2"] { background: var(--ink); color: #fff; }
-.way[data-n="0"] { background: linear-gradient(90deg, #cdd9f4 50%, var(--ink) 50%); word-spacing: .55em; color: transparent; }
+.way[data-n="3"] { background: var(--cab); }
+.way[data-n="0"] { background: linear-gradient(90deg, #cdd9f4 33%, var(--ink) 33% 67%, var(--cab) 67%); color: transparent; }
 .plate.base, .airs .plate.base { width: auto; padding: 0 6px; background: var(--bad); color: #fff; }
 .line.now { align-items: center; background: #fdf0c4; box-shadow: inset 3px 0 var(--cab); animation: now .32s cubic-bezier(.2, .8, .2, 1); }
 .line.now .time { font-weight: 700; color: var(--bad); }
@@ -719,7 +730,7 @@ a.plate { text-decoration: none; }
 .side .wave { flex: 1; }
 .side .long { font-variant-numeric: tabular-nums; }
 .side[data-shut] { min-height: 52px; background: none; box-shadow: inset 0 0 0 1px var(--rule); } .side[data-shut] .way { opacity: .35; } .side[data-shut] b { color: var(--soft); } .side[data-shut] .is { grid-area: 1 / 3 / 3 / 5; height: auto; white-space: normal; }
-/* who may speak in a city, and whether there is a second channel in all of them */
+/* who may speak in a city, and whether there is a second channel in all of them, and one for the experienced */
 .airs form, .second { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
 .airs form { margin-top: 6px; }
 .airs form b, .second b { font-size: 14px; }

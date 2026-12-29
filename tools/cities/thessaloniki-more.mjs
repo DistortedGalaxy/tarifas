@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 process.env.CITY_ID = 'thessaloniki'; // before anything asks which city it is
-const [G, { ARCHED, GLASS, LOUVRE, OFFICE, PUNCHED, ROUGH, SLABS, circle, grow }, { build, dome, facing, hoop, light, out }] = await Promise.all(['../geo.mjs', '../site.mjs', '../more.mjs'].map((f) => import(f)));
+const [G, { ARCHED, ARCHES, GLASS, LOUVRE, OFFICE, PUNCHED, ROUGH, SLABS, SLOTS, circle, grow }, { build, dome, facing, hoop, light, out }] = await Promise.all(['../geo.mjs', '../site.mjs', '../more.mjs'].map((f) => import(f)));
+const [{ archway, balcony, flag }, { DIGS }] = await Promise.all(['../centre.mjs', '../../src/cities/thessaloniki/digs.js'].map((f) => import(f)));
 
 const { sin, cos, PI } = Math;
 /** A round or oval plate on a wall: a window, a clock. */
@@ -358,6 +359,259 @@ function university(S, [b]) {
   for (const F of S.faces(P)) { const n = Math.round(F.L / 1.55); for (let k = 0; k <= n; k++) { const t = (k / n) * 2 - 1, u = 0.2 + ((F.L - 0.4) * k) / n, lean = 0.5 * t ** 3; F.beam(u, 7.8, u - lean, 13.5, 0.4, 0, 0.5, fin); } }
 }
 
+/** Μουσείο Μακεδονικού Αγώνα, 1893 by Ernst Ziller as the Greek consulate: two tall storeys on a base of terracotta blocks, white pilasters with Ionic heads, a balustrade before a low roof of tiles. */
+function consulate(S, [b]) {
+  const [A, B, C, D] = b.rings[0], P = b.rings[0], c = [(A[0] + C[0]) / 2, (A[1] + C[1]) / 2], wall = 0xe9e3cd, white = 0xf4f1e8, clay = 0xa75a35, wood = 0x94683f, iron = 0x26282a;
+  const base = 1.5, floor = 6.7, eave = 12;
+  S.flood = 0.4;
+  S.settle(P, 0.5);
+  S.prism(grow(P, 0.12), 0, base, clay, { pat: [ROUGH, 1.3, 0.5] }), S.prism(grow(P, 0.17), base, base + 0.28, white);
+  S.prism(P, base, eave, wall);
+  S.prism(grow(P, 0.05), floor - 0.62, floor - 0.28, clay), S.prism(grow(P, 0.16), floor - 0.28, floor, white), S.prism(grow(P, 0.1), floor - 0.85, floor - 0.62, white);
+  S.prism(grow(P, 0.05), eave - 0.75, eave - 0.35, clay), S.prism(grow(P, 0.42), eave - 0.1, eave + 0.16, white, { roof: 0xc9c3b4 }), S.prism(grow(P, 0.55), eave + 0.16, eave + 0.3, white, { roof: 0xc9c3b4 });
+  S.prism(grow(P, -1.3), eave + 0.3, eave + 2.3, 0xa9583c, { shape: 2, rh: 2, roof: 0xa9583c });
+  /** A window with panel, frame and a hood on brackets; both shutters are closed, as on every photograph. */
+  const window = (F, u, y, h, { door } = {}) => {
+    F.box(u - 0.92, u + 0.92, 0, 0.07, y - (door ? 0 : 1.05), y + h + 0.24, white), door || F.box(u - 0.6, u + 0.6, 0.07, 0.11, y - 0.85, y - 0.25, wall), door || F.box(u - 1, u + 1, 0, 0.16, y - 0.14, y, white);
+    F.box(u - 0.66, u + 0.66, 0, 0.09, y, y + h, 0x3c2a1c);
+    for (const s of [-0.33, 0.33]) F.box(u + s - 0.31, u + s + 0.31, 0, 0.13, y + 0.04, y + h - 0.04, wood, { pat: [LOUVRE, 1, 0.11] });
+    F.box(u - 1.05, u + 1.05, 0, 0.32, y + h + 0.42, y + h + 0.56, white), F.box(u - 0.92, u + 0.92, 0, 0.18, y + h + 0.24, y + h + 0.42, white);
+  };
+  const perch = (F, u0, u1) => {
+    balcony(F, u0, u1, floor, { out: 1.15, col: white });
+    for (let k = 0, n = Math.round((u1 - u0) / 1.1); k <= n; k++) { const u = u0 + 0.15 + ((u1 - u0 - 0.3) * k) / n; F.S.prism(F.quad(u - 0.05, u + 0.05, 0, 0.9), floor - 0.75, floor - 0.1, iron, { shape: 3, rh: 0.5, dir: (out(F) + 180) % 360, pat: [SLABS, 0.2, 0.2] }); }
+  };
+  const sides = [[S.face(D, A, c), 3, 1], [S.face(D, C, c), 4, 2], [S.face(C, B, c), 3, 1], [S.face(A, B, c), 4, 0]];
+  for (const [F, n, perched] of sides) {
+    // on the long sides the name stands between the first window and the corner
+    const w = (F.L - 1.6) / n, at = (k) => (n === 4 ? [4.7, 8.6, 11.7, 15.7][k] : 0.8 + w * (k + 0.5)), doors = perched === 1 ? [1] : perched ? [1, 2] : [];
+    for (let k = 0; k < n; k++) {
+      const entry = F === sides[2][0] && k === 1;
+      if (entry) light(F, at(k), 1.7, base - 0.2, 5.5, { flat: true, door: true, glass: 0x7d4a28, frame: white, rim: 0.25 }); else window(F, at(k), 2.9, 2.6);
+      window(F, at(k), doors.includes(k) ? floor + 0.12 : 7.9, doors.includes(k) ? 3.35 : 2.55, { door: doors.includes(k) });
+      F.box(at(k) - 0.5, at(k) + 0.5, 0.1, 0.15, 0.45, 1, 0x1f1d1b);
+    }
+    // the pilasters: wide ones at the corners, slim ones between the windows
+    for (let k = 0; k <= n; k++) {
+      const end = k === 0 || k === n, h = end ? 0.42 : 0.26, u = k === 0 ? h - 0.06 : k === n ? F.L - h + 0.06 : (at(k - 1) + at(k)) / 2;
+      for (const [y0, y1] of [[base + 0.28, floor - 0.85], [floor, eave - 0.75]]) F.box(u - h, u + h, 0, 0.1, y0, y1, white);
+      F.box(u - h - 0.16, u + h + 0.16, 0, 0.24, eave - 1.12, eave - 0.78, white), F.box(u - h - 0.08, u + h + 0.08, 0, 0.17, floor - 1.05, floor - 0.85, white);
+    }
+    if (perched) perch(F, at(doors[0]) - 1.5, at(doors.at(-1)) + 1.5);
+    // the dentils, and the balustrade between its piers
+    F.box(0, F.L, 0.05, 0.32, eave - 0.33, eave - 0.1, white, { pat: [LOUVRE, 1, 0.23] });
+    for (let k = 0; k <= n; k++) { const u = 0.25 + ((F.L - 0.5) * k) / n; F.box(u - 0.28, u + 0.28, -0.3, 0.12, eave + 0.3, eave + 1.35, white); }
+    F.box(0, F.L, -0.25, 0.05, eave + 1.08, eave + 1.25, white), F.box(0, F.L, -0.2, 0, eave + 0.4, eave + 1.08, white, { pat: [ARCHES, 0.32, 0.7], lit: 0 });
+  }
+  const [front, side, , garden] = sides.map((s) => s[0]);
+  flag(front, front.L / 2 + 0.9, 1.05, floor + 0.2, 'gr', 3.2);
+  ['ΜΟΥΣΕΙΟ', 'ΜΑΚΕΔΟΝΙΚΟΥ', 'ΑΓΩΝΑ'].forEach((t, k) => { for (const [F, u] of [[side, 2.1], [garden, 2.1]]) F.sign(t, u, 0.02, 10.4 - k * 0.4, 0.3, 0x6b4a2a); });
+}
+
+const RUBBLE = 0x937f69, BRICKS = 0x8f6650, PALE = 0xe3dccb;
+/** A ruined wall: between the points [u, height of its top] of `tops`, of rubble over courses of brick; `y` is the ground it stands on. */
+function ruin(F, tops, thick, y, { v = 0, brick = 0.45, col = RUBBLE, step = 0 } = {}) {
+  for (let k = 0; k + 1 < tops.length; k++) {
+    const [[a, p], [b, q]] = [tops[k], tops[k + 1]], low = Math.min(p, q) * brick, n = step ? Math.max(1, Math.round((b - a) / step)) : 1;
+    if (low > 0.1) F.box(a, b, v - thick / 2 - 0.03, v + thick / 2 + 0.03, y, y + low, BRICKS, { pat: [ROUGH, 0.3, 0.09] });
+    // the top is broken off in steps, no two alike
+    for (let e = 0; e < n; e++) {
+      const at = (t) => p + (q - p) * t, [l, r] = [at(e / n), at((e + 1) / n)], off = n > 1 ? sin((a + e * 1.7 + p) * 5.3) * 0.32 : 0, thin = n > 1 ? thick * (0.5 - 0.09 * (1 + cos((a + e) * 7.1))) : thick / 2;
+      F.slope(a + ((b - a) * e) / n, a + ((b - a) * (e + 1)) / n, v - thin, v + thin, y + Math.max(0, low - 0.05), y + l + off, y + r + off * 0.4, e % 3 === 1 ? 0x8b775e : col, { pat: [ROUGH, 0.3, 0.12] });
+    }
+  }
+}
+/** What holds the street up round a dig, measured from a metre below its floor (whatever begins lower than 0.4 m gets foundations three metres deep, see landmarks.js), with a low wall on top and a railing; it stops the cars. `down` gives the floor below each side. */
+function rim(S, ring, down, { col = 0xbfb39d, bar = 0x8d9498, pat = [ROUGH, 0.62, 0.27], wall = 0.5, step = 10, posts = 2 } = {}) {
+  const h = (x, z) => S.H(x, z) + 0.14 - S.y;
+  S.block(ring);
+  S.around(ring).forEach((F, i) => {
+    for (let k = 0, n = Math.max(1, Math.round(F.L / step)); k < n; k++) {
+      const [a, b] = [(F.L * k) / n, (F.L * (k + 1)) / n], [p, q] = [h(...F.at(a, 0)) + wall, h(...F.at(b, 0)) + wall], at = (u) => p + ((q - p) * (u - a)) / (b - a);
+      F.slope(a, b, -0.3, 0.05, down(i) - 0.2, p, q, col, { pat });
+      for (const y of [0.32, 0.62]) F.beam(a, p + y, b, q + y, 0.07, -0.16, -0.09, bar);
+      for (let e = 0; e < posts; e++) { const u = a + ((b - a) * e) / posts; F.box(u, u + 0.08, -0.17, -0.09, at(u) - 0.05, at(u) + 0.69, bar); }
+    }
+  });
+}
+/** A frame of its own on the ground: u along `way` from a point, v to the left of it when `side` is there. */
+const frame = (S, [x, z], [dx, dz], L, side) => S.face([x, z], [x + dx * L, z + dz * L], [x - side[0], z - side[1]]);
+
+/** The palace of Galerius, about 300: halls and corridors of brick and rubble round a court, dug out in the middle of Πλατεία Ναυαρίνου. Only what stands higher than a man is where the photographs show it; the low walls between are drawn as they generally run. */
+function palace(S) {
+  const { rim: ring, deep } = DIGS.palace, y = 1, d = [0.828, 0.561], n = [-0.561, 0.828], F = frame(S, ring[0], d, 74, n);
+  // the walls across it: `across` u gives a frame along v
+  const at = (u, v = 0) => F.at(u, v), cross = (u, L) => frame(S, at(u), n, L, d), wood = 0x5b4030;
+  S.flood = 0.45, (S.y = deep.pit - y);
+  rim(S, ring, () => y);
+  // along the north a level court, a walk of planks, and a long low wall behind it
+  F.box(4, 66, 9.6, 11, y, y + 0.22, wood, { pat: [LOUVRE, 1.2, 0.3], roof: 0x6d4e3a });
+  for (const [a, b, h] of [[6, 20, 1.5], [21.5, 38, 1.9], [39.5, 52, 1.6], [54, 66, 2]]) ruin(F, [[a, h], [(a + b) / 2, h * 1.12], [b, h * 0.85]], 0.9, y, { v: 12.2, brick: 0.7 });
+  ruin(F, [[6, 1.1], [24, 1.5], [44, 1.1], [64, 1.6]], 0.8, y, { v: 33 }), ruin(F, [[4, 1.3], [16, 1], [27, 1.5]], 0.8, y, { v: 46 }), ruin(F, [[34, 1.2], [58, 1.7]], 0.9, y, { v: 42 });
+  for (const [u, a, b, h] of [[6, 12, 33, 1.4], [13.5, 13, 30, 1.8], [29, 12, 44, 1.6], [35.5, 14, 33, 1.3], [41, 13, 42, 2], [55, 13, 33, 1.5], [65, 13, 34, 1.8], [-4, 48, 62, 1.2], [9, 46, 62, 1.4], [20, 46, 60, 1.1]]) ruin(cross(u, 64), [[a, h], [(a + b) / 2, h * 0.75], [b, h * 1.1]], 0.85, y);
+  // the high ones: a hall with buttresses and a stair, walls broken off in steps, an arch in the farther
+  const high = (K, tops, thick, v = 0) => { ruin(K, tops, thick, y, { v, brick: 0.35, step: 0.9 }), S.block(K.quad(tops[0][0], tops.at(-1)[0], v - thick / 2, v + thick / 2)); };
+  high(F, [[15, 3.4], [16.5, 6.6], [19, 7.1], [20.5, 4.6], [22, 5.6], [24.5, 6.9], [26.5, 3.2], [28, 2.4]], 1.5, 24);
+  high(cross(15.4, 40), [[16, 2.4], [18.5, 4.8], [22, 6.2], [24, 6.8]], 1.4), high(cross(26, 40), [[17, 1.8], [20, 3.6], [23.5, 5.6]], 1.4);
+  for (const u of [18, 22.6]) F.slope(u - 0.6, u + 0.6, 24.6, 26.4, y, y + 4.4, y + 5.2, BRICKS, { pat: [ROUGH, 0.42, 0.12] }), S.block(F.quad(u - 0.6, u + 0.6, 24.6, 26.4));
+  for (let k = 0; k < 9; k++) F.box(20 + k * 0.42, 20.42 + k * 0.42, 22.2, 23.3, y, y + 0.35 + k * 0.34, 0xb39d80);
+  light(F, 17.4, 1.5, y, y + 2, { v: 23.2 - 0.05, frame: BRICKS, glass: 0x1c1613, rim: 0.3, door: true });
+  high(F, [[43, 2.2], [45, 4.4], [47.5, 6.1], [50, 5.2], [52, 3.4], [55, 2.3]], 1.3, 28), light(F, 47.6, 1.5, y + 1.9, y + 4.2, { v: 27.3, frame: BRICKS, glass: 0x2a211b, rim: 0.32, door: true });
+  high(cross(59.5, 40), [[22, 2.6], [24, 5.4], [28.5, 6.3], [31, 3.7]], 1.6), high(F, [[59, 5.6], [62.5, 4.8], [65, 2.6]], 1.6, 30.4);
+  high(cross(3, 62), [[36, 2.4], [39, 4.6], [44, 4.1], [46, 2.2]], 1.4), high(F, [[31, 2.3], [33.5, 4.9], [36, 4.2], [38.5, 2.4]], 1.4, 39);
+  // blocks of marble that were found
+  for (const [u, v] of [[31, 7], [33, 6.4], [48, 6], [12, 40], [60, 38]]) F.box(u, u + 1.3, v, v + 0.6, y, y + 0.55, PALE);
+}
+/** The Octagon of the palace, probably its throne hall: eight thick walls, seven of them with a niche, and none as high as it was. Only its foot of brick goes all the way round. */
+function octagon(S) {
+  const y = 1, c = [751.2, 277.6], turned = (r, m = 8) => Array.from({ length: m }, (_, k) => { const a = 0.98 + ((k + 0.5) / m) * 2 * PI; return [c[0] + cos(a) * r, c[1] + sin(a) * r]; }), brick = { pat: [ROUGH, 0.42, 0.12] };
+  S.flood = 0.45, (S.y = DIGS.palace.deep.pit - y);
+  S.prism(turned(11.2), y, y + 1.3, BRICKS, { ...brick, holes: [turned(8.3)], roof: 0xa08c72 });
+  S.around(turned(11.1)).forEach((K, k) => {
+    const tops = [[5.4, 6.2, 5], [4.2, 3.4, 5.8], [2.2, 1.9, 2.4], [2.5, 3.6, 4.6], [6.3, 5.7, 4.4], [3.4, 2.2, 1.9], [2, 2.1, 1.8], [2.6, 5, 6]][k], half = 1.75, m = K.L / 2;
+    // a pier on each side of the niche, and a thin wall behind it that is mostly gone
+    ruin(K, [[0, tops[0]], [m - half, tops[1]]], 2.7, y, { v: -1.35, brick: 0.4, step: 1 }), ruin(K, [[m + half, tops[1]], [K.L, tops[2]]], 2.7, y, { v: -1.35, brick: 0.4, step: 1 }), ruin(K, [[m - half, Math.min(...tops) + 0.4], [m + half, Math.min(...tops) * 0.8]], 0.8, y, { v: -0.4 });
+  });
+  S.block(turned(11.2)), S.block(turned(8.5));
+}
+
+/** The Roman Agora, second century: a paved square with porches on three sides, of which bases and four columns stand; under the southern one the long vault with its row of arches, and before it shops along an old street, seven metres below Φιλίππου. */
+const AGORA = { d: [0.811, 0.585], n: [0.585, -0.811] };
+function agora(S) {
+  const { rim: ring, deep } = DIGS.agora, y = 1, up = deep.dell - deep.pit + y, F = frame(S, ring[0], AGORA.d, 128, AGORA.n), cross = (u, L) => frame(S, F.at(u, 0), AGORA.n, L, AGORA.d), dark = 0x231e1a;
+  S.flood = 0.55, (S.y = deep.pit - y);
+  rim(S, ring, (i) => (i === 0 || i === ring.length - 1 ? y : up), { col: 0xc6b39f, bar: 0x2f3a38, step: 18, posts: 3 });
+  // the wall of the vault and its arches: rings of brick on piers of marble blocks, among them three wide ones
+  const rock = { pat: [ROUGH, 0.42, 0.17] }, V = S.face(F.at(0, 11), F.at(100, 11), F.at(50, 20)), few = (from, n) => Array.from({ length: n }, (_, k) => [from + k * 3.3, 0.95, 2.5]);
+  F.box(0, 100, 11, 12.4, y, up + 0.1, 0xa3917a, rock);
+  for (const [u, r, h] of [[8, 1.7, 3.1], ...few(16, 7), [41.5, 1.9, 3.4], ...few(48, 7), [73.5, 1.9, 3.4], ...few(80, 6)]) {
+    light(V, u, 2 * r, y, y + h, { frame: BRICKS, glass: dark, rim: 0.42, door: true });
+    for (const s of [-1, 1]) V.box(u + s * (r + 0.27) - 0.3, u + s * (r + 0.27) + 0.3, 0, 0.16, y, y + h - r, 0xc6bba6, { pat: [SLABS, 0.6, 0.45] }), V.box(u + s * (r + 0.27) - 0.38, u + s * (r + 0.27) + 0.38, 0, 0.24, y + h - r, y + h - r + 0.2, PALE);
+  }
+  F.box(100, 100.8, 0, 12.4, y, up + 0.1, 0xa3917a, rock);
+  // rooms before it, and the street with its slabs
+  for (const u of [3, 13, 24, 34, 46, 56, 66, 77, 88]) ruin(cross(u, 11), [[5, 0.9], [8, 1.7], [10.9, 2.3 - (u % 4) * 0.3]], 0.7, y);
+  ruin(F, [[2, 1], [20, 1.4], [36, 0.8]], 0.7, y, { v: 5 }), ruin(F, [[40, 1.3], [62, 1]], 0.7, y, { v: 5 }), ruin(F, [[78, 1.5], [98, 1.1]], 0.7, y, { v: 5 });
+  F.box(1, 98, 1, 3.6, y, y + 0.18, 0xb8b2a3, { pat: [ROUGH, 1.1, 0.7], roof: 0xc4beb0 });
+  // the door frame of marble, with half of the next
+  for (const u of [66.6, 68.8, 71.6]) F.box(u - 0.24, u + 0.24, 4.6, 5.2, y, y + 3.6, 0xddd6c6);
+  F.box(66.2, 69.2, 4.5, 5.3, y + 3.6, y + 4.1, 0xe6dfcf), F.box(66, 72, 4.4, 5.4, y, y + 0.3, 0xd2cab8);
+  // the porches on the square: a floor, two steps of marble, bases in two rows; and the columns that were set up again
+  const bases = (K, us, v) => { for (const u of us) K.box(u - 0.45, u + 0.45, v - 0.45, v + 0.45, up + 0.3, up + 0.62, PALE); }, every = (a, step, n) => Array.from({ length: n }, (_, k) => a + k * step), floor = { roof: 0xcfc6b2 };
+  F.box(5, 104, 12.4, 25, up - 0.2, up + 0.3, 0xd6cdb9, floor), F.box(17, 88, 25, 25.8, up - 0.2, up + 0.14, 0xe3dccb);
+  bases(F, every(10, 5.2, 18), 14), bases(F, every(20, 5.2, 14), 23.5);
+  F.box(88, 104, 25, 90, up - 0.2, up + 0.3, 0xd6cdb9, floor), F.box(87, 88, 25, 90, up - 0.2, up + 0.14, 0xe9e3d6);
+  for (const u of [90, 97.5]) for (const v of every(30, 4.6, 13)) bases(F, [u], v);
+  F.columns([90], 43.8, 0.42, up + 0.3, up + 7.3, 0xe5dfd0, 8), F.columns([62], 23.5, 0.42, up + 0.3, up + 2.6, 0xe5dfd0, 8);
+  F.box(5, 16, 25, 44, up - 0.2, up + 0.3, 0xd6cdb9, floor);
+  bases(F, [15], 27), bases(F, [15], 42);
+  for (const v of [30.5, 34, 37.5]) F.columns([14.8], v, 0.38, up + 0.3, up + 6.2, 0xeae5d8, 8);
+  S.block(F.quad(14.3, 15.3, 30, 38)), S.block(F.quad(89.5, 90.5, 43.3, 44.3));
+  // what is left of the marble floor of the square
+  for (const [u, v, w, h] of [[70, 34, 14, 9], [60, 40, 11, 5], [74, 48, 10, 12]]) F.box(u, u + w, v, v + h, up - 0.2, up + 0.07, 0xcfcac0, { roof: 0xd9d5cc });
+}
+/** The small theatre beside the square, for music and later for beasts: rows of marble in a half circle, a floor of pale slabs, and towards the square the brick wall of its stage with five doors framed in marble. */
+function odeon(S, [b]) {
+  const up = 1, P = b.rings[0], [a, e] = [P[9], P[10]], c = [(a[0] + e[0]) / 2, (a[1] + e[1]) / 2], K = S.face(a, e, [490, -558]), m = K.L / 2, way = Math.atan2(-K.n[1], -K.n[0]), low = up - 0.1;
+  const half = (r, k = 12) => Array.from({ length: k + 1 }, (_, i) => { const t = way - PI / 2 + (i / k) * PI; return [c[0] + cos(t) * r, c[1] + sin(t) * r]; }), row = (r, R, y0, y1, col, o) => S.prism([...half(R), ...half(r).reverse()], y0, y1, col, o);
+  S.flood = 0.55, (S.y = DIGS.agora.deep.dell - up);
+  S.prism(half(7.4), low, up + 0.12, 0xd5d3cf, { roof: 0xdcdbd8 });
+  row(7.2, 7.9, low, up + 1.5, 0xa88a6c, { pat: [ROUGH, 0.5, 0.24], roof: 0xcfc8b8 });
+  for (let k = 0; k < 10; k++) row(7.9 + k * 0.72, 7.95 + (k + 1) * 0.72, low, up + 1.6 + k * 0.42, k % 5 === 4 ? 0xc2b7a2 : 0xd6d1c5, { roof: k % 5 === 4 ? 0xc6bda9 : 0xe0dcd2 });
+  row(15.1, 15.9, low, up + 6.1, RUBBLE, { pat: [ROUGH, 0.5, 0.24] });
+  // the stage
+  K.box(0.3, K.L - 0.3, -2.4, 0, low, up + 1.1, 0xb39a7c, { pat: [ROUGH, 0.42, 0.16] });
+  for (let k = 0; k < 5; k++) { const u = m + (k - 2) * 5.2; for (const s of [-0.75, 0.75]) K.box(u + s - 0.2, u + s + 0.2, -0.9, 0.12, low, up + 2.7, 0xe9e5da); K.box(u - 1.05, u + 1.05, -0.9, 0.16, up + 2.7, up + 3.05, 0xf0ece2); if (k < 4) K.box(u + 1.3, u + 3.9, -1.1, -0.1, up + 1, up + 1.9 + (k % 2) * 0.5, BRICKS, { pat: [ROUGH, 0.42, 0.12] }); }
+  for (const u of [-0.6, K.L + 0.6]) K.box(u - 0.9, u + 0.9, -4, 0.4, low, up + 4.2, RUBBLE, { pat: [ROUGH, 0.5, 0.24] });
+}
+
+/** Where Ακροπόλεως goes through the walls of the Επταπύργιο: an arch with a ring of red brick two courses deep. The map leaves a gap there; the wall is as thick, as high and of the colours of its pieces on both sides. */
+function castleArch(S) {
+  const F = S.face([1252.9, -1088.9], [1262.7, -1087.3], [1257, -1098]), m = F.L / 2 - 0.85, r = 3.4, spring = 2.15, col = 0xc2ae8c, top = 0xa89a78, brick = 0xa9583e, rock = { pat: [ROUGH, 0.46, 0.21], roof: top };
+  S.flood = 0.7;
+  archway(F, m, r, -2, 0, spring, 7.85, col, { n: 12, ring: 0.7, o: rock });
+  hoop(F, m, r - 0.02, 0.62, -2.08, 0.1, spring, brick, 12);
+  for (const [a, b, h] of [[0, m - r, 7.75], [m + r, F.L, 8.05]]) F.box(a, b, -2, 0, 0, h, col, rock);
+  for (const s of [-1, 1]) F.box(m + s * (r + 0.31) - 0.31, m + s * (r + 0.31) + 0.31, -2.08, 0.1, 0, spring + 0.1, brick, { pat: [ROUGH, 0.36, 0.11] });
+  for (const y of [6.1]) F.box(0, F.L, -2.05, 0.05, y, y + 0.42, 0xbd8a70, { pat: [ROUGH, 0.36, 0.1] });
+  // stumps of the battlements
+  for (const [u, w, h] of [[2.6, 1.2, 0.5], [4.6, 1.3, 0.75], [8.4, 0.9, 1.7]]) F.box(u, u + w, -0.7, 0, 7.8, 8 + h, col, rock);
+  S.block(F.quad(0, m - r - 0.3, -2, 0)), S.block(F.quad(m + r + 0.3, F.L, -2, 0));
+}
+
+/** The house on Μοναστηρίου with a petrol station in its ground floor. On our map the kerb is two metres from its wall, too near for a cab to stop at a pump (tools/fuel.mjs), so the pumps stand under the house and nobody sells anything there. */
+function filling(S, [b]) {
+  const P = b.rings[0], c = [-1319, -1491], F = S.face(P[1], P[2], c), W = S.face(P[4], P[5], c), L = F.L, wall = 0xe9e2cf, white = 0xf3f1ea, low = 4.3, floor = 3, n = 6, top = low + n * floor, deep = 3.4, teal = 0x1f7a78, cream = 0xf0e6c8;
+  const [l, r] = [F.at(L, -deep), F.at(0, -deep)];
+  S.flood = 0.3;
+  S.settle(P, 0.4);
+  // the ground floor stands back behind the pumps
+  S.prism([P[0], r, l, ...P.slice(3)], 0, low, 0xdcd6c6);
+  S.prism(P, low, top, wall, { roof: 0xb8b2a4 }), S.prism(P, low - 0.12, low, 0xe7e2d5), S.prism(grow(P, 0.06), top - 0.05, top + 0.25, white, { roof: 0xb8b2a4 });
+  F.box(0, 0.75, -deep, 0, 0, low, wall), F.box(L - 0.35, L, -0.35, 0, 0, low, wall);
+  F.box(1, 5.2, -deep, -deep + 0.1, 0.3, 2.9, 0x26343c, { pat: [GLASS, 1.4, 2.6], from: 0.3, lit: 0.9 }), F.box(5.6, 8.6, -deep, -deep + 0.08, 0.1, 2.9, 0x8f9698, { pat: [LOUVRE, 3, 0.12] }), F.box(9, L - 0.6, -deep, -deep + 0.08, 0, 2.9, white);
+  F.box(0.75, L, -deep, -deep + 0.2, 3, 3.6, teal), F.sign('MINI MARKET', 3.1, -deep + 0.2, 3.3, 0.36, 0xfdf6e2, { glow: 1 });
+  F.box(0.75, L - 0.05, -0.3, 0.12, low - 0.95, low - 0.15, cream, { flood: 0.8 }), F.box(0.75, L - 0.05, -0.32, 0.14, low - 0.35, low - 0.15, teal), F.sign('ΓΚΑΖ', 3, 0.12, low - 0.64, 0.42, 0x1f5a58, { glow: 1 }), F.sign('ΥΓΡΑ ΚΑΥΣΙΜΑ · ΠΛΥΝΤΗΡΙΟ', 8.6, 0.12, low - 0.64, 0.26, 0x1f5a58, { glow: 1 });
+  F.box(1.4, L - 2, -1.55, -0.35, -0.1, 0.16, 0xe3b92e);
+  for (const u of [2.3, 5.4, 8.4]) F.box(u - 0.42, u + 0.42, -1.2, -0.66, 0.16, 1.9, white), F.box(u - 0.44, u + 0.44, -1.22, -0.64, 1.9, 2.15, teal), F.box(u - 0.26, u + 0.26, -0.66, -0.63, 1.2, 1.6, 0x1d2a30), F.box(u - 0.44, u + 0.44, -1.22, -0.64, 0.16, 0.5, teal), F.box(u + 0.46, u + 0.54, -1, -0.8, 0.7, 1.7, 0x1d1d1d);
+  F.box(L - 1.5, L - 0.75, -0.7, -0.45, 0.1, 3, teal), F.box(L - 1.42, L - 0.83, -0.46, -0.42, 0.7, 2.8, 0x14181a), ['1,789', '1,614', '1,049'].forEach((t, k) => F.sign(t, L - 1.12, -0.42, 2.45 - k * 0.55, 0.24, 0xff5a3c, { glow: 1 }));
+  // six storeys of balconies with white bars, and awnings here and there
+  for (let k = 0; k < n; k++) {
+    const y = low + k * floor;
+    for (const [u, w, h] of [[2.4, 1.5, 2.3], [4.6, 0.9, 1.5], [6.4, 1.9, 2.3], [8.8, 0.9, 1.5], [10.9, 1.8, 2.3]]) light(F, u, w, y + (h < 2 ? 0.95 : 0.12), y + 2.42, { flat: true, frame: white, rim: 0.07, bars: [w / 2, 2.4], lit: 0.4 });
+    F.box(1.2, L - 0.1, 0, 1.25, y - 0.08, y + 0.1, white);
+    for (const [q] of [[F.quad(1.2, L - 0.1, 1.2, 1.25)], [F.quad(1.2, 1.25, 0, 1.25)], [F.quad(L - 0.15, L - 0.1, 0, 1.25)]]) S.prism(q, y + 0.1, y + 1.02, white, { pat: [SLOTS, 0.14, 0.92], from: y + 0.1, lit: 0 });
+    if (k % 2 || k === 0) { const u = k === 0 ? 1.6 : 6.6 - k * 0.4; S.prism(F.quad(u, u + 4.4, 0.02, 1.35), y + 1.95, y + 2.75, [0xe7dcc0, 0xc98f62, 0xc9a27c, 0xbf7d57, 0, 0xd9cdb0][k], { shape: 3, rh: 0.7, dir: (out(F) + 180) % 360 }); }
+    for (const u of [2.6, 6.2]) light(W, u, 1.3, y + 0.95, y + 2.35, { flat: true, frame: white, rim: 0.07 });
+  }
+  S.prism(F.quad(3, L - 2, -9, -4), top + 0.2, top + 2.8, wall, { roof: 0xb8b2a4 });
+}
+
+/** Μονή Λαζαριστών, 1886, the house of the Lazarist fathers and now of the State Theatre and a museum: a long wing with stepped gables, and at a right angle to it one with arcades on two storeys. The big hall beside it is of 1997 and stays as the map has it. */
+function lazarists(S, [b, porch]) {
+  const P = b.rings[0], N = [P[10][0] + P[8][0] - P[9][0], P[10][1] + P[8][1] - P[9][1]], wing = [P[8], P[9], P[10], N], c = [-776, -2835], wall = 0xe6d8b2, white = 0xf1ecdc, tiles = 0x9a4f38, glass = 0x2d3035, eave = 12.6, plain = { flat: true, frame: white, rim: 0.2, glass };
+  S.flood = 0.35;
+  S.settle(wing, 0.6);
+  const sides = S.faces(wing), [E, G, W, K] = sides, m = K.L / 2;
+  S.prism(grow(wing, 0.06), 0, 1.1, 0xd8cfb8), S.prism(wing, 1, eave + 4, wall, { shape: 1, rh: 4, dir: out(E), roof: tiles });
+  for (const F of [E, W]) F.box(-0.02, F.L + 0.02, -0.4, 0.35, eave - 0.05, eave + 0.12, tiles), F.box(0, F.L, 0, 0.12, eave - 0.75, eave - 0.05, white);
+  for (const F of [E, W]) {
+    const n = 10, w = F.L / n;
+    for (let k = 0; k < n; k++) {
+      const u = w * (k + 0.5);
+      light(F, u, 1.25, 1.9, 4.5, { ...plain, bars: [0.63, 0.65] }), light(F, u, 1.2, 6, 8.2, { ...plain, bars: [0.6, 0.73] }), light(F, u, 1.2, 9.4, 11.1, { ...plain, bars: [0.6, 0.85] });
+      for (const s of [-1, 1]) F.beam(s < 0 ? u - 0.95 : u, s < 0 ? 4.72 : 5.35, s < 0 ? u : u + 0.95, s < 0 ? 5.35 : 4.72, 0.16, 0, 0.12, white);
+    }
+    for (const u of [0.3, w * 2, F.L - w * 2, F.L - 0.3]) F.box(u - 0.22, u + 0.22, 0, 0.1, 1.1, eave - 0.7, white);
+    for (const k of [2, 4, 6, 8]) S.prism(F.quad(w * k - 0.65, w * k + 0.65, -2.6, -0.5), eave, eave + 1.75, wall, { shape: 1, rh: 0.55, dir: F.along(), roof: tiles }), F.box(w * k - 0.38, w * k + 0.38, -0.5, -0.46, eave + 0.4, eave + 1.1, glass);
+  }
+  // both gables rise in steps between two stones with the signs of the order
+  for (const F of [K, G]) {
+    [[7.1, 0.9], [5.7, 1.75], [4.3, 2.6], [2.9, 3.45], [1.5, 4.2]].forEach(([h, y]) => { F.box(m - h, m + h, -0.55, 0.06, eave - 0.1, eave + y, wall); for (const s of [-1, 1]) F.box(m + s * (h - 0.35) - 0.75, m + s * (h - 0.35) + 0.45, -0.62, 0.13, eave + y, eave + y + 0.12, white); });
+    F.box(m - 0.75, m + 0.75, -0.6, 0.12, eave + 4.2, eave + 5.9, white, { shape: 1, rh: 0.6, dir: F.along(), roof: white });
+    for (const u of [0.45, F.L - 0.45]) F.box(u - 0.5, u + 0.5, -0.9, 0.12, eave - 0.1, eave + 1.75, white, { shape: 1, rh: 0.35, dir: F.along(), roof: white });
+    F.box(m - 1.15, m + 1.15, 0, 0.1, eave + 0.45, eave + 1.6, glass, { shape: 4, rh: 1.15, dir: F.along() }), hoop(F, m, 1.15, 0.28, 0, 0.14, eave + 0.45, white, 8);
+    F.box(0, F.L, 0, 0.12, eave - 0.75, eave - 0.45, white);
+    for (const u of [0.35, m - 2.5, m + 2.5, F.L - 0.35]) F.box(u - 0.2, u + 0.2, 0, 0.11, 1.1, eave - 0.7, white);
+    for (const u of [m - 4.7, m, m + 4.7]) light(F, u, 1.45, 1.6, 4.3, { ...plain, bars: [0.72, 0.68], door: u === m }), light(F, u, 1.45, 5.9, 8.5, { ...plain, bars: [0.72, 0.65] }), light(F, u, 1.45, 9.4, 11.3, { ...plain, bars: [0.72, 0.95] });
+  }
+  // the lower wing, with its arcade towards the court; its back we have not seen
+  const arm = [P[3], N, P[0], P[2]], A = S.face(P[3], N, [-797, -2864]), end = [P[4], P[5], P[6], P[7]], low = 8.4;
+  for (const q of [arm, end]) S.prism(q, 0, low + 2, wall, { shape: 1, rh: 2, dir: out(A), roof: tiles }), S.prism(grow(q, 0.25), low - 0.1, low + 0.1, tiles, { holes: [grow(q, -0.4)] });
+  for (let k = 0; k < 6; k++) for (const y of [1.6, 5.2]) light(A, 21 + k * 4.4, 1.15, y, y + 2.1, { ...plain, bars: [0.58, 0.7] });
+  if (porch) {
+    const Q = porch.rings[0], long = S.around(Q).filter((f) => f.L > 20).sort((f, g) => g.a[1] + g.d[1] * 10 - f.a[1] - f.d[1] * 10)[0], n = Math.round(long.L / 3.7), w = long.L / n;
+    S.prism(grow(Q, -2), 0, 7.4, 0xcfd6d2), S.prism(Q, 7.3, 8.5, wall, { roof: tiles }), S.prism(Q, 3.7, 4.7, wall), S.prism(grow(Q, 0.05), 0, 0.9, white);
+    S.prism(long.quad(-0.2, long.L + 0.2, -7.9, 0.3), 8.45, 9.6, tiles, { shape: 3, rh: 1.1, dir: (out(long) + 180) % 360 });
+    for (let k = 0; k <= n; k++) for (const [y0, y1] of [[0.9, 3.8], [4.6, 7.4]]) long.box(Math.max(0, w * k - 0.4), Math.min(long.L, w * k + 0.4), -0.6, 0, y0, y1, wall), y0 < 1 && long.box(Math.max(0, w * k - 0.5), Math.min(long.L, w * k + 0.5), -0.65, 0.06, 3, 3.3, white);
+    for (let k = 0; k < n; k++) { for (const y of [2.95, 6.65]) hoopFill(long, w * (k + 0.5), w / 2 - 0.35, y, wall); long.box(w * (k + 0.5) - 0.3, w * (k + 0.5) + 0.3, -0.02, 0.04, 7.6, 8.15, glass); }
+  }
+}
+/** The two corners over a flat arch. */
+function hoopFill(F, u, r, y, col) {
+  for (const s of [-1, 1]) for (const [a, b, h] of [[1, 0.8, 0.3], [0.8, 0.5, 0.58]]) F.box(Math.min(u + s * a * r, u + s * b * r), Math.max(u + s * a * r, u + s * b * r), -0.55, 0, y + h, y + 0.85, col);
+}
+
 /** As in ../more.mjs: name, a place near it, the outlines it replaces (the first is the main one), recipe, from how far a road has it in sight. The numbers of the houses are those that the pieces keep. */
 export const MORE = [
   ['Υπαπαντή', [949, 94], ['w1136', 'w19542'], ypapanti, 500],
@@ -373,6 +627,14 @@ export const MORE = [
   ['Θεαγένειο', [1635, 1655], ['w4375', 'w24970', 'w24969'], theageneio, 1000],
   ['Ιπποκράτειο', [1860, 2100], ['w10891', 'w10890', 'w10892'], ippokrateio, 900],
   ['Νέο κτίριο ΑΠΘ', [1460, 320], ['w6636'], university, 700],
+  ['Μουσείο Μακεδονικού Αγώνα', [249, 183], ['w3016'], consulate, 500],
+  ['Ανάκτορα Γαλερίου', [740, 240], [], palace, 400],
+  ['Οκτάγωνο Γαλερίου', [751, 278], [], octagon, 400],
+  ['Ρωμαϊκή Αγορά', [430, -565], [], agora, 500],
+  ['Ρωμαϊκό Ωδείο', [487, -558], ['w2266'], odeon, 500],
+  ['Καμάρα Ακροπόλεως', [1257, -1088], [], castleArch, 600],
+  ['Βενζινάδικο Μοναστηρίου', [-1320, -1490], ['w26321'], filling, 500],
+  ['Μονή Λαζαριστών', [-790, -2850], ['w21918', 'w20296'], lazarists, 700],
 ];
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

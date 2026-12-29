@@ -1,4 +1,4 @@
-// The base of the wireless: an admin speaks to all drivers, over the line on which they listen to them (app/admin/(in)/listen.tsx). No player downloads this.
+// The base of the wireless: an admin speaks to the drivers on one channel, or on all, over the line on which they listen to them (app/admin/(in)/listen.tsx). No player downloads this.
 import { Coder } from './adpcm.js';
 import { Mic } from './talk.js';
 import { Listener } from './wireless.js';
@@ -8,14 +8,14 @@ const KEPT = 30; // pieces of a tenth of a second that wait until the city lets 
 const STORE = 'tarifas-desk', AWHILE = 60_000; // when the page went away with the wireless on, and for how many milliseconds the next one takes it from there
 const PATIENCE = 4000; // milliseconds for the city to answer. Without this a word that is lost would leave the button dead
 const LONGEST = 58_000; // milliseconds: about when the city ends it (`base` in server/city.ts). Sooner than that it was something else
-const SHUT = 'Το 2 είναι κλειστό τώρα. Ακούτε το 1'; // the second channel is only there while the first is full
+const SHUT = { 2: 'Το 2 είναι κλειστό τώρα. Ακούτε το 1', 3: 'Το 3 είναι κλειστό. Ακούτε το 1' }; // the second channel is only there while the first is full, the third unless an admin has closed it
 const NO = { NotFoundError: 'Δεν βρέθηκε μικρόφωνο', NotReadableError: 'Το μικρόφωνο το κρατάει άλλο πρόγραμμα' };
 
 export class Desk extends Listener {
   /** voice(): what the city wants to see before an admin may speak, or null if whoever is here is none any more. city: whose drivers. */
   constructor(voice, city) {
     super(city);
-    Object.assign(this, { voice, mic: new Mic(), held: false, opening: false, asking: false, mine: false, ears: 0, note: '' });
+    Object.assign(this, { voice, mic: new Mic(), held: false, opening: false, asking: false, mine: false, all: false, ears: 0, note: '' }); // all: the next time they speak it is on every channel
   }
   turn(on, why) {
     if (on === this.on) return;
@@ -24,9 +24,9 @@ export class Desk extends Listener {
     super.turn(on, why);
     if (on) this.A.onstatechange = () => this.show();
   }
-  /** Over to a channel, and on with it if it is off. The city says who speaks there, or that there is only the first. */
+  /** Over to a channel, and on with it if it is off. The city says who speaks there, or that it is closed. */
   to(n) {
-    if (this.up && !this.channel) return this.say(n === 2 ? SHUT : '');
+    if (this.up && ((n === 2 && !this.two) || (n === 3 && !this.three) || !this.channel)) return this.say(SHUT[n] || '');
     this.line.n = n; // for when it calls
     if (!this.on) this.turn(true);
     else if (this.up && n !== this.channel) this.line.say({ t: 'channel', n });
@@ -53,13 +53,19 @@ export class Desk extends Listener {
     if (m.t === 'mine') return this.go(m.ears, m.fine);
     if (m.t === 'down' && (this.mine || this.asking)) this.drop('Η γραμμή κόπηκε. Πατήστε ξανά');
     if (m.t === 'air' && m.licence === null && this.mine) this.drop(performance.now() - this.mine > LONGEST ? 'Ως ένα λεπτό τη φορά. Πατήστε ξανά' : 'Η γραμμή κόπηκε. Πατήστε ξανά'); // the city has ended it
-    if (m.t === 'set' && m.radio && this.line.n === 2 && !m.channel) this.note = SHUT; // it has closed, or was not there
+    if (m.t === 'set' && m.radio && ((this.line.n === 2 && !m.channel) || (this.line.n === 3 && !m.third))) this.all || this.drop(), (this.note = SHUT[this.line.n]); // it has closed, or was not there. Whoever was speaking on it does not go on to others
     super.hear(m);
     if (m.t === 'up' && this.mine) (this.mine = false), (this.asking = true), (this.kept = []); // a new city has taken over, and does not know that we speak
     if (m.t === 'up' && this.asking) void this.ask();
   }
 
   // ---- hold to talk
+  /** On every channel at once, for one time: whoever forgets it would go on interrupting everybody. Otherwise it is the one that they hear. */
+  every(all) {
+    if (this.mine || this.asking) return;
+    this.all = all;
+    this.say('');
+  }
   async press() {
     this.held = true;
     this.note = '';
@@ -102,9 +108,9 @@ export class Desk extends Listener {
     const voice = await this.voice().catch(() => null);
     if (!this.asking) return;
     if (!voice) return this.drop('Δεν γίνεται τώρα. Φορτώστε ξανά τη σελίδα');
-    this.line.say({ t: 'talk', voice });
+    this.line.say({ t: 'talk', voice, n: this.all ? 0 : this.line.n });
   }
-  /** Everybody hears us from here on, and what was said while we asked. */
+  /** They hear us from here on, and what was said while we asked. */
   go(ears, fine) {
     if (!this.asking) return this.line.say({ t: 'over' });
     clearTimeout(this.late);
@@ -135,6 +141,7 @@ export class Desk extends Listener {
   /** Off the air, whoever ended it. */
   drop(note = '') {
     clearTimeout(this.late);
+    if (this.mine) this.all = false;
     this.mine = this.asking = false;
     this.kept = [];
     this.mic.air = null;
