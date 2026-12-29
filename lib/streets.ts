@@ -1,7 +1,9 @@
 // The streets, by name, in directions: the turns that come up most are recorded whole, «Δεξιά στη Σταδίου», in every voice. Of the others only the turn is heard, and the name is read.
 import { FIRST } from '../src/cities/signs.js';
 import THESSALONIKI_MADE from '../src/cities/thessaloniki/turns-made.json';
+import PATRA_MADE from '../src/cities/patra/turns-made.json';
 import THESSALONIKI from '../src/cities/thessaloniki/turns.json';
+import PATRA from '../src/cities/patra/turns.json';
 import { voices } from '../src/game/cast.js';
 import { type Line, recordings, ways } from './spoken';
 import MADE from './turns-made.json'; // which recordings came with the game, and their seconds: public/spoken, tools/street-voices.ts
@@ -19,8 +21,8 @@ const SAID: [RegExp, string][] = [
 /** The same for the cities that came later, each with what its own map writes: Greek, English. Another list than that of Athens, whose recordings are named after what was read. */
 const SAID_IN: Record<string, [RegExp, string][][]> = {
   patra: [
-    [[/25ης/, 'Εικοστής Πέμπτης'], [/28ης/, 'Εικοστής Ογδόης'], [/21ης/, 'Εικοστής Πρώτης'], [/&/, 'και'], [/ - /, ' ']],
-    [[/25is|25th/, 'Twenty-fifth'], [/28is|28th/, 'Twenty-eighth'], [/21is|21st/, 'Twenty-first'], [/&/, 'and'], [/ - /, ' ']],
+    [[/25ης/, 'Εικοστής Πέμπτης'], [/28ης/, 'Εικοστής Ογδόης'], [/21ης/, 'Εικοστής Πρώτης'], [/12ου/, 'Δωδεκάτου'], [/3ου/, 'Τρίτου'], [/6ου/, 'Έκτου'], [/Αγιού/, 'Αγίου'], [/Όθωνος-/, 'Όθωνος '], [/&/, 'και'], [/ - /, ' ']],
+    [[/25is|25th/, 'Twenty-fifth'], [/28is|28th/, 'Twenty-eighth'], [/21is|21st/, 'Twenty-first'], [/12ou/, 'Dodekatou'], [/3ou/, 'Tritou'], [/6ou/, 'Ektou'], [/-amalias/, ' Amalias'], [/Flemingk/, 'Fleming'], [/Olybiou/, 'Olympiou'], [/&/, 'and'], [/ - /, ' ']],
   ],
   thessaloniki: [
     [[/25ης/, 'Εικοστής Πέμπτης'], [/26ης/, 'Εικοστής Έκτης'], [/28ης/, 'Εικοστής Ογδόης'], [/30ής/, 'Τριακοστής'], [/17ης/, 'Δεκάτης Εβδόμης'], [/19ης/, 'Δεκάτης Ενάτης'], [/στη Γ['΄](?= Σεπτ)/, 'στην Τρίτης'], [/3ης|Γ['΄](?= Σεπτ)/, 'Τρίτης'], [/&/, 'και'], [/ - /, ' ']],
@@ -38,7 +40,7 @@ export const STREETS: Line[] = lines(TURNS).map((l) => [Math.random(), l] as con
 /** Nobody records these on the server: whoever adds to them brings the recordings along. */
 export const SOUTHERN: Line[] = [...new Map(lines([...SOUTH, ...RING]).map((l) => [l.el || l.en, l])).values()].filter((l) => !STREETS.some((s) => s.el === l.el && s.en === l.en));
 /** A city that came later has one list, and all of it came with the game: src/cities/<id>/turns.json (tools/turns.mjs), and the seconds of each recording in turns-made.json (tools/street-voices.ts). */
-export const ELSEWHERE: Record<string, { lines: Line[]; made: Record<string, number> }> = { thessaloniki: { lines: lines(THESSALONIKI, 'thessaloniki'), made: THESSALONIKI_MADE } };
+export const ELSEWHERE: Record<string, { lines: Line[]; made: Record<string, number> }> = { thessaloniki: { lines: lines(THESSALONIKI, 'thessaloniki'), made: THESSALONIKI_MADE }, patra: { lines: lines(PATRA, 'patra'), made: PATRA_MADE } };
 /** The same turn without the name, for when that comes too late. Of «Συνεχίζει η Σταδίου» nothing would be left. */
 const plain = (text: string) => text.toLowerCase().match(/^(.+?) (στ[ηο]ν?|onto|along) /)?.[1] || '';
 
