@@ -121,7 +121,7 @@ export async function givePass(player: string, hours: number): Promise<Told> {
   if (!Object.hasOwn(SPANS, hours)) return { error: 'Δεν δίνεται για τόσες ώρες.' };
   const is = await hand(player, hours);
   if (typeof is === 'string') return { error: { has: 'Έχει ήδη πάσο. Δεν άλλαξε τίποτα.', gone: 'Έχει πάει σε άλλη συσκευή, με άλλον κωδικό παίκτη.', banned: 'Δεν μπαίνει στην πόλη, οπότε το πάσο θα πήγαινε χαμένο.' }[is] };
-  return { ok: `Έχει πάσο ως ${new Date(is).toLocaleString('el', { timeZone: 'Europe/Athens', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` };
+  return { ok: `Έχει πάσο ως ${new Date(is).toLocaleString('el', { timeZone: 'Europe/Athens', day: 'numeric', month: 'long', hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })}.` };
 }
 
 // ---- the city
