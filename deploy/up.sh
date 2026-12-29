@@ -281,9 +281,20 @@ near() { cat "$SRV/near" 2> /dev/null || curl -fsS -m 2 http://169.254.169.254/m
 is_city() { curl -fsS -m 3 -o /dev/null "http://$1/city/open" 2> /dev/null; }
 far() {
   local id places name here place gone
-  for name in deploy/caddy/far/*; do if [ -f "$name" ] && ! afar "${name##*/}"; then rm "$name"; fi; done # no longer far away: over there it stops when it sees that it is not on the list
-  [ -f "$FAR" ] || return 0
-  NEAR=$(near) dc up -d gate gate-db
+  local back='' line at
+  for name in deploy/caddy/far/*; do
+    if ! [ -f "$name" ] || afar "${name##*/}"; then continue; fi # no longer far away: over there it stops when it sees that it is not on the list
+    rm "$name"
+    # And Caddy is told at once, not by the next release: what `far` wrote names the city that was here then, and the next one has another colour
+    id=${name##*/} back=1
+    line=$(cat "$MORE/$id" 2> /dev/null || true) at=$(awk '{ print $4 }' <<< "$line")
+    if [ "$id" != athens ] && [[ $line == *-far\ * ]] && [ -n "$at" ]; then echo "import {args[0]} $id ${at%:5181}" > "$MORE.new" && mv "$MORE.new" "$MORE/$id"
+    elif [ "$id" = athens ] || [[ $line == *-far\ * ]]; then rm -f "$MORE/$id"; fi
+  done
+  if [ ! -f "$FAR" ]; then [ -z "$back" ] || caddy; return 0; fi
+  # Without our address the doors would open on 127.0.0.1, where no other machine finds them: a city that is away would lose the database
+  at=$(near) && [ -n "$at" ] || { say "this machine's private address is not known: write it to $SRV/near. Nothing changed"; return 1; }
+  NEAR=$at dc up -d gate gate-db
   mkdir -p "$MORE" deploy/caddy/far
   while read -r id places <&3; do # not from where the commands in here read
     [ -n "$places" ] || continue
@@ -360,6 +371,10 @@ outpost() { # <city>
   fi
   if [ -n "$from" ] && ! obegin "$new"; then
     if [ "$from" != "$door" ]; then docker stop "${PROJECT:-tarifas}-city-$old-1" > /dev/null; obegin "$new" /alone # ours: people come back with their tickets
+    # From another machine: the one there may have closed for good before the line broke, and then nobody is the city. The door knows, a moment later
+    elif sleep 3 && ! curl -fs -m 5 -o /dev/null "$door/city/open" && sleep 2 && ! curl -fs -m 5 -o /dev/null "$door/city/open"; then
+      say "could not take over from $from, and nobody is the city any more: $id begins here, and people come back with their tickets"
+      obegin "$new" /alone
     else docker stop "${PROJECT:-tarifas}-city-$new-1" > /dev/null; say "could not take over from $from: the city stays where it is"; return 1; fi
   fi
   echo "$new" > "$SRV/colour"
