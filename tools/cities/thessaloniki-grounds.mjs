@@ -22,6 +22,7 @@ function wall(S, lines) {
   const r = dice(17 + lines.length);
   S.flood = 0.7;
   for (const [ruins, pts] of lines) {
+    if (ruins < 0) continue; // a tower that is a portrait by now (eptapyrgiou-venizelou)
     let wave = r() * 6;
     S.block(pts, false);
     for (let k = 1; k < pts.length; k++) {

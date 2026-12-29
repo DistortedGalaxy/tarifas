@@ -19,8 +19,8 @@ type Seen = Car & { turn: number };
 /** Somebody who looks after a quarter. busy: what share of the time they have worked since that was last asked. */
 export type Crew = { ask<W extends keyof Asks>(what: W, arg: Asks[W][0]): Promise<Asks[W][1]>; busy(): number; end(): void };
 
-/** How many quarters this machine is good for: two processors are for the pages, the web and the database, and Athens, which has the most drivers, gets four of the others at most, or half of all where there are more than eight. Any further city gets one for every four. With eight for Athens and four for the others it ends: each has a map of its own in memory. CITY_QUARTERS says it for a trial. */
-export const quarters = (processors = availableParallelism(), first = CITY.id === FIRST) =>
+/** How many quarters this machine is good for: two processors are for the pages, the web and the database, and Athens, which has the most drivers, gets four of the others at most, or half of all where there are more than eight. Any further city gets one for every four. With eight for Athens and four for the others it ends: each has a map of its own in memory. CITY_QUARTERS says it for a trial, and CITY_ALONE that this city has the machine to itself (deploy/city.yaml): then it counts like Athens. */
+export const quarters = (processors = availableParallelism(), first = CITY.id === FIRST || !!process.env.CITY_ALONE) =>
   +(process.env.CITY_QUARTERS || 0) || (first ? Math.max(1, Math.min(8, processors - 2, Math.max(4, Math.floor(processors / 2)))) : Math.max(1, Math.min(4, Math.floor(processors / 4))));
 
 /** A thread for each. */
