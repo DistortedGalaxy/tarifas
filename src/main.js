@@ -685,14 +685,6 @@ function drivesIn() {
   if (gaze.free) setLook(false); // the mouse is needed here
   void shop.garage(hud.kb.firstChild);
 }
-/** On the key: in and out, and from elsewhere the way to one. */
-function four() {
-  if (shop.sheets.kind === 'options') return document.getElementById('to-garage')?.click(); // the key stands on it
-  if (hud.card) return void (shop.garaged && hud.card.close());
-  if (door.open) return;
-  record.use('garage key');
-  if (garages.opens()) drivesIn();
-}
 hud.options.switches = () => {
   const { extra } = licence;
   return [
@@ -763,7 +755,6 @@ addEventListener('keydown', (e) => {
   if (e.key === '?' || e.code === 'Slash') return e.preventDefault(), hud.help(); // in Firefox this key opens the search in the page, and every key after it is written there
   if (!playing) return;
   if (e.code === 'KeyK' && shop.sheets.kind === 'options') return voices(); // it stands there as the key for it
-  if (/^(Digit|Numpad)4$/.test(e.code)) return four(); // one for each wheel
   if (hud.card && !/^(Key[WASD]|Arrow.*)$/.test(e.code)) return e.code === 'Escape' ? (e.preventDefault(), hud.card.close()) : undefined;
   if (map.here && /^(Enter|Space|Key[WASD]|Arrow.*)$/.test(e.code)) return e.preventDefault(), map.toggle(false); // knows where they are, and off they go
   tips.used(e.code);

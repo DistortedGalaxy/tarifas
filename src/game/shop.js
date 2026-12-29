@@ -46,7 +46,7 @@ export class Shop {
     this.opened = null;
     const { hud, licence, mates, top, fares } = this.g;
     this.then = null;
-    this.quiet(hud.options.show(this.sheets, from, { can, home, map: () => this.map(), rides: fares.done, place: top.last?.euros?.me?.[0], shop: (b) => void this.open([b, 'menu']), garage: (b) => (this.g.garages.opens() ? void this.garage(b) : hud.card.close()), news: (b) => this.news(b), unread: this.g.updates.unread, career: (b) => this.career(b, secs), top: top.last && ((b) => this.top(b)), mates: licence.state === 'drive' && { open: (b) => this.mates(b), asks: mates.asks, here: mates.here.size }, move: (b) => this.move(b) }));
+    this.quiet(hud.options.show(this.sheets, from, { can, home, map: () => this.map(), rides: fares.done, place: top.last?.euros?.me?.[0], shop: (b) => void this.open([b, 'menu']), news: (b) => this.news(b), unread: this.g.updates.unread, career: (b) => this.career(b, secs), top: top.last && ((b) => this.top(b)), mates: licence.state === 'drive' && { open: (b) => this.mates(b), asks: mates.asks, here: mates.here.size }, move: (b) => this.move(b) }));
   }
   /** The map, out of the menu: it opens once the menu is gone. */
   map() {
@@ -56,16 +56,15 @@ export class Shop {
     this.then = () => map.toggle(true);
     this.sheets.back(true);
   }
-  /** Their cabs, out of the menu or at once from the street. from: the button that it grows out of. */
+  /** Their cabs, from the street. from: the button that it grows out of. */
   async garage(from) {
-    const { hud, fares, record, clock } = this.g, menu = this.sheets.e, card = menu ? hud.card : this.hold();
-    if (!menu) this.opened = null;
+    const { hud, fares, record, clock } = this.g, card = this.hold();
+    this.opened = null;
     const [{ GaragePage }, music] = await Promise.all([import('../ui/garage.js'), import('./tune.js')]).catch(() => [{}]);
-    if (hud.card !== card || this.sheets.e !== menu) return; // and they have not waited for it
-    if (!GaragePage && !menu) return (hud.card = null), hud.toast('Το γκαράζ δεν άνοιξε. Δοκιμάστε σε λίγο.');
-    if (!GaragePage) return void ((from.disabled = true), (from.firstChild.firstChild.textContent = 'Το γκαράζ δεν άνοιξε. Δοκιμάστε σε λίγο. '), setTimeout(() => ((from.disabled = false), (from.firstChild.firstChild.textContent = 'Γκαράζ ')), 4000));
+    if (hud.card !== card) return; // and they have not waited for it
+    if (!GaragePage) return (hud.card = null), hud.toast('Το γκαράζ δεν άνοιξε. Δοκιμάστε σε λίγο.');
     const { talk } = fares, { fine } = talk.can;
-    hud.onUse?.('menu garage');
+    hud.onUse?.('garage');
     this.music = music;
     this.room = new GaragePage(this.sheets, from, {
       fares, pass: () => { const until = talk.can.paid?.fine || 0; return until > clock.now ? until : 0; }, busy: () => !!fares.ride || /boarding|paying/.test(fares.state), note: (what) => record.note('garage', what), sample: (id) => this.g.sound.sample(id),
