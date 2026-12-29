@@ -3,6 +3,7 @@
 import { hand } from '../cab/gears.js';
 import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
+import { knob } from './knob.js';
 import { plainOne, ticket } from './pay.js';
 import { HOW, wheel } from './wheel.js';
 import { CAN, turn, whole } from './whole.js';
@@ -16,6 +17,19 @@ function toggle({ name, key, now, turn }, tell) {
   b.tell = () => b.setAttribute('aria-checked', !!now());
   b.onclick = () => (turn(), tell());
   return b;
+}
+/** How loud something is. With − and +, because a controller only goes from button to button (pad.js). there(): whether there is anything to hear. */
+function loudness({ name, key, least, most, there, now, set }, tell) {
+  const e = el('div', 'loudness', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span>`), to = (v) => (set(Math.min(most, Math.max(least, v))), tell()), bars = knob({ name, least, most, scrolls: true, set: to });
+  const [less, more] = [['−', -1, 'Πιο σιγά'], ['+', 1, 'Πιο δυνατά']].map(([sign, by, says]) => {
+    const b = el('button', '', sign);
+    b.ariaLabel = `${name}: ${says}`;
+    b.onclick = () => to(now() + by);
+    return b;
+  });
+  e.append(less, bars, more);
+  e.tell = () => ((e.hidden = !there()), bars.tell(now()));
+  return e;
 }
 /** A line that leads to a page of its own: open(from). */
 function leads(name, open) {
@@ -49,7 +63,7 @@ export class Options {
   constructor(hud) {
     this.hud = hud;
   }
-  /** What the game can switch while one drives, as for toggle() (main.js). */
+  /** What the game can switch while one drives, as for toggle() or loudness() (main.js). */
   switches() {
     return [];
   }
@@ -58,14 +72,15 @@ export class Options {
     const { hud } = this, e = sheets.show('options', from, `<div class="page"><h2>${street ? 'Μενού' : 'Ρυθμίσεις'}</h2></div>`), page = e.querySelector('.page');
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
-    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
+    const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => (s.set ? loudness : toggle)(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
     page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
     if (street) this.road(e, page, street);
     all.push(by);
     tell();
+    this.tell = tell; // for a key that changes something meanwhile
     const beat = setInterval(tell, BEAT), stop = new AbortController();
     document.addEventListener('fullscreenchange', tell, { signal: stop.signal });
-    sheets.gone = () => (clearInterval(beat), stop.abort());
+    sheets.gone = () => (clearInterval(beat), stop.abort(), (this.tell = null));
     return e;
   }
   /** Which pedal and which button is which, for whoever has a steering wheel, or wants something else on a controller. */

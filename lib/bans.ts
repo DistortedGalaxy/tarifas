@@ -3,6 +3,7 @@
 import { sql } from 'drizzle-orm';
 import { rows } from './db';
 import { home } from './guard';
+import { owe } from './owed';
 import { type Settings, hold, settled } from './settings';
 
 export const DAYS = 30;
@@ -14,7 +15,9 @@ export const LATER = 7; // days that somebody new waits for the wireless at most
 export const both = async (player: string) => (await rows<{ id: string }>(sql`with recursive l (id) as (select ${player}::uuid union select to_id from moves join l on from_id = l.id where used_at > now() - interval '1 hour') select id from l`)).map((l) => l.id);
 /** Keeps one player out of the city until then, whatever they have paid, or with 0 lets them in again. Who is driving is out at once. A player is a browser: with another one, or without its cookie and its memory, they are somebody else. If they have just gone to another device, it is meant for them there as well. */
 export async function ban(who: string, until: number) {
-  for (const one of await both(who)) await hold('banned', one, until);
+  const all = await both(who);
+  for (const one of all) await hold('banned', one, until);
+  await owe('banned', all, until);
 }
 /** Until when this player is kept out, or 0. */
 export async function banned(who: string | null, now = Date.now()) {
