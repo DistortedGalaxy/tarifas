@@ -94,7 +94,7 @@ const moderator = new Moderator({
   city: CITY.id,
   ears: services(key, (what, n) => void use({ ['used:' + what]: n }).catch(() => {}), CITY.air),
   alarm: (what, at) => void warn(what, CITY.id, at),
-  told: (id, strike, channel) => (city.struck(id, strike.secs, 'kind' in strike ? (strike.press ? 'press' : strike.kind) : 'extreme' in strike ? 'extreme' : undefined, channel), post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer))),
+  told: (id, strike) => (city.struck(id, strike.secs, 'kind' in strike ? (strike.press ? 'press' : strike.kind) : 'extreme' in strike ? 'extreme' : undefined), post(here.get(id), JSON.stringify({ t: 'quiet', ...strike } satisfies ToPlayer))),
   thank: (id) => post(here.get(id), JSON.stringify({ ...city.set(id), thanks: true } satisfies ToPlayer)),
   report: (said, text) => city.told(said, text),
   held: (id, nothing, secs) => city.held(id, nothing, secs),
@@ -380,11 +380,14 @@ if (CITY_LICENCES || CITY_RADIO || CITY_MEMBERS) city.change({ ...city.settings,
 if (CITY_VETERANS) setInterval(() => city.veterans(city.younger), 1000);
 if (key('DATABASE_URL')) {
   let last = Promise.resolve(), next: Promise<void> | null = null; // however many ask while one look goes on, one more is enough for all of them
+  let silent: Record<string, number> | null = null; // who was off the wireless when we last looked: whoever is new there has just been taken off it
   const look = () => (next ??= last = last.then(async () => {
     next = null;
     const of = await books(new Map([...city.people.values()].flatMap((p) => (p.paid ? [[p.id, p.paid] as const] : [])))), back = await returned(), now = await settled(CITY.id), news = await recent();
     const been = await drove([...city.people.keys()], [...new Set(news.flatMap((n) => (n.city && (n.past || n.city !== CITY.id) ? [n.city] : [])))]);
     if (!closing) city.books(back, of), city.change(now), city.tell(news, (id, n) => isFor(n, been.get(id), CITY.id)); // who has handed over changes nothing any more
+    if (silent && !closing) for (const [id, until] of Object.entries(now.quiet)) if (until > Date.now() && until > (silent[id] || 0)) city.silenced(id, until);
+    silent = now.quiet;
     await plan(now.breaks);
     doors = await shut();
     city.waits = await newcomers(now.quiet);

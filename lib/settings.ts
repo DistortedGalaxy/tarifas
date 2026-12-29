@@ -5,7 +5,7 @@ import { settings } from '../db/schema';
 import { FIRST } from '../src/cities/signs.js';
 import { EVERY } from '../src/game/onair.js';
 import { CABS } from '../src/game/wire.js';
-import { type Db, db, rows } from './db';
+import { type Db, db, early, rows } from './db';
 import { handy } from './handy';
 import { GUARDS } from './shield';
 
@@ -20,6 +20,8 @@ export const PICKS = ['off', 'trial', 'all'] as const;
 export const SONNETS = ['off', 'trial', 'all'] as const;
 export const HOLDERS = 100000; // the most that an admin can say for `cap`
 export const GIFTS = 500; // the most passes in a day that a passenger can leave
+export const MONTHS = 365; // the most that an admin can say for `refundDays`
+export const LEAST = 2; // and the fewest, if it is not 0: the money goes back a day after somebody was cut off, and by then it has to be known whether that still holds
 export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const SECONDS = ['auto', 'on', 'off'] as const;
@@ -46,6 +48,7 @@ export const Settings = z.object({
   pick: z.enum(PICKS).catch('off'), // the passes in the queue as a choice with one button (lib/pick.ts). off: nobody sees that. trial: one half of those who wait, and it is counted what both halves buy. all: everybody
   sonnet: z.enum(SONNETS).catch('off'), // whether Sonnet writes what the passengers say, in place of Opus (lib/writer.ts). off: for nobody. trial: for one half of those who talk to them, and it is counted how both go on. all: for everybody
   gifts: z.number().int().min(0).max(GIFTS).catch(10), // how many passes for two hours one of the rare passengers leaves in a day, for all together (lib/gift.ts). 0: none, and he says nothing of it
+  refundDays: z.number().int().min(0).max(MONTHS).catch(0), // from how many days without the wireless, or outside of the city, whoever has paid for a pass gets the money for what is left of it back, by itself (lib/owed.ts). 0: nobody does, until an admin says so
   cap: z.number().int().min(0).max(HOLDERS).catch(0), // with that many players holding a pass that is good, of any kind, no more are sold until there are fewer again (sold() in lib/pay.ts). Whoever has one keeps it, and can buy more hours. 0: no limit
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
   members: z.boolean().catch(false), // only whoever has a pass drives in this one, for the first hours of a new city: nobody else gets a licence (server/city.ts). The others see it, and are offered a pass at its door
@@ -90,7 +93,7 @@ export async function hold(list: 'quiet' | 'banned', who: string, until: number,
   // since when, for whoever comes from the same address after that: see newcomers() in lib/bans.ts. If they are off the air already, it began then
   if (list === 'quiet' && until > now && PLAYER.test(who)) await rows(sql`
     update addresses set cut_at = now() where player_id = ${who}::uuid and last_at > now() - interval '1 day'
-    and (cut_at is null or not exists (select from settings where key = 'quiet' and (value ->> ${who}::text)::float8 > ${now}::float8)) returning ip`, on);
+    and (cut_at is null or not exists (select from settings where key = 'quiet' and (value ->> ${who}::text)::float8 > ${now}::float8)) returning ip`, on).catch((e) => { if (on || !early(e)) throw e; }); // without that column they are still taken off: the migration that brings it looks at who is
   // in one step: two at the same moment, an admin and the AI for example, would each write down a list without the other's
   await rows(sql`
     insert into settings as s (key, value) values (${list}, ${one}::jsonb)

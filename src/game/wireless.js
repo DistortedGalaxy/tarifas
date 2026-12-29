@@ -15,6 +15,9 @@ const FOR = { 1: 'δουλειά', 2: 'κουβέντα', 3: 'έμπειρους
 const HUSHED = 'tarifas-hushed'; // { since, of }: whom of the others this page does not hear, for as long as it is open. The city forgets it a minute after we have left
 const SOFT = 0.008; // seconds in which a sound comes and goes where nothing joins it: cut in the middle of a word it would click
 const LOUD = 1.35; // like the passenger, or a little more: whoever speaks here is only heard once
+const VOLUME = 'tarifas-air-volume', USUAL = 7, MOST = 10; // kept in the browser. Its least is 1 and not nothing: they would sit there and wonder why nobody speaks. For silence there is ✕
+const STEP = 2.5; // decibels
+const EVEN = 1.04, TOP = 1.4, WIDEST = 4; // what the ceiling below lets out at the usual volume, and the most that the page can play without tearing. In between it bends, so that louder than usual is louder and not broken
 const LONGEST = 15; // seconds at a time, as in server/city.ts
 const DEAF = 4; // seconds: a microphone that has given nothing at all for so long lets the others speak
 const KEPT = 22, SOME = 8; // pieces of a tenth of a second that are kept while the city lets others go first (TURN in server/turns.ts), and how many of them go out in any case
@@ -24,7 +27,8 @@ const TAP = 450; // milliseconds: whoever lets go sooner has only tapped the but
 const HELD = 500; // milliseconds: a city that answers later than this has let others go first
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
-const OTHERS = { attack: 'έβρισε ή απείλησε', hate: 'μίλησε με μίσος', filth: 'είπε χυδαιότητες', contact: 'ζήτησε ή έδωσε προσωπικά στοιχεία', press: 'ενοχλούσε άλλον επίμονα' }; // the same, for those who hear that somebody was cut
+const OTHERS = { attack: 'βρισιές ή απειλές', hate: 'μίσος', filth: 'χυδαιότητες', contact: 'προσωπικά στοιχεία', press: 'επίμονο φλερτ' }; // the same, for those who hear that somebody was cut
+const YEARS = 3 * 365 * 86400; // from here on it is for good
 const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
 const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
 const PRESS = 'επίμονο φλερτ σε οδηγό που δεν το θέλει'; // a compliment passes, and so do two
@@ -232,6 +236,16 @@ const keep = (since, on, agreed = on) => {
     localStorage.setItem(STORE, JSON.stringify({ since, on, rules: agreed ? RULES : 0 }));
   } catch {}
 };
+const volume = () => {
+  try {
+    const v = Math.round(Number(localStorage.getItem(VOLUME)));
+    return v >= 1 && v <= MOST ? v : USUAL;
+  } catch {
+    return USUAL;
+  }
+};
+/** How much louder or softer than usual that is. */
+const level = (v = volume()) => 10 ** ((STEP * (v - USUAL)) / 20);
 /** What has to be read and ticked before it opens, also only to hear it: at the wheel, in the queue and on the menu. The rules are those that a strike is for (lib/talk/referee.ts), each of them in one of the lines. */
 export const page = ({ touch, pad }) => ({
   sign: '18+', head: 'Ο ασύρματος είναι μόνο για ενήλικες.',
@@ -276,7 +290,19 @@ class Speaker {
     // evened out and kept under the ceiling, as the passenger is (audio.js): everybody has another microphone, and some whisper
     const even = new DynamicsCompressorNode(A, { threshold: -34, knee: 12, ratio: 5, attack: 0.004, release: 0.25 });
     const cap = new DynamicsCompressorNode(A, { threshold: -6, knee: 0, ratio: 20, attack: 0.001, release: 0.08 });
-    this.into.connect(node('highpass', 330)).connect(even).connect(bend).connect(node('peaking', 2000, 0.9, 5)).connect(node('lowpass', 3300)).connect(cap).connect(new GainNode(A, { gain: LOUD })).connect(to);
+    const roof = new WaveShaperNode(A, { curve: Float32Array.from({ length: 2049 }, (_, i) => {
+      const x = (i / 1024 - 1) * WIDEST, a = Math.abs(x);
+      return a <= EVEN ? x : Math.sign(x) * (EVEN + (TOP - EVEN) * Math.tanh((a - EVEN) / (TOP - EVEN)));
+    }) });
+    this.out = new GainNode(A, { gain: this.gain }); // after the evening out, which would take back most of it
+    this.into.connect(node('highpass', 330)).connect(even).connect(bend).connect(node('peaking', 2000, 0.9, 5)).connect(node('lowpass', 3300)).connect(cap).connect(this.out).connect(roof).connect(to);
+  }
+  get gain() {
+    return (LOUD * level()) / WIDEST; // a curve only knows what is between -1 and 1
+  }
+  /** The driver has turned the knob. */
+  turned() {
+    this.out.gain.setTargetAtTime(this.gain, this.A.currentTime, 0.03);
   }
   /** When what we have so far ends. */
   get next() {
@@ -586,12 +612,18 @@ export default class Wireless {
     this.shine(`Το είπατε σε ${ears === 1 ? 'έναν συνάδελφο' : `${ears} συναδέλφους`}.`, more && '+1 αστέρι');
     record.note('told', { what, stars: more ? 1 : 0, ...(asked && { asked }), rating: +fares.rating.toFixed(2) });
   }
-  /** The AI has cut somebody else, and why. Small, and only if there is nothing else to read. */
+  /** Somebody has been cut for good, for extremism. */
   cut(kind) {
-    const { hud, record } = this.g;
-    if (this.on && kind === 'extreme') return hud.toast(EXTREMISM, 8), record.use('air cut'); // this one everybody reads, whatever else is there
-    if (!this.on || !OTHERS[kind] || hud.to?.classList.contains('on')) return;
-    hud.toast(`Ασύρματος: το AI έκοψε έναν που ${OTHERS[kind]}.`, 5);
+    if (this.on && kind === 'extreme') this.g.hud.toast(EXTREMISM, 8), this.g.record.use('air cut'); // this one everybody reads, whatever else is there
+  }
+  /** So many others have been cut within the last minute, by the AI or by an admin, and for how long. most: that is the longest of several. Small, and what else is there to read goes first. */
+  cuts(m, tries = 6) {
+    const { hud, record } = this.g, { n, secs, most, kind } = m;
+    clearTimeout(this.cutsT);
+    if (!this.on) return;
+    if (hud.to?.classList.contains('on')) return void (tries && (this.cutsT = setTimeout(() => this.cuts(m, tries - 1), 2500)));
+    const time = secs > YEARS ? 'για πάντα' : `για ${secs > 82_800 && secs < 129_600 ? '1 μέρα' : long(secs).replace(/^(μία|ένα)/, '1')}`, why = OTHERS[kind] ? `, για ${OTHERS[kind]}` : '';
+    hud.toast(`${n > 1 ? `${n} οδηγοί έχασαν` : 'Ένας οδηγός έχασε'} τον ασύρματο${most ? ', ως και' : ''} ${time}${why}.`, 5);
     hud.to.classList.add('aside');
     record.use('air cut');
   }
@@ -632,7 +664,7 @@ export default class Wireless {
   /** The noise a set makes when somebody comes on or goes. */
   click(secs, later = 0) {
     const { sound } = this.g;
-    setTimeout(() => this.on && !sound.listening && sound.burst(2100, 1.1, secs, 0.12), later * 1000);
+    setTimeout(() => this.on && !sound.listening && sound.burst(2100, 1.1, secs, 0.12 * level()), later * 1000);
   }
   /** Asks once more: the button comes up under fingers that want something else, and most of the mutes were made by accident. */
   mute() {
@@ -659,6 +691,18 @@ export default class Wireless {
   get switches() {
     const others = this.open.slice(1).map((n) => ({ name: `Κανάλι ${n}`, now: () => this.channel === n, turn: () => this.go(this.channel === n ? 1 : n) }));
     return this.on ? [...others, ...[...this.muted].map((n) => ({ name: `Σίγαση στο ταξί ${n}`, now: () => this.muted.has(n), turn: () => this.hushes(n, !this.muted.has(n)) }))] : [];
+  }
+
+  /** For the menu: how loud the others are. */
+  get knob() {
+    return { name: 'Ένταση ασυρμάτου', least: 1, most: MOST, there: () => this.on, now: () => volume(), set: (v) => this.loud(v) };
+  }
+  loud(v) {
+    try {
+      localStorage.setItem(VOLUME, v);
+    } catch {}
+    this.speaker?.turned();
+    if (!this.theirs && !this.mine) this.click(0.12); // so that they hear how loud that is, also while nobody speaks
   }
 
   // ---- the second channel, which the city opens while the first is full, and the third, which is always there for those who have driven for long
