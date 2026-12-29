@@ -109,7 +109,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
   return {
     can: () => ({
       hear: offline() ? whisperReady() : !!key('ELEVENLABS_API_KEY'),
-      speak: offline() ? !!key('PIPER_TTS_URL') : !!key('ELEVENLABS_API_KEY'),
+      speak: offline() || !!key('ELEVENLABS_API_KEY'),
       quick: !offline() && !!key('TYPESAFE_API_KEY'),
       think: offline() || !!key('ANTHROPIC_API_KEY') || existsSync(join(homedir(), '.config/anthropic/credentials')),
     }),
