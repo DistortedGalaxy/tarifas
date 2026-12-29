@@ -178,6 +178,7 @@ export const passes = pgTable('passes', {
   payment: text(), // finds it again when Stripe says that the money went back
   refundedAt: timestamp('refunded_at', { withTimezone: true }), // the money went back, or an admin took the code back
   back: integer(), // how many of the cents went back, if it was not all. null: all of them, or nobody wrote it down (before 29 December 2026)
+  untold: boolean().notNull().default(false), // an admin has put it straight into their cab, and no page of theirs has said so yet (hand() in lib/gift.ts)
 }, (t) => [index('passes_player').on(t.playerId), index('passes_payment').on(t.payment)]);
 
 /** Money that goes back by itself, because whoever has the pass may not speak on the wireless, or not come in, for long (lib/owed.ts writes it down, lib/refunds.ts does it). Whose pass it is stands in `passes` alone. */
