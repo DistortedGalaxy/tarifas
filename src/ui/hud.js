@@ -753,14 +753,15 @@ export class PaperMap {
     g.font = `800 13px ${FONT}`;
     for (const c of this.cabs?.values() || []) {
       const a = (c.x - x) * k + W / 2, b = (c.z - z) * k + H / 2;
-      g.fillStyle = PLATE.cab;
-      g.strokeStyle = '#16150f';
+      const pal = this.pals?.has(c.licence); // a friend (game/mates.js)
+      g.fillStyle = pal ? '#16150f' : PLATE.cab;
+      g.strokeStyle = pal ? PLATE.cab : '#16150f';
       g.lineWidth = 2;
       g.beginPath();
       g.roundRect(a - 13, b - 10, 26, 20, 5);
       g.fill();
       g.stroke();
-      g.fillStyle = PLATE.ink;
+      g.fillStyle = pal ? PLATE.cab : PLATE.ink;
       g.fillText(c.licence, a, b + 1);
     }
     if (this.guide && !this.here) cab(g, (this.car.x - x) * k + W / 2, (this.car.z - z) * k + H / 2, this.car.h, 0.7); // it knows where it is
