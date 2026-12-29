@@ -424,14 +424,19 @@ sweep() {
 # `follow` fetches every version whole, half a gigabyte each, and git keeps them all. Its own clean-up starts with a fetch and ends with `follow`, in the middle, which leaves behind what it had written and a
 # lock that stops the next one: by 29 December 2026 that was 103 GB. So we do it, and only what this version needs stays. Nobody fetches meanwhile: we have $SRV/.lock
 packs() {
+  local pid='' group=''
+  works() { ps -C git -o stat= | awk '!/^Z/ { n = 1 } END { exit !n }'; } # somebody by hand
   [ -d .git ] || return 0
   git config gc.auto 0
-  works() { ps -C git -o stat= | awk '!/^Z/ { n = 1 } END { exit !n }'; } # somebody by hand
-  works || rm -f .git/*.lock .git/gc.log
+  if [ -f .git/gc.pid ]; then read -r pid _ < .git/gc.pid || true; fi
+  if [ -n "$pid" ] && [ "$(ps -o comm= -p "$pid")" = git ]; then # its own may have begun with the fetch of this version. It runs in a group for itself
+    group=$(ps -o pgid= -p "$pid" | tr -d ' ')
+    [ "$group" = "$(ps -o pgid= -p $$ | tr -d ' ')" ] || { kill -- "-$group" && sleep 2; }
+  fi
+  works || rm -f .git/*.lock .git/gc.log .git/gc.pid .git/objects/pack/tmp_*
   git reflog expire --expire=now --all
-  nice -n 19 git repack -adq || return 1 # first the new one, and only then the old ones go
-  works || rm -f .git/objects/pack/tmp_*
-  git prune --expire=now
+  timeout 900 nice -n 19 git repack -adq || return 1 # first the new one, and only then the old ones go
+  timeout 300 git prune --expire=now
 }
 taken() { df --output=used -m . | tail -n 1 | tr -d ' '; } # megabytes
 # What takes up the disk, for get_server, one of the tools for Claude: nobody has to come here to see it. lib/box.ts reads it
