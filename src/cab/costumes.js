@@ -286,13 +286,6 @@ function badge(out, chest, { badge: [z, y, R] }) {
   block(1.72, 0), line([1.94, 0], [2.10, 0]), block(2.32, 0), line([2.54, 0], [2.80, 0]);
   for (let i = 0; i < 4; i++) sew([[2.72 + i * 0.07, 0], [2.80 + i * 0.07, 0]], 0.21 - i * 0.055); // the head of an arrow
 }
-/** The maker's own, where it sits on every one of them: a black label with mountains before a blue evening. */
-function label(out, chest, { label: [z, y] }) {
-  const [p, n] = even(chest, 0.0062)(-z, y), m = place(p, V(0, 0, -1).addScaledVector(n, n.z), V(0, 1, 0).addScaledVector(n, -n.y)), flat = (h) => (u, v) => [V(u, v, h).applyMatrix4(m), n], on = flat(0), up = flat(0.0005), top = flat(0.001), w = 0.0170, o = { step: 0.008 }, bar = (at, u0, u1, v, half, c) => ink(out, [[u0 * w, v], [u1 * w, v]], half, at, c, 0.6, o);
-  bar(on, -1, 1, 0, 0.0082, C(0x101116)), bar(up, -0.93, 0.93, 0.0030, 0.0036, C(0x2f4682)), bar(up, -0.93, 0.93, 0.0056, 0.0010, C(0x66508a));
-  ink(out, [[-0.93, -0.0006], [-0.45, 0.0016], [-0.22, 0.0006], [0.06, 0.0042], [0.2, 0.0024], [0.34, 0.0032], [0.93, -0.0006]].map(([u, v]) => [u * w, v]), 0.0009, top, C(0x101116), 0.6, o);
-  for (let i = 0; i < 9; i++) bar(top, -0.86 + i * 0.195, -0.86 + i * 0.195 + 0.125, -0.0044 + (i % 4 === 0 ? -0.0004 : 0), 0.0014, C(0xf2f0ea)); // its name, too small to be read
-}
 /** Something that stands round the neck. at: what is round it, rows: [up, out], shade by row. */
 function round(out, collar, above, rows, part) {
   const n = collar[0].length, ring = Array.from({ length: n + 1 }, (_, c) => { const q = collar.map((row) => row[c % n]).find((q) => above(q.p) < 0) || collar.at(-1)[c % n]; return [V(...q.p), V(...q.n).setY(0).normalize()]; });
@@ -311,7 +304,7 @@ export function* costume(out, who, { P, N, front: face, cloth, thick, fit, left,
   const near = skinAt(P, [...new Set(cloth.flat())].filter((i) => P[i * 3] > -0.12)), chest = (z, y, w) => { const q = near(z, y, w); return { x: q.near < 0 ? -0.05 : q.x + thick * fit(q.x, y) }; }, skin = skinAt(P, face);
   const DO = {
     cap: () => cap(out, reach), turban: () => turban(out, reach), band: () => band(out, reach), hood: () => ((out.coat = who.coat), hood(out)), hoops: () => hoops(out, 0.030), sweat: () => sweat(out, skin, who.drop), cigar: () => cigar(out, skin),
-    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), print: () => print(out, chest), zipper: () => zipper(out, chest, P, N, cloth, thick, who), badge: () => badge(out, chest, who), label: () => label(out, chest, who), rings: () => rings(out, arm),
+    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), print: () => print(out, chest), zipper: () => zipper(out, chest, P, N, cloth, thick, who), badge: () => badge(out, chest, who), rings: () => rings(out, arm),
     neck: () => round(out, collar, above, [[-0.030, 0.014], [-0.012, 0.021], [0.008, 0.025], [0.030, 0.027], [0.038, 0.026], [0.040, 0.023], [0.036, 0.020], [0.010, 0.016]], (r) => [CUFF, r > 5 ? 0.4 : 1, 0, 0]),
     roll: () => round(out, collar, above, [[-0.030, 0.004], [-0.004, 0.006], [0.004, 0.011], [0.020, 0.012], [0.034, 0.010], [0.037, 0.006], [0.030, 0.003]], (r) => [CUFF, 0.7 + 0.3 * (r % 2), 1, 0]),
   };

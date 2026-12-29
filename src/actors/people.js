@@ -21,7 +21,7 @@ const SKIN = [0xd0a07e, 0xbf8a66, 0xa87251, 0xdcae90, 0x7d5139, 0xc79473];
 /** Somebody. r: where chance comes from; what everybody should see alike brings its own (src/street/paper.js). */
 export function look(r = Math.random) {
   const f = r() < 0.5, skirt = f && r() < 0.28;
-  // build: who is below 0.94 is a woman, and within each the higher the heavier; long hair; 1 a skirt, 2 a long coat; what they carry (0 nothing, 1 rucksack, 2 bag), 4 more for a striped jumper, 8 for the jacket of the police. 19 has a beard, an open half zip over a black T-shirt, another at the pocket, a sign of three rings, a dark hem, and boots the colour of wheat
+  // build: who is below 0.94 is a woman, and within each the higher the heavier; long hair; 1 a skirt, 2 a long coat; what they carry (0 nothing, 1 rucksack, 2 bag), 4 more for a striped jumper, 8 for the jacket of the police. 19 has a beard, an open half zip over a black T-shirt, a sign of three rings, a dark hem, and boots the colour of wheat
   const who = {
     top: new THREE.Color(pick(TOPS, r)), legs: new THREE.Color(pick(LEGS, r)), hair: new THREE.Color(pick(HAIR, r)), skin: new THREE.Color(pick(SKIN, r)),
     size: (f ? 0.9 : 0.96) + r() * 0.1,
@@ -89,7 +89,6 @@ const shader = (s) => {
           vec2 r = vec2(u - id * .0215, b.y - 1.385);
           col = mix(col, vec3(.011, .015, .024), max(front * max(step(z, gape + .0055 + .016 * smoothstep(.8, 1., open)) * step(1.255, b.y), step(abs(b.z + .034 - .08 * max(0., 1.385 - b.y)), .006) * step(1.255, b.y) * step(b.y, 1.385)), step(b.y, z > .185 ? .888 : .858)));
           col = mix(col, vec3(.004), front * step(z, gape));
-          col = mix(col, vec3(.05, .07, .22), front * step(abs(b.z + .074), .017) * step(abs(b.y - 1.390), .007));
           col = mix(col, vec3(.8, .74, .7), front * max(smoothstep(.0022, .0010, abs(length(r) - .009)), step(abs(r.x), .0055) * step(abs(r.y), .0014)));
         }
         else if (vPart.y > 7.5) col = mix(col, vec3(.86, .88, .87), max(step(abs(abs(b.y - 1.1) - .09), .024), step(1.1, b.y) * step(abs(z - .095), .022))); // the police: bright bands round it and over the shoulders

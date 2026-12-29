@@ -98,7 +98,7 @@ export const LOOKS = {
       shape: { woman: -0.95, oldMan: 0.1, long: 0.55, round: 0.35, fat: 0.18, forehead: 0.45, hump: 0.1, noseLong: 0.35, noseWide: 0.3, noseTip: 0, noseBig: 0.25, cheekBones: 0, cheeks: 0.35, jaw: 0.2, chinWide: 0.4, chinLong: 0.3, eyesBig: 0.9, eyeFold: 0, eyeBags: 0.15, browsOut: 0.3, browsTilt: 0.1, mouthWide: 0, lips: -0.05, ears: 0.3 },
       age: 0.2, woman: false, hair: 'crop', recede: 0.7, bald: 0, beard: 0, stubble: [0.85, 0.3], wear: 'zip', thick: 0.012, scarf: null, under: C(0x1b202b), tee: C(0x0b0c0f), eyes: [0.055, 0.026, 0.013], glasses: null, makeup: 0, lipstick: C(0xa9705f), brows: 0.6, seed: 29.6, bristles: true,
       ruffled: { n: 820, long: 0.030, high: 0.017, wide: 0.0034, side: 0.7, tuft: 14 },
-      zip: { collar: 0.048, falls: 1.6, pocket: [-0.034, -0.187] }, badge: [0.062, -0.187, 0.0095], label: [-0.074, -0.182], wears: ['zipper', 'badge', 'label'], holds: 'mobile', smile: -0.26, shut: 0.04, wide: 0.05,
+      zip: { collar: 0.048, falls: 1.6, pocket: [-0.034, -0.187] }, badge: [0.062, -0.187, 0.0095], wears: ['zipper', 'badge'], holds: 'mobile', smile: -0.26, shut: 0.04, wide: 0.05,
     },
   },
 };
