@@ -71,10 +71,13 @@ const set = async (row: Row, to: Partial<Row>, only = eq(refunds.state, 'waits')
 /** The money itself. Twice it cannot go: the same key is the same refund for Stripe, and before that we look whether there is one. */
 async function pay({ row, cents, payment }: Its, o: With) {
   const { at = stripe(), now = Date.now() } = o;
+  let back = row.cents;
   try {
     const { data } = await at.refunds.list({ payment_intent: payment!, limit: 10 });
     if (!(await (await db()).select({ id: refunds.id }).from(refunds).where(and(eq(refunds.id, row.id), eq(refunds.state, 'waits')))).length) return; // an admin has just said that they keep the pass
-    if (!data.some((r) => r.status !== 'failed' && r.status !== 'canceled')) {
+    const gone = data.filter((r) => r.status !== 'failed' && r.status !== 'canceled');
+    if (gone.length) back = gone.reduce((sum, r) => sum + r.amount, 0);
+    else {
       const r = await at.refunds.create({ payment_intent: payment!, ...(row.cents < cents && { amount: row.cents }), metadata: { why: row.why, automatic: 'yes' } }, { idempotencyKey: `refund/${row.id}/${+row.at}/${row.tries}` });
       if (r.status === 'failed' || r.status === 'canceled') throw new Stripe.errors.StripeInvalidRequestError({ message: r.failure_reason || r.status, type: 'invalid_request_error' });
     }
@@ -86,7 +89,7 @@ async function pay({ row, cents, payment }: Its, o: With) {
     if (failed) await count({ 'refund:failed': 1 }), await call(`failed/${row.id}/${+row.at}`, 'Μια αυτόματη επιστροφή απέτυχε', `Η Stripe αρνήθηκε ${TRIES} φορές να επιστρέψει ${euros(row.cents)}, και ο παίκτης έχει ήδη email ότι έρχονται. Κάντε την επιστροφή στη σελίδα της Stripe.`, o);
     return;
   }
-  await revoke(payment!); // Stripe tells us as well, and whoever comes second finds that it is done
+  await revoke(payment!, back); // Stripe tells us as well, and whoever comes second finds that it is done
   if (await set(row, { state: 'done', trouble: null })) await count({ 'refund:done': 1 });
 }
 

@@ -117,9 +117,9 @@ test('the pages that only show something', async () => {
   const later = await good('get_stats', { days: 7 }), { wireless } = later, [carols] = later.on_the_road.list.filter((e: Got) => e.what === 'carols');
   assert.deepEqual([st.wireless.spoke, st.wireless.counted_since, st.wireless.by_day.rows, wireless.spoke, wireless.again, wireless.by_day.rows.map((r: unknown[]) => r.slice(1)), wireless.last_24_hours.rows.map((r: unknown[]) => r.slice(1))], [0, null, [], 1, 0, [[1, 0, 2, 0]], [[1, 2]]]);
   assert.deepEqual([st.these_days.paid_rides, st.by_day.rows.reduce((n: number, r: unknown[]) => n + (r[3] as number), 0), st.by_day.rows.length, st.by_day.columns[3]], [3, 3, 7, 'paid_rides']);
-  const [, payments, paid, ...rest] = st.money.rows.at(-1) as number[], profit = rest.pop()!;
-  assert.deepEqual([rest.length + 4, payments, paid, Math.abs(rest.reduce((left, n) => left - n, paid) - profit) < 0.05], [st.money.columns.length, 1, 3, true]);
-  assert.deepEqual([st.money.all_days_together.length, st.money.all_days_together[1], st.on_the_road.nobody_yet.includes('carols'), later.on_the_road.nobody_yet.includes('carols')], [st.money.columns.length - 1, 3, true, false]);
+  const [, payments, , paid, ...rest] = st.money.rows.at(-1) as number[], profit = rest.pop()!;
+  assert.deepEqual([rest.length + 5, payments, paid, Math.abs(rest.reduce((left, n) => left - n, paid) - profit) < 0.05], [st.money.columns.length, 1, 3, true]);
+  assert.deepEqual([st.money.all_days_together.length, st.money.all_days_together[2], st.on_the_road.nobody_yet.includes('carols'), later.on_the_road.nobody_yet.includes('carols')], [st.money.columns.length - 1, 3, true, false]);
   assert.deepEqual([st.on_the_road.list, carols.what, carols.players, carols.times, carols.what_they_did.rows, carols.by_day.rows[0].slice(1)], [[], 'carols', 1, 3, [['coin', 1, 2], ['no', 1, 1]], [1, 3]]);
   const { columns, rows: levels, after_going_down } = st.picture_quality;
   assert.deepEqual([columns.length, levels.length, levels.every((r: unknown[]) => r.length === columns.length), after_going_down.length], [4, 8, true, 3]);
