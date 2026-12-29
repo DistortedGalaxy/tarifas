@@ -7,10 +7,11 @@
 //   voice  ElevenLabs: those words, spoken
 import type Anthropic from '@anthropic-ai/sdk';
 import { existsSync } from 'node:fs';
+import { Buffer } from 'node:buffer';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
-import { streamOllama } from './offline';
+import { streamOllama, wavToPcm24k } from './offline';
 import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { GANGS, type Gangs, SORTED, type Sorted, aimed, ganging, gangs, sorts, suspect } from './first';
@@ -108,7 +109,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
   return {
     can: () => ({
       hear: offline() ? whisperReady() : !!key('ELEVENLABS_API_KEY'),
-      speak: !offline() && !!key('ELEVENLABS_API_KEY'),
+      speak: offline() ? !!key('PIPER_TTS_URL') : !!key('ELEVENLABS_API_KEY'),
       quick: !offline() && !!key('TYPESAFE_API_KEY'),
       think: offline() || !!key('ANTHROPIC_API_KEY') || existsSync(join(homedir(), '.config/anthropic/credentials')),
     }),
@@ -265,7 +266,43 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       return chatting((await small<{ lines: number[] }>(f)).lines, talk.map((h) => h.licence), true).length ? large(f) : { lines: [] };
     },
     /** A live voice. It connects at once, while the words are still being written. */
-    voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
+    voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, also for the local Piper voice
+      if (offline()) {
+        let text = '';
+        let finish!: () => void;
+        const controller = new AbortController();
+        const v = {
+          onaudio: null as ((base64: string) => void) | null,
+          error: undefined as string | undefined,
+          whole: false,
+          over: new Promise<void>((ok) => { finish = ok; }),
+          write: async (bit: string) => { text += bit; },
+          end: async () => {
+            try {
+              const url = key('PIPER_TTS_URL') || 'http://127.0.0.1:5000/synthesize';
+              const response = await fetch(url, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ text }),
+                signal: controller.signal,
+              });
+              if (!response.ok) throw new Error(`Piper ${response.status}: ${(await response.text()).slice(0, 240)}`);
+              const pcm = wavToPcm24k(Buffer.from(await response.arrayBuffer()));
+              for (let at = 0; at < pcm.length; at += 16_000) {
+                if (controller.signal.aborted) break;
+                v.onaudio?.(pcm.subarray(at, Math.min(at + 16_000, pcm.length)).toString('base64'));
+              }
+              v.whole = !controller.signal.aborted;
+            } catch (e) {
+              if (!controller.signal.aborted) v.error = (e as Error).message;
+            } finally {
+              finish();
+            }
+          },
+          close: () => controller.abort(),
+        };
+        return v;
+      }
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=${SPEAKS}&output_format=${format}&language_code=${english ? 'en' : 'el'}`);
       const send = (m: object) => void (ws.readyState === 1 && ws.send(JSON.stringify(m)));
       const open = new Promise<void>((ok) => {
