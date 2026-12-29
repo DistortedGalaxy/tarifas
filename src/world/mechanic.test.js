@@ -56,12 +56,12 @@ test('its sign is read by whoever comes up the street and whoever comes down', (
 test('the house behind opens, level with the pavement, and the name is over it', async () => {
   const { work } = await import('./chunk.worker.js'), ask = (m) => new Promise((ok) => work(m, ok));
   await ask({ type: 'init', height: bytes('map/height.bin'), look: true, squares: 3, fine: true });
-  if (existsSync(inPublic('south/height.bin'))) work({ type: 'south', height: bytes('south/height.bin') });
+  for (const type of ['south', 'dytika']) if (existsSync(inPublic(`${type}/height.bin`))) work({ type, height: bytes(`${type}/height.bin`) });
   for (const s of all) {
     const [x, z] = s.at(0, s.back), near = new Set([-30, 0, 30].flatMap((a) => [-30, 0, 30].map((c) => piece(x + a, z + c).join('_')))); // the house may belong to the piece beside this one
     let names = 0;
     for (const k of near) {
-      const [i, j] = k.split('_').map(Number), from = ['south', 'map'].find((f) => existsSync(inPublic(`${f}/c/${k}.bin`)));
+      const [i, j] = k.split('_').map(Number), from = ['south', 'map', 'dytika'].find((f) => existsSync(inPublic(`${f}/c/${k}.bin`)));
       said = [];
       const { error } = from ? await ask({ type: 'detail', from, i, j }) : {};
       assert.ok(!error, error);
