@@ -48,7 +48,7 @@ import { GUIDE, counts, shifts, visits } from './log';
 import { CUTS, DOUBT, HASTY, KEEP, KNOWN, ONLY, RUDE, SOON, SPAN, SURE, type Talk, chatter, forgive as takeBack, grave, quarrel, quarters, transcript, wireless } from './moderate';
 import { COPIES, type Day, EMAILS, FEE, MAKING, PLAN, RATE, SERVER, money, spent, total } from './money';
 import { LATELY, VAT, answer } from './money'; // a line of its own for now: the one above stands beside a line that another change touches
-import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
+import { GONE, ban, breaks, change, dropQuestion, eraseRide, everyQuestion, giveCodes, givePass, headlines, invent, license, newsroom, openCity, playNow, poster, radioAd, saveQuestion, shares, silence, speaks, stories, turnQuestion, type Told } from './panel';
 import { DEAL, DEAR, DRIVEN, PLAIN } from './passes';
 import { holding, sales, sells, testing } from './pay';
 import { LAST24 } from './period';
@@ -372,7 +372,7 @@ export const TOOLS: Record<string, Tool> = {
         ...(p.pass && { pass: brief({ kind: p.pass.kind === 'paid' ? 'bought' : p.pass.kind, name: p.pass.name, finer: p.pass.fine, until: when(p.pass.until) }) }),
         ...(p.passes.length && {
           cost_euros: n1(p.cost, 2), profit_euros: n1(p.profit, 2),
-          passes: p.passes.map((c) => ({ kind: c.kind === 'paid' ? 'bought' : c.kind, ...brief({ finer: c.fine, for: c.name }), ...(c.kind === 'paid' && { euros: euro(c.cents), ...(c.back > 0 && { euros_back: euro(c.back) }) }), hours: c.hours, since: when(c.at), state: { new: 'not used yet', good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
+          passes: p.passes.map((c) => ({ kind: c.kind === 'paid' ? 'bought' : c.kind, ...brief({ finer: c.fine, for: c.name }), ...(c.kind === 'paid' && { euros: euro(c.cents), ...(c.back > 0 && { euros_back: euro(c.back) }) }), hours: c.hours, ...brief({ not_told_yet: c.untold }), since: when(c.at), state: { new: 'not used yet', good: `good until ${when(c.until)}`, over: `over since ${when(c.until)}`, gone: c.kind === 'paid' ? 'the money went back' : 'taken back' }[c.is], answers: c.said, cost_euros: n1(c.cost, 2), profit_euros: n1(c.profit, 2) })),
         }),
         ...(p.known.of && { same_address: { players: p.known.of, last: p.known.near.map((o) => ({ driver: o.id.slice(0, 8), last_seen: when(o.last), ...brief({ kept_out: o.banned }) })) } }),
         ...(p.friends.brought && { brought_friends: p.friends.brought }), ...(p.friends.by && { sent_by: { driver: p.friends.by.player.slice(0, 8), code: p.friends.by.code } }),
@@ -756,6 +756,14 @@ export const TOOLS: Record<string, Tool> = {
     async run({ driver: name }) {
       if (!(await restore(await anybody(name)))) throw new Refused('Δεν υπάρχει τίποτα από πριν γι’ αυτόν τον παίκτη.');
       return { ok: 'Τα έχει μόλις ανοίξει ξανά τη σελίδα.' };
+    },
+  }),
+  give_pass: tool({
+    title: 'Give somebody a pass', does: ['givePass'], ends: true,
+    about: 'Gives one player a plain pass for nothing, straight into their cab and without a code to type. The hours count from now. It is of the kind gift, so it is no sale and nothing of it is ever refunded. Only for who has none that is good now: to anybody else it says so and changes nothing. A page that is at the wheel hears of it within a minute, once nobody is talking, and the driver reads in one line that it is a gift from Christos and until when; any other reads it when it opens, so one that waits in the queue, or was opened before this came out on the morning of 29 December 2026, has to be loaded again for it. not_told_yet in get_player says that they have not read it. The answers cost what those of any pass do. For somebody who is not in the game, or for many, there is give_codes.',
+    takes: z.strictObject({ driver: Driver.describe('The short name from get_city, get_player or read_wireless'), hours: z.union(Object.keys(SPANS).map((h) => z.literal(+h)) as [z.ZodLiteral<number>, z.ZodLiteral<number>]) }),
+    async run({ driver: name, hours }) {
+      return (await givePass(await anybody(name), hours))!;
     },
   }),
   give_things: tool({
