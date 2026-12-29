@@ -575,7 +575,9 @@ body:not(.touch) .thumbs { display: none; }
 .legend, .atlas { position: absolute; right: calc(7vw + 20px); bottom: calc(10vh + 20px); visibility: hidden; opacity: 0; transition: opacity .2s; }
 .map.on ~ .legend:not([hidden]), .map.on ~ .atlas:not([hidden]) { visibility: visible; opacity: 1; transition: opacity .3s .2s; }
 .legend { display: flex; background: #fbf6e8; box-shadow: 0 0 0 1.5px #a58e63, 0 6px 22px rgba(60,45,15,.25); }
-.legend button { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: #2b2417; font: 700 15px var(--text); cursor: pointer; }
+.legend > * { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 14px; border: 0; background: none; color: #2b2417; font: 700 15px var(--text); }
+.legend button { cursor: pointer; }
+@media (max-width: 1440px) { body:not(.touch) .legend { display: grid; grid-template-columns: repeat(3, auto); } } /* two rows: in one, six of them would lie on what the map says beside them (hud.js) */
 .legend svg { width: 24px; height: 24px; flex: none; }
 @media (hover: hover) { .legend button:not([aria-pressed=true]):hover { background: #efe4c8; } .atlas:enabled:hover u { background: #fff; } } /* a finger leaves no mouse behind */
 .legend button[aria-pressed=true] { background: #16150f; color: #fff; }
@@ -818,7 +820,8 @@ body:not(.geared) .with-gears { display: none !important; }
 .touch .legend, .touch .atlas { right: calc(3% + 12px); bottom: calc(4% + 34px); }
 @media (max-width: 620px) {
   .touch .legend, .touch .atlas { left: calc(3% + 12px); max-width: none; }
-  .legend button { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 4px; min-width: 0; min-height: 58px; padding: 0 2px; font-size: 11.5px; }
+  .legend { flex-wrap: wrap; }
+  .legend > * { flex: 1 0 33%; box-sizing: border-box; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding: 0 2px; font-size: 13px; } /* two rows of three */
 }
 @media (max-height: 520px) { .spot { max-width: 230px; padding: 12px 15px 14px; } .spot b { font-size: 23px; } .spot p { font-size: 13.5px; } .spot button { margin-top: 10px; font-size: 17px; } }
 @media (max-height: 520px) {
