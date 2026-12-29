@@ -44,10 +44,10 @@ export async function late() {
 
 /** What new prices do. For each that changes: what it costs now and then, what is left to us of one payment, and by how much more of them there have to be for us to have as much as now, in shares of 1 (null: there is nothing left of one). And how many passes get money back, of how many people, how many cents, and what Stripe has kept of those payments and does not give back, for all of it and for the part that goes back. vat: what comes back to us of the cents, because the VAT in them is not due. */
 export type Cost = { passes: number; people: number; cents: number; vat: number; fees: number; lost: number };
-export type Plan = { changes: ({ sort: Kind; was: number; to: number; left: [now: number, then: number]; more: number | null } & Cost)[]; all: Cost; refund: boolean };
-/** What whoever confirms has seen. A few may have bought since. */
-export type Seen = { cents: number };
-const enough = (is: number, seen: Seen) => is <= seen.cents * 1.1 + 2000;
+export type Plan = { changes: ({ sort: Kind; was: number; to: number; left: [now: number, then: number]; more: number | null } & Cost)[]; all: Cost; refund: boolean; seal: string };
+/** What whoever confirms has seen, in one word: which prices change, from what and to what, whether the difference goes back, and how many cents that is. They hand it back as they got it. If anything in it has become something else, nobody has said yes to that; only of the cents there may be a few more, because somebody has bought since. */
+const sealed = (changes: { sort: Kind; was: number; to: number }[], refund: boolean, cents: number) => [...changes.map((c) => `${c.sort}.${c.was}.${c.to}`), refund ? 'refund' : 'keep', cents].join('_');
+const same = (is: string, seen: string) => { const cut = (s: string) => [s.slice(0, s.lastIndexOf('_')), Number(s.slice(s.lastIndexOf('_') + 1) || NaN)] as const, [a, n] = cut(is), [b, m] = cut(seen); return a !== b ? 'what' : n <= m * 1.1 + 2000 ? null : 'cents'; };
 class Undo extends Error {}
 
 const euros = (cents: number) => (cents / 100).toLocaleString('el', { style: 'currency', currency: 'EUR' });
@@ -60,8 +60,8 @@ export function unfit(p: Prices): string | null {
   return null;
 }
 
-/** Sets prices; those that are left out stay. Without seen nothing happens, and it only says what would. seen: what whoever confirms has read; if much more money would go by now, nothing happens either. refund: whether whoever had paid more gets the difference. */
-export async function setPrices(to: Partial<Prices>, { refund = true, seen }: { refund?: boolean; seen?: Seen } = {}): Promise<{ error: string; plan?: Plan } | { plan: Plan; set: boolean }> {
+/** Sets prices; those that are left out stay. Without seen nothing happens, and it only says what would. seen: the seal of the plan that whoever confirms has read; if it would be another one by now, or much more money, nothing happens either. refund: whether whoever had paid more gets the difference. */
+export async function setPrices(to: Partial<Prices>, { refund = true, seen }: { refund?: boolean; seen?: string } = {}): Promise<{ error: string; plan?: Plan } | { plan: Plan; set: boolean }> {
   let plan: Plan | undefined, error = '';
   try {
     await alone(async (t, ms) => {
@@ -80,18 +80,19 @@ export async function setPrices(to: Partial<Prices>, { refund = true, seen }: { 
       const [{ people }] = await rows<{ people: number }>(sql`select count(distinct coalesce(p.player_id::text, p.id))::int as people from rebates r join passes p on p.id = r.pass_id where ${inArray(sql`r.price_id`, made.map((m) => m.id))}`, t);
       const cost = (o?: { passes: number; cents: number; paid: number; people: number }): Cost => (o ? { passes: o.passes, people: o.people, cents: o.cents, vat: Math.round(o.cents - o.cents / (1 + VAT)), fees: Math.round(o.passes * FEE.each * 100 + o.paid * FEE.part), lost: Math.round(o.cents * FEE.part) } : { passes: 0, people: 0, cents: 0, vat: 0, fees: 0, lost: 0 });
       const sum = (f: (o: (typeof owed)[number]) => number) => owed.reduce((n, o) => n + f(o), 0);
+      const all = cost(owed.length ? { passes: sum((o) => o.passes), cents: sum((o) => o.cents), paid: sum((o) => o.paid), people } : undefined);
       plan = {
-        refund,
+        refund, all, seal: sealed(sorts.map((k) => ({ sort: k, was: now[k], to: next[k] })), refund, all.cents),
         changes: sorts.map((k) => { const left: [number, number] = [kept(now[k]), kept(next[k])]; return { sort: k, was: now[k], to: next[k], left, more: left[1] > 0 ? left[0] / left[1] - 1 : null, ...cost(owed.find((o) => o.sort === k)) }; }),
-        all: cost(owed.length ? { passes: sum((o) => o.passes), cents: sum((o) => o.cents), paid: sum((o) => o.paid), people } : undefined),
       };
-      if (seen && !enough(plan.all.cents, seen)) error = `Στο μεταξύ άλλαξε το ποσό: τώρα είναι ${euros(plan.all.cents)}. Δείτε το ξανά πριν αλλάξετε τις τιμές.`;
-      if (!seen || error) throw new Undo(); // all of it was only to see
+      const other = seen === undefined ? null : same(plan.seal, seen);
+      if (other) error = other === 'cents' ? `Στο μεταξύ άλλαξε το ποσό: τώρα είναι ${euros(all.cents)}. Δείτε το ξανά πριν αλλάξετε τις τιμές.` : 'Δεν είναι η αλλαγή που είδατε: άλλαξαν στο μεταξύ οι τιμές, ή δώσατε άλλες. Δείτε το ξανά πριν τις αλλάξετε.';
+      if (seen === undefined || error) throw new Undo(); // all of it was only to see
     });
   } catch (e) {
     if (!(e instanceof Undo)) throw e;
   }
-  return error ? { error, plan } : { plan: plan!, set: !!seen };
+  return error ? { error, plan } : { plan: plan!, set: seen !== undefined };
 }
 
 /** One time that a price was set, and what became of the money: how many got it, how many wait or were refused, and cents of each. */
@@ -104,5 +105,5 @@ export async function changes(most = 40): Promise<Past[]> {
     select price_id as id, ${of("state = 'done'", 'done')}, ${of("state in ('waits', 'going')", 'waits')}, ${of("state = 'failed'", 'failed')}, max(trouble) filter (where state <> 'void') as trouble from rebates r where ${inArray(sql`price_id`, list.map((p) => p.id))} group by 1`) : [];
   return list.map((p) => ({ ...p, done: 0, doneCents: 0, waits: 0, waitsCents: 0, failed: 0, failedCents: 0, trouble: null, ...sums.find((s) => s.id === p.id) }));
 }
-/** Those that Stripe has refused for good are tried once more, for instance after somebody has put money into the account there. */
-export const again = async () => (await (await db()).update(rebates).set({ state: 'waits', tries: 0, due: sql`now()` }).where(eq(rebates.state, 'failed')).returning({ id: rebates.id })).length;
+/** Those that Stripe has refused for good are tried once more (five times, as at first), for instance after somebody has put money into the account there. */
+export const again = async () => (await (await db()).update(rebates).set({ state: 'waits', due: sql`now()` }).where(eq(rebates.state, 'failed')).returning({ id: rebates.id })).length;

@@ -38,7 +38,7 @@ export function SetPrices({ now, names }: { now: Of<number>; names: Of<string> }
         {all.passes > 0 && <p className="soft">Τα χρήματα φεύγουν δέκα λεπτά μετά την αλλαγή, και μετά παίρνουν email. Αν αλλάξετε ξανά την ίδια τιμή μέσα στα δέκα λεπτά, δεν φεύγει τίποτα από την πρώτη αλλαγή.</p>}
         {ORDER.map((k) => <input key={k} type="hidden" name={k} value={typed(to[k])} />)}
         {plan.refund && <input type="hidden" name="refund" value="on" />}
-        <input type="hidden" name="seen" value={all.cents} />
+        <input type="hidden" name="seen" value={plan.seal} />
         <button className="go" disabled={busy}>{all.passes ? `Αλλάξτε τις τιμές και επιστρέψτε ${cents(all.cents / 100)}` : 'Αλλάξτε τις τιμές'}</button>
       </form>}
     </section>

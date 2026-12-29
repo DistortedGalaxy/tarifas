@@ -304,10 +304,11 @@ test('prices: first what it costs, then with that amount, and it is written down
   const d = await db(), pay = { hours: 720, until: new Date(Date.now() + 9e8), playerId: ME, cents: 1490, sort: 'long' as const };
   await d.insert(s.passes).values({ ...pay, id: 'cs_test_priced', payment: 'pi_priced' });
   const first = await good('set_prices', { month_euros: 11.9, offer_euros: 9.9 }), left = async () => (await d.select().from(s.prices)).length;
-  assert.deepEqual([first.refund_euros ?? first.all?.refund_euros, await left()], [3, 0]);
+  assert.deepEqual([first.refund_euros, first.changed, await left()], [3, false, 0]);
+  await bad('set_prices', { month_euros: 11.9, offer_euros: 9.9, refund: false, confirm: first.confirm }, /που είδατε/);
   await bad('set_prices', { month_euros: 9 }, /προσφορά/), await bad('set_prices', { week_euros: 0.5 }, /από 1,00/);
-  await good('set_prices', { month_euros: 11.9, offer_euros: 9.9, confirm_refund_euros: 3 });
-  const { price_changes: list } = await good('list_refunds'), month = list.find((c: Got) => c.pass !== list[0].pass && c.waiting) ?? list.find((c: Got) => c.waiting);
+  await good('set_prices', { month_euros: 11.9, offer_euros: 9.9, confirm: first.confirm });
+  const { price_changes: list } = await good('list_refunds'), month = list.find((c: Got) => c.waiting);
   assert.deepEqual([list.length, month.euros, month.was, month.waiting_euros, month.sent], [2, 11.9, 14.9, 3, 0]);
   assert.deepEqual(await good('retry_price_refunds'), { tried_again: 0 });
   await d.delete(s.rebates), await d.delete(s.prices), await d.delete(s.passes).where(eq(s.passes.id, 'cs_test_priced'));

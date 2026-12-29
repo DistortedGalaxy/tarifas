@@ -50,10 +50,10 @@ export async function allowed(at?: At): Promise<boolean | null> {
   if (!at) known = { is, till: Date.now() + (is ? HOUR : 60_000) };
   return is;
 }
-/** Writes to whoever was the first to have an account, who runs the game, when somebody has to do something at Stripe. */
-export async function call(name: string, is: string, say: string, { send = carry }: With, page = '/admin/money/sales') {
+/** Writes to whoever was the first to have an account, who runs the game, when somebody has to do something at Stripe. as: what it counts as. What is not about these refunds has a count of its own, one letter in a day, so that it leaves theirs alone. */
+export async function call(name: string, is: string, say: string, { send = carry }: With, page = '/admin/money/sales', as = 'refund-alarm') {
   const [to] = mails() ? await rows<{ email: string }>(sql`select email from accounts where role = 'admin' order by created_at limit 1`) : [], see = `${SITE}${page}`;
-  if (!to || (await enough('mail:refund-alarm', TOLD))) return;
+  if (!to || (await enough(`mail:${as}`, as === 'refund-alarm' ? TOLD : 1))) return;
   await send(to.email, `refund/${name}`, { subject: is, text: `${is}\n\n${say}\n\n${see}\n`, html: sheet(`<strong style="font-size:22px;line-height:1.25;font-weight:900">${is}</strong>`, `${para(say)}\n${button(see, 'Δείτε τις επιστροφές')}`) });
 }
 

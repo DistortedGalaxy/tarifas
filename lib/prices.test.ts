@@ -13,7 +13,7 @@ const { money, total } = await import('./money'), { START, wanted, reduced } = a
 const HOUR = 3600e3, DAY = 24 * HOUR, who = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`, [A, B, C, D] = [1, 2, 3, 4].map(who);
 /** A Stripe that keeps books: what was asked of it, by key, and what has gone of each payment. */
 type Refund = { id: string; payment_intent: string; amount: number; status: string; metadata: Record<string, string> };
-let books: Refund[] = [], keys = new Map<string, Refund>(), asked = 0, may = true, cut: 'before' | 'after' | null = null, no: Error | null = null, worth: Record<string, number> = {}, letters: { to: string; name: string; text: string }[] = [];
+let books: Refund[] = [], keys = new Map<string, Refund | Error>(), asked = 0, may = true, cut: 'before' | 'after' | null = null, no: Error | null = null, worth: Record<string, number> = {}, letters: { to: string; name: string; text: string }[] = [];
 const bad = (message: string, code?: string) => new Stripe.errors.StripeInvalidRequestError({ message, type: 'invalid_request_error', code }), gone = () => new Stripe.errors.StripeConnectionError({ message: 'gone', type: 'api_error' });
 const at = {
   checkout: { sessions: { retrieve: async (id: string) => ({ customer_details: { email: `${id}@example.com` } }) } },
@@ -22,10 +22,11 @@ const at = {
     create: async (p: { payment_intent: string; amount?: number; metadata: Record<string, string> }, { idempotencyKey = '' } = {}) => {
       if (p.payment_intent === 'pi_there_is_no_such_payment') throw may ? bad('none', 'resource_missing') : new Stripe.errors.StripePermissionError({ message: 'no rights', type: 'invalid_request_error' });
       asked++;
-      if (no) throw no;
       if (cut === 'before') throw gone();
       const had = keys.get(idempotencyKey);
+      if (had instanceof Error) throw had;
       if (had) return had;
+      if (no) throw keys.set(idempotencyKey, no), no;
       const left = worth[p.payment_intent] - books.filter((r) => r.payment_intent === p.payment_intent && r.status !== 'failed').reduce((n, r) => n + r.amount, 0), amount = p.amount ?? left;
       if (amount > left || amount <= 0) throw bad('more than there is');
       const r = { id: `re_${books.length}`, payment_intent: p.payment_intent, amount, status: 'succeeded', metadata: p.metadata };
@@ -50,7 +51,7 @@ const hook = async (type: string, object: object) => { const text = JSON.stringi
 const pass = async (id: string) => (await (await db()).select().from(passes).where(eq(passes.id, id)))[0];
 const all = async () => (await (await db()).select().from(rebates).orderBy(rebates.at, rebates.cents)).map((r) => [r.cents, r.state]);
 const back = (id: string) => books.filter((r) => r.payment_intent === `pi_${+id.slice(-8)}` && r.status !== 'failed').reduce((s, r) => s + r.amount, 0);
-const set = async (to: Parameters<typeof setPrices>[0], more = {}) => { const r = await setPrices(to, { seen: { cents: 1e6 }, ...more }); assert.ok(!('error' in r), JSON.stringify(r)); return r.plan; };
+const set = async (to: Parameters<typeof setPrices>[0], more = {}) => { const p = await setPrices(to, more); assert.ok(!('error' in p), JSON.stringify(p)); const r = await setPrices(to, { ...more, seen: p.plan.seal }); assert.ok(!('error' in r) && r.set, JSON.stringify(r)); return r.plan; };
 /** As if all that was done until now had been so long ago. */
 const later = (ms: number) => rows(sql`with p as (update prices set at = at - ${ms}::float8 * interval '1 ms' returning id), r as (update rebates set due = due - ${ms}::float8 * interval '1 ms' returning id) update passes set created_at = created_at - ${ms}::float8 * interval '1 ms' returning id`);
 const NEW = { short: 590, long: 1190, deal: 990, fine: 1390 };
@@ -164,7 +165,7 @@ test('when Stripe says no we stop after five times, say so once, and can try aga
   const a = await buys(A, 'long', 1490);
   await buys(B, 'long', 1490), await set(NEW), (no = bad('no'));
   for (let h = 0; h < 8; h++) await after(CALM + 1000 + h * 1.01 * HOUR);
-  assert.deepEqual([asked, (await all()).map(([, s]) => s), (await changes()).find((c) => c.sort === 'long')!.failed, letters.map((l) => l.to), !!(await held(A))], [10, ['failed', 'failed'], 2, ['boss@example.com', 'boss@example.com'].slice(0, letters.length), true]);
+  assert.deepEqual([asked, (await all()).map(([, s]) => s), (await changes()).find((c) => c.sort === 'long')!.failed, letters.map((l) => l.to), !!(await held(A))], [10, ['failed', 'failed'], 2, ['boss@example.com'], true]);
   assert.equal((await setPrices({ long: 1180 }) as { plan: { all: { cents: number } } }).plan.all.cents, 20, 'what failed is not promised a second time');
   no = null;
   assert.equal(await again(), 2);
@@ -180,12 +181,19 @@ test('without the right to give money back nothing is lost', async () => {
 });
 test('prices that cannot be, and an amount that has grown', async () => {
   for (const [to, why] of [[{ long: 1100 }, /προσφορά/], [{ short: 1490 }, /7 μέρες/], [{ long: 1700 }, /Excellence/], [{ short: 59 }, /από 1,00/], [{ short: NaN }, /από 1,00/], [{}, /ήδη/], [START, /ήδη/]] as const) {
-    const r = await setPrices(to, { seen: { cents: 0 } });
+    const r = await setPrices(to, { seen: '' });
     assert.ok('error' in r && why.test(r.error), JSON.stringify([to, r]));
   }
+  const seal = async (to: Parameters<typeof setPrices>[0], refund = true) => { const r = await setPrices(to, { refund }); assert.ok(!('error' in r)); return r.plan.seal; }, no = async (to: Parameters<typeof setPrices>[0], seen: string, why: RegExp, refund = true) => { const r = await setPrices(to, { refund, seen }); assert.ok('error' in r && why.test(r.error), JSON.stringify(r)); };
+  await buys(who(9), 'long', 1490);
+  const [first, kept] = [await seal(NEW), await seal(NEW, false)];
+  await no(NEW, kept, /που είδατε/), await no({ ...NEW, short: 580 }, first, /που είδατε/), await no(NEW, '', /που είδατε/), await no(NEW, first, /που είδατε/, false);
   for (let i = 10; i < 20; i++) await buys(who(i), 'long', 1490);
-  assert.ok('error' in (await setPrices(NEW, { seen: { cents: 300 } })));
+  await no(NEW, first, /ποσό/);
   assert.deepEqual([(await onSale()).now, await all()], [START, []]);
+  const mine = { ...START, long: 1190, deal: 990 }, saw = await seal(mine); // a form sends all four
+  await set({ short: 590 }), await no(mine, saw, /που είδατε/);
+  assert.equal((await onSale()).now.short, 590, 'what somebody else has set meanwhile stays');
 });
 test('a page from before: the higher price for two more days, and never more than now', async () => {
   const now = Date.parse('2027-01-10T12:00:00+02:00'), step = (sort: 'long' | 'deal', cents: number, h: number) => ({ sort, cents, at: now - h * HOUR, undone: false });

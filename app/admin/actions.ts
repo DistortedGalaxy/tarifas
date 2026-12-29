@@ -204,8 +204,8 @@ export async function finer(f: FormData) {
 /** What the passes cost. Without `seen` it only says what that would do, and with it whoever sends it has read how much money goes back (lib/prices.ts). */
 export async function changePrices(_: Priced, f: FormData): Promise<Priced> {
   await requireAdmin();
-  const cents = (name: string) => Math.round(Number(text(f, name, 12).replace(',', '.') || NaN) * 100), to = Object.fromEntries(KINDS.map((k) => [k, cents(k)])) as Prices, seen = text(f, 'seen', 12);
-  const r = await setPrices(to, { refund: f.get('refund') === 'on', ...(seen && { seen: { cents: +seen } }) });
+  const cents = (name: string) => Math.round(Number(text(f, name, 12).replace(',', '.') || NaN) * 100), to = Object.fromEntries(KINDS.map((k) => [k, cents(k)])) as Prices, seen = text(f, 'seen', 120);
+  const r = await setPrices(to, { refund: f.get('refund') === 'on', ...(seen && { seen }) });
   if ('error' in r) return { error: r.error };
   if (!r.set) return { plan: r.plan, to };
   revalidatePath('/admin/money', 'layout');

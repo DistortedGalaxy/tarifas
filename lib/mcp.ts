@@ -515,19 +515,19 @@ export const TOOLS: Record<string, Tool> = {
   }),
   set_prices: tool({
     title: 'What the passes cost', does: ['changePrices'], ends: true,
-    about: `Changes what one or more of the passes cost, at once and for everybody; what is left out stays. Call it first without confirm_refund_euros: then nothing changes, and it says what would: for each pass how many get the difference back, how much, what Stripe has kept of those payments and does not return, and how many more would have to be sold to earn as much. Show that to the owner, and only after their yes call it again with the euros it said. When a price goes down, whoever has paid more for that pass and still has it running gets the difference, by itself, ${CALM / 60_000} minutes later, and an email once the money has gone. Their pass goes on. Another change of the same pass within those minutes undoes this one, and no money goes because of it. A page that was open before a price went up still sells at the old one for two days; one from before it went down gets the lower one. list_refunds shows how it went. get_city has the prices of now.`,
+    about: `Changes what one or more of the passes cost, at once and for everybody; what is left out stays. Call it first without confirm: then nothing changes, and it says what would: for each pass how many get the difference back, how much, what Stripe has kept of those payments and does not return, and how many more would have to be sold to earn as much. Show that to the owner, and only after their yes call it again with the same prices and the confirm it gave. When a price goes down, whoever has paid more for that pass and still has it running gets the difference, by itself, ${CALM / 60_000} minutes later, and an email once the money has gone. Their pass goes on. Another change of the same pass within those minutes undoes this one, and no money goes because of it. A page that was open before a price went up still sells at the old one for two days; one from before it went down gets the lower one. list_refunds shows how it went. get_city has the prices of now.`,
     takes: z.strictObject({
       week_euros: Euros.describe('The plain pass for 7 days'), month_euros: Euros.describe('The plain pass for 30 days'), offer_euros: Euros.describe(`Those 30 days for whoever has driven ${DRIVEN / 3600} hours and has no pass, once. Has to be less than month_euros`), excellence_euros: Euros.describe(`${FINER}. Has to be more than month_euros`),
       refund: z.boolean().default(true).describe('Whether those who had paid more get the difference. false for an offer that lasts a few days'),
-      confirm_refund_euros: z.number().min(0).optional().describe('What the first call gave as refund_euros, 0 too. Without it nothing changes'),
+      confirm: z.string().max(120).optional().describe('What the first call gave as confirm, word for word. Without it nothing changes, and with other prices or another refund than in that call it is refused'),
     }),
-    async run({ week_euros, month_euros, offer_euros, excellence_euros, refund, confirm_refund_euros: seen }) {
+    async run({ week_euros, month_euros, offer_euros, excellence_euros, refund, confirm: seen }) {
       const asked = { short: week_euros, long: month_euros, deal: offer_euros, fine: excellence_euros }, to = Object.fromEntries(SORTS.flatMap((k) => (asked[k] === undefined ? [] : [[k, Math.round(asked[k] * 100)]]))) as Partial<Prices>;
-      const r = await setPrices(to, { refund, ...(seen !== undefined && { seen: { cents: Math.round(seen * 100) } }) }), may = await allowed();
+      const r = await setPrices(to, { refund, ...(seen !== undefined && { seen }) }), may = await allowed();
       if ('error' in r) return { error: r.error };
       const cost = (c: { passes: number; people: number; cents: number; vat: number; fees: number; lost: number }) => ({ passes_with_a_refund: c.passes, people: c.people, refund_euros: euro(c.cents), of_that_vat_we_do_not_owe_any_more: euro(c.vat), stripe_kept_of_these_payments: euro(c.fees), of_that_for_the_money_that_goes_back: euro(c.lost) });
       return {
-        changed: r.set, ...(!r.set && { to_confirm: { confirm_refund_euros: euro(r.plan.all.cents) } }), refund, ...cost(r.plan.all), stripe_allows_refunds: may ?? 'not known',
+        changed: r.set, ...(!r.set && { confirm: r.plan.seal }), refund, ...cost(r.plan.all), stripe_allows_refunds: may ?? 'not known',
         passes: r.plan.changes.map((c) => ({ pass: SOLD_AS[c.sort], euros: euro(c.to), was: euro(c.was), left_to_us_of_one: n1(c.left[1], 2), left_until_now: n1(c.left[0], 2), percent_more_to_sell_for_the_same: c.more === null ? null : n1(c.more * 100), ...cost(c) })),
       };
     },
