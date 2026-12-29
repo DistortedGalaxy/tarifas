@@ -85,6 +85,6 @@ export async function answer(S: Services, q: Question, out: (m: Record<string, u
   if (signal.aborted) return;
   if (failed && !text) return out({ t: 'end', error: (failed as Error).message, ms: ms() });
   out({ t: 'words', line: (m ? text.slice(0, m.index) : text).trim(), other: m ? text.slice(m.index! + m[0].length).trim() : '', begun, first, ms: ms() });
-  if (voice) await Promise.race([voice.over, late(5000).then(() => heard && late(10_000))]); // silent for so long, it will not come: the words are shown
+  if (voice) await ('local' in voice ? voice.over : Promise.race([voice.over, late(5000).then(() => heard && late(10_000))])); // local Piper finishes the whole line before the route closes it
   out({ t: 'end', ms: ms(), error: voice?.error });
 }
