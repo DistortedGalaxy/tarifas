@@ -131,6 +131,8 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .listen:is([data-now=theirs], [data-now=mine]) .waves i { transform: scaleY(.6); animation: wave .7s ease-in-out infinite alternate; } .listen .waves i:nth-child(2) { animation-delay: -.45s !important; } .listen .waves i:nth-child(3) { animation-delay: -.2s !important; } .listen .waves i:nth-child(4) { animation-delay: -.6s !important; }
 @keyframes wave { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
 @media (prefers-reduced-motion: reduce) { .listen .waves i { animation: none !important; } }
+/* somebody was taken off it: what the drivers read as well. Above the bar, so that nothing in it moves */
+.listen .lost { position: absolute; right: 0; bottom: calc(100% + 8px); width: max-content; max-width: 100%; padding: 10px 16px; border-left: 5px solid var(--cab); border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; line-height: 1.35; box-shadow: 0 0 0 1px #fff, 0 10px 30px rgb(27 26 23 / .28); }
 /* what they hear, and beside it whom they speak to */
 .listen :is(.hears, .speaks) { display: grid; gap: 8px; align-content: space-between; margin-left: 14px; padding-left: 14px; border-left: 1px solid rgb(255 255 255 / .16); }
 .listen select { flex: 1; width: auto; min-height: 30px; padding: 3px 8px; border: 0; border-radius: 8px; background: #34312b; font-size: inherit; font-weight: 700; cursor: pointer; }

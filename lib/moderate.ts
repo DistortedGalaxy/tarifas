@@ -1,5 +1,5 @@
 // Keeps the drivers' wireless bearable, while an admin has this switched on (moderate in lib/settings.ts). Whatever somebody has said is written down, Jev says whether it could be anything, and if so Claude decides whether it is a strike: first the small one, and then the large one has the last word.
-// Swear words are none: it is about attacks on others, hatred, extreme obscenity, and contacts asked for or given out (lib/talk/referee.ts). An everyday insult for another driver passes once, and is one the second time within ten minutes. Every strike takes them off the air at once, the next one within two days for longer. The city server runs this (server/index.ts), and /admin/wireless shows it.
+// Swear words are none: it is about attacks on others, hatred, extreme obscenity, and contacts asked for or given out (lib/talk/referee.ts). An insult for another driver is one the first time (the owner, 29 Dec 2026), and what is not clear enough alone the second time within ten minutes. Every strike takes them off the air at once, the next one within two days for longer. The city server runs this (server/index.ts), and /admin/wireless shows it.
 // Five things more (lib/shield.ts), while `guard` is on: whoever says that they are a child is off the air for good, kindly, whoever speaks for Golden Dawn, Kasidiaris or the Nazis is as well, at once and with a plain word about it, several who go for one driver get a strike together, also for lines that would pass one by one, one sexual line to somebody under 18 is a strike, however mild, and so is going on courting a driver who does not want it.
 // Whoever swaps contacts for the first time, with somebody who is fine with it, only reads that it is not allowed (`warns`), if nobody there may be under 18. The second time it is a strike like any other.
 // What an admin says from the base is written down between their lines, because they answer it, and judged by nobody.
@@ -32,7 +32,7 @@ export const SOON = 2 * 60_000; // whoever gets the next one so soon after they 
 export { KEEP, sheet, wav };
 export const DOUBT = 0.15; // of Jev, from 0 to 1: from here on Claude is asked, first the small one ...
 export const SURE = 0.4; // ... and from here on the large one at once: the worst is what has to end first
-export const RUDE = 0.2; // of Jev's for an attack: what is no strike may be an insult from here on. One passes ...
+export const RUDE = 0.2; // of Jev's for an attack: what is no strike may still be an insult from here on, for everybody at once or not clear enough alone. One such line passes ...
 export const TWICE = 600_000; // ... and another one in so long is a strike. Claude decides on that, and reads all that they have said in that time ...
 const BY = 20_000; // ... and what others said so shortly before or after an insult
 const TALK = 180_000, LINES = 6; // how far back Claude is told what others said, and how much of it
