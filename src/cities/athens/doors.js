@@ -56,6 +56,17 @@ export const PLACES = [
   ['στην Πάντειο, στη Συγγρού', 'Panteion University', 'Ανδρέα Συγγρού', -1335, 1820, -1365, 1789],
   ['στα ΚΤΕΛ της Λιοσίων', 'the Liosion bus station', 'Ρικάκη', -1079, -3885, -1081, -3846],
   ['στη Γκράβα', 'the Grava schools', 'Ταϋγέτου', 375, -4175, 400, -4175],
+  // the roads of the campus in Zografou have no names
+  ['στην Κεντρική Βιβλιοθήκη, στην Πολυτεχνειούπολη', 'the Central Library, on the Polytechnic campus', '', 4148, -274, 4150, -292],
+  ['στη Σχολή Ηλεκτρολόγων, στην Πολυτεχνειούπολη', 'the School of Electrical Engineering, on the Polytechnic campus', '', 4295, -392, 4282, -392],
+  ['στη Σχολή Μηχανολόγων, στην Πολυτεχνειούπολη', 'the School of Mechanical Engineering, on the Polytechnic campus', '', 4294, -447, 4337, -448],
+  ['στη Σχολή Πολιτικών Μηχανικών, στην Πολυτεχνειούπολη', 'the School of Civil Engineering, on the Polytechnic campus', '', 3814, -100, 3837, -130],
+  ['στις Φοιτητικές Εστίες, στην Πολυτεχνειούπολη', 'the student residences, on the Polytechnic campus', '', 3837, -604, 3845, -588],
+  ['στη Φιλοσοφική, στην Πανεπιστημιούπολη', 'the School of Philosophy', '', 3933, 659, 3943, 702],
+  ['στη Θεολογική, στην Πανεπιστημιούπολη', 'the School of Theology', 'Χρήστου Ανδρούτσου', 3683, 671, 3676, 708],
+  ['στη Σχολή Θετικών Επιστημών, στην Πανεπιστημιούπολη', 'the School of Science', 'Αναστασίου Χρηστομάνου', 4279, 744, 4270, 770],
+  ['στην Πληροφορική, στα Ιλίσια', 'the Department of Informatics', '', 2791, 801, 2812, 790],
+  ['στη ΦΕΠΑ, στα Ιλίσια', 'the student residences in Ilisia', '', 2709, 436, 2714, 439],
 ];
 /** The same in the southern suburbs, on the map that has them (sheets.js). */
 export const SOUTHERN = [
