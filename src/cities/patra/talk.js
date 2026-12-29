@@ -196,9 +196,61 @@ const posters = [
 const radio = ['ΔΕΥΤΕΡΟ', 'KOSMOS', 'ΤΡΙΤΟ', 'ZEPPELIN', 'ΕΡΑ ΣΠΟΡ', 'ME GUSTA', 'LAKKA SOULI', 'MUST X', 'ΚΑΣΕΤΑ'];
 
 /** Where passengers want to go: [as they say it, in English, the street where a cab stops, how it is found on the map if not by its name]. See ../thessaloniki/talk.js. */
-const places = [];
+const places = [
+  ['στην πλατεία Γεωργίου', 'Georgiou Square', 'Κορίνθου'],
+  ['στα Ψηλαλώνια', 'Psila Alonia', 'Αθανασίου Διάκου'],
+  ['στην πλατεία Όλγας', 'Olgas Square', 'Ρήγα Φεραίου'],
+  ['στο Κάστρο', 'the Castle', 'Παπαδιαμαντοπούλου'],
+  ['στο Ρωμαϊκό Ωδείο', 'the Roman Odeon', 'Παλαιών Πατρών Γερμανού'],
+  ['στον Άγιο Ανδρέα, στην εκκλησία', 'Agios Andreas church', 'Μαιζώνος'],
+  ['στον Φάρο', 'the Lighthouse', 'Ακτή Δυμαίων'],
+  ['στις σκάλες των Τριών Ναυάρχων', 'the Trion Navarchon steps', 'Αθανασίου Διάκου'],
+  ['στις σκάλες του Αγίου Νικολάου', 'the Agiou Nikolaou steps', 'Δασυλλίου'],
+  ['στον σταθμό του τρένου', 'the railway station', 'Όθωνος-Αμαλίας'],
+  ['στον μώλο της Αγίου Νικολάου', 'Agiou Nikolaou pier', 'Όθωνος-Αμαλίας'],
+  ['στο νέο λιμάνι', 'the new port', 'Ακτή Δυμαίων'],
+  ['στη Μαρίνα', 'the Marina', 'Ηρώων Πολυτεχνείου'],
+  ['στα ΚΤΕΛ', 'the bus station', 'Ηρώων Πολυτεχνείου'],
+  ['στα Δικαστήρια', 'the Courthouse', 'Γούναρη'],
+  ['στο Δημαρχείο', 'the City Hall', 'Κορίνθου'],
+  ['στην Παντάνασσα', 'Pantanassa church', 'Δημητρίου Βότση'],
+  ['στην Ευαγγελίστρια, στη Μητρόπολη', 'the Cathedral', 'Ερμού'],
+  ['στον Παντοκράτορα', 'Pantokrator church', 'Ηλείας'],
+  ['στο Παλιό Νοσοκομείο', 'the Old Hospital', 'Κορύλλου'],
+  ['στον Άγιο Διονύσιο', 'Agios Dionysios church', 'Ηπείρου'],
+  ['στην Αγγλικανική εκκλησία', 'the Anglican church', 'Αγίου Ανδρέα'],
+  ['στο Αρχαιολογικό Μουσείο', 'the Archaeological Museum', 'Κορίνθου - Πατρών'],
+  ['στο Σκαγιοπούλειο', 'Skagiopouleio', 'Κορυτσάς'],
+  ['στο Νότιο Πάρκο', 'the South Park', 'Δημητρίου Υψηλάντου'],
+  ['στο Παμπελοποννησιακό', 'the Pampeloponnisiako Stadium', 'Γιάννη Ρίτσου'],
+  ['στο γήπεδο της Παναχαϊκής', 'the Panachaiki ground', 'Πάροδος Λεμεσού'],
+  ['στα Προσφυγικά', 'Prosfygika', 'Προύσης'],
+  ['στο Κουκούλι, στο ΤΕΙ', 'the Koukouli campus', 'Νικολάου Γύζη'],
+  ['στο Καραμανδάνειο', 'Karamandaneio Hospital', 'Ερυθρού Σταυρού'],
+  ['στο 409, στο στρατιωτικό', 'the 409 Military Hospital', 'Γηροκομείου'],
+  ['στον Άγιο Ανδρέα, στο νοσοκομείο', 'Agios Andreas Hospital', 'Κωνσταντίνου Γαληνού'],
+  ['στο Γηροκομειό', 'Girokomeio Monastery', 'Ρηγοπούλου'],
+  ['στο Δασύλλιο', 'Dasyllio', 'Αριστάρχου'],
+  ['στην πλατεία Ελευθερίας', 'Eleftherias Square', 'Πόντου'],
+  ['στο Πανεπιστημιακό Νοσοκομείο, στο Ρίο', 'the University Hospital', 'Ιπποκράτους'],
+  ['στο Πανεπιστήμιο, στην Πρυτανεία', 'the University', 'Οδυσσέα Ελύτη'],
+  ['στις Εστίες, στην Προαστίου', 'the student halls', 'Αχιλλέως'],
+  ['στο Ρίο, στον σταθμό', 'Rio station', 'Αχιλλέως'],
+  ['στα φέρι του Ρίου', 'the Rio ferries', 'Ποσειδώνος'],
+  ['στο κάστρο του Ρίου', 'Rio Castle', 'Ποσειδώνος'],
+  ['στο Καζίνο', 'the Casino', 'Ποσειδώνος'],
+  ['στο Αντίρριο, στο κάστρο', 'Antirrio Castle', 'Ανδρέα Παπανδρέου'],
+  ['στην Τερψιθέα, στην πλαζ', 'Terpsithea', 'Γεωργίου Τερτσέτη'],
+  ['στην Αγυιά', 'Agyia', 'Αλιάκμονος'],
+  ['στα σινεμά, στην Ακτή Δυμαίων', 'the cinemas on Akti Dymaion', 'Σουνίου'],
+  ['στο Τόφαλος', 'Tofalos Arena', 'Πανεπιστημίου'],
+  ['στα Ζαρουχλέικα', 'Zarouchleika', 'Σαχίνη'],
+  ['στη Λεύκα', 'Lefka', 'Πάροδος Αγίου Νικολάου'],
+  ['στην Παραλία Πατρών', 'Paralia', 'Καλαβρύτων'],
+  ['στην Εγλυκάδα', 'Eglykada', 'Κυναιγείρου'],
+];
 const sights = [];
-const towns = {};
+const towns = { 'Ναυπακτίας': ['Αντίρριο', 'στο Αντίρριο', 'Antirrio'] };
 const more = { dialect: {}, openers: [], openersEn: [], talks: [], tourist: [] };
 
 export default { draft: true, swap, dialect, prompt, people, dealers, openers, openersEn, talks, tourist, more, hers, remarks, ranks, shouts, wares, admired, causes, snack, police, walls, shops, posters, radio, places, sights, towns };

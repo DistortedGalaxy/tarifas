@@ -38,8 +38,8 @@ export const SPOTS = [
 ];
 
 export default {
-  /** Along the old port, with the pier of Αγίου Νικολάου to the left and the bridge far ahead. */
-  start: { x: -260, z: -190, street: 'Όθωνος-Αμαλίας' },
+  /** In the old town, under the wall of the castle, on the way down to the gulf. */
+  start: { x: 531, z: 208, street: 'Παπαδιαμαντοπούλου' },
   spawns: SPAWNS,
   lifts: [], streets: 0, narrow: NARROW, dark: DARK,
   abreast: 2,

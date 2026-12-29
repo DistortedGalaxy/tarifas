@@ -12,6 +12,7 @@ const centre = inside([[-820, 560], [-640, 60], [-260, -260], [240, -900], [560,
 /** How many floors a block of flats has, in quarters of a floor (0 to z), a letter for each square of 250 m: tools/planet/heights.py. */
 const FLOORS = `
 aaaaaaaaaa84444444466474445bbbcccccccc
+aaaaaaaaaa84444444466474445bbbcccccccc
 aaaaaaaaaaa44444444489ba777bcccccbdccc
 aaaaaaaaaaaa977444469cdcaaaccccccddccc
 aaaaaaaaaaaaaaaa44479dfecbadddddcdddcc

@@ -6,9 +6,9 @@ export default {
   of: 'ΠΑΤΡΩΝ',
   /** The middle of the world, x = z = 0: Πλατεία Γεωργίου Α΄. */
   lat: 38.24625, lon: 21.73508,
-  /** From the bridge and Αντίρριο in the north down to the new port and Παραλία, and from the gulf up to the hills behind the ring road. One sheet, with the sea in it. See athens/city.js. */
-  x0: -3250, z0: -10250,
-  centre: { sheet: [0, 0, 38, 61], far: [1500, -2625, 4] },
+  /** From the bridge and Αντίρριο in the north down to the new port and Παραλία, and from the gulf up to the hills behind the ring road. One sheet, with the sea in it. It begins far enough beyond the bridge for a cab to turn round there. See athens/city.js. */
+  x0: -3250, z0: -10500,
+  centre: { sheet: [0, 0, 38, 62], far: [1500, -2750, 4] },
   south: null,
   dytika: null,
   yard: () => false,
@@ -16,7 +16,7 @@ export default {
   /** There is a coast on both sides of that sea: tools/coast.mjs. */
   strait: true,
   land: { half: 30000, net: 512 },
-  cab: { paint: 0x650c17, roof: null, line: [0.92, 0.86, 0.78], bonnet: 0x580a14 },
+  cab: { paint: 0x560b1c, roof: null, line: [0.92, 0.86, 0.78], bonnet: 0x480a19 },
   poster: { cab: '#8f1420', ink: '#fffdf4', red: '#fffdf4', warm: '#ffce2e' },
   plates: { cars: 'AX AZ', cabs: 'A' },
   late: false,
