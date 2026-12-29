@@ -1,4 +1,4 @@
-// «Γκαράζ», out of the menu: which cab one drives, and what is on it. Fetched with its looks when somebody opens it for the first time, and the cab on its stage (stage.js) after that.
+// «Γκαράζ», for whoever stops before one: which cab one drives, and what is on it. Fetched with its looks when somebody opens it for the first time, and the cab on its stage (stage.js) after that.
 // The picture is not in the page: the sheet lets one look through at the game's own canvas, where the workshop is drawn in place of the city. Where there is none the page stands alone.
 import { carOf, FITS } from '../game/cars.js';
 import { garage } from '../game/garage.js';
