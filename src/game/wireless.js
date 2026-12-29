@@ -571,9 +571,9 @@ export default class Wireless {
     if ((this.fine &&= line.waiting < most)) line.send(finer);
   }
   /** Over most of the screen, until they have put it away. They were driving, and now they see nothing: the cab stands at once, and stays where it is (main.js asks for `sign`). A cab that stands runs into nobody. */
-  scold(text, head = 'Παρακαλώ να μιλάτε όμορφα στους συναδέλφους', kind = false) {
+  scold(text, head = 'Παρακαλώ να μιλάτε όμορφα στους συναδέλφους', kind = false, use = kind ? 'air young' : 'air strike') {
     const { car, record } = this.g;
-    record.use(kind ? 'air young' : 'air strike');
+    record.use(use);
     void this.release();
     this.sign?.remove();
     Object.assign(car, { v: 0, side: 0, yaw: 0 });
@@ -594,6 +594,10 @@ export default class Wireless {
     this.agreed = false;
     this.choose(false);
     this.tune(false);
+  }
+  /** They have asked a colleague for a contact or given one out, for the first time and in a friendly way (lib/moderate.ts). They may go on speaking. next: for how long they may not if they do it again. */
+  swap(next) {
+    this.scold(`Στον ασύρματο ακούνε και άγνωστοι. Γι’ αυτό δεν ζητάμε και δεν δίνουμε Instagram, τηλέφωνα, email ή άλλα στοιχεία, ούτε φιλικά. Τώρα δεν σας κλείνουμε τον ασύρματο. Αν ξαναγίνει, δεν θα μιλάτε για ${long(next)}.`, 'Όχι στοιχεία επικοινωνίας στον ασύρματο', true, 'air swap');
   }
   /** They have spoken for Golden Dawn, Kasidiaris or the Nazis (lib/shield.ts). For good, and it says so. They go on hearing it. The sign comes once for as long as the page is open: whoever presses the key again reads a line. */
   extreme({ who }) {
