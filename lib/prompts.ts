@@ -28,7 +28,7 @@ import { REMARKS } from '../src/game/remarks.js';
 import { PIECES } from '../src/game/way.js';
 import { SHOUTS } from '../src/street/lines.js';
 import { FIRST } from '../src/cities/signs.js';
-import { type Id, built } from './city';
+import { type Id, maps } from './city';
 import { db } from './db';
 import { key } from './keys';
 import { latest, refresh, wanted } from './news';
@@ -93,11 +93,11 @@ export function own(id: Id): Line[] {
 /** What came to a city after its recordings were made (`more` in its talk.js), so that the server records it: small talk, and what of src/game/more.js is said otherwise there. */
 export const newer = (id: Id): Line[] => {
   const { more } = CITIES[id].talk, old = new Set(talks(MORE.talks as Talk[]).filter((t) => t.old).map((t) => t.line[0]));
-  return [...chat(more), ...Object.entries('dialect' in more ? more.dialect : {}).map(([was, now]) => ({ ...greek(now), old: old.has(was) }))];
+  return [...chat(more), ...Object.entries<string>('dialect' in more ? more.dialect : {}).map(([was, now]) => ({ ...greek(now), old: old.has(was) }))];
 };
 
-/** What the rare passengers say. The game brings all of it, so it is not among what `voiced` records with the players' credits. */
-export const rare = (city?: Id): Line[] => NAMES.flatMap((id) => guests(id, city).map((el) => greek(el, [id])));
+/** What the rare passengers say. The game brings all of it, so it is not among what `voiced` records with the players' credits. Without a city: in all whose words are final. */
+export const rare = (city?: Id): Line[] => NAMES.flatMap((id) => [...new Set((city ? [city] : aloud()).flatMap((c) => guests(id, c)))].map((el) => greek(el, [id])));
 
 /** What passengers may bring up now: today's news first, then the questions that are switched on, those for every city and those for these. */
 async function on(cities: Id[]) {
@@ -114,7 +114,7 @@ export async function playing(city: Id = FIRST) {
   return { said: later, greek: as((p) => !p.tourist && p.source !== 'news'), tourist: as((p) => p.tourist && p.source !== 'news'), news: as((p) => p.source === 'news') };
 }
 /** The cities whose words are heard. Each letter costs money, in every voice, so nothing is recorded of one that is still being drawn, nor of one whose words may still change (`draft` in its talk.js). */
-export const aloud = () => built().filter((id) => !('draft' in CITIES[id].talk && CITIES[id].talk.draft));
+export const aloud = () => maps().filter((id) => !('draft' in CITIES[id].talk && CITIES[id].talk.draft));
 /** Has everything recorded that may be said now and has no recording yet. The news come first, the streets last. */
 export const voiced = (how?: Parameters<typeof record>[1], later = [...LATER, ...aloud().flatMap(own), ...aloud().flatMap(newer), ...STREETS]) => record(async () => [...(await on(aloud())), ...later], how);
 

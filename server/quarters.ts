@@ -66,7 +66,8 @@ export class Quarters {
   private shown = 0; // the beat of the cars that we have read
   private cost = 0;
   private work: number[];
-  private minute = { steps: 0, spent: 0, cars: 0 };
+  private minute = { steps: 0, spent: 0, cars: 0, each: 0, own: 0, pace: 0, paces: 0 };
+  private began = 0; // when the last step did, by this machine's clock
   constructor(private nav: Nav, private crews: Crew[], private sheets: Sheet[], private say: (id: string, m: object) => void = () => {}) {
     (this.come = crews.map(() => [])), (this.work = crews.map(() => 0));
   }
@@ -76,6 +77,8 @@ export class Quarters {
     return this.doing ? Promise.resolve(false) : (this.doing = this.step(now, drivers).finally(() => (this.doing = null)));
   }
   private async step(now: number, drivers: Driver[]) {
+    if (this.began && performance.now() - this.began < 1000) (this.minute.pace += performance.now() - this.began), this.minute.paces++; // longer than that, and nobody was driving
+    this.began = performance.now();
     const from = performance.now(), here = new Set(drivers.map((d) => d.id)), { pages, calls } = this;
     for (const id of pages.keys()) if (!here.has(id)) pages.delete(id);
     for (const { id, x, z, here } of drivers) Object.assign(pages.get(id) ?? pages.set(id, { told: null, turn: 0, walkers: [], walked: 0 } as unknown as Page).get(id)!, { x, z, here });
@@ -113,11 +116,11 @@ export class Quarters {
   }
   /** Rather fewer cars than late ones, see `spare` in server/traffic.ts, and the borders a little towards whoever has more to do. */
   private balance(done: Done[], before: number, after: number) {
-    const { work, borders, minute } = this, spent = Math.max(before + Math.max(...done.map((d) => d.spent)), before + after + this.told); // while we tell the pages of one step the quarters may be at the next
+    const { work, borders, minute } = this, told = this.told, spent = Math.max(before + Math.max(...done.map((d) => d.spent)), before + after + told); // while we tell the pages of one step the quarters may be at the next
     this.told = 0;
     this.cost += (spent - this.cost) * 0.03;
     this.thin = thinner(this.thin, this.cost);
-    minute.steps++, (minute.spent += spent), (minute.cars += this.cars.length);
+    minute.steps++, (minute.spent += spent), (minute.cars += this.cars.length), (minute.each += done.reduce((all, d) => all + d.spent, 0) / done.length), (minute.own += before + after + told);
     done.forEach((d, k) => (work[k] += (d.spent - work[k]) * 0.03));
     borders.forEach((z, k) => {
       const off = work[k + 1] - work[k];
@@ -177,11 +180,11 @@ export class Quarters {
   dismiss(id: string) {
     this.calls.push({ what: 'dismiss', id });
   }
-  /** As in server/traffic.ts, and how busy the busiest of the quarters was. */
+  /** As in server/traffic.ts, and how busy the busiest of the quarters was. each: what a step took a quarter on average, where `step` is the slowest of them, and own: what it took this thread itself. pace: milliseconds from the beginning of one step to the beginning of the next, which is 100 while everything is done in time and more when the threads and this one together take longer: then the cars move fewer than ten times a second for everybody, and `step` does not show it. Far apart, each and step: one quarter has more to do than the others, or all of them have their heavy moments in turn. */
   since(): ReturnType<Streets['since']> {
-    const { steps, spent, cars } = this.minute, busy = Math.max(...this.crews.map((c) => c.busy()));
-    this.minute = { steps: 0, spent: 0, cars: 0 };
-    return steps ? { cars: Math.round(cars / steps), step: spent / steps, busy } : {};
+    const { steps, spent, cars, each, own, pace, paces } = this.minute, busy = Math.max(...this.crews.map((c) => c.busy()));
+    this.minute = { steps: 0, spent: 0, cars: 0, each: 0, own: 0, pace: 0, paces: 0 };
+    return steps ? { cars: Math.round(cars / steps), step: spent / steps, busy, each: each / steps, own: own / steps, ...(paces && { pace: pace / paces }) } : {};
   }
 
   /** The same as from one `Streets`: whoever goes on from here may have as many quarters as they like. */
@@ -221,4 +224,23 @@ export class Quarters {
   end() {
     for (const c of this.crews) c.end();
   }
+}
+
+/**
+ * What begins a step of the traffic at each beat. A step that was due while the one before was still at work begins as soon as
+ * that one ends: left to the next beat, a step that took a little more than one beat cost two, and a city in its rush hour made
+ * seven steps a second where it could make nine.
+ */
+export function steps(tick: (now: number) => Promise<boolean> | void, then: () => void, clock: () => number = Date.now) {
+  let due = false;
+  const go = (now: number): void => {
+    const done = tick(now);
+    if (!done) return then();
+    void done.then((yes) => {
+      if (!yes) return void (due = true);
+      then();
+      if (due) (due = false), go(clock());
+    });
+  };
+  return go;
 }

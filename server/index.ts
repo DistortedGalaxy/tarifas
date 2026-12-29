@@ -21,7 +21,7 @@ import { why } from '../lib/why';
 import { Adverts } from './adverts';
 import { type Bought, City, type Saved, type ToPlayer, telling } from './city';
 import { books, fares, minute, remember, returned, shifts } from './past';
-import { Quarters, quarters, threads } from './quarters';
+import { Quarters, quarters, steps, threads } from './quarters';
 import { says } from './top';
 import { Streets, streets } from './traffic';
 import type { Channel } from './turns';
@@ -277,7 +277,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       m = JSON.parse(String(data));
     } catch {}
     if (Array.isArray(m)) return void (here.get(id) === l && city.at(id, m)); // where the cab is: the only thing that comes often
-    const { t, ticket, paid, first, near, stands, top, mates, voice, on, two, licence, car, n, mean, back, at, way, three, force, seen: saw, from, to, name, rules } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'mates' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'three' | 'force' | 'seen' | 'from' | 'to' | 'name' | 'rules', unknown> & { t?: string };
+    const { t, ticket, paid, first, near, stands, top, mates, voice, on, two, licence, car, n, mean, back, at, way, three, force, seen: saw, from, to, name, rules, garage, fit } = (m || {}) as Record<'ticket' | 'paid' | 'first' | 'near' | 'stands' | 'top' | 'mates' | 'voice' | 'on' | 'two' | 'licence' | 'car' | 'n' | 'mean' | 'back' | 'at' | 'way' | 'three' | 'force' | 'seen' | 'from' | 'to' | 'name' | 'rules' | 'garage' | 'fit', unknown> & { t?: string };
     if (t === 'join' && !l.joined) {
       const other = here.get(id);
       l.joined = true;
@@ -287,7 +287,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
       adverts.dial(id, false); // the other page's: this one says so itself
       if (other) post(other, JSON.stringify({ t: 'out', why: 'elsewhere' } satisfies ToPlayer)), other.ws.close(1000);
       if (key('DATABASE_URL')) void seen(id, ip).catch((e) => console.warn('[city] address:', why(e))); // also of whoever is kept out: that is how we know them again
-      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass, stands === true, early(first, id), top === true, mates === true);
+      const until = doors.get(came(ip)) || 0, pass = bought(paid, id), come = () => city.join(id, typeof ticket === 'string' ? ticket : undefined, pass, stands === true, early(first, id), top === true, mates === true, garage === true);
       if (until < Date.now() || pass || city.barred(id) || city.people.has(id)) return come();
       return void played(id).catch(() => true).then((yes) => {
         if (closing || here.get(id) !== l) return;
@@ -329,6 +329,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
     else if (t === 'hit' && typeof car === 'number') traffic.hit(id, car);
     else if (t === 'bump' && typeof licence === 'number' && typeof force === 'number') city.bump(id, licence, way, force, Number.isFinite(saw) ? (saw as number) : undefined);
     else if (t === 'ride') city.ride(id, from, to, name);
+    else if (t === 'fit') city.fit(id, fit);
     else if (t === 'stars') city.stars(id, says(n, mean));
     else if (t === 'walk') traffic.walk(id, at);
     else if (t === 'dial') adverts.dial(id, on === true);
@@ -340,8 +341,30 @@ function connected(ws: WebSocket, id: string, ip: string) {
 
 // ten times a second to those who drive, once a second to those who wait. Who drives hears of the cabs far away once a second as well: they are only on the map
 const STEP = 100, health = pulse(STEP);
+let owed = false, takes = 0, next = 0; // the pages have not heard of the last step yet, how many milliseconds telling them takes, and when the next beat is due
+const tell = () => {
+  const from = performance.now();
+  owed = false;
+  for (const [id, l] of here) {
+    const cars = l.ws.readyState === 1 && l.ws.bufferedAmount <= SLOW && traffic.frame(id);
+    if (cars) l.ws.send(cars);
+  }
+  takes += (performance.now() - from - takes) * 0.1;
+};
+// The threads have to be done with a step before the pages hear of it. When there is no time left for that before the next beat, the pages are told while the threads
+// are at the next step: one after the other, a round with 140 drivers in Athens took 65 ms for the threads and 43 for us, more than the 100 that it has (29 Dec 2026)
+const go = steps((now) => {
+  const done = traffic.tick(now, city.wheels());
+  if (owed) tell();
+  return done;
+}, () => {
+  if (!open) return;
+  if (many < 2) return tell();
+  health.step();
+  if (performance.now() + takes * 1.3 + 3 < next) tell();
+  else owed = true; // it would not be done by then, and the next step would begin late
+});
 let beat = 0, away = 0; // away: until when most of those who drive may still be on their way here from the city before
-let owed = false, takes = 0; // the pages have not heard of the last step yet, and how many milliseconds telling them takes
 setInterval(() => {
   if (!open) return;
   beat++;
@@ -357,26 +380,8 @@ setInterval(() => {
   city.turns();
   if (beat % 5 === 0 && (now >= away || city.together)) city.queues();
   if (now < away && !city.together) return;
-  const tell = () => {
-    const from = performance.now();
-    owed = false;
-    for (const [id, l] of here) {
-      const cars = l.ws.readyState === 1 && l.ws.bufferedAmount <= SLOW && traffic.frame(id);
-      if (cars) l.ws.send(cars);
-    }
-    takes += (performance.now() - from - takes) * 0.1;
-  };
-  const next = performance.now() + STEP, done = traffic.tick(now, city.wheels());
-  // The threads are at this step now, and meanwhile we tell the pages of the one before, if there was no time for it then. One after the other, a round with 140 drivers in Athens
-  // took 65 ms for the threads and 43 for us, more than the 100 that it has (29 Dec 2026)
-  if (owed) tell();
-  if (done) void done.then((yes) => { // the threads have to be done with it first
-    if (!yes || !open) return;
-    health.step();
-    if (performance.now() + takes * 1.3 + 3 < next) tell();
-    else owed = true; // it would not be done by then, and the next step would begin late
-  });
-  else tell();
+  next = performance.now() + STEP;
+  go(now);
 }, STEP);
 setInterval(() => open && (city.tick(), adverts.tick()), 1000);
 setInterval(() => { // a word now and then, so that they know the line is good, and whether there still is a radio
