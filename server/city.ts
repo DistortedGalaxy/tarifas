@@ -154,7 +154,7 @@ type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
 };
 
 type Rules = Omit<Settings, 'open' | 'friends' | 'rewards' | 'tastes' | 'gifts' | 'cap' | 'tutorial' | 'tutorialShare' | 'tutorialAnswers' | 'fine' | 'pick' | 'sonnet' | 'breaks' | 'speak' | 'tape' | 'thanks' | 'guard' | 'courting' | 'first' | 'banned' | 'members' | 'second' | 'third'> & Partial<Pick<Settings, 'speak' | 'tape' | 'thanks' | 'banned' | 'members' | 'second' | 'third'>>;
-/** Somebody who speaks. channel: 0 is all, which only an admin can. sent: how many tenths of a second have come from them. pieces: their words so far, if they are to be written down, and the same in better sound. */
+/** Somebody who speaks. channel: 0 is all, for an admin. sent: how many tenths of a second have come from them. pieces: their words so far, if they are to be written down, and the same in better sound. */
 type Air = { id: string; licence: Voice; channel: Channel | 0; since: number; last: number; late: number; sent: number; pieces: Uint8Array[] | null; fine: Uint8Array[] };
 
 export class City {
