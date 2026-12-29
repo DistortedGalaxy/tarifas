@@ -139,6 +139,8 @@ export type Fault = { share: number; why: string };
 type Io = Partial<Pick<Around, 'there' | 'standing'>> & {
   now(): number;
   send(id: string, m: ToPlayer): void;
+  /** To whoever only listens, in the panel or from the menu: that somebody was taken off the radio. */
+  lost?(m: Pick<Extract<ToPlayer, { t: 'set' }>, 'cut' | 'cuts'>): void;
   /** Hangs up, after everything that was sent has gone. */
   close(id: string): void;
   seal(what: string, id: string): string;
@@ -803,6 +805,7 @@ export class City {
     this.cutOff.delete(id);
     if (now - this.end < T.ends) return;
     this.end = now;
+    this.io.lost?.({ cut: kind });
     for (const p of this.all('drive')) if (p.radio && p.id !== id) this.io.send(p.id, { ...this.set(p.id), cut: kind });
   }
   /** An admin has taken somebody off it, or something else that stands in the settings: the others read that as well. But a strike stands there too, and then struck() says so and why. */
@@ -820,11 +823,16 @@ export class City {
     if (!ripe.length) return;
     this.cut = now;
     for (const [id] of ripe) this.cutOff.delete(id);
-    for (const p of this.all('drive')) {
-      const l = ripe.filter(([id]) => id !== p.id).map(([, o]) => ({ secs: Math.ceil((o.until - o.at) / S), kind: o.kind }));
-      if (!p.radio || !l.length) continue;
+    const sum = (but?: string) => {
+      const l = ripe.filter(([id]) => id !== but).map(([, o]) => ({ secs: Math.ceil((o.until - o.at) / S), kind: o.kind }));
+      if (!l.length) return null;
       const secs = Math.max(...l.map((o) => o.secs)), kind = l[0].kind;
-      this.io.send(p.id, { ...this.set(p.id), cuts: { n: l.length, secs, ...(l.some((o) => secs - o.secs > 60) && { most: true }), ...(kind && l.every((o) => o.kind === kind) && { kind }) } });
+      return { n: l.length, secs, ...(l.some((o) => secs - o.secs > 60) && { most: true as const }), ...(kind && l.every((o) => o.kind === kind) && { kind }) };
+    };
+    this.io.lost?.({ cuts: sum()! });
+    for (const p of this.all('drive')) {
+      const cuts = p.radio && sum(p.id);
+      if (cuts) this.io.send(p.id, { ...this.set(p.id), cuts });
     }
   }
   /** Whoever has muted somebody counts for as long as they are here. Otherwise ten on ten different evenings would be ten: a city hands all of this on to the next one, for weeks. */
