@@ -393,6 +393,8 @@ export const addresses = pgTable('addresses', {
   ip: text().notNull(), // of the long ones the first half
   firstAt: now('first_at'),
   lastAt: now('last_at'),
+  cutAt: timestamp('cut_at', { withTimezone: true }), // when they were taken off the wireless, by a strike or by hand, if they were here within the day before: whoever comes here for the first time after that waits as well
+  erased: boolean().notNull().default(false), // they have had everything about them deleted while they were off the air or kept out. This goes as well when that ends
 }, (t) => [primaryKey({ columns: [t.playerId, t.ip] }), index('addresses_ip').on(t.ip), index('addresses_last').on(t.lastAt)]);
 
 /** Somebody who brings friends: the code of their link, /f/<code>. See lib/friends.ts. Not tied to `players`: whoever has never driven may have one. */

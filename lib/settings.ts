@@ -87,6 +87,10 @@ export async function settle(change: Partial<Settings>, city: string = FIRST) {
 /** Puts a player on one of the two lists until then, or with 0 takes them off it. Whose time is over goes with them, and so do the passes that this player has: what is said now replaces what came with those. on: in a transaction. */
 export async function hold(list: 'quiet' | 'banned', who: string, until: number, on?: Pick<Db, 'execute'>) {
   const now = Date.now(), one = JSON.stringify(until > now ? { [who]: until } : {});
+  // since when, for whoever comes from the same address after that: see newcomers() in lib/bans.ts. If they are off the air already, it began then
+  if (list === 'quiet' && until > now && PLAYER.test(who)) await rows(sql`
+    update addresses set cut_at = now() where player_id = ${who}::uuid and last_at > now() - interval '1 day'
+    and (cut_at is null or not exists (select from settings where key = 'quiet' and (value ->> ${who}::text)::float8 > ${now}::float8)) returning ip`, on);
   // in one step: two at the same moment, an admin and the AI for example, would each write down a list without the other's
   await rows(sql`
     insert into settings as s (key, value) values (${list}, ${one}::jsonb)

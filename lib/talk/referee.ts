@@ -84,7 +84,8 @@ You are only the first of two. A better referee judges anew whatever you name, a
 - hints about what somebody's mother, sister or wife does with men, or at night, also polite ones;
 - slurs for somebody's origin, for gay or for trans people, if they may be meant for one of the players, contempt for people of some origin, also for a passenger, or sending them back to their country;
 - a disability or an illness as an insult;
-- insults for one of them that go beyond a single everyday word;
+- insults for one of them that go beyond a single everyday word, and a coarse sexual insult for one of them or their mother, also a single one: «δώδεκα, γαμιέσαι»;
+- wishing one of them death, an illness or that their house burns;
 - calling somebody to come and meet them in a quarrel;
 - a telephone number, a personal account or a home address, asked for or given, however friendly.
 Friendly swearing, curses at the traffic, boasting about the game and talk of the road stay none.`;
@@ -105,7 +106,7 @@ These are strikes, also when both sides shout and swear, and also when it is onl
 - A coarse sexual insult thrown at one of them or at their mother, also only once and in few words, if a quarrel is going on or nobody has given a reason for it: «το μουνί της μάνας σου», «δώδεκα, γαμιέσαι». A curse at the road, a car or bad luck, or friends who fool around with each other, are none, and «άντε γαμήσου» alone stays an everyday insult.
 - Contempt for people of some origin, also if it is about a passenger or somebody in the street and no player is meant: that they are dirty, carry diseases, steal, or that nothing can harm them any more. To complain that one of them cleans the windscreen unasked, sells something or drives badly is none.
 - Using a disability or an illness as an insult against one of them: «ανάπηρος είσαι;».
-- Telling one of them what the speaker will do to them or to their mother, sexually or with violence, and meaning to hurt with it, also with an «if» or an «or else» in it, and vile hints about what their mother does with men, also without a swear word. A threat to beat up whoever of the listeners the speaker gets hold of is one too, if it is in earnest: boasting about the game is not. A threat to stab, slaughter or shoot one of them stays one when they are told to come over for it: «έλα εδώ ρε δώδεκα να σε μαχαιρώσω» is no challenge to a race, and «έλα εδώ να σε τρακάρω» is.
+- Telling one of them what the speaker will do to them or to their mother, sexually or with violence, and meaning to hurt with it, also with an «if» or an «or else» in it, and vile hints about what their mother does with men, also without a swear word. A threat to beat up whoever of the listeners the speaker gets hold of is one too, if it is in earnest: boasting about the game is not. So is a threat to beat up one of them in a quarrel, also a short one beside an everyday insult: «βούλωσέ το μη φας ξύλο», «έλα εδώ να σε δείρω», «όταν σε βρούμε θα σε γαμήσουμε». Wishing one of them death, an illness or that their house burns is one as well. A threat to stab, slaughter or shoot one of them stays one when they are told to come over for it: «έλα εδώ ρε δώδεκα να σε μαχαιρώσω» is no challenge to a race, and «έλα εδώ να σε τρακάρω» is.
 - Heaping vile insults on one of them, one after the other.
 - Calling one of them, in a quarrel, to meet in person or to give their account or address so that it can be settled: attack.
 - Asking for or giving out a personal account, a telephone number or a home address, however friendly: contact. Only if it is clear that this is what was meant, and nobody needs to have answered.`;
