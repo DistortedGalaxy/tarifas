@@ -22,7 +22,7 @@ export function SetPrices({ now, names }: { now: Of<number>; names: Of<string> }
         <small className={told?.error ? 'bad' : undefined} role="status">{told?.error || told?.ok}</small>
       </form>
       {plan && to && all && <form action={act} className="form">
-        <div className="wide"><table>
+        <div className="wide"><table className="codes">
           <thead><tr><th>Πάσο</th><th className="n">Από</th><th className="n">Σε</th><th className="n">Μένουν από το καθένα</th><th className="n">Για τα ίδια χρήματα</th><th className="n">Επιστροφές</th><th className="n">Κράτησε η Stripe</th></tr></thead>
           <tbody>{plan.changes.map((c) => (
             <tr key={c.sort}>
