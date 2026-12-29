@@ -795,6 +795,21 @@ test('who tells of a check gets a star, and those who listen find it on their ma
   on({ moderate: true, thanks: 'off' }), c.wait(1);
   assert.deepEqual(marks('b').at(-1), null);
 });
+test('on the third channel a report is worth the same, but the same check brings one star on all channels together, and none where nobody hears it', () => {
+  const [one, two] = [1, 2].map((n) => ({ id: `check ${n}`, what: 'check' as const, x: 900 + n * 100, z: 0, until: 1e9 })); // near each other: the city does not believe in jumps
+  const c = open(9, 0, true, { there: (x) => [one, two].filter((k) => Math.abs(k.x - x) < 40) }), all = ['a', 'b', 'c'], go = (x: number) => { for (const id of all) c.city.at(id, [x, 0, 0, 0, 0, c.t]); c.wait(3); };
+  c.city.change({ ...c.city.settings, radio: 1, moderate: true }), c.drive(...all);
+  for (const id of all) c.city.radio(id, true, 2, true, true);
+  c.city.veterans(['a', 'b']), c.city.channel('a', 3), go(1000);
+  const tell = (id: string, channel: 1 | 3) => c.city.told({ id, licence: all.indexOf(id) + 1, at: c.t, channel }, 'έχει μπλόκο'), stars = () => all.map((id) => c.got[id].filter((m) => m.t === 'set' && m.told).length);
+  assert.equal(tell('a', 3), false, 'alone there');
+  c.city.channel('a', 1), c.wait(2), assert.equal(tell('a', 3), false, 'nor by going over to the others right after it');
+  c.city.channel('a', 3), c.city.channel('b', 3), go(1000), assert.equal(tell('a', 3), true);
+  c.city.channel('a', 1), c.wait(2);
+  assert.deepEqual([tell('a', 1), tell('b', 3), tell('c', 1), stars()], [false, false, false, [1, 0, 0]], 'not again on the first, by them or anybody else');
+  assert.deepEqual(all.map((id) => (c.got[id].findLast((m) => m.t === 'set' && 'marks' in m) as { marks: { id: string }[] }).marks.map((m) => m.id)), [['check 1'], ['check 1'], ['check 1']], 'and it is on the map of all of them');
+  go(1100), assert.deepEqual([tell('c', 1), tell('b', 3), stars()], [true, false, [1, 0, 1]], 'and the other way round');
+});
 test('who tells of passengers at a taxi rank gets a star, and only the nearest empty cab finds it on the map', () => {
   const c = open(9, 0, true, { chance: () => 0 }), [s] = STANDS, ids = ['a', 'b', 'c', 'd'], at: Record<string, [number, number]> = { a: [20, FLAG.ride], b: [900, 0], c: [500, 0], d: [300, FLAG.ride] };
   const go = (secs: number) => { for (let i = 0; i < secs; i++) { for (const id of ids) for (let k = 0; k < 40; k++) c.city.at(id, [s.x + at[id][0], s.z, 0, 0, at[id][1], c.t]); c.city.queues(), c.wait(1); } };
