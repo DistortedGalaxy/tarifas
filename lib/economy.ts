@@ -8,7 +8,7 @@ import { HERE } from './live';
 import { period } from './period';
 
 /** What money goes for, on six shelves. The names are those of PRICES, of what goes into the tank (can: on the road, at twice the price), of the children with carols and whoever washes the windscreen, who both get a euro, and of the alcohol test with its fines. */
-export const SHELVES = { gps: ['gps', 'atlas'], garage: ['tyres', 'brakes'], petrol: ['petrol', 'premium', 'can'], cab: ['doily', 'lights', 'leopard', 'fringe', 'dog', 'magnet', 'tree'], food: ['cigar', 'coffee', 'souvlaki', 'bougatsa', 'nuts'], street: ['kalanta', 'washer', 'check'] } as const;
+export const SHELVES = { gps: ['gps', 'atlas'], garage: ['tyres', 'brakes', 'melody', 'truck', 'merc', 'wheezy'], petrol: ['petrol', 'premium', 'can'], cab: ['doily', 'lights', 'leopard', 'fringe', 'dog', 'magnet', 'tree'], food: ['cigar', 'coffee', 'souvlaki', 'bougatsa', 'nuts'], street: ['kalanta', 'washer', 'check'] } as const;
 export type Shelf = keyof typeof SHELVES;
 export type Ware = (typeof SHELVES)[Shelf][number];
 export const LOSSES = ['crash', 'arrow', 'asked', 'swap'] as const;

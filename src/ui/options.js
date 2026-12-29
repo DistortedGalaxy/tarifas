@@ -1,6 +1,7 @@
 // The menu of the game. In the street one button opens it, and Esc, and the cab stands meanwhile. On the first page it is behind «Ρυθμίσεις», with less in it.
 // Whatever one sets once and then forgets belongs here and not over the street: there stands only what one needs while driving.
 import { hand } from '../cab/gears.js';
+import { bought, HORNS } from '../game/bought.js';
 import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
 import { plainOne, ticket } from './pay.js';
@@ -37,6 +38,16 @@ function who(hud) {
   return e;
 }
 
+/** Which horn is in the cab, for whoever has bought another one. They hear what they choose. */
+function horns(hud) {
+  const e = el('div', 'horns', '<h3>Κόρνα</h3><div class="chips" role="group" aria-label="Κόρνα"></div>'), all = Object.keys(HORNS).filter((id) => !id || bought.has.has(id)).map((id) => [id, el('button', '', HORNS[id])]);
+  const tell = () => all.forEach(([id, b]) => b.setAttribute('aria-pressed', bought.horn === id));
+  for (const [id, b] of all) b.onclick = () => (bought.horn !== id && (bought.fit(id), tell()), hud.onHorn?.(id));
+  e.lastChild.append(...all.map(([, b]) => b));
+  tell();
+  return e;
+}
+
 /** Whether they change gears by hand (cab/gears.js), with a line that says how, as soon as it is on. */
 function gears(hud, tell) {
   const e = el('div', 'gears-part'), b = toggle({ name: 'Χειροκίνητες ταχύτητες', now: () => hand.on, turn: () => hud.onGears?.((hand.on = !hand.on)) }, tell), how = el('div', '', HOW), was = b.tell;
@@ -59,7 +70,7 @@ export class Options {
     const full = CAN && { name: 'Πλήρης οθόνη', key: 'U', now: whole, turn: () => (hud.onUse?.('full screen'), void turn()) };
     const tell = () => (graphics.isConnected && hud.graphics.tell(graphics), all.forEach((b) => b.tell()));
     const graphics = hud.graphics.part(!!street, () => sheets.back()), all = [full, ...(street ? this.switches() : [])].filter(Boolean).map((s) => toggle(s, tell)), [shift, by] = gears(hud, tell), { pad } = hud;
-    page.append(graphics, ...all, shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
+    page.append(graphics, ...all, ...(street && Object.keys(HORNS).some((id) => bought.has.has(id)) ? [horns(hud)] : []), shift, ...(pad?.any ? [leads('Κουμπιά και πεντάλ της τιμονιέρας', (b) => this.wheel(sheets, b, pad, street))] : []), ...(street?.career ? [leads('Η καριέρα σας', street.career)] : []), ...(street?.top ? [leads('Κατάταξη', street.top)] : []), ...(street ? [this.news(street)] : []), leads('Συνέχεια σε άλλη συσκευή', move), who(hud));
     if (street) this.road(e, page, street);
     all.push(by);
     tell();

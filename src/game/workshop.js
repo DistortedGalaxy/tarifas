@@ -1,11 +1,11 @@
 // Now and then a passenger owns a workshop, hears what is wrong with the cab and offers to put it right: brakes that hold better, or tyres for the rain. Whoever says yes
-// pays when they get there, and drives with it from then on (cab/drive.js). They only offer what the driver can pay.
+// pays when they get there, and drives with it from then on (cab/drive.js). They only offer what the driver can pay. When that is neither, they have a horn (horns.js).
 // Another one sells a GPS, in the same way: who that is and what they say is in dealer.js.
 import { means } from './answers.js';
-import { bought, NAMES, PRICES } from './bought.js';
+import { bought, HORNS, NAMES, PRICES } from './bought.js';
 import * as dealer from './dealer.js';
 
-export const PARTS = ['brakes', 'tyres'];
+export const PARTS = ['brakes', 'tyres'], TOOTS = Object.keys(HORNS).filter(Boolean);
 const RIDES = 4, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are from then on, while there is something to offer
 const APART = 12 * 60, PATIENT = 3; // seconds from one to the next, and longer for each no, but no longer than after so many
 const SOONEST = 14, LATEST = 40, NEAR = 260; // seconds into the ride when they speak up at the earliest, and without any braking; metres before the end where it is too late for it
@@ -17,23 +17,34 @@ export const OFFER = {
   brakes: ['Τρίζουν τα φρένα σας. Έχω συνεργείο. Σαράντα ευρώ και στρώνουν.', 'Your brakes squeal. I own a workshop. Forty euros and they are fine.'],
   tyres: ['Τα λάστιχά σας είναι για καλοκαίρι. Έχω συνεργείο. Εξήντα ευρώ και σας βάζω βροχής.', 'You have summer tyres. I own a workshop. Sixty euros and I put on some for the rain.'],
   wet: ['Γλιστράτε. Έχω συνεργείο. Εξήντα ευρώ και σας βάζω λάστιχα βροχής.', "You're sliding. I own a workshop. Sixty euros and I put on tyres for the rain."],
+  wheezy: ['Έχω συνεργείο. Μου περισσεύει μια κόρνα. Έξι ευρώ. Είναι λίγο βραχνή, σαν εμένα.', "I own a workshop. I have a horn to spare. Six euros. It's a little hoarse, like me."],
+  merc: ['Έχω συνεργείο. Δεκαοκτώ ευρώ και σας βάζω κόρνα από παλιά Μερσεντές. Τη σέβονται.', 'I own a workshop. Eighteen euros and I fit the horn of an old Mercedes. People respect it.'],
+  truck: ['Έχω συνεργείο. Είκοσι πέντε ευρώ και σας βάζω κόρνα νταλίκας. Ακούγεται ως τη Λαμία.', 'I own a workshop. Twenty-five euros and I fit the horn of a lorry. They hear it in Lamia.'],
+  melody: ['Έχω συνεργείο. Τριάντα πέντε ευρώ και η κόρνα σας παίζει την Κουκαράτσα.', 'I own a workshop. Thirty-five euros and your horn plays La cucaracha.'],
 };
 export const ANSWERS = {
   yes: ['Εντάξει, κάντε τα.', 'All right, do it.'],
+  horn: ['Εντάξει, βάλτε την.', 'All right, fit it.'],
   no: ['Άλλη φορά.', 'Another time.'],
 };
 export const REPLY = {
   yes: ['Τα εργαλεία τα έχω μαζί. Φτάνουμε και σας τα φτιάχνω.', 'I have my tools with me. We get there and I do it.'],
+  horn: ['Την έχω στην τσάντα. Φτάνουμε και σας τη βάζω.', 'I have it in my bag. We get there and I fit it.'],
   no: ['Όπως θέλετε. Κρατάτε αποστάσεις.', 'As you like. Keep your distance.'],
 };
 /** As they get out: it is done. */
 export const DONE = {
   brakes: ['Έτοιμα τα φρένα. Πατάτε ελαφρά, τώρα πιάνουν.', 'The brakes are done. Go easy on them, now they bite.'],
   tyres: ['Έτοιμα τα λάστιχα. Τώρα ας βρέξει.', 'The tyres are done. Now let it rain.'],
+  wheezy: ['Έτοιμη η κόρνα. Μην την κουράζετε, έχει τα χρόνια της.', 'The horn is in. Do not tire it, it is getting on in years.'],
+  merc: ['Έτοιμη η κόρνα. Έχει κάνει ένα εκατομμύριο χιλιόμετρα, αντέχει άλλα τόσα.', 'The horn is in. It has a million kilometres behind it, and is good for as many again.'],
+  truck: ['Έτοιμη η κόρνα. Δίπλα σε παππούδες, με μέτρο.', 'The horn is in. Go easy on it beside old people.'],
+  melody: ['Έτοιμη η κόρνα. Σε γάμους ελεύθερα, σε κηδείες όχι.', 'The horn is in. At weddings as you please, at funerals not.'],
 };
 /** «Τι τα κάνουμε τα λεφτά;» is what drivers asked each other on the wireless. Somebody says it once, to whoever has some and has bought nothing nor met anybody who sells. The seller is at the red lights: street/seller.js. */
 export const HINT = ['Γεμάτο πορτοφόλι. Σταματήστε σε κανένα κόκκινο, όλο και κάτι θα σας πουλήσουν.', 'A full wallet. Stop at a red light now and then, somebody is bound to sell you something.'];
 const FULL = 10; // euros
+const TAKE = /^(τη|την) (θελω|παιρνω)( |$)/; // of a horn, besides what is a yes to everything
 /** All of it that is said aloud, for whoever records it. */
 export const LINES = [...Object.values(OFFER), ...Object.values(REPLY), ...Object.values(DONE), HINT];
 
@@ -51,8 +62,9 @@ export const OWNERS = [
 
 /** What a passenger who has just got in could offer, or undefined. luck: from 0 to 1. */
 export function could({ money, done, now, tourist, luck }, has = bought) {
-  if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(PARTS), PATIENT))) return undefined;
-  return has.next(PARTS, money);
+  const part = has.next(PARTS, money), all = part ? PARTS : TOOTS; // whoever wants no horn still hears of the brakes as soon as they can pay for them
+  if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(all), PATIENT))) return undefined;
+  return part ?? has.next(TOOTS, money);
 }
 
 export const wonders = ({ money, tourist }, has = bought) => !tourist && money >= FULL && !has.has.size && !['hint', 'seller', 'mechanic', 'dealer', 'gps'].some((who) => has.called[who]);
@@ -64,12 +76,13 @@ export const open = (f, R) => f.hush <= -1 && !(f.asking || f.queue.length || f.
     minds: see Answers.ask. */
 export const yesNo = (to, ask, yes, minds) => Object.assign(ask, { to, hears: (text, says) => minds?.(text) || means(yes)(text, says), late: 30, minds });
 
+const KINDS = { wheezy: 'an old and hoarse one', merc: 'that of an old Mercedes', truck: 'that of a lorry', melody: 'one that plays La cucaracha' };
 /** What the passenger who talks knows of their own offer. Without it they let the driver have the GPS for eighty euros, and then for half, and it never came. */
 export function deal(repair) {
   const { part, at, yes, soon } = repair || {}; // null once they have only said what the money is for
   if (!at || !PRICES[part]) return '';
   if (part === 'gps') return yes ? " The driver has just bought the passenger's GPS, and it is on the windscreen." : ` The passenger has offered the driver a GPS for ${PRICES.gps} euros, never for less. ${soon ? 'The driver does not have that much yet, so it is not for sale in this ride.' : 'It stays in its box until the driver says that they take it. Never promise it for later, and never hand it over or count the money yourself: if the driver seems to want it, ask whether they take it, and nothing else.'}`;
-  return ` The passenger has offered to put right the ${part} for ${PRICES[part]} euros, never for less${yes ? ', and does it when they get there: that is agreed' : '. The driver has not said yes'}.`;
+  return ` The passenger has offered to ${HORNS[part] ? `fit another horn (${KINDS[part]})` : `put right the ${part}`} for ${PRICES[part]} euros, never for less${yes ? ', and does it when they get there: that is agreed' : '. The driver has not said yes'}.`;
 }
 
 /** Part of Fares: asks once in a ride, and a second time for what is dearest if nobody answered. R.repair: { part, at: when they asked, yes, soon: they only mention it, twice }. part: also 'gps', and 'hint' for what the money is for. */
@@ -111,7 +124,8 @@ export class Workshop {
       return f.say(...HINT), f.g.record.note('hint');
     }
     f.say(...OFFER[part === 'tyres' && wet ? 'wet' : part]);
-    R.ask = yesNo('mechanic', [true, false].map((yes) => [ANSWERS[yes ? 'yes' : 'no'], [REPLY[yes ? 'yes' : 'no']], 0, () => this.agreed(R, yes)]));
+    const fine = HORNS[part] ? 'horn' : 'yes';
+    R.ask = yesNo('mechanic', [true, false].map((yes) => [ANSWERS[yes ? fine : 'no'], [REPLY[yes ? fine : 'no']], 0, () => this.agreed(R, yes)]), HORNS[part] && TAKE);
     R.openAt = Math.max(R.openAt || 0, R.t + 25); // no other subject right after it
   }
   /** Whether a GPS is to be had in this ride, for whoever has the money: then the server listens for a yes in whatever the driver says. The passenger must not play a sale that never happens. */
@@ -144,6 +158,7 @@ export class Workshop {
     if (yes && part === 'gps') return dealer.DONE;
     if (!yes || !f.buy(part, NAMES[part])) return null;
     f.g.record.note('repaired', { part });
+    if (HORNS[part]) f.g.hud.toast(`${NAMES[part]}: −${PRICES[part]} €. Αλλάζει από το «Μενού»`, 6);
     return DONE[part];
   }
   /** They have got out. */

@@ -690,6 +690,7 @@ const byHand = (on = gears.hand.on) => {
   pad.turned();
   document.body.classList.toggle('geared', on);
 };
+hud.onHorn = (id) => (sound.sample(), record.note('horn', { is: id || 'own' }));
 hud.onGears = (on) => (byHand(on), record.note('gears', { hand: on }));
 hud.onWheel = (is) => record.note('wheel', is);
 /** One gear up or down. to: or into this one, as with a stick. */
