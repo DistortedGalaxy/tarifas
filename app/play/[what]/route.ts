@@ -18,6 +18,7 @@ import { ask, look, take } from '@/lib/moves';
 import { picks } from '@/lib/pick';
 import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
 import { Save, save } from '@/lib/saves';
+import { settled } from '@/lib/settings';
 import { Code, Sent, came, share, slip } from '@/lib/share';
 import { SITE, VIA, source } from '@/lib/site';
 import { driving, hosted } from '@/lib/tutorial';
@@ -126,6 +127,10 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
       await finish(player, r), after(() => check(player, req.headers).catch((e) => console.warn('[play] friends:', why(e))));
       const is = r.outcome === 'paid' ? await gift(player, r.ride).catch((e) => void console.warn('[play] gift:', why(e))) : null;
       if (is) return ok({ gift: is });
+    }
+    else if (what === 'silenced') { // before they delete everything: until when they may not speak, because that stays
+      const { radio, quiet } = await settled();
+      return ok({ until: (radio && quiet[player] > Date.now() && quiet[player]) || 0 });
     }
     else if (what === 'forget') await forget(player), jar.delete(PLAYER), drop(jar);
     else return Response.json({ error: 'no such thing' }, { status: 404 });

@@ -41,14 +41,36 @@ export function Copy() {
   );
 }
 
-export function Forget() {
-  const [state, set] = useState<State>('');
+const DAY = 86400e3, ZONE = 'Europe/Athens';
+/** «ως τις 5 Ιανουαρίου στις 14:30», or for good. */
+const till = (t: number) => {
+  if (t > Date.now() + 3650 * DAY) return 'οριστικά';
+  const day = new Date(t).toLocaleDateString('el-GR', { day: 'numeric', month: 'long', timeZone: ZONE });
+  return `ως ${day.startsWith('1 ') ? 'την' : 'τις'} ${day}, ώρα ${new Date(t).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: ZONE })}`;
+};
+/** days: how long the address of whoever is off the wireless stays at most. */
+export function Forget({ days }: { days: number }) {
+  const [state, set] = useState<State>(''), [until, off] = useState(0), busy = state === 'busy' || state === 'done';
   // the browser has a copy of what they have, and what was said in the last ride. And who has sent them, until they drive (src/ui/where.js)
   const forget = () => ask('forget', set, () => (wipe(), localStorage.removeItem('tarifas-friend')));
+  /** Whoever is off the wireless is told first that this does not change it. */
+  const first = async () => {
+    set('busy');
+    const r = await fetch('/play/silenced', { method: 'POST' }).catch(() => null), t = r?.ok ? (await r.json().catch(() => ({}))).until : 0;
+    if (!r || (!r.ok && r.status !== 403)) return set('failed');
+    if (!t) return forget();
+    off(t), set('');
+  };
   return (
     <>
-      <p><button onClick={forget} disabled={state === 'busy' || state === 'done'}>Σβήστε ό,τι έχετε από εμένα</button></p>
-      <p role="status">{{ '': '', busy: '', done: 'Σβήστηκαν όλα.', none: NONE, failed: 'Δεν έγινε η διαγραφή. Δοκιμάστε ξανά σε λίγο.' }[state]}</p>
+      {until ? (
+        <div role="alert">
+          <p><b>Σας έχει κοπεί ο ασύρματος {till(until)}. Η διαγραφή δεν τον ανοίγει.</b></p>
+          <p>Θα χάσετε την πρόοδό σας, και πάλι δεν θα μπορείτε να μιλήσετε. Τη διεύθυνση IP σας την κρατάμε ώσπου να ξανανοίξει, το πολύ για {days} μέρες.</p>
+          <p><button onClick={forget} disabled={busy}>Σβήστε τα παρ’ όλα αυτά</button> <button onClick={() => off(0)} disabled={busy}>Άκυρο</button></p>
+        </div>
+      ) : <p><button onClick={first} disabled={busy}>Σβήστε ό,τι έχετε από εμένα</button></p>}
+      <p role="status">{{ '': '', busy: '', done: until ? 'Η διαγραφή έγινε. Ο ασύρματος μένει κλειστός.' : 'Σβήστηκαν όλα.', none: NONE, failed: 'Δεν έγινε η διαγραφή. Δοκιμάστε ξανά σε λίγο.' }[state]}</p>
     </>
   );
 }
