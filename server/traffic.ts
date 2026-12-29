@@ -239,7 +239,7 @@ export class Streets {
   }
 
   /** How many cars there were since it was last asked, and how many milliseconds a step took with everything that was told about it, both on average. */
-  since(): { cars?: number; step?: number; busy?: number; each?: number; own?: number } {
+  since(): { cars?: number; step?: number; busy?: number; each?: number; own?: number; pace?: number } {
     const { steps, spent, cars } = this.minute;
     this.minute = { steps: 0, spent: 0, cars: 0 };
     return steps ? { cars: Math.round(cars / steps), step: spent / steps } : {};
