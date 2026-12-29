@@ -138,6 +138,8 @@ export const elsewhere = () => rows<Pick<Lately, 'busy' | 'queue' | 'late' | 'ci
 /** The nightly copy of the database outside this machine, in the words of deploy/backup.sh, which makes it: when the last good one was sent and how big it is, and what went wrong since. */
 export type Copy = { at?: number; mb?: number; trouble?: string };
 export const copied = async (): Promise<Copy> => (await rows<{ value: Copy }>(sql`select value from settings where key = 'backup'`))[0]?.value ?? {};
+/** What takes up the disk of the machine with the web and the database, as deploy/up.sh wrote it down after the last release, or an hour after it. */
+export const filled = async (): Promise<{ at?: number; says?: string }> => (await rows<{ value: { at?: number; says?: string } }>(sql`select value from settings where key = 'disk'`))[0]?.value ?? {};
 /** Percent. */
 export const full = (used: number, of: number) => (of ? Math.round((used / of) * 100) : 0);
 /** What is short, each only if it is: memory, swap and disk in percent, the processors and the city server in percent of the last 15 minutes, the longest standstill of that time in milliseconds, and how many hours old the last copy of the database is (-1: there is none). */
