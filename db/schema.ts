@@ -333,6 +333,8 @@ export const box = pgTable('box', {
   used: real(), // how many processors it kept busy in all, with the helpers that Node has for clearing up: more than busy, which is its one main thread
   cars: integer(), // the other cars, on average
   step: real(), // milliseconds of work in each of its steps, on average: to move those cars and to tell every driver about them
+  each: real(), // of those, what a step took one of the threads for the traffic on average (server/quarters.ts): `step` is the slowest of them at every step. Null with one thread
+  own: real(), // and what it took the main thread itself, which has to be done before the next one
   lent: real(), // how much of the minute's work of this machine had to wait because the host gave its processors to other customers, from 0 to 1
   walk: real(), // milliseconds that the same small piece of work took (stroll() in lib/box.ts): how fast the machine was in that minute
 });
@@ -353,6 +355,8 @@ export const towns = pgTable('towns', {
   used: real(),
   cars: integer(),
   step: real(),
+  each: real(),
+  own: real(),
 }, (t) => [primaryKey({ columns: [t.town, t.at] })]);
 
 /** Adverts in the bus shelters. The game's own are here only once somebody has switched them: they have no picture and no hash. See lib/ads.ts. */
