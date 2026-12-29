@@ -29,7 +29,7 @@ const SAID_IN: Record<string, [RegExp, string][][]> = {
     [[/25th of March|25is Martiou/, 'Twenty-fifth of March'], [/G' Septemvriou|3rd Septemvríou/, 'Third of September'], [/26 Oktovriou/, 'Twenty-sixth of October'], [/28is Oktovriou/, 'Twenty-eighth of October'], [/30is Oktovriou/, 'Thirtieth of October'], [/&/, 'and'], [/ - /, ' '], [/[íï]/g, 'i'], [/á/g, 'a'], [/é/g, 'e'], [/ó/g, 'o'], [/ú/g, 'ou']],
   ],
 };
-export const aloud = (text: string, tourist = false, city: string = FIRST) => (mapOf(city) === FIRST ? [SAID, SAID_EN] : SAID_IN[city])[+tourist].reduce((t, [from, to]) => t.replace(from, to), text);
+export const aloud = (text: string, tourist = false, city: string = FIRST) => (mapOf(city) === FIRST ? [SAID, SAID_EN] : SAID_IN[mapOf(city)])[+tourist].reduce((t, [from, to]) => t.replace(from, to), text);
 const line = (text: string, tourist: boolean, city?: string): Line => {
   const read = aloud(text, tourist, city);
   return { el: tourist ? '' : text, en: tourist ? text : '', tourist, old: false, ...(read !== text && { aloud: read }) };
@@ -48,7 +48,8 @@ type Heard = [words: string, plain: string, recording: string, secs: number];
 /** What a voice has recorded of them: words, words without the name, recording, seconds. */
 export async function streets(who: string, city: string = FIRST): Promise<Heard[]> {
   const brought = (all: Line[], secs: Record<string, number>) => all.flatMap(ways).flatMap((w): Heard[] => (w.who === who && secs[w.id] ? [[w.text, plain(w.text), w.id + '.mp3', secs[w.id]]] : []));
-  if (mapOf(city) !== FIRST) return ELSEWHERE[city] ? brought(ELSEWHERE[city].lines, ELSEWHERE[city].made) : [];
+  const map = mapOf(city);
+  if (map !== FIRST) return ELSEWHERE[map] ? brought(ELSEWHERE[map].lines, ELSEWHERE[map].made) : [];
   const mine = STREETS.filter((l) => voices(l).includes(who)).map((l) => ({ ...l, by: [who] })), made = await recordings(mine), secs: Record<string, number> = MADE;
   return [
     ...mine.flatMap((l, i) => (made[i][who] ? [[l.el || l.en, plain(l.el || l.en), ...made[i][who]] as Heard] : [])),
