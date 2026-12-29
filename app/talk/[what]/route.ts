@@ -190,6 +190,22 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     const parsed = ASK[what as keyof typeof ASK].safeParse(q);
     if (!parsed.success) return json({ error: 'not understood', at: parsed.error.issues[0].path.join('.') }, 400);
     if (key('OFFLINE_AI') === '1' && what === 'ear') return json({ token: 'local', whole: 'local' });
+    if (key('OFFLINE_AI') === '1' && what === 'speak') {
+      if (!HOUSE.can().speak) return json({ error: 'no local Piper voice' }, 501);
+      const { who, english, text } = parsed.data as z.infer<typeof Speak>;
+      return lines(req, async (out, gone) => {
+        const voice = HOUSE.voice(who, english, { what: 'fixed' });
+        voice.onaudio = (a) => out({ t: 'pcm', a });
+        try {
+          await voice.write(text);
+          await voice.end();
+          await voice.over;
+          if (voice.error) out({ t: 'fault', error: voice.error });
+        } finally {
+          voice.close();
+        }
+      });
+    }
     if (key('OFFLINE_AI') === '1' && what === 'turn') {
       const t = parsed.data as Turn;
       return lines(req, async (out, gone) => {
