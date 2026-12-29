@@ -68,7 +68,7 @@ type Ruled = Ruling & { role: number | null; twice?: true; press?: true };
 /** Whether Claude has to say the last word. doubt: the highest of Jev's, or null if it did not answer. small: what the small one thinks, who is not asked when Jev is as good as sure. */
 export const grave = (doubt: number | null, small: Ruling['verdict'] | null) => (doubt !== null && doubt >= SURE) || (small !== null && small !== 'none');
 
-/** Whether whoever is on a channel has heard this. What is said on another one is no part of a talk. What somebody has said themselves counts wherever it was, and the base is heard on all. */
+/** Whether whoever is on a channel has heard this. What is said on another one is no part of a talk. What somebody has said themselves counts wherever it was, and the base is heard on one or on all. */
 const near = (l: Line, channel: Channel | 0) => !channel || !l.channel || l.channel === channel;
 
 /** Whether these are enough of somebody's n lines. */
@@ -385,7 +385,7 @@ export async function quarters(look: Look = {}) {
   return { since: (now - n + 1) * QUARTER, lines, two, three };
 }
 const hour = sql`t.at > now() - interval '1 hour'`, end = sql`(extract(epoch from t.at + make_interval(secs => t.secs)) * 1000)::float8`, each = (f: (n: Channel) => SQL) => sql.join(CHANNELS.map(f), sql`, `);
-/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard, or 0. on: the same for each channel, the first one first. An admin is on all of them. */
+/** How much is said in each city: lines that are kept, those of the last hour, and when somebody was last heard, or 0. on: the same for each channel, the first one first. What an admin says to all counts on each. */
 export const chatter = async () => (await rows<{ city: string; lines: number; hour: number; last: number; hours: number[]; lasts: number[] }>(sql`
   select t.city, count(*)::int as lines, (count(*) filter (where ${hour}))::int as hour, max(${end}) as last,
     json_build_array(${each((n) => sql`count(*) filter (where ${hour} and t.channel in (0, ${n}::int))`)}) as hours,

@@ -88,7 +88,7 @@ export type ToPlayer =
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number; share?: number; why?: string } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second. share, why: as in Fault
   | { t: 'fault'; licence: number; force: number; share: number; why: string } // the same to the page that has said so, if it wants to know: an older one would take this for news of the radio
-  | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean } // who speaks on it, or nobody any more. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
+  | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean; all?: true } // who speaks on it, or nobody any more. all: an admin, on all channels at once. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'stands'; at: AtStand[] } // the taxi ranks nearby where anybody waits, all of them each time that one has changed, and an empty list where nobody does
   | { t: 'top'; euros: Board; stars: Board } // the leaderboard (top.ts), when something in it has changed
   | { t: 'busy'; mum?: number } // somebody else does. mum: not that, but they have held the key again and again with nothing to hear, and may speak in so many seconds. A page from before 27 Dec 2026 says that somebody else speaks
@@ -163,7 +163,7 @@ export class City {
   private guessed = 0;
   private trails = new WeakMap<Person, Step[]>(); // where everybody was in the last seconds
   private faults = new Map<string, { at: number; by: string } & Fault>(); // of the crashes a moment ago, by who has met whom. by: whose share it is
-  private airs: Air[] = []; // who speaks: one on each channel, or an admin on all
+  private airs: Air[] = []; // who speaks: one on each channel, or an admin on all of them
   private second = 0; // since when there is a second channel, or 0
   private asks = new Set<string>(); // who has pressed the key and has to let others go first, for a moment
   private freed: Record<Channel, number> = { 1: -TURN.waits, 2: -TURN.waits, 3: -TURN.waits }; // when the last one there finished
@@ -648,6 +648,7 @@ export class City {
   /** One channel is enough: whoever is on the second is on the first from now on. */
   private narrow() {
     if (!this.second) return;
+    if (this.by(BASE)?.channel === 2) this.over(BASE); // nobody would hear the rest
     const there = this.home((p) => p.channel === 2);
     this.second = 0;
     for (const p of this.people.values()) p.there = -1;
@@ -663,6 +664,7 @@ export class City {
   }
   /** Whoever is on the third and has it no more is on the first: an admin has closed it, or they are off the air for good. */
   private leave3() {
+    if (!this.third && this.by(BASE)?.channel === 3) this.over(BASE);
     for (const p of this.home((p) => p.channel === 3 && !this.elder(p))) if (this.settings.radio) this.io.send(p.id, this.set(p.id)), p.radio && !p.lost && this.joins(p);
   }
   /** Who alone may speak in this city for now, if this driver is not one of them. While only those who have paid do, whoever has the third channel still speaks there: that is meant against those who come to shout, and it takes hours to get there. An admin always may (`base`), and everybody hears them. */
@@ -734,15 +736,15 @@ export class City {
       if (p) Object.assign(p, { vain: this.io.now(), gave: true }), this.io.send(id, { t: 'busy' });
     }
   }
-  /** An admin wants to, from /admin, on all channels. Whoever speaks at this moment has to stop, and nobody can mute it. Says how many in the city hear it, or null if another admin speaks or there is no radio. */
-  base() {
+  /** An admin wants to, from /admin, on one channel, or on all of them (0). Whoever speaks there at this moment has to stop, and nobody can mute it. Says how many in the city hear it, or null if another admin speaks or there is no radio. */
+  base(channel: Channel | 0 = 1) {
     if (!this.settings.radio || this.by(BASE)) return null;
-    for (const { id } of [...this.airs]) this.over(id);
-    const air: Air = { id: BASE, licence: BASE, channel: 0, since: this.io.now(), last: 0, late: 0, sent: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
+    for (const a of [...this.airs]) if (!channel || a.channel === channel) this.over(a.id);
+    const air: Air = { id: BASE, licence: BASE, channel, since: this.io.now(), last: 0, late: 0, sent: 0, pieces: this.settings.moderate ? [] : null, fine: [] };
     this.airs.push(air);
-    this.tune({ t: 'air', licence: BASE }, air);
-    this.beaten(0);
-    return this.listeners(0).length;
+    this.tune({ t: 'air', licence: BASE, ...(!channel && { all: true }) }, air);
+    this.beaten(channel);
+    return this.listeners(channel).length;
   }
   /** A tenth of a second of it, for everybody who listens. */
   sound(id: string, what: Uint8Array) {
@@ -766,7 +768,7 @@ export class City {
     this.tune({ t: 'air', licence: null, ...(late && { late }) }, air);
     this.airs = this.airs.filter((a) => a !== air);
     for (const c of CHANNELS) if (!channel || c === channel) this.freed[c] = end;
-    if (channel) this.airtime.add(id, channel, at, now);
+    if (channel && id !== BASE) this.airtime.add(id, channel, at, now); // it says how much the drivers have to say to each other
     if (pieces?.length && this.settings.moderate) this.io.spoke?.({ id, licence, channel, at, pieces: fine.length < pieces.length ? pieces : fine, ...(this.settings.tape && (p?.rules || 0) >= TAPED && { agreed: p!.rules }) }); // a page from before, or a line that was too thin for both
   }
   /** Whether there was nothing in what they have just sent, neither a word nor a tune, as soon as somebody has listened to it (lib/moderate.ts). On 26 Dec 2026 one cab held the key eight times in three and a half minutes and said nothing. Whoever does that may not even know it, but nobody else can speak meanwhile. */
@@ -889,7 +891,7 @@ export class City {
   /** The same for somebody who has just begun to listen there, or null. */
   speaks(channel: Channel = 1): (ToPlayer & { t: 'air' }) | null {
     const air = this.on(channel), late = air && this.people.get(air.id)?.late;
-    return air ? { t: 'air', licence: air.licence, ...(late && { late }) } : null;
+    return air ? { t: 'air', licence: air.licence, ...(late && { late }), ...(!air.channel && { all: true }) } : null;
   }
   get voice() {
     return this.on(1)?.licence ?? null;
