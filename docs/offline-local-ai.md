@@ -4,14 +4,27 @@ This mode keeps passenger replies and microphone recognition on your PC.
 
 - Ollama + `qwen2.5:3b`: writes new passenger replies locally.
 - whisper.cpp: transcribes your microphone locally (Greek or English).
+- Piper + the Greek Rapunzelina voice: speaks newly generated passenger replies locally.
 - Existing recorded passenger audio is unchanged and continues to play.
-- Piper is not used. New AI replies are displayed as text; this patch does not synthesize new speech.
 
 ## 1. Configure the project
 
-Copy the four settings from `.env.offline.example` into the root `.env.keys` file. Keep `.env.keys` private and do not commit it.
+Copy the settings from `.env.offline.example` into the root `.env.keys` file. Keep `.env.keys` private and do not commit it.
 
-The model name must match the one installed in Ollama. The default is `qwen2.5:3b`.\n\nInstall Piper once in the same Windows Python environment used by the `py` launcher:\n\n```powershell\npy -m pip install piper-tts\n```\n\nPut the Greek voice model and its matching `.onnx.json` config in `models/piper/`:\n\n- `el_GR-rapunzelina-medium.onnx`\n- `el_GR-rapunzelina-medium.onnx.json`\n\nThe default model path is `models/piper/el_GR-rapunzelina-medium.onnx`. Set `PIPER_MODEL` in `.env.keys` only if you store it elsewhere.
+The model name must match the one installed in Ollama. The default is `qwen2.5:3b`.
+
+Install Piper once in the same Windows Python environment used by the `py` launcher:
+
+```powershell
+py -m pip install piper-tts
+```
+
+Put the Greek voice model and its matching `.onnx.json` config in `models/piper/`:
+
+- `el_GR-rapunzelina-medium.onnx`
+- `el_GR-rapunzelina-medium.onnx.json`
+
+The default model path is `models/piper/el_GR-rapunzelina-medium.onnx`. Set `PIPER_MODEL` in `.env.keys` only if you store it elsewhere.
 
 ## 2. Install whisper.cpp runtime files
 
