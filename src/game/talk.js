@@ -921,7 +921,7 @@ export class Talk {
           if (!m.reply) (log.short = true), astray ? react(ABROAD) : rhythm === 'ask' ? react(ASK[m.follow], true) : react(fits);
           else if (spent) continue;
           else if (m.firm && LOUD.includes(m.mood) && m.marks?.absurd > 3.5 && !astray && !log.asks) react(fits); // it is worth two. Anything else gets the answer alone
-          else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
+          else if (this.can.quick) sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
         } else if (m.t === 'pays') deals(this.f, m.sum);
         else if (m.t === 'say') {
           line += m.text;
