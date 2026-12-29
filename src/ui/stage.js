@@ -50,7 +50,8 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export class Stage {
   /** game: { renderer, vehicles }. box(): the part of the page that is free for the cab, as getBoundingClientRect has it. */
-  constructor({ renderer, vehicles }, box) {
+  constructor({ renderer, vehicles }, box, licence = 0) {
+    this.licence = licence; // stands on the sign, as in the street, for whoever has one
     Object.assign(this, { r: renderer, vehicles, box, on: false, gone: false, car: null, last: null, melt: 1, spare: new Map(), asked: 0, dirty: true, rest: 0, look: ALL, size: '' });
     [this.yaw, this.near, this.high] = ALL;
     this.to = null, this.tip = 0.2;
@@ -137,7 +138,7 @@ export class Stage {
     if (!model) throw new Error(`${id} did not come`);
     let came;
     this.models[id] = Object.assign(model, { finer: (v) => (came = finer.call(model, v)) });
-    const mesh = await staged(this.fleet, id, { paint: TAXI, no: PLATES ? plate(7, CAB) : 0, version: FINE });
+    const mesh = await staged(this.fleet, id, { paint: TAXI, no: PLATES ? plate(7, CAB) : 0, licence: this.licence, version: FINE });
     if (!mesh) throw new Error(`${id} has nothing to wear`);
     await came?.catch(() => {}); // the plainest one is a car as well
     if (carOf(id)?.pass) mesh.geometry.attributes.iState.array[2] = 32 * Math.PI + 0.001; // the finer cab and its line, see wheels() in sway.js
