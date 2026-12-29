@@ -1,5 +1,5 @@
 {
-  "id": "d1bd22af-7ad0-48a0-bbab-76ecf6726e28",
+  "id": "37e67ebe-fdd3-4e10-87fe-246ae5ed1b12",
   "prevId": "9c285ead-25b9-4a9f-a09a-4d9616624c7a",
   "version": "7",
   "dialect": "postgresql",
@@ -1517,266 +1517,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.mate_asks": {
-      "name": "mate_asks",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "from_id": {
-          "name": "from_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "cab": {
-          "name": "cab",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "city": {
-          "name": "city",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "mate_asks_from": {
-          "name": "mate_asks_from",
-          "columns": [
-            {
-              "expression": "from_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mate_asks_from_id_players_id_fk": {
-          "name": "mate_asks_from_id_players_id_fk",
-          "tableFrom": "mate_asks",
-          "tableTo": "players",
-          "columnsFrom": [
-            "from_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.mates": {
-      "name": "mates",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "from_id": {
-          "name": "from_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_id": {
-          "name": "to_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "state": {
-          "name": "state",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "city": {
-          "name": "city",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_cab": {
-          "name": "from_cab",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "to_cab": {
-          "name": "to_cab",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "from_says": {
-          "name": "from_says",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "to_says": {
-          "name": "to_says",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "at": {
-          "name": "at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "since": {
-          "name": "since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "as_id": {
-          "name": "as_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "mates_pair": {
-          "name": "mates_pair",
-          "columns": [
-            {
-              "expression": "from_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "to_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mates_to": {
-          "name": "mates_to",
-          "columns": [
-            {
-              "expression": "to_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "mates_as": {
-          "name": "mates_as",
-          "columns": [
-            {
-              "expression": "as_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "mates_from_id_players_id_fk": {
-          "name": "mates_from_id_players_id_fk",
-          "tableFrom": "mates",
-          "tableTo": "players",
-          "columnsFrom": [
-            "from_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "mates_to_id_players_id_fk": {
-          "name": "mates_to_id_players_id_fk",
-          "tableFrom": "mates",
-          "tableTo": "players",
-          "columnsFrom": [
-            "to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "mates_as_id_mates_id_fk": {
-          "name": "mates_as_id_mates_id_fk",
-          "tableFrom": "mates",
-          "tableTo": "mates",
-          "columnsFrom": [
-            "as_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.moves": {
       "name": "moves",
       "schema": "",
@@ -2166,13 +1906,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "shy": {
-          "name": "shy",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         }
       },
       "indexes": {},
@@ -2891,6 +2624,12 @@
           "primaryKey": false,
           "notNull": true,
           "default": 0
+        },
+        "her": {
+          "name": "her",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         },
         "km": {
           "name": "km",
