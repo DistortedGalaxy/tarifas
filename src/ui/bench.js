@@ -88,7 +88,7 @@ export class Bench {
       if (price === undefined) return { why: '' };
       if (this.hasWare(trial)) return { why: tab === 'horn' ? busy || why : `Το έχετε. ${why}` };
       const is = sold('part', price);
-      return is.short || busy ? is : { ...is, why };
+      return busy ? is : { ...is, why: is.short ? `${is.why} ${why}` : why };
     }
     if (!kind || !trial || trial === this.worn) return null;
     return garage.owns(kind, trial) ? { why: busy || '' } : sold('fit', fitOf(kind, trial).price);
