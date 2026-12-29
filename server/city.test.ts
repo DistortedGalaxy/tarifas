@@ -14,15 +14,16 @@ import { TURN } from './turns';
 /** A city with a clock we turn by hand. got: everything it told each player. */
 function open(licences = 2, from = 0, ready = true, more: Partial<ConstructorParameters<typeof City>[0]> = {}) {
   let t = from;
-  const got: Record<string, ToPlayer[]> = {}, hung: string[] = [], heard: string[] = [], out: (ToPlayer | Uint8Array)[] = [], spoken: Spoken[] = [];
+  const got: Record<string, ToPlayer[]> = {}, hung: string[] = [], heard: string[] = [], out: (ToPlayer | Uint8Array)[] = [], spoken: Spoken[] = [], lost: unknown[] = [];
   const city = new City({
+    lost: (m) => void lost.push(m),
     now: () => t, send: (id, m) => void (got[id] ??= []).push(m), close: (id) => void hung.push(id), chance: () => 0, sound: (ids) => void heard.push(ids.join('')), outside: (m) => void out.push(m), spoke: (what) => void spoken.push(what),
     seal: (what, id) => `${what}|${id}`, open: (k, id) => (k.endsWith(`|${id}`) ? k.slice(0, k.lastIndexOf('|')) : null), ...more,
   }, { licences, radio: 0, moderate: false, quiet: {} });
   const wait = (secs: number) => { for (let i = 0; i < secs; i++) (t += 1000), city.tick(); };
   if (ready) wait(T.grace / 1000);
   const last = <K extends ToPlayer['t']>(id: string, k: K) => got[id]?.findLast((m) => m.t === k) as Extract<ToPlayer, { t: K }> | undefined;
-  return { city, got, hung, heard, out, spoken, wait, skip: (ms: number) => (t += ms), last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
+  return { city, got, hung, heard, out, spoken, lost, wait, skip: (ms: number) => (t += ms), last, state: (id: string) => city.people.get(id)?.state, drive: (...ids: string[]) => ids.forEach((id) => (city.join(id), city.take(id))), get t() { return t; } };
 }
 
 test('whoever comes to a full city waits, and gets the first licence that comes free', () => {
@@ -1034,6 +1035,7 @@ test('the others at the wheel who have the radio on read how many were cut, for 
   const wait = (secs: number) => { c.skip(secs * 1000), c.city.tick(); };
   c.city.radio('c', true), c.city.radio('b', false), told();
   c.city.struck('a', 3600, 'attack');
+  assert.deepEqual(c.lost.splice(0), [{ cuts: { n: 1, secs: 3600, kind: 'attack' } }], 'and so does whoever only listens');
   assert.deepEqual(told(), { c: [{ n: 1, secs: 3600, kind: 'attack' }] }); // not a itself, not b who has it off, not d in the queue
   c.city.radio('b', true), wait(20), c.city.struck('c', 3600, 'attack'), c.city.struck('b', 43_200, 'attack');
   assert.deepEqual(told(), {}, 'not yet');
@@ -1042,6 +1044,7 @@ test('the others at the wheel who have the radio on read how many were cut, for 
   wait(61), c.city.struck('b', 70 * 365 * 86400), wait(5);
   assert.deepEqual(told(), {}, 'of a child nobody hears');
   c.city.struck('b', 70 * 365 * 86400, 'extreme'), c.city.struck('b', 70 * 365 * 86400, 'extreme');
+  assert.deepEqual(c.lost, [{ cuts: { n: 2, secs: 43_200, most: true, kind: 'attack' } }, { cut: 'extreme' }], 'all of them, and nothing of the child');
   assert.deepEqual(told(), { a: ['extreme'], c: ['extreme'] }, 'that somebody is gone for good for extremism has a line of its own');
 });
 test('of whom an admin takes off the radio the others read as well, and of a strike only once', () => {
@@ -1549,4 +1552,70 @@ test('the leaderboard goes to whoever knows what it is, when it has changed, and
   assert.equal(told('a').length, 4, 'whoever comes back hears it again');
   c.city.alive('c'), c.wait(170), c.city.alive('c'), c.wait(20), c.city.rank(books);
   assert.deepEqual(c.last('c', 'top')?.euros, { list: [], of: 0 }, 'nobody who has not touched anything for minutes');
+});
+test('friends who drive here are told of each other, by a page that knows what it is, and only when something has changed', () => {
+  const c = open(4), NO = { friends: [], asks: [], blocked: [] }, two = (since = 0) => ({ ...NO, friends: [{ id: 'tie', of: 'a', is: 'b', was: 9, since }, { id: 'tie', of: 'b', is: 'a', was: 8, since }] }), told = (id: string) => c.got[id].filter((m) => m.t === 'mates');
+  const drive = (id: string, knows = true) => { c.city.join(id, undefined, null, true, false, true, knows), c.city.take(id); };
+  drive('a'), drive('b'), drive('old', false);
+  c.city.mates({ ...NO, asks: [{ of: 'old', was: 5, at: 1 }] });
+  assert.deepEqual([told('a'), told('old')], [[], []]);
+  c.skip(10 * T.fresh), c.city.mates(two(-1)), c.city.mates(two(-1));
+  assert.deepEqual([told('a'), told('b')], [[{ t: 'mates', here: [['tie', 2, 0]], asks: 0 }], [{ t: 'mates', here: [['tie', 1, 0]], asks: 0 }]]);
+  assert.ok(!JSON.stringify(told('a')).includes('"b"'), 'not who it is');
+  c.city.mates({ ...two(-1), asks: [{ of: 'a', was: 5, at: 1 }, { of: 'a', was: 7, at: 2 }] });
+  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2, 0]], asks: 2, last: 7 }, 1]);
+  const named = two(-1);
+  named.friends[0] = { ...named.friends[0], says: 'Νίκος' } as never, c.city.mates(named);
+  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2, 0, 'Νίκος']], asks: 0 }, 1], 'what a calls b only a hears');
+  c.city.leave('b'), c.city.mates(two(-1));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [], asks: 0 });
+  drive('b'), c.city.mates(two(c.t));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2, 1]], asks: 0 }, 'only just');
+  drive('a'), c.city.mates(two(-1));
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2, 0]], asks: 0 }, 'a page that comes back hears it again');
+});
+test('whom somebody has blocked they do not hear, on any day, and the others do', () => {
+  const c = radio();
+  c.city.radio('c', true), c.city.mates({ friends: [], asks: [], blocked: [{ by: 'b', whom: 'a' }] });
+  c.city.talk('a'), c.city.sound('a', SOME);
+  assert.deepEqual([c.air('b'), c.air('d'), c.heard.at(-1)], [undefined, 1, 'cd']);
+  c.wait(2);
+  const ears = c.got.a.findLast((m) => 'ears' in m) as { ears: number } | undefined;
+  assert.equal(ears?.ears, 3, 'and by the number of those who hear them they cannot see it');
+  c.city.over('a'), c.wait(3), c.city.talk('b'), c.city.sound('b', SOME);
+  assert.equal(c.heard.at(-1), 'acd', 'the other way round it is as before');
+  c.city.over('b'), c.wait(3), c.city.mates({ friends: [], asks: [], blocked: [] }), c.city.talk('a'), c.city.sound('a', SOME);
+  assert.equal(c.heard.at(-1), 'bcd');
+});
+test('who is meant by the number of a taxi: whoever sat in it when it was heard', () => {
+  const c = open(3);
+  c.drive('a', 'b'), c.city.join('w'), c.wait(100);
+  assert.deepEqual(c.city.whom('a', 2, 50_000), { cab: 1, mum: false, whom: { id: 'b', licence: 2, deaf: false } });
+  assert.deepEqual([c.city.whom('a', 1), c.city.whom('a', 7), c.city.whom('w', 1), c.city.whom('nobody', 1)], [{ cab: 1, mum: false, whom: null }, { cab: 1, mum: false, whom: null }, null, null]);
+  c.city.leave('b'), c.city.leave('w'), c.drive('new'), c.wait(10);
+  assert.deepEqual([c.city.whom('a', 2, 50_000)?.whom, c.city.whom('a', 2, 5000)?.whom?.id], [null, 'new']);
+  c.city.mates({ friends: [], asks: [], blocked: [{ by: 'new', whom: 'a' }] });
+  assert.equal(c.city.whom('a', 2)?.whom?.deaf, true);
+});
+test('a block in the middle of a word ends it for whoever has blocked them, and is there at once after a release', () => {
+  const c = radio(), block = { friends: [], asks: [], blocked: [{ by: 'b', whom: 'a' }] };
+  c.city.radio('c', true), c.city.talk('a'), c.city.sound('a', SOME);
+  assert.deepEqual([c.air('b'), c.air('d')], [1, 1]);
+  c.city.mates(block);
+  assert.deepEqual([c.air('b'), c.air('d')], [null, 1]);
+  const n = c.got.b.length;
+  c.city.mates(block), c.city.sound('a', SOME), c.city.over('a');
+  assert.deepEqual([c.got.b.length, c.heard.at(-1)], [n, 'cd']);
+  const next = open(3, c.t, false), was = JSON.parse(JSON.stringify(c.city.save()));
+  next.city.load(was);
+  assert.equal(next.city.whom('b', 1)?.whom?.deaf, false), assert.equal(next.city.whom('a', 2)?.whom?.deaf, true);
+  delete was.shut, open(3, c.t, false).city.load(was); // the one before does not know of it
+});
+test('whoever is off the wireless, by whomever, is said to be so when they ask to be friends', () => {
+  const c = radio();
+  crowd(c, 'efghijk');
+  for (const id of 'bdefghijk') c.city.mute(id, 1, true);
+  assert.equal(c.city.whom('a', 2)?.mum, false);
+  c.city.radio('c', true), c.city.mute('c', 1, true);
+  assert.equal(c.city.whom('a', 2)?.mum, true);
 });

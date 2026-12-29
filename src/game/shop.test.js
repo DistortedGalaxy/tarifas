@@ -55,13 +55,14 @@ test('a code from a friend can be typed in there, and with a good one the page i
 });
 test('the menu holds the cab and is no look at the pass; the ticket in it is one', async () => {
   const notes = [], page = { style: {}, focus() {} }, seen = {}, hud = { options: { show: (sheets, from, street) => (Object.assign(seen, street), Object.assign(sheets, { e: page, kind: 'options' }), page) } };
-  const read = [], updates = { unread: true, read: (ids) => read.push(...ids) }, top = { last: null }, shop = new Shop({ hud, updates, top, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
+  const read = [], updates = { unread: true, read: (ids) => read.push(...ids) }, top = { last: null }, shop = new Shop({ hud, updates, top, licence: { state: 'drive' }, mates: { asks: 2, here: new Map([['a', 7]]) }, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
   shop.sheets.back = () => (Object.assign(shop.sheets, { e: null, kind: null }), shop.shut());
   const menu = () => (shop.menu({}, { can: {}, home() {} }), hud.card);
   assert.equal(menu().holds, true);
   hud.card.close();
   assert.deepEqual([hud.card, notes], [null, []]);
   assert.equal(seen.top, null, 'no leaderboard as long as the city has said nothing about it');
+  assert.deepEqual([seen.mates.asks, seen.mates.here], [2, 1], 'and how many ask to be friends, and how many friends drive');
   top.last = {};
   const first = menu();
   assert.equal(typeof seen.top, 'function');
@@ -80,4 +81,14 @@ test('whoever has paid hears the street again, and that the passenger hears them
   const done = [], shop = new Shop({ sound: { start: () => done.push('sound') }, fares: { ride: {}, talk: { asks: async (what) => void done.push(what) } } }, { children: [] });
   await shop.hears();
   assert.deepEqual(done, ['sound', 'Ο πελάτης σάς ακούει. Πείτε του κάτι.']);
+});
+test('from the garage one gets to the page about the pass, and the street rests only while the cab is on its stage', async () => {
+  const notes = [], shop = new Shop({ hud: { card: {} }, fares: { talk: { price: '1,20 €' } }, record: { note: (...n) => notes.push(n) } }, { children: [] });
+  assert.equal(shop.stage, null);
+  shop.room = { stage: { on: false } }, assert.equal(shop.stage, null);
+  shop.room.stage.on = true, assert.equal(shop.stage, shop.room.stage);
+  shop.sheets.kind = 'garage', void shop.open([{}, 'garage'], 'fine');
+  assert.deepEqual(notes, [['shop', { at: 'garage', ride: false }]]);
+  shop.g.hud.card = {}; // they have closed it before the page has come
+  shop.sheets.kind = 'news', void shop.open([{}, 'news']), assert.equal(notes.length, 1);
 });
