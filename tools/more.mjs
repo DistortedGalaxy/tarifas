@@ -16,10 +16,11 @@ import { OAKA } from './oaka.mjs';
 import { PANEPISTIMIO } from './panepistimio.mjs';
 import { SMYRNI } from './smyrni.mjs';
 import { CORNERS } from './cities/athens-corners.mjs';
+import { DYTIKA as WESTERN } from './egaleo.mjs';
 import { archway, balcony, crown, flag, gable, hoods } from './centre.mjs';
 
 const IRON = 0x33363a, COPPER = 0x7fae9c;
-const mid = (r) => [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length);
+export const mid = (r) => [0, 1].map((k) => r.reduce((s, p) => s + p[k], 0) / r.length);
 /** A polygon with a flat side towards face F. */
 const facing = ([x, z], r, n, F) => { const a = Math.atan2(F.n[1], F.n[0]) + Math.PI / n; return Array.from({ length: n }, (_, k) => [x + Math.cos(a + (k / n) * 2 * Math.PI) * r, z + Math.sin(a + (k / n) * 2 * Math.PI) * r]); };
 
@@ -897,9 +898,9 @@ function within([x, z], ring) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), centre = build(path.join(root, 'public/map')), south = build(path.join(root, 'public/south'), SOUTHERN, [], G.SOUTH), gone = { ...centre.gone, ...south.gone };
-  for (const [name, { list }] of [['more', centre], ['more-south', south]]) fs.writeFileSync(path.join(root, `src/cities/athens/${name}.json`), JSON.stringify(list.map((l) => ({ ...l, parts: l.parts.map((p) => p.with(8, p[8].map(G.toSteps))) }))));
-  fs.writeFileSync(path.join(root, 'src/cities/athens/gone.js'), `// Written by tools/more.mjs: the houses that famous buildings stand in for, by piece of the map: [number, height of the new one, 1 if one drives under it].\nexport const GONE = ${JSON.stringify(gone)};\n// and their boxes in far.bin, in that of the centre and in that of the south\nexport const FAR = ${JSON.stringify(centre.skyline)};\nexport const FAR_SOUTH = ${JSON.stringify(south.skyline)};\n`);
-  for (const l of [...centre.list, ...south.list]) console.log(l.name, l.parts.length, 'parts', JSON.stringify(l.parts).length >> 10, 'kB');
+  const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'), centre = build(path.join(root, 'public/map')), south = build(path.join(root, 'public/south'), SOUTHERN, [], G.SOUTH), west = build(path.join(root, 'public/dytika'), WESTERN, [], G.DYTIKA), gone = { ...centre.gone, ...south.gone, ...west.gone };
+  for (const [name, { list }] of [['more', centre], ['more-south', south], ['more-dytika', west]]) fs.writeFileSync(path.join(root, `src/cities/athens/${name}.json`), JSON.stringify(list.map((l) => ({ ...l, parts: l.parts.map((p) => p.with(8, p[8].map(G.toSteps))) }))));
+  fs.writeFileSync(path.join(root, 'src/cities/athens/gone.js'), `// Written by tools/more.mjs: the houses that famous buildings stand in for, by piece of the map: [number, height of the new one, 1 if one drives under it].\nexport const GONE = ${JSON.stringify(gone)};\n// and their boxes in far.bin, in that of the centre, of the south and of the west\nexport const FAR = ${JSON.stringify(centre.skyline)};\nexport const FAR_SOUTH = ${JSON.stringify(south.skyline)};\nexport const FAR_DYTIKA = ${JSON.stringify(west.skyline)};\n`);
+  for (const l of [...centre.list, ...south.list, ...west.list]) console.log(l.name, l.parts.length, 'parts', JSON.stringify(l.parts).length >> 10, 'kB');
   console.log('gone', JSON.stringify(gone), 'boxes', centre.skyline.join(' '), 'and in the south', south.skyline.join(' '));
 }

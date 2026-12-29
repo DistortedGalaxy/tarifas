@@ -350,7 +350,7 @@ outpost() { # <city>
     docker build -q -f deploy/Dockerfile --cache-from "$IMAGE:cache" --build-arg SITE_URL="$SITE_URL" --build-arg BUILD_SHA="$web" -t "tarifas:$web" .
   fi
   maps=(public/"$id"/map/{graph,places,stops}.json)
-  [ "$id" != athens ] || maps=(public/{map,south}/{graph,places,stops}.json)
+  [ "$id" != athens ] || maps=(public/{map,south,dytika}/{graph,places,stops}.json)
   tag=$(made "$id" "${maps[@]}" deploy/city.yaml)
   docker image inspect "tarifas-city:$tag" > /dev/null 2>&1 || docker tag "tarifas:$web" "tarifas-city:$tag"
   if [ -n "$old" ] && [ "$(obox "$old" Config.Image | cut -d: -f2)" = "$tag" ] && [ "$(obox "$old" State.Running)" = true ]; then say "still $tag"; return 0; fi
@@ -430,7 +430,7 @@ deploy() {
       say "payments are on"
     else say "Stripe did not accept the key: payments stay as they were"; fi
   fi
-  city=$(made athens public/{map,south}/{graph,places,stops}.json)
+  city=$(made athens public/{map,south,dytika}/{graph,places,stops}.json)
   docker image inspect "tarifas-city:$city" > /dev/null 2>&1 || docker tag "tarifas:$web" "tarifas-city:$city"
 
   # The database first, while the old version is still online: see «Zero downtime» in docs/multiplayer.md. If this fails nothing has changed.
