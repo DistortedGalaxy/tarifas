@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { MAYBE } from '../../src/game/out.js';
-import { streamOllama } from './offline';
+import { streamOllama, synthesizePiper } from './offline';
 import { PACK } from '../shield';
 import { LOST, MARKS, OWN, WHICH, WHITHER, court, judge, noAsk, outAsk, passenger, quickAsk, scene, takeAsk, type Local, type Person, type Question, type Said } from './ask';
 import { GANGS, type Gangs, SORTED, type Sorted, aimed, ganging, gangs, sorts, suspect } from './first';
@@ -51,6 +51,7 @@ type Jev = Record<string, { choice: string; confidence: number; score: number; n
 export function services(key: (name: string) => string, spent: (what: string, n: number) => void = () => {}, air?: Air, redo = (rules: string) => rules) {
   const there = () => { if (!air) throw new Error('the wireless of which city?'); return air; };
   const offline = () => key('OFFLINE_AI') === '1';
+  const piperModel = () => key('PIPER_MODEL') || join(process.cwd(), 'models', 'piper', 'el_GR-rapunzelina-medium.onnx');
   const whisperReady = () => !!key('WHISPER_CPP_URL') || offline();
   let claude: Anthropic | undefined, claudeKey = '';
   const client = async () => {
@@ -108,7 +109,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
   return {
     can: () => ({
       hear: offline() ? whisperReady() : !!key('ELEVENLABS_API_KEY'),
-      speak: !offline() && !!key('ELEVENLABS_API_KEY'),
+      speak: offline() ? existsSync(piperModel()) && existsSync(piperModel() + '.json') : !!key('ELEVENLABS_API_KEY'),
       quick: !offline() && !!key('TYPESAFE_API_KEY'),
       think: offline() || !!key('ANTHROPIC_API_KEY') || existsSync(join(homedir(), '.config/anthropic/credentials')),
     }),
@@ -266,6 +267,35 @@ export function services(key: (name: string) => string, spent: (what: string, n:
     },
     /** A live voice. It connects at once, while the words are still being written. */
     voice(who: string, english: boolean, { format = `pcm_${RATE}`, what = 'answer' }: { format?: string; what?: 'answer' | 'fixed' | 'recorded' } = {}) { // what it reads, for the counts: an answer, or lines that are the same for everybody, read now (fixed) or once for all (recorded)
+      if (offline()) {
+        const parts: string[] = [], controller = new AbortController();
+        let ending = false, finish!: () => void;
+        const over = new Promise<void>((ok) => { finish = ok; });
+        const local = {
+          onaudio: null as ((base64: string) => void) | null,
+          error: undefined as string | undefined,
+          whole: false,
+          over,
+          write: async (text: string) => { if (!ending) parts.push(text); },
+          end: async () => {
+            if (ending) return;
+            ending = true;
+            try {
+              await synthesizePiper(parts.join(''), piperModel(), RATE, (audio) => local.onaudio?.(audio), controller.signal);
+              local.whole = !controller.signal.aborted;
+            } catch (e) {
+              if (!controller.signal.aborted) local.error = (e as Error).message;
+            } finally {
+              finish();
+            }
+          },
+          close: () => {
+            controller.abort();
+            if (!ending) ending = true, finish();
+          },
+        };
+        return local;
+      }
       const id = VOICE[who], ws = new WebSocket(`wss://api.elevenlabs.io/v1/text-to-dialogue/stream-input?model_id=${SPEAKS}&output_format=${format}&language_code=${english ? 'en' : 'el'}`);
       const send = (m: object) => void (ws.readyState === 1 && ws.send(JSON.stringify(m)));
       const open = new Promise<void>((ok) => {
