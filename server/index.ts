@@ -418,7 +418,9 @@ if (key('ANTHROPIC_API_KEY')) await import('@anthropic-ai/sdk'); // for the wire
 
 // If there is a city already, this one waits to be told. Otherwise, after a crash for example, it is the one.
 // The one before may stand behind a door on another machine (`outpost` in deploy/up.sh). That door answers also when nobody is behind it, with 502 or 503: then there is nobody to take over from or to wait for.
-const there = before ? await fetch(`${before}/city`, { signal: AbortSignal.timeout(2000) }).catch((e) => e.name === 'TimeoutError') : false;
+// It answers that only after it has tried for a while (lb_try_duration in deploy/caddy/Caddyfile, 4 s): whoever stopped listening sooner took the silence for a city, and waited for good.
+const KNOCK = 6000;
+const there = before ? await fetch(`${before}/city`, { signal: AbortSignal.timeout(KNOCK) }).catch((e) => e.name === 'TimeoutError') : false;
 if (typeof there === 'object' && [502, 503].includes(there.status)) alone();
 if (!before || !there) await begin();
 server.listen(PORT, HOST, () => console.log(`${SIGNS[CITY.id as keyof typeof SIGNS].is}: the city ${open ? 'is open' : 'waits'} at ${HOST}:${PORT}, with ${city.settings.licences} licences.`));

@@ -279,11 +279,23 @@ FAR=$SRV/far
 afar() { [ -f "$FAR" ] && grep -q "^$1 " "$FAR"; }
 near() { cat "$SRV/near" 2> /dev/null || curl -fsS -m 2 http://169.254.169.254/metadata/v1/interfaces/private/0/ipv4/address; } # this machine's address there: DigitalOcean tells
 is_city() { curl -fsS -m 3 -o /dev/null "http://$1/city/open" 2> /dev/null; }
+knock() { curl -s -m 6 -o /dev/null -w '%{http_code}' "$1/city/open" || true; } # what a door says: 200 somebody is the city, 502 or 503 nobody is, 000 it did not answer
 far() {
   local id places name here place gone
-  for name in deploy/caddy/far/*; do if [ -f "$name" ] && ! afar "${name##*/}"; then rm "$name"; fi; done # no longer far away: over there it stops when it sees that it is not on the list
-  [ -f "$FAR" ] || return 0
-  NEAR=$(near) dc up -d gate gate-db
+  local back='' line was at=''
+  # Without our address the doors would open on 127.0.0.1, where no other machine finds them: a city that is away would lose the database. Asked first, so that nothing is half done
+  if [ -f "$FAR" ] && ! { at=$(near) && [ -n "$at" ]; }; then say "this machine's private address is not known: write it to $SRV/near. Nothing changed"; return 1; fi
+  for name in deploy/caddy/far/*; do
+    if ! [ -f "$name" ] || afar "${name##*/}"; then continue; fi # no longer far away: over there it stops when it sees that it is not on the list
+    rm "$name"
+    # And Caddy is told at once, not by the next release: what `far` wrote names the city that was here then, and the next one has another colour
+    id=${name##*/} back=1
+    line=$(cat "$MORE/$id" 2> /dev/null || true) was=$(awk '{ print $4 }' <<< "$line")
+    if [ "$id" != athens ] && [[ $line == *-far\ * && $was == city-* ]]; then echo "import {args[0]} $id ${was%:5181}" > "$MORE.new" && mv "$MORE.new" "$MORE/$id" # the one that is here
+    elif [ "$id" = athens ] || [[ $line == *-far\ * ]]; then rm -f "$MORE/$id"; fi # none is here: the next release starts one, and writes this again
+  done
+  if [ ! -f "$FAR" ]; then [ -z "$back" ] || caddy; return 0; fi
+  NEAR=$at dc up -d gate gate-db
   mkdir -p "$MORE" deploy/caddy/far
   while read -r id places <&3; do # not from where the commands in here read
     [ -n "$places" ] || continue
@@ -360,6 +372,16 @@ outpost() { # <city>
   fi
   if [ -n "$from" ] && ! obegin "$new"; then
     if [ "$from" != "$door" ]; then docker stop "${PROJECT:-tarifas}-city-$old-1" > /dev/null; obegin "$new" /alone # ours: people come back with their tickets
+    # From another machine. Its answer may have been lost on the way, and it is the city: then all is well
+    elif is_city "$near:$(port "$new")"; then say "$id has taken over, though the answer did not arrive"
+    # Or the one there closed for good before the line broke, and nobody is the city. Only the door's own word counts for that, twice: no answer at all
+    # says nothing about who is behind it, and a city that began then might be the second one
+    elif sleep 3 && [[ $(knock "$door") == 50[23] ]] && sleep 2 && [[ $(knock "$door") == 50[23] ]]; then
+      say "could not take over from $from, and nobody is the city any more: $id begins here, and people come back with their tickets"
+      obegin "$new" /alone
+    elif [[ $(knock "$door") != 200 ]]; then
+      docker stop "${PROJECT:-tarifas}-city-$new-1" > /dev/null
+      say "could not take over from $from, and its door does not answer: $id not begun here. Look whether the city is open where it was"; return 1
     else docker stop "${PROJECT:-tarifas}-city-$new-1" > /dev/null; say "could not take over from $from: the city stays where it is"; return 1; fi
   fi
   echo "$new" > "$SRV/colour"
