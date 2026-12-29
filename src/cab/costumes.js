@@ -274,18 +274,6 @@ function zipper(out, chest, P, N, cloth, thick, { under, zip: { pocket: [z, y] }
     if (mid.z > 0.1) out.grid([1, 0.02].map((k) => at.concat([at[0]]).map((q) => ({ p: mid.clone().lerp(q, k).toArray(), n: [0, -1, 0], part: [PROP + 0.9, ...paint(under, 0.25)] }))), false, 0, 0); // one does not look into the sleeve
   }
 }
-/** Sewn on in white thread: three rings in a row, each with a chain of blocks in it. u goes to the left of whoever wears it, so that others read it from left to right. at: [to the right of whoever wears it, up, radius of a ring]. */
-function badge(out, chest, { badge: [z, y, R] }) {
-  const on = even(chest, 0.0062), white = C(0xf0e6dc), sew = (pts, half) => ink(out, pts.map(([u, v]) => [-z + u * R, y + v * R]), half * R, on, white, 0.8, { step: 0.004 });
-  const A = 0.17, T = 0.05, full = (u, v) => sew([[u - A - T, v], [u + A + T, v]], A + T), line = (...pts) => sew(pts, T);
-  const block = (u, v) => { for (const s of [-1, 1]) line([u - A - T, v + s * A], [u + A + T, v + s * A]), line([u + s * A, v - A], [u + s * A, v + A]); };
-  for (const u of [-2.26, 0, 2.26]) sew(Array.from({ length: 41 }, (_, i) => [u + Math.cos((i / 40) * TAU) * 0.95, Math.sin((i / 40) * TAU) * 0.95]), 0.06);
-  block(-2.84, 0), line([-2.62, 0], [-2.48, 0]), full(-2.26, 0), line([-2.04, 0], [-1.90, 0]), block(-1.68, 0);
-  full(-0.40, 0), block(0.36, 0.29), block(0.36, -0.29);
-  for (const s of [-1, 1]) line([-0.18, 0], [0.14, s * 0.24]);
-  block(1.72, 0), line([1.94, 0], [2.10, 0]), block(2.32, 0), line([2.54, 0], [2.80, 0]);
-  for (let i = 0; i < 4; i++) sew([[2.72 + i * 0.07, 0], [2.80 + i * 0.07, 0]], 0.21 - i * 0.055); // the head of an arrow
-}
 /** Something that stands round the neck. at: what is round it, rows: [up, out], shade by row. */
 function round(out, collar, above, rows, part) {
   const n = collar[0].length, ring = Array.from({ length: n + 1 }, (_, c) => { const q = collar.map((row) => row[c % n]).find((q) => above(q.p) < 0) || collar.at(-1)[c % n]; return [V(...q.p), V(...q.n).setY(0).normalize()]; });
@@ -304,7 +292,7 @@ export function* costume(out, who, { P, N, front: face, cloth, thick, fit, left,
   const near = skinAt(P, [...new Set(cloth.flat())].filter((i) => P[i * 3] > -0.12)), chest = (z, y, w) => { const q = near(z, y, w); return { x: q.near < 0 ? -0.05 : q.x + thick * fit(q.x, y) }; }, skin = skinAt(P, face);
   const DO = {
     cap: () => cap(out, reach), turban: () => turban(out, reach), band: () => band(out, reach), hood: () => ((out.coat = who.coat), hood(out)), hoops: () => hoops(out, 0.030), sweat: () => sweat(out, skin, who.drop), cigar: () => cigar(out, skin),
-    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), print: () => print(out, chest), zipper: () => zipper(out, chest, P, N, cloth, thick, who), badge: () => badge(out, chest, who), rings: () => rings(out, arm),
+    tie: () => tie(out, chest), tin: () => tin(out), bib: () => bib(out, chest), foil: () => foil(out, P, N, cloth, left, above, METAL(who.foil)), watch: () => watch(out, arm), stars: () => stars(out, P, N, cloth, left, thick, above, r), amulet: () => amulet(out, chest), chain: () => chain(out, chest), print: () => print(out, chest), zipper: () => zipper(out, chest, P, N, cloth, thick, who), rings: () => rings(out, arm),
     neck: () => round(out, collar, above, [[-0.030, 0.014], [-0.012, 0.021], [0.008, 0.025], [0.030, 0.027], [0.038, 0.026], [0.040, 0.023], [0.036, 0.020], [0.010, 0.016]], (r) => [CUFF, r > 5 ? 0.4 : 1, 0, 0]),
     roll: () => round(out, collar, above, [[-0.030, 0.004], [-0.004, 0.006], [0.004, 0.011], [0.020, 0.012], [0.034, 0.010], [0.037, 0.006], [0.030, 0.003]], (r) => [CUFF, 0.7 + 0.3 * (r % 2), 1, 0]),
   };
