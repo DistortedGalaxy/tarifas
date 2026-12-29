@@ -11,11 +11,12 @@ import { key, secret } from '@/lib/keys';
 import { about } from '@/lib/news';
 import { Keys, drop, own, put, wrong } from '@/lib/own';
 import { link, shown } from '@/lib/codes';
-import { cityOf } from '@/lib/city';
+import { type Id, cityOf } from '@/lib/city';
 import { untold } from '@/lib/gift';
 import { shop } from '@/lib/prices';
 import { held } from '@/lib/hours';
 import { priced, wanted } from '@/lib/passes';
+import { place as roomFor } from '@/lib/rooms';
 import { place, seat, sells, soon, testing, wallet } from '@/lib/pay';
 import { Turn, city, heard, judged, line, replied, said } from '@/lib/play';
 import { settled } from '@/lib/settings';
@@ -23,6 +24,7 @@ import { TRIES, trying } from '@/lib/trying';
 import { free } from '@/lib/tutorial';
 import { keep, named, take } from '@/lib/takes';
 import { CITIES } from '@/src/cities/all.js';
+import { isCity } from '@/src/cities/signs.js';
 import { decode } from '@/src/game/adpcm.js';
 import * as FINE from '@/src/game/fine.js';
 import { scribe } from '@/src/game/scribe.js';
@@ -124,7 +126,7 @@ async function bring(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
 /** Somebody is about to call the city (server/index.ts), which has to know who they are. Those with a pass get word of it that lets them in at once. */
 async function join(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
   if (!secret()) return json({ error: 'closed' }, 503);
-  const friend = friendly(String((await req.json().catch(() => null))?.friend || '')); // of whoever has sent them
+  const says = await req.json().catch(() => null), friend = friendly(String(says?.friend || '')); // of whoever has sent them
   let id = signed(jar.get(PLAYER)?.value, 'player'), paid: Awaited<ReturnType<typeof held>> = null;
   try {
     if (await maybeDb()) {
@@ -137,7 +139,8 @@ async function join(req: Request, jar: Awaited<ReturnType<typeof cookies>>) {
   }
   if (!id) jar.set(PLAYER, seal((id = randomUUID()), 'player'), { ...cookie, maxAge: 365 * 86400 });
   const early = !paid && (await (friend ? bind(id, friend, 'link', req.headers) : Promise.resolve()).then(() => first(id, req.headers)).catch((e) => void console.warn('[talk] friend:', why(e))));
-  return json({ ...(paid && { paid: seat(id, paid) }), ...(early && { first: place(id) }) });
+  const room = typeof says?.at === 'string' && isCity(says.at) ? await roomFor(id, { at: says.at as Id, was: String(says.room || ''), paid: !!paid, friend }).catch((e) => void console.warn('[talk] room:', why(e))) : undefined; // a page from before there was a second Athens does not say where it is, and could not go there
+  return json({ ...(paid && { paid: seat(id, paid) }), ...(early && { first: place(id) }), ...(room && { room }) });
 }
 const LONGEST = 2e6; // bytes, which is a minute. The page stops after 45 seconds
 /** What was said, from a browser that something keeps from ElevenLabs, or whose line is too slow for the size in which they take it: then it comes in a quarter of that (`fine`). It brings the one-time pass that it was given for this story (`ear`), so it has been counted, and we only pass it on. Nothing of it is kept. */

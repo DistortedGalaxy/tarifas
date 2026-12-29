@@ -104,7 +104,7 @@ test('whatever the panel does a tool does as well, and nobody can add to one wit
   }
 });
 test('whatever a page of the panel reads a tool reads as well', () => {
-  const other: Record<string, string> = { 'city.headcount': 'city.count', 'city.state': 'city.everywhere', 'stats.daily': 'stats.stats', 'stats.answered': 'stats.stats', 'log.everything': 'log.shifts', 'find.found': 'find.bare', 'updates.html': 'updates.everyUpdate' }; // the same, had in another way
+  const other: Record<string, string> = { 'city.headcount': 'city.count', 'city.maps': 'city.built', 'city.state': 'city.everywhere', 'stats.daily': 'stats.stats', 'stats.answered': 'stats.stats', 'log.everything': 'log.shifts', 'find.found': 'find.bare', 'updates.html': 'updates.everyUpdate' }; // the same, had in another way
   const from = (file: string, where: RegExp) => [...readFileSync(file, 'utf8').matchAll(where)].flatMap(([, names, lib]) => names.split(',').map((n) => n.trim().split(' as ')[0]).filter((n) => /^[a-z]/.test(n) && !n.startsWith('type ')).map((n) => `${lib}.${n}`));
   const has = from('lib/mcp.ts', /^import \{(.+)\} from '\.\/([\w/]+)'/gm), pages = globSync('app/admin/**/*.{ts,tsx}').filter((f) => !/admin\/(actions|login|connect|tape)/.test(f)); // no tool plays how drivers sounded, on purpose
   const lacks = pages.flatMap((f) => from(f, /^import \{(.+)\} from '@\/lib\/([\w/]+)'/gm).filter((n) => !/^(admin|cities)\.|^city\.cityOf$/.test(n) && !has.includes(other[n] || n)).map((n) => `${n} of ${f}`));
@@ -396,7 +396,7 @@ test('a player is one in all cities, and every city has a taxi 7', async () => {
   assert.deepEqual([p.driving_now.city, p.shifts, p.shifts_by_city], ['thessaloniki', 3, { thessaloniki: 2, athens: 1 }]);
   assert.deepEqual(await byCity(), { columns: ['city', 'players', 'minutes', 'paid_rides'], rows: [['athens', 2, 31, 3], ['thessaloniki', 1, 3, 0]], players_in_more_than_one: 1 });
   const all = await towns(), now = { free: 1, paid: 0, licences: 5, waiting: 2 };
-  assert.deepEqual([all.players, all.both, all.list.map(({ rides, ...t }) => t)], [2, 1, [{ id: 'athens', is: 'Αθήνα', doors: 'all', now, players: 2 }, { id: 'thessaloniki', is: 'Θεσσαλονίκη', doors: 'off', now, players: 1 }, { id: 'patra', is: 'Πάτρα', doors: 'off', now: null, players: 0 }]]);
+  assert.deepEqual([all.players, all.both, all.list.map(({ rides, ...t }) => t)], [2, 1, [{ id: 'athens', is: 'Αθήνα', doors: 'all', now, players: 2 }, { id: 'thessaloniki', is: 'Θεσσαλονίκη', doors: 'off', now, players: 1 }, { id: 'patra', is: 'Πάτρα', doors: 'off', now: null, players: 0 }, { id: 'athens2', is: 'Αθήνα 2', doors: 'off', now: null, players: 0 }]]);
   town = false;
   assert.equal((await towns()).list[1].now, null); // no server yet: it is there all the same
 });
