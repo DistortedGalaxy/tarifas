@@ -94,3 +94,42 @@ export async function transcribePcm(
   const result = await response.json() as { text?: string; transcription?: string };
   return String(result.text ?? result.transcription ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
 }
+
+
+/** Convert Piper's mono/stereo 16-bit PCM WAV to the 24 kHz mono PCM used by the game. */
+export function wavToPcm24k(wav: Buffer): Buffer {
+  if (wav.length < 44 || wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') {
+    throw new Error('Piper returned an invalid WAV file');
+  }
+  let format = 0, channels = 0, sampleRate = 0, bits = 0, data: Buffer | undefined;
+  for (let at = 12; at + 8 <= wav.length;) {
+    const name = wav.toString('ascii', at, at + 4), size = wav.readUInt32LE(at + 4), start = at + 8;
+    if (start + size > wav.length) throw new Error('Piper returned a truncated WAV file');
+    if (name === 'fmt ' && size >= 16) {
+      format = wav.readUInt16LE(start);
+      channels = wav.readUInt16LE(start + 2);
+      sampleRate = wav.readUInt32LE(start + 4);
+      bits = wav.readUInt16LE(start + 14);
+    } else if (name === 'data') data = wav.subarray(start, start + size);
+    at = start + size + (size & 1);
+  }
+  if (format !== 1 || ![1, 2].includes(channels) || bits !== 16 || !sampleRate || !data) {
+    throw new Error('Piper WAV must be 16-bit mono or stereo PCM');
+  }
+  const frames = Math.floor(data.length / (channels * 2));
+  if (!frames) return Buffer.alloc(0);
+  const sample = (frame: number) => {
+    let sum = 0;
+    for (let ch = 0; ch < channels; ch++) sum += data!.readInt16LE((frame * channels + ch) * 2);
+    return sum / channels;
+  };
+  const count = Math.max(1, Math.round(frames * 24000 / sampleRate));
+  const pcm = Buffer.allocUnsafe(count * 2);
+  for (let i = 0; i < count; i++) {
+    const pos = i * sampleRate / 24000, lo = Math.min(frames - 1, Math.floor(pos));
+    const hi = Math.min(frames - 1, lo + 1), mix = pos - lo;
+    const value = Math.max(-32768, Math.min(32767, Math.round(sample(lo) * (1 - mix) + sample(hi) * mix)));
+    pcm.writeInt16LE(value, i * 2);
+  }
+  return pcm;
+}
