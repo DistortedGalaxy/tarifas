@@ -18,16 +18,19 @@ export const TASTES = 20000; // the most answers in a day that an admin can give
 export const TUTORIALS = ['off', 'trial', 'all'] as const;
 export const PICKS = ['off', 'trial', 'all'] as const;
 export const SONNETS = ['off', 'trial', 'all'] as const;
+export const HOLDERS = 100000; // the most that an admin can say for `cap`
 export const GIFTS = 500; // the most passes in a day that a passenger can leave
 export const MODES = ['open', 'paid', 'closed'] as const;
 export type Mode = (typeof MODES)[number];
 export const SECONDS = ['auto', 'on', 'off'] as const;
+export const THIRDS = ['on', 'off'] as const;
 export const Settings = z.object({
   licences: z.number().int().min(1).max(MOST).catch(FREE), // how many drive in this city at the same time, with and without a pass. With as many at the wheel only whoever has a pass still gets in, and nobody is put out (server/city.ts). Until 27 Dec 2026 it counted only those without one
   fine: z.boolean().catch(true), // whether the finer pass is for sale (src/game/fine.js). Whoever has one keeps it
   radio: z.number().catch(0), // when it was switched on, or 0: everybody is asked again after each time
   speak: z.enum(MODES).catch('open'), // who may speak on it in this city: everybody who drives, only who drives with a pass that was paid for, or nobody but an admin. Everybody hears it all the same (server/city.ts)
   second: z.enum(SECONDS).catch('auto'), // whether there is a second channel on it: only while the first is full (server/turns.ts), always, or never
+  third: z.enum(THIRDS).catch('on'), // whether those who have driven for long have a channel of their own on it (lib/veterans.ts): always, or never
   moderate: z.boolean().catch(false), // whether what is said on it is written down and checked (lib/moderate.ts)
   tape: z.boolean().catch(false), // whether the sound of it is kept for 48 hours as well (lib/tapes.ts), which needs the check
   thanks: z.enum(['off', 'on']).catch('on'), // whether drivers who talk like cabbies on it are thanked (lib/thanks.ts), which needs the check
@@ -43,6 +46,7 @@ export const Settings = z.object({
   pick: z.enum(PICKS).catch('off'), // the passes in the queue as a choice with one button (lib/pick.ts). off: nobody sees that. trial: one half of those who wait, and it is counted what both halves buy. all: everybody
   sonnet: z.enum(SONNETS).catch('off'), // whether Sonnet writes what the passengers say, in place of Opus (lib/writer.ts). off: for nobody. trial: for one half of those who talk to them, and it is counted how both go on. all: for everybody
   gifts: z.number().int().min(0).max(GIFTS).catch(10), // how many passes for two hours one of the rare passengers leaves in a day, for all together (lib/gift.ts). 0: none, and he says nothing of it
+  cap: z.number().int().min(0).max(HOLDERS).catch(0), // with that many players holding a pass that is good, of any kind, no more are sold until there are fewer again (sold() in lib/pay.ts). Whoever has one keeps it, and can buy more hours. 0: no limit
   open: z.array(z.string()).catch([]), // the cities that everybody may see, besides the first (lib/cities.ts)
   members: z.boolean().catch(false), // only whoever has a pass drives in this one, for the first hours of a new city: nobody else gets a licence (server/city.ts). The others see it, and are offered a pass at its door
   breaks: z.number().int().min(EVERY[0]).max(EVERY[1]).catch(15), // minutes of music between two breaks on the cars' radios (server/adverts.ts)
