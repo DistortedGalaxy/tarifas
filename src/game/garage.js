@@ -1,4 +1,5 @@
 // Which cabs a driver has and what is on them. Kept in the browser and sent to our server like the rest of what they bought (bought.js, save.js).
+import { bought } from './bought.js';
 import { CARS, carOf, FITS, fitOf, GIFT, told } from './cars.js';
 
 const STORE = 'tarifas-car', FIRST = CARS[0].id;
@@ -49,8 +50,8 @@ export class Garage {
   put(car, kind, id) { if (this.owns(kind, id)) (this.fits(car)[kind] = id), this.save(); }
   /** What a car looks like, as cars.js has it: { car, on }. */
   look(id) { return { car: id, on: Object.fromEntries(Object.keys(FITS).map((kind) => [kind, this.fits(id)[kind] || FITS[kind].all[0][0]])) }; }
-  /** What the others are told of it (licence.js), as a text so that one sees at once whether it is new. 'null': a cab that nobody has chosen or put anything on. With a car's name the one that they have seen so far would turn into another. */
-  looks(id) { const is = told(this.look(id)); return this.picked || is.slice(1).some(Boolean) ? JSON.stringify(is) : 'null'; }
+  /** What the others are told of it and of its horn (licence.js), as a text so that one sees at once whether it is new. 'null': a cab that nobody has chosen or put anything on. With a car's name the one that they have seen so far would turn into another. */
+  looks(id) { const is = told({ ...this.look(id), horn: bought.horn }); return this.picked || is.slice(1).some(Boolean) ? JSON.stringify(is) : 'null'; }
   clear() { this.reset(); try { localStorage.removeItem(STORE); } catch {} }
   save() {
     try { localStorage.setItem(STORE, JSON.stringify({ cars: [...this.cars].filter((id) => id !== FIRST), ...(this.picked && { car: this.car }), ...(this.low && { low: this.low }), own: [...this.own], on: this.on })); } catch {}

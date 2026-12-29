@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 const kept = new Map();
 globalThis.localStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
-const { Garage } = await import('./garage.js'), { CARS, FITS, GIFT, heard, SEEN, SHOWN, told } = await import('./cars.js'), { REAL } = await import('../actors/makes.js'), { TUNES } = await import('../cab/drive.js');
+const { Garage } = await import('./garage.js'), { CARS, FITS, GIFT, heard, SEEN, SHOWN, told, TOOTS } = await import('./cars.js'), { bought, HORNS } = await import('./bought.js'), { REAL } = await import('../actors/makes.js'), { TUNES } = await import('../cab/drive.js');
 
 test('every car is one that the game has, and none is as good as the finer cab', () => {
   for (const { id, tune, pass } of CARS) {
@@ -69,7 +69,11 @@ test('with the pass one can also drive the plain ones: until it is over, also if
 test('others hear what a cab looks like, and nothing that nobody could have', () => {
   const look = { car: 'e211', on: { wheels: 'gold', sign: 'disco', sticker: 'eyes', tint: 'dark' } };
   assert.deepEqual(heard(told(look)), look);
-  for (const bad of [null, 'x', [], told(look).slice(1), [99, ...told(look).slice(1)], told(look).map((v) => v + 0.5), [...told(look), 0, 0], [0, -1, 0, 0, 0]]) assert.equal(heard(bad), null);
+  assert.deepEqual([heard(told({ ...look, horn: 'truck' })), TOOTS], [{ ...look, horn: 'truck' }, Object.keys(HORNS)]);
+  const g = new Garage();
+  kept.clear(), g.reset(), bought.add('melody'), assert.equal(heard(JSON.parse(g.looks('octavia2'))).horn, 'melody', 'also of a cab that looks like all others');
+  bought.fit(''), assert.equal(g.looks('octavia2'), 'null'), bought.clear();
+  for (const bad of [null, 'x', [], told(look).slice(1), [99, ...told(look).slice(1)], told(look).map((v) => v + 0.5), [...told(look), 0, 0], [0, -1, 0, 0, 0, 0], [0, 0, 0, 0, 0, 9]]) assert.equal(heard(bad), null);
   assert.equal(SEEN.length, 4);
   for (const kind in FITS) assert.equal(FITS[kind].all[0][2], 0);
 });

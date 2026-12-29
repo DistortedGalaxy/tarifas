@@ -1,14 +1,14 @@
 // What somebody does in the garage, without the page for it (garage.js): which cab they look at, what they try on, what it costs and whether they can pay. What they only try on is nowhere but in here, so whoever leaves has lost nothing.
 import { TUNES } from '../cab/drive.js';
 import { bought, HORNS, NAMES, PRICES } from '../game/bought.js';
-import { carOf, FITS, fitOf, GIFT, SHOWN } from '../game/cars.js';
+import { carOf, CHOICE, FITS, fitOf, GIFT, SHOWN } from '../game/cars.js';
 
 /** What is for every cab of theirs, and no matter of looks: it stays in bought.js, where the passengers and the sellers in the street put it too. So whoever has something from them has it here. All of it: [id, name, price, what it is good for]. */
 export const GOODS = {
   works: { name: 'Συνεργείο', all: [['brakes', 'Φρένα', PRICES.brakes, 'Σταματάτε σε λιγότερα μέτρα.'], ['tyres', 'Λάστιχα βροχής', PRICES.tyres, 'Στη βροχή γλιστράτε λιγότερο.'], ['gps', 'GPS', PRICES.gps, 'Σας δείχνει τον δρόμο, με πελάτη και χωρίς.']] },
-  horn: { name: 'Κόρνα', all: Object.entries(HORNS).map(([id, name]) => [id, name, PRICES[id] || 0, 'Την ακούτε μόνο εσείς.']) },
+  horn: { name: 'Κόρνα', all: Object.entries(HORNS).map(([id, name]) => [id, name, PRICES[id] || 0, 'Την ακούνε και οι άλλοι γύρω σας.']) },
 };
-export const TABS = [['car', 'Ταξί'], ['works', GOODS.works.name], ...Object.entries(FITS).map(([kind, { name }]) => [kind, name]), ['horn', GOODS.horn.name]];
+export const TABS = [...(CHOICE ? [['car', 'Ταξί']] : []), ['works', GOODS.works.name], ...Object.entries(FITS).map(([kind, { name }]) => [kind, name]), ['horn', GOODS.horn.name]];
 
 const tuneOf = (car) => car.tune ?? TUNES.fine; // as in cab/better.js
 const BARS = [['Τράβηγμα', (c) => tuneOf(c).pull], ['Φρένα', (c) => tuneOf(c).brake], ['Κράτημα', (c) => tuneOf(c).grip], ['Οικονομία', (c) => -c.thirst]];
@@ -25,7 +25,7 @@ export function bars(id, mine) {
 export class Bench {
   /** garage: game/garage.js. fares: the money. pass(): until when the finer pass runs, or 0. busy(): somebody sits in the back, and then one only looks. note(what): for the log. goods: game/bought.js. sample(id): lets a horn be heard. */
   constructor({ garage, fares, pass, busy, note = () => {}, goods = bought, sample = () => {} }) {
-    Object.assign(this, { garage, fares, pass, busy, note, goods, sample, tab: 'car', trial: null });
+    Object.assign(this, { garage, fares, pass, busy, note, goods, sample, tab: TABS[0][0], trial: null });
     this.shown = this.driven;
   }
   get driven() { return this.garage.now(this.pass()); }

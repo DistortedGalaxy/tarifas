@@ -1,12 +1,12 @@
-// Now and then a passenger owns a workshop, hears what is wrong with the cab and offers to put it right: brakes that hold better. Whoever says yes
+// Now and then a passenger owns a workshop, hears what is wrong with the cab and offers to put it right: brakes that hold better. Not since there are garages (PARTS). Whoever says yes
 // pays when they get there, and drives with it from then on (cab/drive.js). They only offer what the driver can pay.
 // Another one sells a GPS, in the same way: who that is and what they say is in dealer.js.
 import { means } from './answers.js';
 import { bought, NAMES, PRICES } from './bought.js';
 import * as dealer from './dealer.js';
 
-/** What they offer. The garages sell it as well (ui/bench.js), and tyres for the rain, the GPS and the horns: with nothing in here no passenger offers anything, and it is to be had there alone. */
-export const PARTS = ['brakes'];
+/** What they offer. Nothing: since there are garages (ui/bench.js) brakes and tyres for the rain are to be had there alone. With 'brakes' in here passengers sell those again. */
+export const PARTS = [];
 const RIDES = 4, OFTEN = 0.5; // rides of this browser before the first of them, and how many passengers they are from then on, while there is something to offer
 const APART = 12 * 60, PATIENT = 3; // seconds from one to the next, and longer for each no, but no longer than after so many
 const SOONEST = 14, LATEST = 40, NEAR = 260; // seconds into the ride when they speak up at the earliest, and without any braking; metres before the end where it is too late for it
@@ -48,9 +48,9 @@ export const OWNERS = [
 ];
 
 /** What a passenger who has just got in could offer, or undefined. luck: from 0 to 1. */
-export function could({ money, done, now, tourist, luck }, has = bought) {
-  if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(PARTS), PATIENT))) return undefined;
-  return has.next(PARTS, money);
+export function could({ money, done, now, tourist, luck }, has = bought, parts = PARTS) {
+  if (tourist || done < RIDES || luck > OFTEN || has.since('mechanic', now) < APART * (1 + Math.min(has.refused(parts), PATIENT))) return undefined;
+  return has.next(parts, money);
 }
 
 export const wonders = ({ money, tourist }, has = bought) => !tourist && money >= FULL && !has.has.size && !['hint', 'seller', 'mechanic', 'dealer', 'gps'].some((who) => has.called[who]);

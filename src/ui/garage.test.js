@@ -18,11 +18,12 @@ class Fake {
   get text() { return [this.textContent, ...this.children.map((c) => c.text)].filter(Boolean).join(' '); }
 }
 Object.assign(globalThis, { document: { createElement: (tag) => new Fake(tag), head: new Fake('head') }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
-const { bars, Bench, TABS } = await import('./bench.js'), { GaragePage } = await import('./garage.js'), { Garage, garage } = await import('../game/garage.js'), { CARS, FITS } = await import('../game/cars.js'), { Bought, bought, PRICES } = await import('../game/bought.js'), { SAYS, says } = await import('../game/rena.js');
+const { bars, Bench, TABS } = await import('./bench.js'), { GaragePage } = await import('./garage.js'), { Garage, garage } = await import('../game/garage.js'), { CARS, CHOICE, FITS } = await import('../game/cars.js'), { Bought, bought, PRICES } = await import('../game/bought.js'), { SAYS, says } = await import('../game/rena.js');
 
 function open({ money = 1000, pass = false, busy = false } = {}) {
   const is = { pass, busy, spent: [], notes: [] }, own = new Garage(), fares = { money, spend(euros, text) { (this.money -= euros), is.spent.push([euros, text]); } };
-  return Object.assign(is, { own, fares, bench: new Bench({ garage: own, fares, pass: () => is.pass, busy: () => is.busy, note: (n) => is.notes.push(n) }) });
+  const bench = new Bench({ garage: own, fares, pass: () => is.pass, busy: () => is.busy, note: (n) => is.notes.push(n) });
+  return bench.open('car'), Object.assign(is, { own, fares, bench }); // nobody gets there yet, see CHOICE, but it has to be right when they do
 }
 
 test('what is only tried on is seen at once and is gone when one looks at something else', () => {
@@ -137,6 +138,14 @@ function page({ stage, finer, fares = { money: 500, spend(euros) { this.money -=
   const sheets = { root, show: (kind) => ((e.className = 'sheet ' + kind), e) }, p = new GaragePage(sheets, {}, { fares, pass: () => false, busy: () => false, note() {}, finer, stage });
   return { p, e, sheets, root, board: parts['.board'], find: (text) => parts['.board'].all.find((c) => c.tag === 'button' && c.text.startsWith(text)) };
 }
+test('one cannot choose among cars yet, and no button takes money without saying that it is not real', async () => {
+  garage.reset();
+  const { p, board, find } = page();
+  await p.ready;
+  assert.deepEqual([CHOICE, TABS[0][0], p.bench.tab, TABS.some(([id]) => id === 'car')], [false, 'works', 'works', false]);
+  for (const [tab, what] of [['Συνεργείο', 'GPS'], ['Ζάντες', 'Χρυσές'], ['Κόρνα', 'Νταλίκας'], ['Ταμπλό', 'Λευκό']]) find(tab).onclick(), find(what).onclick(), assert.match(find('Αγορά').text, /^Αγορά, \d+ €\s?ψεύτικα λεφτά του παιχνιδιού$/);
+  assert.ok(!/Skoda|Toyota|Mercedes/.test(board.text));
+});
 test('without a card for the picture the page is whole: every tab opens, and one can buy', async () => {
   for (const stage of [null, async () => { throw new Error('no WebGL'); }]) {
     garage.reset();
@@ -184,12 +193,12 @@ test('seats and dashboard are looked at from the driver\'s seat, with what is tr
 test('the arrows turn the pages and not the wheel, and the pass has a way to its own page only where it is sold', async () => {
   garage.reset();
   const went = [], { p, e, find } = page({ finer: { name: 'Ταρίφας Excellence', open: () => went.push('pass') } }), press = (key, target = e) => { const k = { key, target, stopPropagation: () => went.push(key), preventDefault() {} }; p.key(k); };
-  press('ArrowLeft'), assert.equal(p.bench.shown, 'e213');
+  p.goes('car'), press('ArrowLeft'), assert.equal(p.bench.shown, 'e213');
   p.bench.shown = 'e213', p.tell(), assert.match(p.why.textContent, /Excellence/), find('Δείτε το').onclick();
   assert.deepEqual(went, ['ArrowLeft', 'pass']);
-  press('ArrowRight', p.tabs.children[0]), assert.equal(p.bench.tab, 'works');
+  p.goes('works'), press('ArrowRight', p.tabs.children[0]), assert.equal(p.bench.tab, 'wheels'), p.goes('works');
   press('ArrowRight'), assert.equal(p.bench.trial, 'brakes');
   const none = page().p;
-  none.bench.shown = 'e213', none.tell(), assert.equal(none.button.hidden, true);
+  none.goes('car'), none.bench.shown = 'e213', none.tell(), assert.equal(none.button.hidden, true);
   await settle();
 });

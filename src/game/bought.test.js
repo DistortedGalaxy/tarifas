@@ -72,7 +72,8 @@ test('there is something to say for everything, the price is the true one, and i
 });
 
 test('a mechanic gets in only where there is something to do that the driver can pay', () => {
-  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more) => could({ ...at, ...more }, b);
+  const b = new Bought(), at = { money: 45, done: 9, now: 1e12, tourist: false, luck: 0 }, is = (more, parts = ['brakes']) => could({ ...at, ...more }, b, parts);
+  assert.equal(could({ ...at, money: 900 }, b), undefined, 'since there are garages nobody does');
   assert.deepEqual([is(), is({ money: 39 }), is({ tourist: true }), is({ done: 3 }), is({ luck: 0.6 }), is({ money: 60 })], ['brakes', undefined, undefined, undefined, undefined, 'brakes']);
   b.call('mechanic', at.now - 700e3);
   assert.equal(is(), undefined);
@@ -80,7 +81,7 @@ test('a mechanic gets in only where there is something to do that the driver can
   assert.equal(is(), 'brakes');
   b.no('brakes');
   assert.equal(is(), undefined, 'after a no they stay away for longer');
-  b.clear(), b.add('brakes'), assert.equal(is({ money: 900 }), undefined, 'tyres for the rain are for sale in the garages alone');
+  b.clear(), b.add('brakes'), assert.equal(is({ money: 900 }), undefined, 'there is nothing left to do');
   b.clear();
 });
 test('a new horn is in the cab at once, the others can be put back, and that is still so the next time', () => {

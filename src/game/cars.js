@@ -18,6 +18,8 @@ export const CARS = [
 ];
 /** The car that comes with the pass. */
 export const GIFT = 'e213';
+/** Whether one can choose among cars in the garage. Not yet: it opens with what goes on the cab, and the cars come later. Until then everybody is in the first one, or with the finer pass in GIFT. */
+export const CHOICE = false;
 /** Those that stand in the garage. */
 export const SHOWN = CARS.filter((c) => !c.looks);
 /** What can be put on, or in. The first of each costs nothing and is what every cab comes with. Once it is paid for it is the driver's, and goes on any of their cabs. seen: from outside, by others as well. */
@@ -35,12 +37,15 @@ export const carOf = (id) => CARS.find((c) => c.id === id);
 /** One of the things of a kind: { id, name, price }. */
 export const fitOf = (kind, id) => { const f = FITS[kind]?.all.find((f) => f[0] === id); return f && { id: f[0], name: f[1], price: f[2] }; };
 
-/** What others are told of a cab: [car, ...SEEN], all of them small whole numbers. */
-export const told = ({ car, on = {} }) => [Math.max(0, CARS.findIndex((c) => c.id === car)), ...SEEN.map((kind) => Math.max(0, FITS[kind].all.findIndex(([id]) => id === on[kind])))];
-/** That in words again, or null if it is nothing that anybody could have: { car, on }. */
+/** The horns, as HORNS in bought.js has them. New ones go to the end here as well. */
+export const TOOTS = ['', 'wheezy', 'limo', 'truck', 'melody'];
+
+/** What others are told of a cab: [car, ...SEEN, horn], all of them small whole numbers. */
+export const told = ({ car, on = {}, horn = '' }) => [Math.max(0, CARS.findIndex((c) => c.id === car)), ...SEEN.map((kind) => Math.max(0, FITS[kind].all.findIndex(([id]) => id === on[kind]))), Math.max(0, TOOTS.indexOf(horn))];
+/** That in words again, or null if it is nothing that anybody could have: { car, on, horn }, the last only if it is not the one of every cab. */
 export function heard(code) {
-  if (!Array.isArray(code) || code.length !== SEEN.length + 1 || !code.every(Number.isInteger)) return null;
-  const [no, ...rest] = code, ids = SEEN.map((kind, k) => FITS[kind].all[rest[k]]?.[0]);
-  if (!CARS[no] || ids.some((id) => !id)) return null;
-  return { car: CARS[no].id, on: Object.fromEntries(SEEN.map((kind, k) => [kind, ids[k]])) };
+  if (!Array.isArray(code) || code.length !== SEEN.length + 2 || !code.every(Number.isInteger)) return null;
+  const [no, ...rest] = code, ids = SEEN.map((kind, k) => FITS[kind].all[rest[k]]?.[0]), horn = TOOTS[rest.at(-1)];
+  if (!CARS[no] || ids.some((id) => !id) || horn === undefined) return null;
+  return { car: CARS[no].id, on: Object.fromEntries(SEEN.map((kind, k) => [kind, ids[k]])), ...(horn && { horn }) };
 }

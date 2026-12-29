@@ -81,6 +81,8 @@ const LOOKS = `
 .garage .deal { flex: none; min-height: 88px; }
 .garage .deal p { min-height: 1.4em; margin-bottom: 7px; font-size: 14.5px; line-height: 1.4; font-weight: 600; }
 .garage .deal button { width: 100%; min-height: 54px; border: 0; background: var(--cab); color: var(--ink); font-size: 20px; font-weight: 900; letter-spacing: -.01em; cursor: pointer; }
+.garage .deal button :is(span, small) { display: block; }
+.garage .deal button small { margin-top: 1px; font-size: 13px; line-height: 1.2; font-weight: 600; letter-spacing: 0; opacity: .78; }
 .garage .deal button:disabled { background: rgba(243,238,224,.14); color: inherit; cursor: default; opacity: .8; }
 .garage .deal [hidden] { display: none; }
 .sheet.garage.flat > .view { display: none; }
@@ -121,6 +123,7 @@ const LOOKS = `
 `;
 let looks;
 
+const FAKE = 'ψεύτικα λεφτά του παιχνιδιού'; // under every price that one is about to pay: nobody should think of their own money
 export class GaragePage {
   /** sheets, from: as everywhere (sheet.js). fares, pass, busy, note, sample: for the bench. finer: { name, open(from) } where the finer pass is for sale. stage(box): brings the cab on its stage, or nothing on machines without. */
   constructor(sheets, from, { fares, pass, busy, note, sample, finer, stage, music }) {
@@ -141,7 +144,7 @@ export class GaragePage {
     this.drags();
     sheets.gone = () => this.leaves();
     this.say('enter');
-    this.open('car');
+    this.open(TABS[0][0]);
     this.ready = this.lights(stage);
   }
   /** The button for the music, which says what it is at, and not what a press would do. */
@@ -221,7 +224,7 @@ export class GaragePage {
     const pass = offer?.does === 'pass', none = pass && !this.finer;
     this.why.textContent = pass ? `Δώρο με το ${this.finer?.name || 'Ταρίφας Excellence'}.${none ? ' Τώρα δεν δίνεται.' : ''}` : offer?.why || '';
     this.button.hidden = !offer?.does || none;
-    if (!this.button.hidden) (this.button.textContent = offer.text), (this.button.disabled = !!offer.off);
+    if (!this.button.hidden) this.button.replaceChildren(make('span', '', offer.text), ...(offer.price ? [make('small', '', FAKE)] : [])), (this.button.disabled = !!offer.off);
     this.body.querySelector?.('.picks [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); // the button takes some of the room
   }
   car() {

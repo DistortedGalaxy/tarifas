@@ -43,3 +43,16 @@ test('the cab has the horn that was chosen, one at a time, and to hear one in th
   s.horn(false), s.sample(), assert.equal(s.h, null);
   bought.clear();
 });
+test('others hear which horn it is, softer from afar, not again and again, and never from whoever is muted', () => {
+  const s = new Sound(), A = deaf(), heard = [], toots = [];
+  Object.assign(s, { ctx: A, exterior: {}, noise: {}, toot: (d) => toots.push(d) });
+  const make = A.createOscillator, c = { fit: { horn: 'truck' } }, other = { fit: { horn: 'limo' } };
+  A.createOscillator = () => (heard.push(A.currentTime), make());
+  s.honks({}, 10), s.honks({ fit: {} }, 10), s.honks({ ...c, muted: true }, 10), s.honks({ ...c }, 300);
+  assert.deepEqual([heard.length, toots], [0, [10, 10, 10, 300]]);
+  s.honks(c, 5), assert.equal(heard.length, 3, 'its three notes');
+  const near = A.gains[0].value;
+  s.honks(other, 5), A.currentTime = 3, s.honks(c, 5), assert.deepEqual([heard.length, toots.length], [3, 6], 'at the same time, and too soon');
+  s.honks(other, 60), assert.equal(heard.length, 5), assert.ok(near < 1 && A.gains.find((g, i) => i && g.value < near / 3 && g.value > 0));
+  A.currentTime = 7, s.honks(c, 5), assert.equal(heard.length, 8);
+});

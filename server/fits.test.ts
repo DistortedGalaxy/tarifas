@@ -21,7 +21,7 @@ function open() {
   c.wait(T.grace / 1000);
   return c;
 }
-const PRIUS = [1, 0, 0, 0, 0], GOLD = [1, 5, 0, 0, 0], GIVEN = [5, 0, 0, 0, 0];
+const PRIUS = [1, 0, 0, 0, 0, 0], GOLD = [1, 5, 0, 0, 0, 0], GIVEN = [5, 0, 0, 0, 0, 0];
 const of = (all: { of: Fit[] }[]) => all.flatMap((m) => m.of);
 
 test('everybody hears of a change once, newcomers of all, and an old page of nothing', () => {
@@ -41,14 +41,14 @@ test('everybody hears of a change once, newcomers of all, and an old page of not
 test('nothing that nobody could have goes out, nor from somebody who does not drive', () => {
   const c = open();
   c.drive('a'), c.drive('b'), c.wait(1), c.told('b');
-  for (const bad of [undefined, 'x', {}, [], [99, 0, 0, 0, 0], [...PRIUS, 1], [1.5, 0, 0, 0, 0]]) c.now.fit('a', bad);
+  for (const bad of [undefined, 'x', {}, [], [99, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 9], [...PRIUS, 1], [1.5, 0, 0, 0, 0, 0]]) c.now.fit('a', bad);
   c.now.fit('nobody', PRIUS), c.wait(2);
   assert.deepEqual(c.told('b'), []);
 });
 test('a car that nobody can have is seen under nobody, with the pass or without', () => {
   const c = open(), a = c.drive('a'), rich = c.drive('rich', true, 60_000);
   c.drive('b'), c.wait(1), c.told('b');
-  for (const { id } of CARS.filter((car) => car.looks)) for (const who of ['a', 'rich']) c.now.fit(who, [CARS.findIndex((car) => car.id === id), 0, 0, 0, 0]), c.wait(T.fits / 1000 + 1);
+  for (const { id } of CARS.filter((car) => car.looks)) for (const who of ['a', 'rich']) c.now.fit(who, [CARS.findIndex((car) => car.id === id), 0, 0, 0, 0, 0]), c.wait(T.fits / 1000 + 1);
   assert.deepEqual(of(c.told('b')), []);
   c.now.fit('a', PRIUS), c.wait(T.fits / 1000 + 1), assert.deepEqual(of(c.told('b')), [[a, ...PRIUS]]);
   assert.ok(rich);
