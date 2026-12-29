@@ -142,7 +142,7 @@ export async function synthesizePiper(
       } else if (name === 'data') pcm = wav.subarray(start, start + size);
       at = start + size + (size & 1);
     }
-    if (format !== 1 || channels !== 1 || bits !== 16 || !sampleRate || !pcm?.length) {
+    if (format !== 1 || channels !== 1 || bits !== 16 || !sampleRate || !pcm || !pcm.length) {
       throw new Error(`Unsupported Piper WAV format (format ${format}, channels ${channels}, bits ${bits})`);
     }
     const count = Math.floor(pcm.length / 2), samples = new Int16Array(count);
