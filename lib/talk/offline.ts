@@ -113,7 +113,7 @@ export async function synthesizePiper(
   const folder = await mkdtemp(join(tmpdir(), 'tarifas-piper-'));
   const input = join(folder, 'reply.txt'), output = join(folder, 'reply.wav');
   try {
-    await writeFile(input, text.replace(/^\\uFEFF/, ''), 'utf8');
+    await writeFile(input, text.replace(/^\uFEFF/, ''), 'utf8');
     const command = process.env.PIPER_PYTHON || 'py';
     await new Promise<void>((resolve, reject) => {
       const child = spawn(command, ['-m', 'piper', '-m', model, '-i', input, '-f', output], {
