@@ -104,6 +104,20 @@ test('whoever has everything about them deleted takes the address along, but not
   await forget(A), await forget(B);
   assert.deepEqual(await known(), ['b 1.2.3.4']);
 });
+test('to have everything deleted again and again opens nothing, neither after a ban nor after a silence', async () => {
+  for (const list of ['banned', 'quiet'] as const) {
+    await settle({ banned: {}, quiet: {} }), await rows(sql`delete from addresses returning ip`);
+    for (const id of [A, B, C, D]) await rows(sql`delete from players where id = ${id} returning id`), await rows(sql`delete from saves where player_id = ${id} returning v`);
+    await seen(A, '5.5.5.5'), await quieten(list, A, Date.now() + DAY), await forget(A), await tidy();
+    for (const id of [B, C, D]) {
+      await seen(id, '5.5.5.5');
+      if (list === 'banned') assert.deepEqual([[...(await shut()).keys()], await played(id)], [['5.5.5.5'], false], id);
+      else assert.deepEqual([...(await newcomers((await settled()).quiet)).keys()], [id]);
+      await forget(id), await tidy();
+      assert.deepEqual(await known(), ['a 5.5.5.5'], 'of the one in between nothing stays, and nothing has to');
+    }
+  }
+});
 test('since when somebody is off the air is written down, also by hand: where they were that day, and once for all of it', async () => {
   const cut = async () => (await rows<{ ip: string; at: number | null }>(sql`select ip, (extract(epoch from cut_at) * 1000)::float8 as at from addresses where player_id = ${A} order by ip`)).map((r) => [r.ip, r.at] as const), far = Date.now() + DAY;
   await seen(A, '1.1.1.1'), await seen(A, '2.2.2.2');
