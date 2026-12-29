@@ -11,7 +11,7 @@ import { rows } from './db';
 import type { Channel } from '../server/turns';
 import { holds } from './find';
 import { GOOD, hold, settled } from './settings';
-import { APART as QUIET, EVENING, type Guard, HARD, JOINS, MORE, READ, WITHIN, childish, courting, courts, crowded, extremist, hunters, lower, minor, refuses, youths } from './shield';
+import { APART as QUIET, EVENING, type Guard, HARD, JOINS, MORE, READ, WITHIN, childish, courting, courts, crowded, deadly, extremist, hunters, lower, minor, refuses, youths } from './shield';
 import { behind, retire } from './strikes';
 import { KEEP, drop as dropTapes, sheet, silent, tape, wav, young } from './tapes';
 import { CHATS, type Heard, ROLE, type Ruling, chatting, second } from './talk/referee';
@@ -55,12 +55,12 @@ export type Strike = { secs: number; next: number; soon?: number; within?: numbe
 export type Extreme = { secs: number; extreme: true; ai: true; who: string };
 /** No strike: they have said that they are a child. */
 export type Young = { secs: number; young: true; who: string }; // who: the short name that /admin has for them, to be written to us if it is a mistake
-/** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. */
-export type Alarm = 'young' | 'pack' | 'contact';
+/** What an admin hears of at once (lib/alarm.ts). contact: a child has been asked for an account or the like, or has given one out. danger: somebody may mean to kill or badly hurt a real person. */
+export type Alarm = 'young' | 'pack' | 'contact' | 'danger';
 /** rude: it may be an insult. hard: how likely it is a word against somebody, says Jev. loose: it may be a song or chatter. role: how much it is in role, if Jev has said. id: null if it was an admin. gang: whether the small Claude thinks that several go for one there, if it has been asked. row: where it is written down. strike: what it was one for, twice if as the second insult. */
 type Line = Heard & { id: string | null; at: number; channel: Channel | 0; rude: boolean; hard: number; loose?: boolean; role?: number | null; row?: string; strike?: Kind; twice?: true; gang?: Promise<boolean> };
 /** city: whose channel it is. report: they have said this, which may be news of the street. True if that has brought them a star (server/reports.ts). held: they have held the key for so long, and whether there was nothing in it, neither a word nor a tune. Before anybody has judged it. two: whether there are two channels right now. roomy: they keep singing or chattering on the first, and there is room for that on the second. free: who of them could read that they and some others have room there, and company: these do. */
-type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'suspect' | 'ganging' | 'passed' | 'presses' | 'young' | 'extreme' | 'pack' | 'idle' | 'company'>; told: (id: string, s: Strike | Young | Extreme, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; two?: () => boolean; roomy?: (id: string) => void; free?: (ids: string[]) => string[]; company?: (ids: string[]) => void; now?: () => number };
+type Outside = { city?: string; ears: Pick<Services, 'words' | 'doubt' | 'referee' | 'appeal' | 'insults' | 'suspect' | 'ganging' | 'passed' | 'presses' | 'young' | 'extreme' | 'grim' | 'pack' | 'idle' | 'company'>; told: (id: string, s: Strike | Young | Extreme, channel: Channel) => void; alarm?: (what: Alarm, at: number) => void; thank?: (id: string) => void; report?: (said: { id: string; licence: number; at: number }, text: string) => boolean; held?: (id: string, nothing: boolean, secs: number) => void; two?: () => boolean; roomy?: (id: string) => void; free?: (ids: string[]) => string[]; company?: (ids: string[]) => void; now?: () => number };
 
 type Ruled = Ruling & { role: number | null; twice?: true; press?: true };
 
@@ -172,6 +172,7 @@ export class Moderator {
     const now = this.o.now?.() ?? Date.now(), { thanks, guard, courting: own, first } = await settled(), wooing = lower(guard, own);
     let r: Ruled = { verdict: 'none', why: '', role: null }, written: Promise<string> | undefined, child: string | null = null, extreme: string | null = null, press: string | null = null;
     const again = () => (written ??= this.o.ears.words(file, secs, { terms: [] }));
+    if (text && guard === 'on') void this.grim(line, before, again).catch((e) => console.warn('[wireless] danger:', why(e))); // nobody waits for it, and it is asked however late it is
     if (text && now - at > LATE) trouble = 'Άργησε, και δεν ελέγχθηκε.';
     else if (text) [r, child, extreme, press] = await Promise.all([this.rule(line, before, thanks === 'on', again, guard === 'on', guard !== 'off' && first === 'on').catch((e) => ((trouble = why(e)), r)), guard === 'off' ? null : this.child(line, before, again).catch((e) => (console.warn('[wireless] age:', why(e)), null)), guard === 'off' ? null : this.extreme(line, before, again).catch((e) => (console.warn('[wireless] extreme:', why(e)), null)), wooing === 'off' ? null : this.presses(line, again).catch((e) => (console.warn('[wireless] press:', why(e)), null))]);
     if (press !== null) press = `${PRESSED} ${press}`.trim(), wooing === 'on' && r.verdict === 'none' && (r = { ...r, verdict: 'attack', why: press, press: true });
@@ -247,6 +248,12 @@ export class Moderator {
     if (!extremist(said.text, said.at, before)) return null;
     const text = await again(), r = text ? await this.o.ears.extreme(said, text, before) : null;
     return r?.supports ? r.why : null;
+  }
+  /** Calls an admin if somebody may mean to kill or badly hurt a real person. Whether it is a strike as well is another question. */
+  private async grim(said: Line, before: Line[], again: () => Promise<string>) {
+    if (!deadly(said.text)) return;
+    const text = await again();
+    if (text && (await this.o.ears.grim(said, text, before)).danger) this.o.alarm?.('danger', said.at);
   }
   /** Looks after a child: takes them off the air, and has an admin called when somebody wants to reach one outside of the game, before they have said it or after. */
   private async keep(said: Line, child: boolean) {

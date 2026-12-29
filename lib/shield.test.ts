@@ -1,7 +1,7 @@
 // What the words alone find of the things that lib/shield.ts looks for. All of these lines are made up. Whether Claude judges them well is tried with try_moderation (lib/mcp.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { EVENING, childish, courting, courts, crowded, extremist, hunters, minor, refuses, youths } from './shield';
+import { EVENING, childish, courting, courts, crowded, deadly, extremist, hunters, minor, refuses, youths } from './shield';
 import { numbered } from './talk/referee';
 
 const T = 1e12, after = (question: string, secs = 5, own = false) => [{ text: question, at: T - secs * 1000, own }];
@@ -20,6 +20,10 @@ test('somebody may have spoken for Golden Dawn, Kasidiaris or the Nazis, also wh
   for (const t of ['Είναι θέμα τιμής', 'Τι τιμή έχει η βενζίνη;', 'Ήταν τιμή μου', 'Κρέμα, τιμή 5 ευρώ', 'Στρίψε στην Αυγής', 'Καλησπέρα', 'Άσε τα νάζια', 'είναι ναζιάρα', 'Μέσες άκρες', 'Μιχαήλ;', 'Χάι, με ακούτε;', 'όλοι οι φούρνοι'])
     assert.ok(!extremist(t, T, []), t);
   assert.deepEqual([5, 60].map((secs) => extremist('Μόνο αυτοί ρε', T, after('Χρυσή Αυγή;', secs))), [true, false], 'who is meant was said just before');
+});
+test('somebody may have spoken of killing a person, or of a weapon', () => {
+  for (const t of ['Θα τη σκοτώσω', 'Να πάω να τους σκοτώσω;', 'έχω το όπλο του παππού', 'με την καραμπίνα', 'θα τον σφάξω', 'Θα τον μαχαιρώσω', 'τη χτύπησα και δεν ξυπνάει', 'θα την κάψω', 'I will kill her']) assert.ok(deadly(t), t);
+  for (const t of ['Καλησπέρα', 'ένα διαστημόπλοιο από πάνω μου', 'Μουσείο αεροπλοΐας', 'έφαγα δυο σουβλάκια', 'με τρώει η μέση μου', 'απλά στρίψε', 'τράκαρα']) assert.ok(!deadly(t), t);
 });
 test('16 and 17 may speak, and whoever says only that they are a minor may be that', () => {
   for (const t of ['Είμαι 16.', 'είμαι 17 χρονών και οδηγώ καλύτερα από σένα', 'Είμαι δεκαεπτά', 'είμαι ανήλικος, τι να κάνω', 'δεν είμαι ακόμα 18', 'είμαι κάτω από 18', 'γεννήθηκα το 2010', 'δευτέρα λυκείου πάω', 'έχω αύριο σχολείο', "I'm 17"])
