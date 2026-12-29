@@ -171,9 +171,8 @@ overtaken() {
   local this new
   this=$(git rev-parse HEAD)
   if [ -n "${UNTESTED:-}" ] || [ "$this" != "$(cat "$SRV/tried" 2> /dev/null)" ]; then return 1; fi # `follow` writes down which one it has given us
-  timeout 60 git fetch -q --depth 1 origin "$(cat "$SRV/branch")" 2> /dev/null || return 1
-  new=$(git rev-parse FETCH_HEAD)
-  [ "$new" != "$this" ] || return 1
+  new=$(timeout 60 git ls-remote origin "refs/heads/$(cat "$SRV/branch")" 2> /dev/null | cut -f 1) # only its name: with `fetch` comes all of it, half a gigabyte
+  [ -n "$new" ] && [ "$new" != "$this" ] || return 1
   timeout 60 docker manifest inspect "$IMAGE:$new" > /dev/null 2>&1 || return 1 # asks where the image is, and not GitHub, which counts our questions
   [ "$(github passed "$new")" = success ]
 }
@@ -408,6 +407,55 @@ steady() {
   cmp -s deploy/follow.conf "$at/steady.conf" || { mkdir -p "$at" && cp deploy/follow.conf "$at/steady.conf" && systemctl daemon-reload; }
 }
 
+# Old versions. What still has a container stays, and that is always the one online and the one before; and what `back` leads to. After every release, and with `tidy` an hour later. If one of them
+# does not work the others still do, and what it said stands in the note
+sweep() {
+  local was trouble
+  was=$(taken)
+  trouble=$({
+    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^tarifas(-city|-town)?:' | grep -vxF "$(docker ps -aq | xargs docker inspect -f '{{.Config.Image}}'
+      if [ -f "$SRV/before" ]; then sed '1 { s/^/tarifas:/; s/ /\ntarifas-city:/; b }; s/.* /tarifas-town:/' "$SRV/before"; fi)" | xargs -r docker rmi > /dev/null || true
+    docker image prune -f > /dev/null || true
+    docker builder prune -af > /dev/null || true # all of it: what `fetch` builds holds on to every layer of the image it began with, packed and unpacked, long after that image is gone
+    packs || true
+  } 2>&1 | tail -c 600) || true
+  weigh "$was" "$trouble" || say "what is on the disk: not written down"
+}
+# `follow` fetches every version whole, half a gigabyte each, and git keeps them all. Its own clean-up starts with a fetch and ends with `follow`, in the middle, which leaves behind what it had written and a
+# lock that stops the next one: by 29 December 2026 that was 103 GB. So we do it, and only what this version needs stays. Nobody fetches meanwhile: we have $SRV/.lock
+packs() {
+  local pid='' group=''
+  works() { ps -C git -o stat= | awk '!/^Z/ { n = 1 } END { exit !n }'; } # somebody by hand
+  [ -d .git ] || return 0
+  git config gc.auto 0
+  if [ -f .git/gc.pid ]; then read -r pid _ < .git/gc.pid || true; fi
+  if [ -n "$pid" ] && [ "$(ps -o comm= -p "$pid")" = git ]; then # its own may have begun with the fetch of this version. It runs in a group for itself
+    group=$(ps -o pgid= -p "$pid" | tr -d ' ')
+    [ "$group" = "$(ps -o pgid= -p $$ | tr -d ' ')" ] || { kill -- "-$group" && sleep 2; }
+  fi
+  works || rm -f .git/*.lock .git/gc.log .git/gc.pid .git/objects/pack/tmp_*
+  git reflog expire --expire=now --all
+  timeout 900 nice -n 19 git repack -adq || return 1 # first the new one, and only then the old ones go
+  timeout 300 git prune --expire=now
+}
+taken() { df --output=used -m . | tail -n 1 | tr -d ' '; } # megabytes
+# What takes up the disk, for get_server, one of the tools for Claude: nobody has to come here to see it. lib/box.ts reads it
+weigh() { # <megabytes before the sweep> <what went wrong>
+  local gone text
+  gone=$(find /proc/[0-9]*/fd -lname '*(deleted)' -printf '%p\n' 2> /dev/null | xargs -r stat -L -c '%D:%i %s' 2> /dev/null | sort -u | awk '{ n += $2 } END { print int(n / 1048576) }' || true)
+  text=$(
+    echo "$1 MB before the sweep, $(taken) MB after it"
+    echo "deleted files that something still holds open: ${gone:-0} MB"
+    [ -z "$2" ] || echo "the sweep said: $2"
+    docker system df 2>&1 || true
+    docker images --format '{{.Repository}}:{{.Tag}} {{.Size}}' 2>&1 || true
+    docker ps -as --format '{{.Names}} {{.Image}} {{.Status}} {{.Size}}' 2>&1 || true
+    echo 'the largest folders, in MB:'
+    { timeout 300 nice -n 19 ionice -c 3 du -xm --max-depth=6 / 2> /dev/null || true; } | sort -rn | head -n 45
+  )
+  docker exec -i tarifas-db-1 psql -qX -v ON_ERROR_STOP=1 -v v="$text" -U tarifas -d tarifas > /dev/null <<< "insert into settings (key, value) values ('disk', jsonb_build_object('at', $(date +%s)000, 'says', :'v')) on conflict (key) do update set value = excluded.value, updated_at = now()"
+}
+
 deploy() {
   local web city stripe made hook
   web=$(git rev-parse --short=7 HEAD)
@@ -444,16 +492,12 @@ deploy() {
   nightly || say "no copy of the database at night: its timer could not be set"
   steady || say "follow stays as it was"
 
-  # Old versions. What still has a container stays, and that is always the one online and the one before; and what `back` leads to
-  docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^tarifas(-city|-town)?:' | grep -vxF "$(docker ps -aq | xargs docker inspect -f '{{.Config.Image}}'
-    if [ -f "$SRV/before" ]; then sed '1 { s/^/tarifas:/; s/ /\ntarifas-city:/; b }; s/.* /tarifas-town:/' "$SRV/before"; fi)" | xargs -r docker rmi > /dev/null || true
-  docker image prune -f > /dev/null
-  docker builder prune -af > /dev/null # all of it: what `fetch` builds holds on to every layer of the image it began with, packed and unpacked, long after that image is gone
+  sweep
 }
 
 case ${1:-} in
   '') if [[ $(cat "$SRV/role" 2> /dev/null) == city\ * ]]; then role=$(cat "$SRV/role"); outpost "${role#city }"; else deploy; fi ;;
-  tidy) tidy ;;
+  tidy) tidy; sweep ;;
   far) far ;;
   copies) copies ;;
   town) town "$2" "$3" "${4:-}" ;; # only from up here
