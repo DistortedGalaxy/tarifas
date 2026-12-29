@@ -1,5 +1,9 @@
 // Local-only adapters for Ollama and whisper.cpp. No audio or prompts leave this machine.
 import { Buffer } from 'node:buffer';
+import { spawn } from 'node:child_process';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 export async function* streamOllama(options: {
   baseUrl: string;
@@ -93,4 +97,69 @@ export async function transcribePcm(
   if (!response.ok) throw new Error(`Whisper.cpp ${response.status}: ${(await response.text()).slice(0, 240)}`);
   const result = await response.json() as { text?: string; transcription?: string };
   return String(result.text ?? result.transcription ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
+}
+
+
+/** Runs the locally installed Piper CLI, then sends mono signed 16-bit PCM at the game's playback rate. */
+export async function synthesizePiper(
+  text: string,
+  model: string,
+  rate: number,
+  onAudio: (base64: string) => void,
+  signal: AbortSignal,
+): Promise<void> {
+  if (!text.trim()) return;
+  if (signal.aborted) throw new Error('Piper speech cancelled');
+  const folder = await mkdtemp(join(tmpdir(), 'tarifas-piper-'));
+  const input = join(folder, 'reply.txt'), output = join(folder, 'reply.wav');
+  try {
+    await writeFile(input, text.replace(/^\\uFEFF/, ''), 'utf8');
+    const command = process.env.PIPER_PYTHON || 'py';
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(command, ['-m', 'piper', '-m', model, '-i', input, '-f', output], {
+        windowsHide: true,
+        stdio: ['ignore', 'ignore', 'pipe'],
+        signal,
+      });
+      let stderr = '';
+      child.stderr?.on('data', (part: Buffer) => { stderr = (stderr + part.toString()).slice(-3000); });
+      child.once('error', reject);
+      child.once('close', (code) => code === 0 ? resolve() : reject(new Error(`Piper exited ${code}: ${stderr.trim() || 'no details'}`)));
+    });
+    if (signal.aborted) throw new Error('Piper speech cancelled');
+
+    const wav = await readFile(output);
+    if (wav.toString('ascii', 0, 4) !== 'RIFF' || wav.toString('ascii', 8, 12) !== 'WAVE') throw new Error('Piper did not create a WAV file');
+    let format = 0, channels = 0, sampleRate = 0, bits = 0, pcm: Buffer | undefined;
+    for (let at = 12; at + 8 <= wav.length;) {
+      const name = wav.toString('ascii', at, at + 4), size = wav.readUInt32LE(at + 4), start = at + 8;
+      if (start + size > wav.length) throw new Error('Piper WAV is incomplete');
+      if (name === 'fmt ') {
+        format = wav.readUInt16LE(start);
+        channels = wav.readUInt16LE(start + 2);
+        sampleRate = wav.readUInt32LE(start + 4);
+        bits = wav.readUInt16LE(start + 14);
+      } else if (name === 'data') pcm = wav.subarray(start, start + size);
+      at = start + size + (size & 1);
+    }
+    if (format !== 1 || channels !== 1 || bits !== 16 || !sampleRate || !pcm?.length) {
+      throw new Error(`Unsupported Piper WAV format (format ${format}, channels ${channels}, bits ${bits})`);
+    }
+    const count = Math.floor(pcm.length / 2), samples = new Int16Array(count);
+    for (let i = 0; i < count; i++) samples[i] = pcm.readInt16LE(i * 2);
+    const length = Math.max(1, Math.round(count * rate / sampleRate)), converted = Buffer.alloc(length * 2);
+    for (let i = 0; i < length; i++) {
+      const at = i * sampleRate / rate, before = Math.min(count - 1, Math.floor(at)), after = Math.min(count - 1, before + 1);
+      const value = samples[before] + (samples[after] - samples[before]) * (at - before);
+      converted.writeInt16LE(Math.max(-32768, Math.min(32767, Math.round(value))), i * 2);
+    }
+    // Small chunks let the browser start playing before the entire response has been transferred.
+    const bytesPerChunk = 8192 * 2;
+    for (let at = 0; at < converted.length && !signal.aborted; at += bytesPerChunk) {
+      onAudio(converted.subarray(at, Math.min(at + bytesPerChunk, converted.length)).toString('base64'));
+    }
+    if (signal.aborted) throw new Error('Piper speech cancelled');
+  } finally {
+    await rm(folder, { recursive: true, force: true }).catch(() => {});
+  }
 }
