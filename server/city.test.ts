@@ -1576,6 +1576,9 @@ test('whom somebody has blocked they do not hear, on any day, and the others do'
   c.city.radio('c', true), c.city.mates({ friends: [], asks: [], blocked: [{ by: 'b', whom: 'a' }] });
   c.city.talk('a'), c.city.sound('a', SOME);
   assert.deepEqual([c.air('b'), c.air('d'), c.heard.at(-1)], [undefined, 1, 'cd']);
+  c.wait(2);
+  const ears = c.got.a.findLast((m) => 'ears' in m) as { ears: number } | undefined;
+  assert.equal(ears?.ears, 3, 'and by the number of those who hear them they cannot see it');
   c.city.over('a'), c.wait(3), c.city.talk('b'), c.city.sound('b', SOME);
   assert.equal(c.heard.at(-1), 'acd', 'the other way round it is as before');
   c.city.over('b'), c.wait(3), c.city.mates({ friends: [], asks: [], blocked: [] }), c.city.talk('a'), c.city.sound('a', SOME);

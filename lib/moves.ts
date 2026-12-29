@@ -11,6 +11,7 @@ import { count } from './guard';
 import { carry } from './mates';
 import { type Tx, alone, lay, put, row } from './hours';
 import { type Settings, hold, settled } from './settings';
+import { MINOR } from './terms';
 
 export const LIFE = 10; // minutes that a code is good for
 export const MOST = 3; // times in 24 hours that it goes to another device, as often as a pass does by its code (OFTEN in lib/pay.ts). src/ui/move.js says so too
@@ -117,7 +118,7 @@ export async function take(text: string, player: string): Promise<Taken> {
     await t.update(saves).set({ playerId: to, v: randomUUID() }).where(eq(saves.playerId, from)); // no page from before knows this one, so nobody writes over it
     await t.insert(saves).values({ playerId: from, v: randomUUID(), moved: true });
     await t.update(moves).set({ to, gone: player, usedAt: new Date(now) }).where(eq(moves.id, is.move.id));
-    const until = Math.max(quiet[from] || 0, quiet[player] || 0);
+    const until = [quiet[from], quiet[player]].includes(MINOR) ? MINOR : Math.max(quiet[from] || 0, quiet[player] || 0); // that they are a child goes before everything else
     if (until > now) await hold('quiet', to, until, t), quiet[from] > now && (await hold('quiet', from, quiet[from], t)); // and where they were it is as before
     return { ...(await all(to)), new: true };
   });

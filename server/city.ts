@@ -869,9 +869,9 @@ export class City {
   private listeners(channel: Channel | 0, whom = '') {
     return [...this.people.values()].filter((o) => o.radio && !o.lost && (!channel || o.channel === channel) && !this.deaf(o, whom));
   }
-  /** How many would hear somebody, where they are. Who has it on but has not touched anything for minutes is not there: nobody would answer. */
+  /** How many would hear somebody, where they are. Who has it on but has not touched anything for minutes is not there: nobody would answer. Whoever has blocked them for good counts, or they would see it by the number. */
   private hears(p: Person, channel = p.channel, there = this.awake(channel)) {
-    return there.filter((o) => o !== p && !this.deaf(o, p.id)).length + (this.io.ears?.(channel) || 0);
+    return there.filter((o) => o !== p && !o.muted.has(p.id)).length + (this.io.ears?.(channel) || 0);
   }
   private awake(channel: Channel) {
     const now = this.io.now();

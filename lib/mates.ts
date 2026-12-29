@@ -16,11 +16,16 @@ export const DAILY = 10; // how many drivers one can ask in 24 hours
 const FULL = 10; // requests that wait for the same driver. More do not reach them
 const OPEN = sql`state = 'asked' and at > now() - ${LAPSE}::int * interval '1 day'`;
 type State = (typeof mates.$inferSelect)['state'];
-type Row = { id: string; from: string; to: string; state: State; city: Id; fromCab: number; toCab: number; fromSays: string | null; toSays: string | null; as: string | null; open: boolean };
-const COLS = sql`id, from_id as "from", to_id as "to", state, city, from_cab as "fromCab", to_cab as "toCab", from_says as "fromSays", to_says as "toSays", as_id as "as", (${OPEN}) as open`;
+type Row = { id: string; from: string; to: string; state: State; city: Id; fromCab: number; toCab: number; fromSays: string | null; toSays: string | null; open: boolean };
+const COLS = sql`id, from_id as "from", to_id as "to", state, city, from_cab as "fromCab", to_cab as "toCab", from_says as "fromSays", to_says as "toSays", (${OPEN}) as open`;
 
 /** One after the other for all that these players do here, on whichever connection: what one may do depends on what the other has just done. */
-const turns = async (t: Tx, ...ids: string[]) => { for (const id of [...new Set(ids)].sort()) await rows(sql`select pg_advisory_xact_lock(hashtextextended(${`mates ${id}`}, 0))`, t); };
+export const turns = async (t: Tx, ...ids: string[]) => { for (const id of [...new Set(ids)].sort()) await rows(sql`select pg_advisory_xact_lock(hashtextextended(${`mates ${id}`}, 0))`, t); };
+/** All numbers of whoever has one of these: a player who went to another device has a new one there, and the old one is still good in the browser that they left. of: the one that was asked about. */
+const numbers = (of: string[], t?: Tx) => rows<{ of: string; id: string }>(sql`
+  with recursive up (o, id, went) as (select id, id, went_id from players where id = any (${`{${of.join(',')}}`}::uuid[]) union select up.o, p.id, p.went_id from up join players p on p.id = up.went),
+    down (o, id) as (select o, id from up where went is null union select down.o, p.id from down join players p on p.went_id = down.id)
+  select o as "of", id from down`, t);
 
 /** Where somebody drives now. */
 export type Cab = { city: string; licence: number };
@@ -32,7 +37,7 @@ export async function list(player: string, where: Map<string, Cab> = new Map()):
   const [{ quiet }, all, [me]] = await Promise.all([
     settled(),
     rows<Row & { at: number; since: number }>(sql`select ${COLS}, (extract(epoch from at) * 1000)::float8 as at, (extract(epoch from since) * 1000)::float8 as since from mates
-      where (to_id = ${player} and (state in ('friends', 'blocked') or ${OPEN})) or (from_id = ${player} and state = 'friends') order by coalesce(since, at) desc`).then((l) => l.filter((r) => !r.as)),
+      where (to_id = ${player} and (state in ('friends', 'blocked') or ${OPEN})) or (from_id = ${player} and state = 'friends') order by coalesce(since, at) desc`),
     rows<{ shy: boolean }>(sql`select shy from players where id = ${player}`),
   ]);
   const child = (r: Row) => quiet[r.from] === MINOR || quiet[r.to] === MINOR, l = all.filter((r) => r.state !== 'asked' || !child(r));
@@ -56,15 +61,17 @@ export async function ask(player: string, cab: number, whom: { id: string; licen
   if (!(await played(player))) return 'new';
   const d = await db(), said = await d.transaction(async (t): Promise<Asked | 'asked' | 'joined'> => {
     await turns(t, player, whom.id);
-    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from mate_asks where from_id = ${player} and at > now() - interval '1 day'`, t);
+    const all = await numbers([player, whom.id], t), us = sql.param(`{${all.flatMap((a) => (a.of === player ? [a.id] : [])).join(',')}}`), themAll = sql.param(`{${all.flatMap((a) => (a.of === player ? [] : [a.id])).join(',')}}`);
+    const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from mate_asks where from_id = any (${us}::uuid[]) and at > now() - interval '1 day'`, t);
     if (n >= DAILY) return 'enough';
     await rows(sql`insert into mate_asks (from_id, cab, city) values (${player}, ${whom.licence}::int, ${city})`, t);
     const both = await rows<Row>(sql`select ${COLS} from mates where (from_id = ${player} and to_id = ${whom.id}) or (from_id = ${whom.id} and to_id = ${player}) for update`, t);
-    const mine = both.find((r) => r.from === player), theirs = both.find((r) => r.from !== player);
+    const theirs = both.find((r) => r.from !== player);
     if (both.some((r) => r.state === 'friends')) return 'friends';
     if (quiet[whom.id] === MINOR) return 'sent'; // of a child nobody is told when they play
     if (theirs?.open) return await join(t, theirs), 'joined'; // both have asked
-    if (mine || theirs?.state === 'blocked') return 'sent'; // once, and never again. Whom they have blocked themselves they may not know by this number: it stays so until they take it back
+    const before = await rows(sql`select 1 from mates where (from_id = any (${us}::uuid[]) and to_id = any (${themAll}::uuid[]) and state <> 'friends') or (from_id = any (${themAll}::uuid[]) and to_id = any (${us}::uuid[]) and state = 'blocked') limit 1`, t); // under any number of either
+    if (before.length) return 'sent'; // once, and never again. Whom they have blocked themselves they may not know by this number: it stays so until they take it back
     const [them] = await rows<{ shy: boolean; n: number }>(sql`select shy, (select count(*)::int from mates where to_id = ${whom.id} and ${OPEN}) as n from players where id = ${whom.id}`, t);
     if (!them || them.shy || them.n >= FULL) return 'sent';
     const no = whom.deaf || (await close(player, sql`select from_id from mates where to_id = ${whom.id} and state in ('blocked', 'no')`, t)); // the second: somebody whom they have refused may be back in another browser
@@ -85,21 +92,21 @@ export const DOES = ['yes', 'no', 'drop', 'block', 'free'] as const;
 /** yes, no: to a request. drop: not friends any more. block: somebody who has asked, or a friend. free: takes that back. The other one is told of none of it but a yes. False if there is nothing by that name that they can do this to. */
 export async function answer(player: string, id: string, what: (typeof DOES)[number]): Promise<boolean> {
   const { quiet } = await settled(), done = await (await db()).transaction(async (t) => {
-    const [pair] = await rows<Pick<Row, 'from' | 'to'>>(sql`select from_id as "from", to_id as "to" from mates where id = ${id}::uuid and as_id is null and (from_id = ${player} or to_id = ${player})`, t);
+    const [pair] = await rows<Pick<Row, 'from' | 'to'>>(sql`select from_id as "from", to_id as "to" from mates where id = ${id}::uuid and (from_id = ${player} or to_id = ${player})`, t);
     if (!pair) return false;
     await turns(t, pair.from, pair.to);
     const [r] = await rows<Row>(sql`select ${COLS} from mates where id = ${id}::uuid and (from_id = ${player} or to_id = ${player}) for update`, t);
     if (!r) return false;
     const asked = r.open && r.to === player, friends = r.state === 'friends';
     if (what === 'yes') return asked && quiet[r.from] !== MINOR && quiet[r.to] !== MINOR && (await join(t, r), true);
-    if (what === 'free') return r.state === 'blocked' && r.to === player && (await rows(sql`update mates set state = 'no', to_says = null where id = ${r.id} or as_id = ${r.id}`, t), true); // one hears them again, and they still do not ask
+    if (what === 'free') return r.state === 'blocked' && r.to === player && (await rows(sql`update mates set state = 'no', to_says = null where id = ${r.id}`, t), true); // one hears them again, and they still do not ask
     if (what === 'no' ? !asked : what === 'drop' ? !friends : !asked && !friends) return false;
     // from now on the line says that the other one may not ask, also if it was this one who had asked once
     const state = what === 'block' ? 'blocked' : 'no';
     await rows(sql`delete from mates where from_id = ${player} and to_id = ${r.from === player ? r.to : r.from} and state = 'asked'`, t); // what they had asked themselves. That the other one does not want to be asked by them stays
     // what the other one called them goes, and what they called the other one stays only with a block, to know who it is
     const says = what === 'block' ? (r.to === player ? r.toSays : r.fromSays) : null;
-    if (r.to === player) await rows(sql`update mates set state = ${state}, since = null, from_says = null, to_says = ${says} where id = ${r.id}`, t), await rows(sql`update mates set state = ${state} where as_id = ${r.id}`, t);
+    if (r.to === player) await rows(sql`update mates set state = ${state}, since = null, from_says = null, to_says = ${says} where id = ${r.id}`, t);
     else await rows(sql`delete from mates where from_id = ${r.to} and to_id = ${player}`, t), await rows(sql`update mates set state = ${state}, since = null, from_id = to_id, to_id = from_id, from_cab = to_cab, to_cab = from_cab, from_says = null, to_says = ${says} where id = ${r.id}`, t);
     return true;
   });
@@ -121,10 +128,12 @@ export type Circle = { friends: { id: string; of: string; is: string; was: numbe
 export async function circle(here: string[]): Promise<Circle> {
   const { mates: on, quiet } = await settled();
   if (!here.length) return { friends: [], asks: [], blocked: [] };
-  const all = sql.param(`{${here.join(',')}}`), l = await rows<Row & { at: number; since: number }>(sql`
+  const at = new Map<string, string[]>(); // under any of their numbers, who of those here it is
+  for (const { of, id } of await numbers(here)) at.set(id, [...(at.get(id) || []), of]);
+  const all = sql.param(`{${here.join(',')}}`), every = sql.param(`{${[...at.keys()].join(',')}}`), l = await rows<Row & { at: number; since: number }>(sql`
     select ${COLS}, (extract(epoch from at) * 1000)::float8 as at, (extract(epoch from since) * 1000)::float8 as since from mates
-    where (state in ('friends', 'blocked') and from_id = any (${all}::uuid[]) and to_id = any (${all}::uuid[])) or (to_id = any (${all}::uuid[]) and ${OPEN})`);
-  const blocked = l.filter((r) => r.state === 'blocked').map((r) => ({ by: r.to, whom: r.from }));
+    where (state = 'friends' and from_id = any (${all}::uuid[]) and to_id = any (${all}::uuid[])) or (state = 'blocked' and from_id = any (${every}::uuid[]) and to_id = any (${every}::uuid[])) or (to_id = any (${all}::uuid[]) and ${OPEN})`);
+  const blocked = l.filter((r) => r.state === 'blocked').flatMap((r) => (at.get(r.to) || []).flatMap((by) => (at.get(r.from) || []).map((whom) => ({ by, whom }))));
   if (on === 'off') return { friends: [], asks: [], blocked }; // whoever is blocked stays so
   const known = l.filter((r) => quiet[r.from] !== MINOR && quiet[r.to] !== MINOR); // nobody is told when a child plays, also not who was a friend before we knew
   return {
@@ -137,25 +146,20 @@ export async function circle(here: string[]): Promise<Circle> {
 const STRONG: State[] = ['blocked', 'friends', 'no', 'asked'];
 /** The same player goes on under another number (lib/moves.ts): their friends go along, and so does everybody who does not want to be asked by them. was: the numbers until now. Where two of them knew the same driver, one line stays, and a block goes before everything else. */
 export async function carry(t: Tx, was: string[], to: string) {
+  await turns(t, 'move'); // two who know each other may go at the same moment
   await turns(t, ...was, to);
   const olds = new Set([...was, to]), now = (id: string) => (olds.has(id) ? to : id), all = sql.param(`{${[...olds].join(',')}}`);
   const l = await rows<Row>(sql`select ${COLS} from mates where from_id = any (${all}::uuid[]) or to_id = any (${all}::uuid[]) order by at for update`, t);
   const best = new Map<string, Row>(), key = (r: Row) => `${now(r.from)} ${now(r.to)}`, back = (r: Row) => `${now(r.to)} ${now(r.from)}`;
-  for (const r of l.sort((a, b) => STRONG.indexOf(a.state) - STRONG.indexOf(b.state) || +!!a.as - +!!b.as)) {
+  for (const r of l.sort((a, b) => STRONG.indexOf(a.state) - STRONG.indexOf(b.state))) {
     const other = best.get(back(r));
     if (now(r.from) === now(r.to) || best.has(key(r)) || other?.state === 'friends' || (r.state === 'friends' && other?.state === 'blocked')) continue;
     best.set(key(r), r);
   }
   const stay = new Set([...best.values()].map((r) => r.id));
-  for (const r of l) if (!stay.has(r.id)) {
-    const b = best.get(key(r));
-    if (b) await rows(sql`update mates set as_id = nullif(${b.id}::uuid, id) where as_id = ${r.id}`, t); // what hung on this one
-    await rows(sql`delete from mates where id = ${r.id}`, t);
-  }
+  for (const r of l) if (!stay.has(r.id)) await rows(sql`delete from mates where id = ${r.id}`, t);
   for (const r of best.values()) await rows(sql`update mates set from_id = ${now(r.from)}, to_id = ${now(r.to)} where id = ${r.id}`, t);
-  // the numbers they leave are still good in the browsers where they were, and may not ask there whom they may not ask here
-  for (const r of best.values()) if (now(r.from) === to && r.state !== 'friends') for (const old of was)
-    await rows(sql`insert into mates (from_id, to_id, state, city, from_cab, to_cab, at, as_id) select ${old}::uuid, ${r.to}::uuid, ${r.state === 'blocked' ? 'blocked' : 'no'}, city, from_cab, to_cab, at, id from mates where id = ${r.id} and exists (select from players where id = ${old}) on conflict do nothing`, t);
+  await rows(sql`update players set went_id = ${to} where id = any (${all}::uuid[]) and id <> ${to}`, t);
   await rows(sql`update mate_asks set from_id = ${to} where from_id = any (${all}::uuid[])`, t);
   await rows(sql`update players set shy = true where id = ${to} and exists (select from players where id = any (${all}::uuid[]) and shy)`, t);
 }
@@ -164,7 +168,7 @@ export async function own(player: string) {
   const [l, asked] = await Promise.all([
     rows<{ state: State; cab: number; says: string | null; city: string; at: string; since: string | null }>(sql`
       select state, case when from_id = ${player} then to_cab else from_cab end as cab, case when from_id = ${player} then from_says else to_says end as says, city, at, since from mates
-      where as_id is null and (to_id = ${player} or (from_id = ${player} and state = 'friends')) order by at`),
+      where to_id = ${player} or (from_id = ${player} and state = 'friends') order by at`),
     rows<{ taxi: number; city: string; at: string }>(sql`select cab as taxi, city, at from mate_asks where from_id = ${player} order by at`),
   ]);
   return [...asked.map((r) => ({ ...r, is: 'you asked' })), ...l.map(({ state, cab, says, ...r }) => ({ taxi: cab, ...(says && { you_call_them: says }), ...r, is: { friends: 'friends', asked: 'asked you', no: 'may not ask you', blocked: 'blocked by you' }[state] }))];

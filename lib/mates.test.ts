@@ -207,21 +207,57 @@ test('asking somebody whom one has blocked does not take the block back', async 
   await ask(b, a), await M.answer(a.id, await first(a, 'asks'), 'block');
   assert.deepEqual([await ask(a, b), await has(a), await has(b)], ['sent', { ...NONE, blocked: [b.licence] }, NONE], 'they know them by another number today');
 });
-test('whoever goes to another device is still refused and blocked in the browser they left', async () => {
-  const [a, dev, no, blocks] = [await driver(), await driver(), await driver(), await driver()];
-  await S.save(a.id, S.Save.parse({ me: randomUUID(), v: [], all: true, items: { tarifas: JSON.stringify({ money: 90, done: 10, good: 10, stars: [5] }) }, streets: {} }));
-  await ask(a, no), await M.answer(no.id, await first(no, 'asks'), 'no'), await ask(a, blocks);
-  const id = await first(blocks, 'asks');
-  await moves.take(((await moves.ask(a.id)) as { code: string }).code, dev.id);
-  assert.deepEqual((await has(blocks)).asks, [a.licence], 'once');
-  await M.answer(blocks.id, id, 'block');
-  for (const left of [a, dev]) {
-    assert.deepEqual([await ask(left, no), await ask(left, blocks), await has(no)], ['sent', 'sent', NONE]);
-    assert.deepEqual((await M.circle([left.id, blocks.id])).blocked, [{ by: blocks.id, whom: left.id }]);
+/** They go on in another browser. Gives them there. */
+async function goes(a: Who, dev: Who): Promise<Who> {
+  const item = { tarifas: JSON.stringify({ money: 90, done: 10, good: 10, stars: [5] }) };
+  const [{ n }] = await rows<{ n: number }>(sql`select count(*)::int as n from saves where player_id = ${a.id} and not moved`);
+  if (!n) await S.save(a.id, S.Save.parse({ me: randomUUID(), v: [], all: true, items: item, streets: {} }));
+  await rows(sql`update moves set used_at = used_at - interval '25 hours' where used_at is not null`);
+  const is = await moves.take(((await moves.ask(a.id)) as { code: string }).code, dev.id);
+  assert.equal(is.is, 'ok');
+  return { id: (is as { to: string }).to, licence: ++taxi };
+}
+const deaf = async (by: Who, ...whom: Who[]) => { const { blocked } = await M.circle([by.id, ...whom.map((w) => w.id)]); return whom.map((w) => blocked.some((b) => b.by === by.id && b.whom === w.id)); };
+test('whoever goes to another device is still refused and blocked in the browser they left, whichever came first', async () => {
+  { // refused, and asked, before they went
+    const [a, dev, no, blocks] = [await driver(), await driver(), await driver(), await driver()];
+    await ask(a, no), await M.answer(no.id, await first(no, 'asks'), 'no'), await ask(a, blocks);
+    const id = await first(blocks, 'asks');
+    await goes(a, dev);
+    assert.deepEqual([await ask(a, blocks), (await has(blocks)).asks], ['sent', [a.licence]], 'once');
+    await M.answer(blocks.id, id, 'block');
+    for (const left of [a, dev]) assert.deepEqual([await ask(left, no), await ask(left, blocks), await has(no)], ['sent', 'sent', NONE]);
+    assert.deepEqual([await deaf(blocks, a, dev), await has(blocks)], [[true, true], { ...NONE, blocked: [a.licence] }]);
+    await M.answer(blocks.id, id, 'free');
+    assert.deepEqual(await deaf(blocks, a, dev), [false, false]);
   }
-  assert.deepEqual((await has(blocks)).blocked, [a.licence], 'one line for all of them');
-  await M.answer(blocks.id, id, 'free');
-  assert.deepEqual((await M.circle([a.id, dev.id, blocks.id])).blocked, []);
+  { // friends, then they went, then blocked
+    const [a, dev, f] = [await driver(), await driver(), await driver()];
+    await befriend(a, f);
+    const now = await goes(a, dev);
+    await M.answer(f.id, await first(f, 'friends'), 'block');
+    assert.deepEqual([await deaf(f, a, dev, now), await ask(a, f), (await has(f)).asks], [[true, true, true], 'sent', []]);
+  }
+  { // went first, and refused before they were friends
+    const [a, dev, f] = [await driver(), await driver(), await driver()];
+    await ask(a, f), await M.answer(f.id, await first(f, 'asks'), 'no');
+    const now = await goes(a, dev);
+    await befriend(f, now), await M.answer(f.id, await first(f, 'friends'), 'block');
+    assert.deepEqual([await deaf(f, a, now), await ask(a, f), (await has(f)).asks], [[true, true], 'sent', []]);
+  }
+});
+test('there and back again a request still waits, and the browser that somebody left is spared whom they have blocked', async () => {
+  const [a, dev, f, foe, dev2] = [await driver(), await driver(), await driver(), await driver(), await driver()];
+  await ask(a, f);
+  const there = await goes(a, dev), back = await goes(there, a);
+  assert.equal((await has(f)).asks.length, 1);
+  assert.ok(await M.answer(f.id, await first(f, 'asks'), 'yes'));
+  assert.equal((await has(back)).friends.length, 1);
+  await ask(foe, back), await M.answer(back.id, await first(back, 'asks'), 'block');
+  const third = await goes(back, dev2);
+  assert.deepEqual([await deaf(third, foe), await deaf(back, foe), await deaf(a, foe), await deaf(f, foe)], [[true], [true], [true], [false]]);
+  assert.deepEqual([await ask(foe, back), (await has(back)).asks], ['sent', []]);
+  for (const old of [a, there, back, dev]) assert.equal((await rows(sql`select 1 from players where id = ${old.id} and went_id is not null`)).length, 1);
 });
 test('no more than ten wait for the same driver', async () => {
   const b = await driver();

@@ -1,5 +1,5 @@
 {
-  "id": "1c1fce86-c136-4c8d-bb8a-6aaf16013257",
+  "id": "1c22e24e-f362-4d45-bfb6-92ec786703e1",
   "prevId": "37e67ebe-fdd3-4e10-87fe-246ae5ed1b12",
   "version": "7",
   "dialect": "postgresql",
@@ -1669,12 +1669,6 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
-        },
-        "as_id": {
-          "name": "as_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -1713,21 +1707,6 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
-        },
-        "mates_as": {
-          "name": "mates_as",
-          "columns": [
-            {
-              "expression": "as_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
         }
       },
       "foreignKeys": {
@@ -1750,19 +1729,6 @@
           "tableTo": "players",
           "columnsFrom": [
             "to_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "mates_as_id_mates_id_fk": {
-          "name": "mates_as_id_mates_id_fk",
-          "tableFrom": "mates",
-          "tableTo": "mates",
-          "columnsFrom": [
-            "as_id"
           ],
           "columnsTo": [
             "id"
@@ -2173,10 +2139,46 @@
           "primaryKey": false,
           "notNull": true,
           "default": false
+        },
+        "went_id": {
+          "name": "went_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         }
       },
-      "indexes": {},
-      "foreignKeys": {},
+      "indexes": {
+        "players_went": {
+          "name": "players_went",
+          "columns": [
+            {
+              "expression": "went_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "players_went_id_players_id_fk": {
+          "name": "players_went_id_players_id_fk",
+          "tableFrom": "players",
+          "tableTo": "players",
+          "columnsFrom": [
+            "went_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},

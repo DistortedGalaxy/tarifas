@@ -13,7 +13,8 @@ export const players = pgTable('players', {
   createdAt: now('created_at'),
   seenAt: now('seen_at'),
   shy: boolean().notNull().default(false), // nobody can ask them to be friends (lib/mates.ts)
-});
+  went: uuid('went_id').references((): AnyPgColumn => players.id, { onDelete: 'set null' }), // under which number they go on since they went to another device. This one is still good in the browser where it was, and whoever is refused or blocked there is so here (lib/mates.ts)
+}, (t) => [index('players_went').on(t.went)]);
 
 /** Who is friends with whom in the game, who has asked, and who may not ask again. Not the friends that somebody brings by a link: those are `invites`. See lib/mates.ts. */
 export const mates = pgTable('mates', {
@@ -27,8 +28,7 @@ export const mates = pgTable('mates', {
   fromSays: text('from_says'), toSays: text('to_says'), // what `from` calls `to`, and the other way round, once they are friends. Only whoever wrote it sees it
   at: now('at'), // when they asked
   since: timestamp({ withTimezone: true }), // when they became friends
-  as: uuid('as_id').references((): AnyPgColumn => mates.id, { onDelete: 'cascade' }), // only for the number that somebody left behind when they went to another device: it may not ask either, or is not heard, just as in that other line
-}, (t) => [uniqueIndex('mates_pair').on(t.from, t.to), index('mates_to').on(t.to), index('mates_as').on(t.as)]);
+}, (t) => [uniqueIndex('mates_pair').on(t.from, t.to), index('mates_to').on(t.to)]);
 /** Every time that somebody asks, whatever comes of it: how many that are in a day, and what stands about it in their own copy. The taxi that they meant, and not who was in it. */
 export const mateAsks = pgTable('mate_asks', {
   id: uuid().primaryKey().defaultRandom(),
