@@ -222,6 +222,7 @@ export class GaragePage {
     this.why.textContent = pass ? `Δώρο με το ${this.finer?.name || 'Ταρίφας Excellence'}.${none ? ' Τώρα δεν δίνεται.' : ''}` : offer?.why || '';
     this.button.hidden = !offer?.does || none;
     if (!this.button.hidden) (this.button.textContent = offer.text), (this.button.disabled = !!offer.off);
+    this.body.querySelector?.('.picks [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' }); // the button takes some of the room
   }
   car() {
     const { bench } = this, which = make('div', 'which'), h = make('h3'), name = make('span'), years = make('small'), list = make('ul', 'bars'), [left, right] = [true, false].map(arrow);
