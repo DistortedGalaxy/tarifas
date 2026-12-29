@@ -63,6 +63,7 @@ export class Quarters {
   private calls: Call[] = [];
   private doing: Promise<boolean> | null = null;
   private told = 0; // milliseconds for the pages since the last step
+  private shown = 0; // the beat of the cars that we have read
   private cost = 0;
   private work: number[];
   private minute = { steps: 0, spent: 0, cars: 0 };
@@ -108,6 +109,7 @@ export class Quarters {
     });
     for (const [n, c] of seen) if (c.turn !== beat) seen.delete(n);
     ids.give(cars);
+    this.shown = beat;
   }
   /** Rather fewer cars than late ones, see `spare` in server/traffic.ts, and the borders a little towards whoever has more to do. */
   private balance(done: Done[], before: number, after: number) {
@@ -132,7 +134,7 @@ export class Quarters {
   frame(id: string): Uint8Array | null {
     const p = this.pages.get(id), from = performance.now();
     if (!p) return null;
-    const said = this.telling.frame(p, this.cars, this.beat, this.last);
+    const said = this.telling.frame(p, this.cars, this.shown, this.last); // not `beat`: the pages may be told while the quarters are at the next one already, see server/index.ts
     this.told += performance.now() - from;
     return said;
   }

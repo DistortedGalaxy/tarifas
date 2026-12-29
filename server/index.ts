@@ -341,6 +341,7 @@ function connected(ws: WebSocket, id: string, ip: string) {
 // ten times a second to those who drive, once a second to those who wait. Who drives hears of the cabs far away once a second as well: they are only on the map
 const STEP = 100, health = pulse(STEP);
 let beat = 0, away = 0; // away: until when most of those who drive may still be on their way here from the city before
+let owed = false, takes = 0; // the pages have not heard of the last step yet, and how many milliseconds telling them takes
 setInterval(() => {
   if (!open) return;
   beat++;
@@ -357,13 +358,24 @@ setInterval(() => {
   if (beat % 5 === 0 && (now >= away || city.together)) city.queues();
   if (now < away && !city.together) return;
   const tell = () => {
-    for (const [id, l] of on) {
-      const cars = l.ws.readyState === 1 && traffic.frame(id);
+    const from = performance.now();
+    owed = false;
+    for (const [id, l] of here) {
+      const cars = l.ws.readyState === 1 && l.ws.bufferedAmount <= SLOW && traffic.frame(id);
       if (cars) l.ws.send(cars);
     }
+    takes += (performance.now() - from - takes) * 0.1;
   };
-  const done = traffic.tick(now, city.wheels());
-  if (done) void done.then((yes) => yes && open && (health.step(), tell())); // the threads have to be done with it first
+  const next = performance.now() + STEP, done = traffic.tick(now, city.wheels());
+  // The threads are at this step now, and meanwhile we tell the pages of the one before, if there was no time for it then. One after the other, a round with 140 drivers in Athens
+  // took 65 ms for the threads and 43 for us, more than the 100 that it has (29 Dec 2026)
+  if (owed) tell();
+  if (done) void done.then((yes) => { // the threads have to be done with it first
+    if (!yes || !open) return;
+    health.step();
+    if (performance.now() + takes * 1.3 + 3 < next) tell();
+    else owed = true; // it would not be done by then, and the next step would begin late
+  });
   else tell();
 }, STEP);
 setInterval(() => open && (city.tick(), adverts.tick()), 1000);

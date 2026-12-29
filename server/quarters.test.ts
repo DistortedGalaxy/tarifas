@@ -160,6 +160,28 @@ test('the black saloon follows across a border, and the page hears of it all the
   assert.equal(black().length, 0);
 });
 
+test('pages that are told of a step while the threads are at the next one hear the same as those told right after it', { timeout: 120_000 }, async () => {
+  const tell = async (late: boolean) => {
+    const { crews, sheets } = await threads(2), s = new Quarters(nav, crews, sheets), pages = town.map(page), sizes: number[] = [];
+    try {
+      await s.tick(START + 100, town);
+      for (let k = 2; k <= 60; k++) {
+        if (!late) town.forEach((d, i) => pages[i].hear(s.frame(d.id)));
+        const step = s.tick(START + k * 100, town); // the threads have their orders, and the beat is the next one
+        if (late) town.forEach((d, i) => pages[i].hear(s.frame(d.id)));
+        assert.equal(await step, true);
+        sizes.push(pages[0].cars.size);
+      }
+      return { sizes, known: pages.map((p) => p.cars.size) };
+    } finally {
+      s.end();
+    }
+  };
+  const [now, later] = [await tell(false), await tell(true)];
+  assert.ok(later.sizes.at(-1)! > 40, `${later.sizes.at(-1)} cars on the first page`);
+  later.known.forEach((n, i) => assert.ok(Math.abs(n / now.known[i] - 1) < 0.25, `page ${i} knows ${n} cars, and ${now.known[i]} when told at once`)); // and `page` has looked at every word: nothing twice, nothing gone that was never there
+});
+
 test('with a thread for each it is the same', { timeout: 120_000 }, async () => {
   const { crews, sheets } = await threads(2), s = new Quarters(nav, crews, sheets), pages = town.map(page);
   after(() => s.end());
