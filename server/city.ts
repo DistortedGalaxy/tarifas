@@ -851,11 +851,11 @@ export class City {
     }
   }
   /** Somebody has said this, in words, and it was no strike. True if they have got a star for it: then they need no other thanks. */
-  told(said: { id: string; licence: number; at: number }, text: string) {
-    const p = this.people.get(said.id);
-    if (!this.praises || p?.state !== 'drive' || p.ears < 1) return false; // nobody has heard it
+  told(said: { id: string; licence: number; at: number; channel?: Channel | 0 }, text: string) {
+    const p = this.people.get(said.id), ears = !p ? 0 : !said.channel || said.channel === p.channel ? p.ears : this.hears(p, said.channel); // they may have gone to another channel since
+    if (!this.praises || p?.state !== 'drive' || ears < 1) return false; // nobody has heard it
     const news = this.reports.heard(said, text);
-    if (news?.star) this.io.send(p.id, { ...this.set(p.id), told: { what: news.what, ears: p.ears } });
+    if (news?.star) this.io.send(p.id, { ...this.set(p.id), told: { what: news.what, ears } });
     return !!news?.star;
   }
   /** They keep singing or chattering on the first channel (`idle` in lib/moderate.ts): once in a shift they read that there is room for it on the second. Nothing else comes of it. */
