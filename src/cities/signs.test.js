@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { CITIES } from './all.js';
-import { FIRST, SIGNS, doorOf, isCity, mapOf, onwards, passed, twins, way } from './signs.js';
+import { FIRST, SIGNS, doorOf, isCity, mapOf, onwards, passed, twins, way, where } from './signs.js';
 
 const ids = Object.keys(SIGNS);
 test('every city has its sign, its page and a road to every other', () => {
@@ -21,6 +21,7 @@ test('every city has its sign, its page and a road to every other', () => {
 test('the second Athens is Athens in everything but its server', () => {
   assert.deepEqual([mapOf('athens2'), mapOf('athens'), mapOf('patra')], ['athens', 'athens', 'patra']);
   assert.deepEqual([twins('athens'), twins('athens2'), twins('patra')], [['athens', 'athens2'], ['athens', 'athens2'], ['patra']]);
+  assert.equal(where('athens2'), 'στη Δεύτερη Αθήνα');
   assert.equal(doorOf('athens2').path, '/city/athens2');
   assert.equal(new Set(ids.map((id) => doorOf(id).port)).size, ids.length);
 });
