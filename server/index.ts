@@ -89,6 +89,7 @@ const city = new City({
   blame: (a, b) => traffic.blame(a, b),
   there: (x, z) => traffic.there(x, z),
   standing: (x, z) => traffic.standing(x, z),
+  lost: (m) => { for (const l of ears) post(l, JSON.stringify({ ...city.set(undefined, tuned(l)), ...m } satisfies ToPlayer)); },
 });
 
 const moderator = new Moderator({
