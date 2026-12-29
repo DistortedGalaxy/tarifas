@@ -842,7 +842,7 @@ export class Talk {
       const l = HEARD.find((l) => !R.used.has(l[0])) || pick(HEARD);
       R.used.add(l[0]);
       f.say(...l);
-    } else sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
+    } else if (this.can.quick) sound.say(pick(NODS)[R.tourist ? 1 : 0], R.p.voice, 'soft');
     R.questioned = false;
     R.shy = 0;
     R.openAt = Math.max(R.openAt, R.t + 30);
