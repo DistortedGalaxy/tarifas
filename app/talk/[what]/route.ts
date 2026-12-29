@@ -28,6 +28,7 @@ import { isCity } from '@/src/cities/signs.js';
 import { decode } from '@/src/game/adpcm.js';
 import * as FINE from '@/src/game/fine.js';
 import { scribe } from '@/src/game/scribe.js';
+import { transcribePcm } from '@/lib/talk/offline';
 import { answer, late } from '@/lib/talk/answer';
 import { ROLES, host } from '@/lib/talk/roles';
 import { DRY, services, type Quick } from '@/lib/talk/services';
@@ -81,6 +82,7 @@ const driven = async (player: string) => (await rows<{ hours: number }>(sql`sele
 export async function GET(req: Request, { params }: RouteContext<'/talk/[what]'>) {
   if ((await params).what !== 'status') return json({ error: 'no such thing' }, 404);
   try {
+    if (key('OFFLINE_AI') === '1') return json({ hear: true, speak: false, quick: false, think: true, offline: true });
     if (!secret() || !(await maybeDb())) return json(OFF);
     const jar = await cookies(), only = trying(req.headers), S = only === undefined ? own(jar) : null, player = only === undefined ? signed(jar.get(PLAYER)?.value, 'player') : null, paid = await held(player); // whoever only tries the first ride is nobody, whatever their cookie says
     const code = friendly(new URL(req.url).searchParams.get('f') || ''), friends = await Promise.all([greeting(player, code, req.headers), player ? waiting(player) : false]).then(([sent, pass]) => ({ ...(sent && { sent }), ...(pass && { pass }) }), (e) => (console.warn('[talk] friends:', (e as Error).message), {}));
@@ -146,6 +148,17 @@ const LONGEST = 2e6; // bytes, which is a minute. The page stops after 45 second
 /** What was said, from a browser that something keeps from ElevenLabs, or whose line is too slow for the size in which they take it: then it comes in a quarter of that (`fine`). It brings the one-time pass that it was given for this story (`ear`), so it has been counted, and we only pass it on. Nothing of it is kept. */
 async function hear(req: Request) {
   const token = req.headers.get('x-pass'), long = Number(req.headers.get('content-length')), how = new URL(req.url).searchParams, fine = how.has('fine');
+  if (how.has('local') && key('OFFLINE_AI') === '1') {
+    if (!(long > 4 && long <= LONGEST)) return json({ error: 'too long' }, 413);
+    try {
+      const audio = await req.arrayBuffer();
+      const text = await transcribePcm(audio, how.has('english') ? 'en' : 'el', key('WHISPER_CPP_URL') || 'http://127.0.0.1:8178/inference');
+      return json({ text });
+    } catch (e) {
+      console.warn('[talk] local whisper:', why(e));
+      return json({ error: 'local transcription failed', detail: (e as Error).message }, 502);
+    }
+  }
   if (!token) return json({ error: 'no pass' }, 400);
   if (!(long > 4 && long * (fine ? 4 : 1) <= LONGEST)) return json({ error: 'too long' }, 413);
   try {
@@ -176,6 +189,14 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
     const mine = only ? null : own(jar), S = mine || HOUSE, q = JSON.parse(raw), can = S.can();
     const parsed = ASK[what as keyof typeof ASK].safeParse(q);
     if (!parsed.success) return json({ error: 'not understood', at: parsed.error.issues[0].path.join('.') }, 400);
+    if (key('OFFLINE_AI') === '1' && what === 'ear') return json({ token: 'local', whole: 'local' });
+    if (key('OFFLINE_AI') === '1' && what === 'turn') {
+      const t = parsed.data as Turn;
+      return lines(req, async (out, gone) => {
+        await answer(HOUSE, { ...t, at: CITIES[t.city].talk.prompt, ...(t.host ? { guide: host(t.host, 'shut') } : { role: ROLES[t.who] }) }, out, gone, null)
+          .catch((e) => out({ t: 'end', error: (e as Error).message }));
+      });
+    }
     const paid = mine || only ? null : await held(player), some = only ? { most: TRIES, as: 'trying' as const } : mine || answered(paid) ? null : await free(player);
     const tired = !mine && dry() && what !== 'judge' ? 'dry' : await limited(what as keyof typeof ASK, player, req.headers, mine ? { own: true } : { paid, taste: some?.most, as: some?.as });
     if (tired) return json({ error: 'enough', who: tired }, 429);
