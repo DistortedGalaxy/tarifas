@@ -9,7 +9,7 @@ This mode keeps passenger replies and microphone recognition on your PC.
 
 ## 1. Configure the project
 
-Copy the four settings from `.env.offline.example` into the root `.env.keys` file. Keep `.env.keys` private and do not commit it.
+Copy the settings from `.env.offline.example` into the root `.env.keys` file. Keep `.env.keys` private and do not commit it.
 
 The model name must match the one installed in Ollama. The default is `qwen2.5:3b`.
 
