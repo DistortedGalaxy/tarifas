@@ -10,8 +10,8 @@ import { handy } from './handy';
 import { GUARDS } from './shield';
 
 export const FREE = 20; // how many licences a city has, until an admin says otherwise
-export const MOST = 150; // and the most that an admin can say. The numbers above it are for those with a pass, who get in also when all licences are taken
-export const LAST = CABS; // the highest number there is in a city, so that is also how many it holds in any case: 100 until 28 Dec 2026, when the most licences were 80
+export const MOST = 200; // 150 until 29 Dec 2026, and the most that an admin can say. The numbers above it are for those with a pass, who get in also when all licences are taken
+export const LAST = CABS; // the highest number there is in a city, so that is also how many it holds in any case: 100 until 28 Dec 2026, when the most licences were 80, and 170 until the day after
 export const STANDS = ['on', 'ending', 'off'] as const; // of three friends for a pass
 export const DAILY = 200; // the most passes in a day that friends can bring
 export const TASTES = 20000; // the most answers in a day that an admin can give away to those who are new. Each costs about 0.6 cents
