@@ -63,13 +63,18 @@ export function Forget({ days }: { days: number }) {
   };
   return (
     <>
-      {until ? (
-        <div role="alert">
-          <p><b>Σας έχει κοπεί ο ασύρματος {till(until)}. Η διαγραφή δεν τον ανοίγει.</b></p>
-          <p>Θα χάσετε την πρόοδό σας, και πάλι δεν θα μπορείτε να μιλήσετε. Τη διεύθυνση IP σας την κρατάμε ώσπου να ξανανοίξει, το πολύ για {days} μέρες.</p>
-          <p><button onClick={forget} disabled={busy}>Σβήστε τα παρ’ όλα αυτά</button> <button onClick={() => off(0)} disabled={busy}>Άκυρο</button></p>
+      {!until ? <p><button className="erase" onClick={first} disabled={busy}>Σβήστε ό,τι έχετε από εμένα</button></p> : state !== 'done' && (
+        <div className="muted" role="alert">
+          <h3>Η διαγραφή δεν ανοίγει τον ασύρματο</h3>
+          <p>Σας έχει κοπεί <b>{till(until)}</b>. Αν σβήσετε τα στοιχεία σας:</p>
+          <ul>
+            <li>χάνετε την πρόοδό σας,</li>
+            <li>πάλι δεν θα μπορείτε να μιλήσετε,</li>
+            <li>κρατάμε τη διεύθυνση IP σας ώσπου να ξανανοίξει, το πολύ για {days} μέρες.</li>
+          </ul>
+          <p><button onClick={() => off(0)} disabled={busy}>Άκυρο</button><button className="erase" onClick={forget} disabled={busy}>Σβήστε τα παρ’ όλα αυτά</button></p>
         </div>
-      ) : <p><button onClick={first} disabled={busy}>Σβήστε ό,τι έχετε από εμένα</button></p>}
+      )}
       <p role="status">{{ '': '', busy: '', done: until ? 'Η διαγραφή έγινε. Ο ασύρματος μένει κλειστός.' : 'Σβήστηκαν όλα.', none: NONE, failed: 'Δεν έγινε η διαγραφή. Δοκιμάστε ξανά σε λίγο.' }[state]}</p>
     </>
   );
