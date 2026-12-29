@@ -24,6 +24,7 @@ export const mates = pgTable('mates', {
   city: text().notNull(), // where they met, and as which taxis: it is all they know of each other
   fromCab: integer('from_cab').notNull(),
   toCab: integer('to_cab').notNull(),
+  fromSays: text('from_says'), toSays: text('to_says'), // what `from` calls `to`, and the other way round, once they are friends. Only whoever wrote it sees it
   at: now('at'), // when they asked
   since: timestamp({ withTimezone: true }), // when they became friends
 }, (t) => [uniqueIndex('mates_pair').on(t.from, t.to), index('mates_to').on(t.to)]);

@@ -1,4 +1,4 @@
-// Friends in the game: two drivers who found each other on the road, and see from then on when the other one drives, in which city and with which number. Nothing else goes from one to the other: no name, no word, no address.
+// Friends in the game: two drivers who found each other on the road, and see from then on when the other one drives, in which city and with which number. Nothing else goes from one to the other: no name, no word, no address. What somebody calls a friend is for their own eyes (`call`).
 // It must not become a way to pester somebody. So whoever has asked once never asks the same one again, unless that one asks them. Whoever is refused, removed or blocked is told nothing. How many somebody can ask in a day is counted, and nobody new to the game can ask at all.
 // Whoever brings a new player by a link is something else: lib/friends.ts.
 import { sql } from 'drizzle-orm';
@@ -15,13 +15,14 @@ export const LAPSE = 14; // days that a request waits for an answer. After that 
 export const DAILY = 10; // how many drivers one can ask in 24 hours
 const OPEN = sql`state = 'asked' and at > now() - ${LAPSE}::int * interval '1 day'`;
 type State = (typeof mates.$inferSelect)['state'];
-type Row = { id: string; from: string; to: string; state: State; city: Id; fromCab: number; toCab: number; open: boolean };
-const COLS = sql`id, from_id as "from", to_id as "to", state, city, from_cab as "fromCab", to_cab as "toCab", (${OPEN}) as open`;
+type Row = { id: string; from: string; to: string; state: State; city: Id; fromCab: number; toCab: number; fromSays: string | null; toSays: string | null; open: boolean };
+const COLS = sql`id, from_id as "from", to_id as "to", state, city, from_cab as "fromCab", to_cab as "toCab", from_says as "fromSays", to_says as "toSays", (${OPEN}) as open`;
 
 /** Where somebody drives now. */
 export type Cab = { city: string; licence: number };
-export type Friend = { id: string; was: number; met: string; since: number; now?: Cab };
-export type Mates = { asks: { id: string; was: number; met: string; at: number; now?: Cab }[]; friends: Friend[]; blocked: { id: string; was: number; met: string }[]; shy: boolean };
+/** says: what this player calls them. */
+export type Friend = { id: string; says?: string; was: number; met: string; since: number; now?: Cab };
+export type Mates = { asks: { id: string; was: number; met: string; at: number; now?: Cab }[]; friends: Friend[]; blocked: { id: string; says?: string; was: number; met: string }[]; shy: boolean };
 /** What the page «Φίλοι» shows. where: who drives now, by their numbers, which stay here. Of whom they have asked and not heard from it says nothing, or they could see that somebody has refused. */
 export async function list(player: string, where: Map<string, Cab> = new Map()): Promise<Mates> {
   const [l, [me]] = await Promise.all([
@@ -29,11 +30,11 @@ export async function list(player: string, where: Map<string, Cab> = new Map()):
       where (to_id = ${player} and (state in ('friends', 'blocked') or ${OPEN})) or (from_id = ${player} and state = 'friends') order by coalesce(since, at) desc`),
     rows<{ shy: boolean }>(sql`select shy from players where id = ${player}`),
   ]);
-  const of = (r: Row) => { const mine = r.from === player, now = where.get(mine ? r.to : r.from); return { id: r.id, was: mine ? r.toCab : r.fromCab, met: r.city, ...(now && { now }) }; };
+  const of = (r: Row) => { const mine = r.from === player, now = where.get(mine ? r.to : r.from), says = mine ? r.fromSays : r.toSays; return { id: r.id, ...(says && { says }), was: mine ? r.toCab : r.fromCab, met: r.city, ...(now && { now }) }; };
   return {
     asks: l.filter((r) => r.state === 'asked').map((r) => ({ ...of(r), at: r.at })),
     friends: l.filter((r) => r.state === 'friends').map((r) => ({ ...of(r), since: r.since })).sort((a, b) => +!!b.now - +!!a.now),
-    blocked: l.filter((r) => r.state === 'blocked').map((r) => ({ id: r.id, was: of(r).was, met: r.city })), // whether these drive is none of their business any more
+    blocked: l.filter((r) => r.state === 'blocked').map((r) => { const { now: _, ...is } = of(r); return is; }), // whether these drive is none of their business any more
     shy: !!me?.shy,
   };
 }
@@ -79,23 +80,32 @@ export async function answer(player: string, id: string, what: (typeof DOES)[num
     if (!r) return false;
     const asked = r.open && r.to === player, friends = r.state === 'friends';
     if (what === 'yes') return asked && (await join(t, r), true);
-    if (what === 'free') return r.state === 'blocked' && r.to === player && (await rows(sql`update mates set state = 'no' where id = ${r.id}`, t), true); // one hears them again, and they still do not ask
+    if (what === 'free') return r.state === 'blocked' && r.to === player && (await rows(sql`update mates set state = 'no', to_says = null where id = ${r.id}`, t), true); // one hears them again, and they still do not ask
     if (what === 'no' ? !asked : what === 'drop' ? !friends : !asked && !friends) return false;
     // from now on the line says that the other one may not ask, also if it was this one who had asked once
     const state = what === 'block' ? 'blocked' : 'no';
     await rows(sql`delete from mates where from_id = ${player} and to_id = ${r.from === player ? r.to : r.from} and state = 'asked'`, t); // what they had asked themselves. That the other one does not want to be asked by them stays
-    if (r.to === player) await rows(sql`update mates set state = ${state}, since = null where id = ${r.id}`, t);
-    else await rows(sql`delete from mates where from_id = ${r.to} and to_id = ${player}`, t), await rows(sql`update mates set state = ${state}, since = null, from_id = to_id, to_id = from_id, from_cab = to_cab, to_cab = from_cab, at = at - interval '1 day' where id = ${r.id}`, t); // a day: they have not asked anybody by it
+    // what the other one called them goes, and what they called the other one stays only with a block, to know who it is
+    const says = what === 'block' ? (r.to === player ? r.toSays : r.fromSays) : null;
+    if (r.to === player) await rows(sql`update mates set state = ${state}, since = null, from_says = null, to_says = ${says} where id = ${r.id}`, t);
+    else await rows(sql`delete from mates where from_id = ${r.to} and to_id = ${player}`, t), await rows(sql`update mates set state = ${state}, since = null, from_id = to_id, to_id = from_id, from_cab = to_cab, to_cab = from_cab, from_says = null, to_says = ${says}, at = at - interval '1 day' where id = ${r.id}`, t); // a day: they have not asked anybody by it
     return true;
   });
   if (done) await count({ [`mates:${{ yes: 'friends', no: 'no', drop: 'dropped', block: 'blocked', free: 'freed' }[what]}`]: 1 });
   return done;
 }
+export const LONG = 24; // letters of what one calls a friend
+/** What they call a friend, for themselves: the number of a taxi is another one in each shift. The other one is not told, and nobody else sees it. Empty: only the number again. */
+export async function call(player: string, id: string, says: string): Promise<boolean> {
+  const is = [...says.replace(/[\p{C}\s]+/gu, ' ').trim()].slice(0, LONG).join('').trim() || null;
+  return (await rows(sql`update mates set from_says = case when from_id = ${player} then ${is} else from_says end, to_says = case when to_id = ${player} then ${is} else to_says end
+    where id = ${id}::uuid and state = 'friends' and (from_id = ${player} or to_id = ${player}) returning id`)).length > 0;
+}
 /** Whether nobody can ask them. */
 export const hide = (player: string, shy: boolean) => rows(sql`update players set shy = ${shy} where id = ${player}`);
 
-/** What the city has to know of those who are there (server/city.ts). was: as which taxi the first of them knows the second. */
-export type Circle = { friends: { id: string; of: string; is: string; was: number; since: number }[]; asks: { of: string; was: number; at: number }[]; blocked: { by: string; whom: string }[] };
+/** What the city has to know of those who are there (server/city.ts). was: as which taxi the first of them knows the second, and says: what they call them. */
+export type Circle = { friends: { id: string; of: string; is: string; was: number; since: number; says?: string | null }[]; asks: { of: string; was: number; at: number }[]; blocked: { by: string; whom: string }[] };
 export async function circle(here: string[]): Promise<Circle> {
   const { mates: on } = await settled();
   if (!here.length) return { friends: [], asks: [], blocked: [] };
@@ -105,7 +115,7 @@ export async function circle(here: string[]): Promise<Circle> {
   const blocked = l.filter((r) => r.state === 'blocked').map((r) => ({ by: r.to, whom: r.from }));
   if (on === 'off') return { friends: [], asks: [], blocked }; // whoever is blocked stays so
   return {
-    friends: l.filter((r) => r.state === 'friends').flatMap(({ id, from, to, fromCab, toCab, since }) => [{ id, of: from, is: to, was: toCab, since }, { id, of: to, is: from, was: fromCab, since }]),
+    friends: l.filter((r) => r.state === 'friends').flatMap(({ id, from, to, fromCab, toCab, fromSays, toSays, since }) => [{ id, of: from, is: to, was: toCab, since, says: fromSays }, { id, of: to, is: from, was: fromCab, since, says: toSays }]),
     asks: l.filter((r) => r.state === 'asked').map((r) => ({ of: r.to, was: r.fromCab, at: r.at })),
     blocked,
   };
@@ -129,7 +139,7 @@ export async function carry(t: Tx, was: string[], to: string) {
 }
 /** For their own copy of what we have. Whoever has not answered them is there as asked, whatever became of it. */
 export async function own(player: string) {
-  const l = await rows<{ mine: boolean; state: State; cab: number; city: string; at: string; since: string | null }>(sql`
-    select from_id = ${player} as mine, state, case when from_id = ${player} then to_cab else from_cab end as cab, city, at, since from mates where from_id = ${player} or to_id = ${player} order by at`);
-  return l.map(({ mine, state, cab, ...r }) => ({ taxi: cab, ...r, is: state === 'friends' ? 'friends' : mine ? 'you asked' : { asked: 'asked you', no: 'may not ask you', blocked: 'blocked by you' }[state] }));
+  const l = await rows<{ mine: boolean; state: State; cab: number; says: string | null; city: string; at: string; since: string | null }>(sql`
+    select from_id = ${player} as mine, state, case when from_id = ${player} then to_cab else from_cab end as cab, case when from_id = ${player} then from_says else to_says end as says, city, at, since from mates where from_id = ${player} or to_id = ${player} order by at`);
+  return l.map(({ mine, state, cab, says, ...r }) => ({ taxi: cab, ...(says && { you_call_them: says }), ...r, is: state === 'friends' ? 'friends' : mine ? 'you asked' : { asked: 'asked you', no: 'may not ask you', blocked: 'blocked by you' }[state] }));
 }

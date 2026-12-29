@@ -13,9 +13,9 @@ const says = (here, asks = 0, last) => ({ t: 'mates', here, asks, ...(last && { 
 test('who drives already is said together, and who comes later by themselves, once', () => {
   const { mates, wait } = open();
   mates.hear(says([['x', 45], ['y', 7]]));
-  assert.deepEqual([wait(60), [...mates.pals]], [['Οδηγούν τώρα 2 φίλοι σας, τα ταξί 7 και 45.'], [45, 7]]);
+  assert.deepEqual([wait(60), [...mates.pals]], [['Οδηγούν τώρα 2 φίλοι σας: ταξί 7 και ταξί 45.'], [45, 7]]);
   mates.hear(says([['x', 45], ['y', 7], ['z', 12]]));
-  assert.deepEqual(wait(60), ['Οδηγεί τώρα ένας φίλος σας, το ταξί 12.']);
+  assert.deepEqual(wait(60), ['Οδηγεί τώρα ένας φίλος σας: ταξί 12.']);
   mates.begin(), mates.hear(says([['x', 45], ['y', 7], ['z', 12]])); // the line was cut for a moment
   assert.deepEqual(wait(60), []);
   mates.begin(true), mates.hear(says([['x', 45]]));
@@ -42,7 +42,7 @@ test('requests are told together and seldom, however many come', () => {
 test('a yes is good news', () => {
   const { mates, wait } = open();
   mates.hear(says([['x', 45, 1]]));
-  assert.deepEqual(wait(60), ['Εσείς και το ταξί 45 είστε πια φίλοι.']);
+  assert.deepEqual(wait(60), ['Γίνατε φίλοι: ταξί 45.']);
 });
 test('they are offered whoever has spoken and whoever is beside them, but nobody twice, no friend and no admin', () => {
   const { mates } = open(), cab = (licence, x) => ({ licence, x, z: 0 }), all = () => true;
@@ -50,4 +50,9 @@ test('they are offered whoever has spoken and whoever is beside them, but nobody
   mates.hear(says([['x', 9]]));
   const numbers = (may = all) => mates.around([cab(4, 5), cab(6, 40), cab(5, 20), cab(8, 500), cab(9, 1)], { x: 0, z: 0 }, may).map((c) => c.licence);
   assert.deepEqual([numbers(), numbers((n) => n !== 3)], [[3, 4, 5, 6], [4, 5, 6]]);
+});
+test('a friend is called what they call them, also if they have only just written it', () => {
+  const { mates, wait } = open();
+  mates.hear(says([['x', 45, 0, 'Νίκος'], ['y', 7, 0]])), mates.hear(says([['x', 45, 0, 'Νίκος Π.'], ['y', 7, 0]]));
+  assert.deepEqual(wait(60), ['Οδηγούν τώρα 2 φίλοι σας: ταξί 7 και Νίκος Π. (ταξί 45).']);
 });

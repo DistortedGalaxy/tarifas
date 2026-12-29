@@ -16,9 +16,13 @@ test('a request says by which number they know them, and has its three answers',
 });
 test('a friend: where they drive, or since when it has been', () => {
   const f = { id: 'f', was: 27, met: 'athens', since: Date.UTC(2026, 11, 28, 20) };
-  assert.equal(text(friends({ friends: [{ ...f, now: { city: 'thessaloniki', licence: 4 } }] })), 'Οι φίλοι σας Ταξί 4 Οδηγεί τώρα στη Θεσσαλονίκη, το 27 που γνωρίσατε Αλλαγή');
-  assert.equal(text(friends({ friends: [f] })), 'Οι φίλοι σας Ταξί 27 Δεν οδηγεί τώρα. Φίλοι από 28 Δεκεμβρίου, στην Αθήνα Αλλαγή');
-  assert.match(text(friends({ friends: [f] }, 'f')), /Αφαίρεση Αποκλεισμός Άκυρο$/, 'it takes a second press');
+  assert.equal(text(friends({ friends: [{ ...f, now: { city: 'thessaloniki', licence: 4 } }] })), 'Οι φίλοι σας Ταξί 4 Οδηγεί τώρα στη Θεσσαλονίκη, το 27 που γνωρίσατε Όνομα');
+  assert.equal(text(friends({ friends: [f] })), 'Οι φίλοι σας Ταξί 27 Δεν οδηγεί τώρα. Φίλοι από 28 Δεκεμβρίου, στην Αθήνα Όνομα');
+  assert.match(text(friends({ friends: [f] }, 'f')), /Αφαίρεση Αποκλεισμός Άκυρο Δικό σας όνομα. Το βλέπετε μόνο εσείς. Αποθήκευση$/, 'it takes a second press');
 });
 test('of whom they have blocked not whether they drive', () => assert.match(text(blocked({ blocked: [{ id: 'b', was: 3, met: 'athens' }] })), /Ταξί 3 Το γνωρίσατε στην Αθήνα Άρση$/));
 test('what is said after asking is true whatever the other one does', () => assert.equal(SAYS.sent(45), 'Αν το ταξί 45 δεχτεί, θα το δείτε εδώ.'));
+test('what they call a friend stands first, as they wrote it and never as part of the page', () => {
+  const f = { id: 'f', says: '<b>"Νίκος"</b>', was: 27, met: 'athens', since: 0, now: { city: 'athens', licence: 4 } }, html = friends({ friends: [f] }, 'f');
+  assert.ok(html.includes('<b>&lt;b&gt;"Νίκος"&lt;/b&gt;</b><span>Ταξί 4. Οδηγεί τώρα στην Αθήνα, το 27 που γνωρίσατε</span>') && html.includes('value="&lt;b&gt;&quot;Νίκος&quot;&lt;/b&gt;"'), html);
+});

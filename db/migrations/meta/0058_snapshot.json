@@ -1,5 +1,5 @@
 {
-  "id": "d0f25ecd-f3c9-4b3d-93db-f6420bbbd8ef",
+  "id": "8554b0b0-f7d4-4fb0-8515-6f19eb8a620f",
   "prevId": "9c285ead-25b9-4a9f-a09a-4d9616624c7a",
   "version": "7",
   "dialect": "postgresql",
@@ -1563,6 +1563,18 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "from_says": {
+          "name": "from_says",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_says": {
+          "name": "to_says",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "at": {
           "name": "at",

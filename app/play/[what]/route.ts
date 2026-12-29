@@ -15,7 +15,7 @@ import { Log, keep } from '@/lib/log';
 import { drop } from '@/lib/own';
 import { held } from '@/lib/hours';
 import { copy, prune } from '@/lib/kept';
-import { type Asked, DOES, answer, ask as befriend, hide, list as mates } from '@/lib/mates';
+import { type Asked, DOES, answer, ask as befriend, call, hide, list as mates } from '@/lib/mates';
 import { ask, look, take } from '@/lib/moves';
 import { picks } from '@/lib/pick';
 import { Beat, Board, Ride, Start, beat, board, finish, forget, start, unlog } from '@/lib/play';
@@ -28,7 +28,7 @@ import { told } from '@/lib/updates';
 import { why } from '@/lib/why';
 
 /** cab: the number of a taxi in `city`, heard or seen so many milliseconds ago. */
-const Asks = z.object({ cab: z.number().int().min(1).max(999).optional(), city: z.string().optional().transform(cityOf), ago: z.number().min(0).max(864e5).default(0), id: z.uuid().optional(), does: z.enum(DOES).optional(), shy: z.boolean().optional() });
+const Asks = z.object({ cab: z.number().int().min(1).max(999).optional(), city: z.string().optional().transform(cityOf), ago: z.number().min(0).max(864e5).default(0), id: z.uuid().optional(), does: z.enum(DOES).optional(), says: z.string().max(200).optional(), shy: z.boolean().optional() });
 const ok = (v: object = {}) => Response.json(v, { headers: { 'cache-control': 'no-store' } });
 
 export async function POST(req: Request, { params }: RouteContext<'/play/[what]'>) {
@@ -112,11 +112,12 @@ export async function POST(req: Request, { params }: RouteContext<'/play/[what]'
     if (!player) return Response.json({ error: 'who?' }, { status: 403 });
     if (what === 'copy') return (await crowded(req.headers, 'copy')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await copy(player));
     if (what === 'career') return (await crowded(req.headers, 'career')) ? Response.json({ error: 'enough' }, { status: 429 }) : ok(await career(player, Career.parse(q))); // «Η καριέρα σας» in the menu, src/ui/career.js
-    if (what === 'mates') { // «Φίλοι» in the menu, src/ui/mates.js. With `cab` they ask another driver, with `id` they answer or let go of one, and with neither they look
+    if (what === 'mates') { // «Φίλοι» in the menu, src/ui/mates.js. With `cab` they ask another driver, with `id` they answer, let go of or name one, and with neither they look
       if ((await settled()).mates === 'off') return ok({ off: true });
-      const { cab, city, ago, id, does, shy } = Asks.parse(q);
+      const { cab, city, ago, id, does, says, shy } = Asks.parse(q);
       if (shy !== undefined) await hide(player, shy);
       if (id && does) await answer(player, id, does);
+      if (id && says !== undefined) await call(player, id, says);
       let said: Asked | 'gone' | 'out' | undefined;
       if (cab) {
         const is = await whom(player, cab, ago, city);

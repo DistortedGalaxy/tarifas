@@ -6,6 +6,8 @@ CREATE TABLE "mates" (
 	"city" text NOT NULL,
 	"from_cab" integer NOT NULL,
 	"to_cab" integer NOT NULL,
+	"from_says" text,
+	"to_says" text,
 	"at" timestamp with time zone DEFAULT now() NOT NULL,
 	"since" timestamp with time zone
 );

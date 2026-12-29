@@ -377,6 +377,10 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .mates :is(li, .near) button { min-height: 44px; padding: 0 14px; border: 0; background: rgba(243,238,224,.16); color: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 .mates li button.main { padding: 0 22px; background: var(--cab); color: var(--ink); }
 .mates :is(li, .near) button:disabled { opacity: .6; }
+.mates li .name { flex: 1 1 100%; grid-template-columns: minmax(0, 260px) auto; margin: 2px 0 6px; }
+.mates li .name button { height: 52px; padding: 0 20px; background: var(--cab); color: var(--ink); }
+@media (hover: hover) { .mates li .name button:hover { background: var(--cab); } }
+.mates .name label { grid-column: 1 / -1; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
 .mates form { display: grid; grid-template-columns: minmax(0, 150px) auto; justify-content: start; margin: 12px 0 0; }
 .mates input { min-width: 0; height: 52px; padding: 0 14px; border: 0; border-radius: 0; background: var(--paper); color: var(--ink); font: 800 20px var(--text); }
 .mates form button { height: 52px; padding: 0 20px; border: 0; background: var(--cab); color: var(--ink); font: 900 17px var(--text); cursor: pointer; }

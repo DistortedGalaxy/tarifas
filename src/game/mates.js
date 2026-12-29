@@ -11,7 +11,7 @@ export const T = {
 };
 const LATELY = 30 * MIN * 1000, BESIDE = 80; // milliseconds since somebody was heard on the wireless, and metres to a taxi: these the page offers by itself
 const HEARD = 5, NEAR = 3; // so many of each
-const taxis = (l) => (l.length === 1 ? `το ταξί ${l[0]}` : `τα ταξί ${l.slice(0, -1).join(', ')} και ${l.at(-1)}`);
+const all = (l) => { const s = l.map(({ licence, says }) => (says ? `${says} (ταξί ${licence})` : `ταξί ${licence}`)); return s.length === 1 ? s[0] : `${s.slice(0, -1).join(', ')} και ${s.at(-1)}`; }; // by what they call them, where they do
 
 export class Mates {
   constructor(record, say) {
@@ -28,7 +28,10 @@ export class Mates {
     this.pals.clear();
     for (const licence of this.here.values()) this.pals.add(licence);
     for (const list of [this.came, this.news]) for (const id of list.keys()) if (!this.here.has(id)) list.delete(id);
-    for (const [id, licence, fresh] of here) if (!this.seen.has(id)) this.seen.add(id), (fresh ? this.news : this.came).set(id, licence);
+    for (const [id, licence, fresh, says] of here) {
+      if (!this.seen.has(id)) this.seen.add(id), (fresh ? this.news : this.came).set(id, { licence, says });
+      else for (const list of [this.news, this.came]) if (list.has(id)) list.set(id, { licence, says }); // has got a name meanwhile
+    }
     for (const id of this.seen) if (!this.here.has(id)) this.seen.delete(id); // when they come back that is news
     this.asks = asks, this.last = last ?? null;
     if (asks < this.told) this.told = asks;
@@ -52,12 +55,12 @@ export class Mates {
   }
   /** What there is to say now, or nothing. */
   get line() {
-    if (this.news.size) return () => { const l = [...this.news.values()]; this.news.clear(); return `Εσείς και ${taxis(l)} είστε πια φίλοι.`; };
+    if (this.news.size) return () => { const l = [...this.news.values()]; this.news.clear(); return `Γίνατε φίλοι: ${all(l)}.`; };
     if (this.asks > this.told && this.quiet <= 0) return () => {
       (this.told = this.asks), (this.quiet = T.asks);
       return this.asks === 1 ? `Το ταξί ${this.last} θέλει να γίνετε φίλοι. Απαντάτε από το μενού.` : `${this.asks} ταξί θέλουν να γίνετε φίλοι. Απαντάτε από το μενού.`;
     };
-    if (this.came.size) return () => { const l = [...this.came.values()].sort((a, b) => a - b); this.came.clear(); return l.length === 1 ? `Οδηγεί τώρα ένας φίλος σας, ${taxis(l)}.` : `Οδηγούν τώρα ${l.length} φίλοι σας, ${taxis(l)}.`; };
+    if (this.came.size) return () => { const l = [...this.came.values()].sort((a, b) => a.licence - b.licence); this.came.clear(); return l.length === 1 ? `Οδηγεί τώρα ένας φίλος σας: ${all(l)}.` : `Οδηγούν τώρα ${l.length} φίλοι σας: ${all(l)}.`; };
     return null;
   }
   /** Every frame in which the street is there to be seen. taken: another line stands over it. */

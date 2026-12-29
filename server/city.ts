@@ -94,7 +94,7 @@ export type ToPlayer =
   | { t: 'air'; licence: Voice | null; late?: number; fine?: boolean; all?: true } // who speaks on it, or nobody any more. all: an admin, on all channels at once. late: the longest pause between two pieces of what they have just said, in milliseconds. A piece is 100 long. When they begin: of what they have said lately, so that whoever hears them waits a little longer for the first word and has no holes later. fine: whoever speaks sends a finer copy as well, which nobody hears (src/game/adpcm.js)
   | { t: 'stands'; at: AtStand[] } // the taxi ranks nearby where anybody waits, all of them each time that one has changed, and an empty list where nobody does
   | { t: 'top'; euros: Board; stars: Board } // the leaderboard (top.ts), when something in it has changed
-  | { t: 'mates'; here: [id: string, licence: number, new?: 1][]; asks: number; last?: number } // friends who drive here, and whether they have only just become friends. asks: how many wait for an answer, and last: the taxi of the last of them
+  | { t: 'mates'; here: [id: string, licence: number, new: 0 | 1, says?: string][]; asks: number; last?: number } // friends who drive here, whether they have only just become friends, and what this player calls them. asks: how many wait for an answer, and last: the taxi of the last of them
   | { t: 'busy'; mum?: number } // somebody else does. mum: not that, but they have held the key again and again with nothing to hear, and may speak in so many seconds. A page from before 27 Dec 2026 says that somebody else speaks
   | { t: 'mine'; ears: number; fine?: true } // to an admin who has asked for it: speak, so many hear you. fine: as above
   | { t: 'said'; licence: Voice; now: number } // only to who watches from /admin: what this one has just said is in the transcript, if there was a word in it
@@ -599,8 +599,8 @@ export class City {
     for (const { by, whom } of blocked) this.shut.set(by, (this.shut.get(by) || new Set()).add(whom));
     for (const p of this.all('drive')) {
       if (!p.mates || p.lost) continue;
-      const here = friends.filter((f) => f.of === p.id).flatMap((f): [string, number, 1?][] => { const o = this.people.get(f.is); return o?.state === 'drive' ? [now - f.since < T.fresh ? [f.id, o.licence, 1] : [f.id, o.licence]] : []; }).sort((a, b) => a[1] - b[1]);
-      const mine = asks.filter((a) => a.of === p.id).sort((a, b) => b.at - a.at), said = JSON.stringify([here.map(([id, licence]) => [id, licence]), mine.length, mine[0]?.at]);
+      const here = friends.filter((f) => f.of === p.id).flatMap((f): [string, number, 0 | 1, string?][] => { const o = this.people.get(f.is); return o?.state === 'drive' ? [f.says ? [f.id, o.licence, now - f.since < T.fresh ? 1 : 0, f.says] : [f.id, o.licence, now - f.since < T.fresh ? 1 : 0]] : []; }).sort((a, b) => a[1] - b[1]);
+      const mine = asks.filter((a) => a.of === p.id).sort((a, b) => b.at - a.at), said = JSON.stringify([here.map(([id, licence, , says]) => [id, licence, says]), mine.length, mine[0]?.at]);
       if (said === p.circle || (!p.circle && !here.length && !mine.length)) continue;
       p.circle = said;
       this.io.send(p.id, { t: 'mates', here, asks: mine.length, ...(mine.length && { last: mine[0].was }) });

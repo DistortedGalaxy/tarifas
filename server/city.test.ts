@@ -1557,16 +1557,19 @@ test('friends who drive here are told of each other, by a page that knows what i
   c.city.mates({ ...NO, asks: [{ of: 'old', was: 5, at: 1 }] });
   assert.deepEqual([told('a'), told('old')], [[], []]);
   c.skip(10 * T.fresh), c.city.mates(two(-1)), c.city.mates(two(-1));
-  assert.deepEqual([told('a'), told('b')], [[{ t: 'mates', here: [['tie', 2]], asks: 0 }], [{ t: 'mates', here: [['tie', 1]], asks: 0 }]]);
+  assert.deepEqual([told('a'), told('b')], [[{ t: 'mates', here: [['tie', 2, 0]], asks: 0 }], [{ t: 'mates', here: [['tie', 1, 0]], asks: 0 }]]);
   assert.ok(!JSON.stringify(told('a')).includes('"b"'), 'not who it is');
   c.city.mates({ ...two(-1), asks: [{ of: 'a', was: 5, at: 1 }, { of: 'a', was: 7, at: 2 }] });
-  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2]], asks: 2, last: 7 }, 1]);
+  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2, 0]], asks: 2, last: 7 }, 1]);
+  const named = two(-1);
+  named.friends[0] = { ...named.friends[0], says: 'Νίκος' } as never, c.city.mates(named);
+  assert.deepEqual([told('a').at(-1), told('b').length], [{ t: 'mates', here: [['tie', 2, 0, 'Νίκος']], asks: 0 }, 1], 'what a calls b only a hears');
   c.city.leave('b'), c.city.mates(two(-1));
   assert.deepEqual(told('a').at(-1), { t: 'mates', here: [], asks: 0 });
   drive('b'), c.city.mates(two(c.t));
   assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2, 1]], asks: 0 }, 'only just');
   drive('a'), c.city.mates(two(-1));
-  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2]], asks: 0 }, 'a page that comes back hears it again');
+  assert.deepEqual(told('a').at(-1), { t: 'mates', here: [['tie', 2, 0]], asks: 0 }, 'a page that comes back hears it again');
 });
 test('whom somebody has blocked they do not hear, on any day, and the others do', () => {
   const c = radio();

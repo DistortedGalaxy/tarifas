@@ -90,6 +90,31 @@ test('whoever is blocked is not heard and cannot ask, until they are let off, an
   await settle({ mates: 'off' });
   assert.deepEqual((await M.circle([a.id, b.id])).blocked, [{ by: b.id, whom: a.id }], 'also while friends are switched off');
 });
+test('what somebody calls a friend only they see, and it goes with the friend', async () => {
+  const says = async (a: Who, of: 'friends' | 'blocked' = 'friends') => (await M.list(a.id))[of].map((f) => f.says);
+  for (const [who, other] of [[0, 1], [1, 0]]) {
+    const two = [await driver(), await driver()], [me, them] = [two[who], two[other]], stranger = await driver();
+    await ask(two[0], two[1]);
+    const id = await first(two[1], 'asks');
+    assert.equal(await M.call(me.id, id, 'νωρίς'), false, 'not before they are friends');
+    await M.answer(two[1].id, id, 'yes');
+    assert.deepEqual([await M.call(me.id, id, '  ο\n Νίκος \u202e από  το λιμάνι του Πειραιά '), await M.call(stranger.id, id, 'x')], [true, false]);
+    assert.deepEqual([await says(me), await says(them)], [['ο Νίκος από το λιμάνι το'], [undefined]]);
+    assert.deepEqual((await M.circle([me.id, them.id])).friends.map((f) => [f.of === me.id, f.says ?? null]).sort(), [[false, null], [true, 'ο Νίκος από το λιμάνι το']]);
+    assert.ok(!JSON.stringify([await M.own(them.id), await M.list(them.id)]).includes('Νίκος') && JSON.stringify(await M.own(me.id)).includes('Νίκος'));
+    await M.call(them.id, id, 'Μαρία'), await M.answer(me.id, id, 'block');
+    assert.deepEqual([await says(me, 'blocked'), await rows(sql`select from_says, to_says from mates where id = ${id}`)], [['ο Νίκος από το λιμάνι το'], [{ from_says: null, to_says: 'ο Νίκος από το λιμάνι το' }]]);
+    await M.answer(me.id, id, 'free');
+    assert.deepEqual(await rows(sql`select from_says, to_says from mates where id = ${id}`), [{ from_says: null, to_says: null }]);
+  }
+  const [a, b] = [await driver(), await driver()];
+  await befriend(a, b);
+  const id = await first(a, 'friends');
+  await M.call(a.id, id, 'Α'), await M.call(a.id, id, '  '), await M.call(b.id, id, 'Β');
+  assert.deepEqual([await says(a), await says(b)], [[undefined], ['Β']]);
+  await M.answer(a.id, id, 'drop');
+  assert.deepEqual(await rows(sql`select from_says, to_says from mates where id = ${id}`), [{ from_says: null, to_says: null }]);
+});
 test('nobody can ask many in a day, nor before their first ride, nor while they are off the wireless', async () => {
   const a = await driver(), b = await driver(), fresh = await driver(false);
   for (let n = 0; n < M.DAILY; n++) assert.equal(await ask(a, await driver()), 'sent');
