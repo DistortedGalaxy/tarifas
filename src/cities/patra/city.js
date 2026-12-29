@@ -17,7 +17,7 @@ export default {
   strait: true,
   land: { half: 30000, net: 512 },
   cab: { paint: 0x560b1c, roof: null, line: [0.92, 0.86, 0.78], bonnet: 0x480a19 },
-  poster: { cab: '#8f1420', ink: '#fffdf4', red: '#fffdf4', warm: '#ffce2e' },
+  poster: { cab: '#7d1224', ink: '#fffdf4', red: '#fffdf4', warm: '#ffce2e' },
   plates: { cars: 'AX AZ', cabs: 'A' },
   late: false,
   quarters,

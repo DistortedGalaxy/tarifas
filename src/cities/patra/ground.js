@@ -8,11 +8,12 @@ import { GROVES, LINES, SCHOOLS, TAUGHT } from './yards-map.js';
 import { GONE } from './gone.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
+import { GARAGES } from './garages-map.js';
 import { STAIRS } from './stairs-map.js';
 import { BOLLARDS, FREE } from './bollards-map.js';
 
 export default {
-  stands: STANDS, fuel: FUEL,
+  stands: STANDS, fuel: FUEL, garages: GARAGES,
   gone: GONE,
   known: {}, rim: {}, seen: {}, portraits: () => [],
   levels: '',

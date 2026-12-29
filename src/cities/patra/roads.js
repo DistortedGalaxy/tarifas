@@ -5,6 +5,7 @@ import { NARROW } from './narrow.js';
 import { DOORS, EXTRA, GUARDED, HAUNTS, PLACES, SIGHTS, SOUTHERN, TOWARDS } from './doors.js';
 import { STANDS } from './stands-map.js';
 import { FUEL } from './fuel-map.js';
+import { GARAGES } from './garages-map.js';
 
 /** Where a shift may start. Each has a main road right there and well-known places close by. */
 export const SPAWNS = [
@@ -39,7 +40,7 @@ export const SPOTS = [
 
 export default {
   /** In the old town, under the wall of the castle, on the way down to the gulf. */
-  start: { x: 531, z: 208, street: 'Παπαδιαμαντοπούλου' },
+  start: { x: 515, z: 199, street: 'Παπαδιαμαντοπούλου' },
   spawns: SPAWNS,
   lifts: [], streets: 0, narrow: NARROW, dark: DARK,
   abreast: 2,
@@ -51,6 +52,7 @@ export default {
   checks: SPOTS,
   stands: STANDS,
   fuel: FUEL,
+  garages: GARAGES,
   doors: DOORS, places: PLACES, haunts: HAUNTS, southern: SOUTHERN, guarded: GUARDED, towns: {}, sights: SIGHTS, extra: EXTRA, towards: TOWARDS,
   middle: 1300,
   south: null,

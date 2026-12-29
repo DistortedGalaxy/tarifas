@@ -7,7 +7,7 @@ import talk from './talk.js';
 const month = new Date().getMonth(), WINTER = month > 10 || month < 4; // from December to April there is snow on Παναχαϊκό
 
 export default {
-  lean: [-0.1333, 0.0253],
+  lean: [-0.1394, -0.0083],
   seen: ['terrain-near', 'terrain', 'skyline'], // the mountains across the gulf, from the start. See BEHIND in src/warm.js
   life, march, metro,
   heavy: {

@@ -9,7 +9,7 @@ import sharp from 'sharp';
 
 const need = createRequire(import.meta.url), { chromium } = need('playwright');
 const [id = 'patra', home = 'http://localhost:5180', ...only] = process.argv.slice(2), ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const INTO = path.join(ROOT, 'app/(game)', id), POST = 13, DAYS = { street: '2026-11-18T10:00:00Z', xmas: '2026-12-20T10:00:00Z' }, HOUR = 10.5; // metres to the post, when each is taken, and what the clock of the city says then
+const INTO = path.join(ROOT, 'app/(game)', id), POST = 13, DAYS = { street: '2026-11-18T10:00:00Z', xmas: '2026-12-20T10:00:00Z' }, HOUR = 14.8; // metres to the post, when each is taken, and what the clock of the city says then
 const SIZE = { wide: [720, 405], tall: [312, 675] }, does = (what) => !only.length || only.includes(what);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
