@@ -3,6 +3,7 @@ import { CITY } from '#here';
 import { career } from '../ui/career.js';
 import { codePage } from '../ui/code.js';
 import { gives } from '../ui/move.js';
+import { mates } from '../ui/mates.js';
 import { news } from '../ui/news.js';
 import { top } from '../ui/top.js';
 import { buy } from '../ui/pay.js';
@@ -43,7 +44,7 @@ export class Shop {
   menu(from, { can, home, secs }) {
     this.hold();
     this.opened = null;
-    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), garage: (b) => (this.g.garages.opens() ? void this.garage(b) : this.g.hud.card.close()), news: (b) => this.news(b), unread: this.g.updates.unread, career: (b) => this.career(b, secs), top: this.g.top.last && ((b) => this.top(b)), move: (b) => this.move(b) }));
+    this.quiet(this.g.hud.options.show(this.sheets, from, { can, home, shop: (b) => void this.open([b, 'menu']), garage: (b) => (this.g.garages.opens() ? void this.garage(b) : this.g.hud.card.close()), news: (b) => this.news(b), unread: this.g.updates.unread, career: (b) => this.career(b, secs), top: this.g.top.last && ((b) => this.top(b)), mates: this.g.licence.state === 'drive' && { open: (b) => this.mates(b), asks: this.g.mates.asks }, move: (b) => this.move(b) }));
   }
   /** Their cabs, out of the menu or at once from the street. from: the button that it grows out of. */
   async garage(from) {
@@ -120,6 +121,15 @@ export class Shop {
   top(from) {
     const { hud, licence, top: is } = this.g, e = top(this.sheets, from, is, () => licence.number);
     hud.onUse?.('menu top');
+    e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
+    this.quiet(e);
+  }
+  /** Their friends, out of the menu, and the taxis that they could ask. */
+  mates(from) {
+    const { hud, licence, mates: is, others, car } = this.g, muted = licence.extra?.muted;
+    const e = mates(this.sheets, from, { city: CITY.id, own: licence.number, around: () => is.around(others.near, car, (n) => n !== licence.number && !muted?.has(n)), onUse: (what) => hud.onUse?.(what) });
+    hud.onUse?.('menu mates');
+    is.read();
     e.querySelector('.back').lastChild.textContent = 'Πίσω στο ταξί';
     this.quiet(e);
   }

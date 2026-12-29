@@ -14,7 +14,7 @@ function open() {
     wait(secs: number) { for (let i = 0; i < secs; i++) (t += 1000), c.now.tick(); },
     /** Everything they were told of others since the last time we asked. */
     told(id: string) { const all = (got[id] || []).filter((m) => m.t === 'fits'); got[id] = []; return all as Extract<ToPlayer, { t: 'fits' }>[]; },
-    join: (id: string, garage = true, fine = 0) => c.now.join(id, undefined, fine ? { until: t + 9e6, which: id, fine: t + fine, at: t } : null, true, false, true, garage),
+    join: (id: string, garage = true, fine = 0) => c.now.join(id, undefined, fine ? { until: t + 9e6, which: id, fine: t + fine, at: t } : null, true, false, true, false, garage),
     drive(id: string, garage = true, fine = 0) { c.join(id, garage, fine), c.now.take(id); return c.now.people.get(id)!.licence; },
     move() { const was = json(c.now.save()); (c.now = make()), c.now.load(was), (got = {}); },
   };
