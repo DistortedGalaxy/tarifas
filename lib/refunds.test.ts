@@ -11,7 +11,7 @@ const { ban, silence } = await import('./panel'), { quieten } = await import('./
 
 const A = '00000000-0000-4000-8000-00000000000a', B = '00000000-0000-4000-8000-00000000000b', HOUR = 3600e3, DAY = 24 * HOUR;
 type Asked = { payment_intent: string; amount?: number; key: string };
-let paid: Asked[] = [], letters: { to: string; name: string; subject: string; text: string }[] = [], no: Error | null = null, made: { status: string }[] = [], email: string | null = 'buyer@example.com', may = true;
+let paid: Asked[] = [], letters: { to: string; name: string; subject: string; text: string }[] = [], no: Error | null = null, made: { status: string; amount: number }[] = [], email: string | null = 'buyer@example.com', may = true;
 const at = {
   checkout: { sessions: { retrieve: async () => ({ customer_details: { email } }) } },
   refunds: { list: async () => ({ data: made }), create: async (p: Asked, { idempotencyKey: key = '' } = {}) => { if (p.payment_intent === 'pi_there_is_no_such_payment') throw may ? new Stripe.errors.StripeInvalidRequestError({ message: 'No such payment_intent', type: 'invalid_request_error', code: 'resource_missing' }) : new Stripe.errors.StripePermissionError({ message: 'no rights', type: 'invalid_request_error' }); if (no) throw no; paid.push({ ...p, key }); return {}; } },
@@ -80,9 +80,10 @@ test('whoever wants to keep the pass keeps it, until the money has gone', async 
 test('it never goes twice: not if somebody did it by hand, nor if Stripe has done it and we did not hear', async () => {
   await buys(A, 'a'), await buys(B, 'b');
   await silence(A, EVER), await silence(B, EVER), await after(6 * 60e3);
-  await revoke('pi_a'), (made = [{ status: 'succeeded' }]);
+  await revoke('pi_a'), (made = [{ status: 'succeeded', amount: 300 }, { status: 'failed', amount: 700 }]);
   await after(DAY + 60e3);
   assert.deepEqual([paid, (await all()).map((r) => r[3]), await held(B)], [[], ['done', 'done'], null]);
+  assert.deepEqual((await rows<{ back: number }>(sql`select back from passes order by id`)).map((p) => p.back), [700, 300]); // as much as Stripe says, not what we would have given
 });
 test('when the line is cut it is the same refund again, and when Stripe says no we stop after five times', async () => {
   await buys(A, 'a'), await silence(A, EVER), await after(6 * 60e3);

@@ -63,7 +63,7 @@ function radio({ jev = true, now = Date.now, report, held, two, free }: { jev?: 
       },
     },
   });
-  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null, channel?: 0 | 1 | 2) => ((next = words), (again = twice), m.heard({ id, licence, at, ...(channel !== undefined && { channel }), pieces: typeof secs === 'number' ? voice(secs) : secs }));
+  const say = (id: string, licence: number | typeof BASE, at: number, words: string | Error, secs: number | Uint8Array[] = 2, twice: string | Error | null = null, channel?: 0 | 1 | 2 | 3) => ((next = words), (again = twice), m.heard({ id, licence, at, ...(channel !== undefined && { channel }), pieces: typeof secs === 'number' ? voice(secs) : secs }));
   return { say, told, where, claude, large, shields, thanks, read, kind, alarms, packs, shouted, roomy, barred, asked, idled, companies, chats, wooed, first, gang: (target: number, ...lines: number[]) => void (gang = { target, lines }) };
 }
 const off = async (id: string, now = Date.now()) => { const till = (await settled()).quiet[id]; return till ? Math.max(0, Math.round((till - now) / MIN)) : 0; }; // minutes
@@ -335,10 +335,10 @@ test('who has got a star for news of the street gets no other thanks for it, nor
   await settle({ thanks: 'off' }), await r.say(A, 7, t + 4e3, 'a check'), await settle({ thanks: 'on' });
   assert.equal(heard.length, 3);
 });
-test('news of the street count only on the first channel', async () => {
+test('news of the street count on the first channel and the third, and not on the one for chatter', async () => {
   const heard: string[] = [], r = radio({ report: (_, text) => (heard.push(text), true) }), t = Date.now() - 20e3;
-  await r.say(A, 7, t, 'a check 1'), await r.say(A, 7, t + 1e3, 'a check 2', 2, null, 1), await r.say(A, 7, t + 2e3, 'a check 3', 2, null, 2);
-  assert.deepEqual(heard, ['a check 1', 'a check 2']);
+  await r.say(A, 7, t, 'a check 1'), await r.say(A, 7, t + 1e3, 'a check 2', 2, null, 1), await r.say(A, 7, t + 2e3, 'a check 3', 2, null, 2), await r.say(A, 7, t + 3e3, 'a check 4', 2, null, 3);
+  assert.deepEqual(heard, ['a check 1', 'a check 2', 'a check 4']);
 });
 test('whoever keeps singing or chattering on the first channel hears of the second, once Claude has named the lines, and never by one line or two', async () => {
   let open = true;

@@ -51,6 +51,7 @@ import { gone, leaning, RISE, up } from './halfup.js';
 import { forecourt, front as garage, garagesIn, garaged } from './garage.js';
 import { fronts as doors, numbers, plate } from './numbers.js';
 import { skips } from './skips.js';
+import { renamed } from './renamed.js';
 import { trade as sold } from './trade.js';
 import { kept as reserved } from '../game/bays.js';
 import { aside } from '../street/late.js';
@@ -128,7 +129,7 @@ function unpack(buf) {
   const s = {};
   const T = { i2: Int16Array, u2: Uint16Array, u4: Uint32Array };
   for (const [name, [t, off, len]] of Object.entries(head.s)) s[name] = new T[t](buf, 4 + n + off, len);
-  return { ...head, s };
+  return { ...head, shops: head.shops && renamed(head.shops), s };
 }
 
 const NONE = new Int16Array(0);
