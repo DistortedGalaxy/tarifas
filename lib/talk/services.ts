@@ -149,12 +149,12 @@ export function services(key: (name: string) => string, spent: (what: string, n:
       if (offline()) {
         const { kept, now } = scene(q);
         const system = [rules, ...(q.guide ? [`<role>${q.guide}</role>`] : []), q.english ? 'Reply only in natural spoken English.' : 'Απάντησε μόνο στα φυσικά, καθημερινά ελληνικά.'];
-        const prompt = [...kept, now + (add ? '\\n' + add : '')].join('\\n');
+        const prompt = [...kept, now + (add ? '\n' + add : '')].join('\n');
         begun();
         for await (const bit of streamOllama({
           baseUrl: key('OLLAMA_URL') || 'http://127.0.0.1:11434',
           model: key('OLLAMA_MODEL') || 'qwen2.5:3b',
-          system: system.join('\\n'),
+          system: system.join('\n'),
           prompt,
           signal,
         })) yield bit;
