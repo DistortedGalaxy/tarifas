@@ -12,9 +12,10 @@ import { Fresh } from '../fresh';
 import { Back, Head } from '../head';
 import { arrived, spoke, struck } from '../kept';
 import { CLOCK, SPANS, along, at, n1, pick, upTo } from '../say';
-import { Line, Quiet } from './lines';
+import { Line } from './lines';
 import { Channels, Live } from './live';
 import { Second, Speaking, Third } from './modes';
+import { Quiet } from './quiet';
 import { towns as channels } from './towns';
 
 export const metadata: Metadata = { title: 'Ασύρματος' };

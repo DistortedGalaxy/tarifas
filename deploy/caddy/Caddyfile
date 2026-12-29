@@ -79,9 +79,10 @@ http://localhost:5999 {
 (files) {
 	# A page that was opened before the last change still wants its own files. The web before this one has them, for an hour.
 	# After that, or two versions later, it gets what there is: see `today`.
-	@files path /_next/static/* /map/* /levels/* /south/* /dytika/* /pieces/* /photo/* /voices/* /cars/* /thessaloniki/map/* /thessaloniki/pieces/*
-	# Whatever is named after what is in it (code, pieces of the map, cars) lies in kept/ before a web goes online, and comes from there: Node had most of its work with that, five hundred files for every new visitor,
+	@files path /_next/static/* /map/* /levels/* /south/* /dytika/* /pieces/* /photo/* /voices/* /cars/* /spoken/*.mp3 /thessaloniki/map/* /thessaloniki/pieces/*
+	# Whatever is named after what is in it (code, pieces of the map, cars, recordings) lies in kept/ before a web goes online, and comes from there: Node had most of its work with that, five hundred files for every new visitor,
 	# and it does one thing at a time, the queue and the payments among them. What is not there, or not yet, comes from the web as ever.
+	# Recordings without .mp3 are in the database: only the web has those.
 	handle @files {
 		@here file {
 			root /etc/caddy/kept
@@ -166,7 +167,7 @@ http://localhost:5999 {
 		}
 	}
 }
-# What no web has any more: a piece of the map, or of the code, of the last day as it was (`keep` in deploy/up.sh). Otherwise the map of today, and no longer to be kept under the name of the old one.
+# What no web has any more: a piece of the map, or of the code, or a recording, of the last day as it was (`keep` in deploy/up.sh). Otherwise the map of today, and no longer to be kept under the name of the old one.
 (today) {
 	@kept file {
 		root /etc/caddy/kept
