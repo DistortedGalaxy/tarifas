@@ -18,7 +18,7 @@ class Fake {
   get text() { return [this.textContent, ...this.children.map((c) => c.text)].filter(Boolean).join(' '); }
 }
 Object.assign(globalThis, { document: { createElement: (tag) => new Fake(tag), head: new Fake('head') }, localStorage: { getItem: () => null, setItem() {}, removeItem() {} } });
-const { bars, Bench, TABS } = await import('./bench.js'), { GaragePage } = await import('./garage.js'), { Garage, garage } = await import('../game/garage.js'), { CARS, FITS } = await import('../game/cars.js'), { SAYS, says } = await import('../game/rena.js');
+const { bars, Bench, TABS } = await import('./bench.js'), { GaragePage } = await import('./garage.js'), { Garage, garage } = await import('../game/garage.js'), { CARS, FITS } = await import('../game/cars.js'), { Bought, bought, PRICES } = await import('../game/bought.js'), { SAYS, says } = await import('../game/rena.js');
 
 function open({ money = 1000, pass = false, busy = false } = {}) {
   const is = { pass, busy, spent: [], notes: [] }, own = new Garage(), fares = { money, spend(euros, text) { (this.money -= euros), is.spent.push([euros, text]); } };
@@ -54,6 +54,29 @@ test('who has too little is told how much is missing, and nothing is taken', () 
   assert.equal(bench.press(), 'buy');
   assert.deepEqual([own.now(), spent, bench.fares.money, bench.offer], ['prius3', [[200, 'Toyota Prius: −200 €']], 0, { why: 'Αυτό οδηγείτε.' }]);
   bench.step(-1), assert.equal(bench.press(), 'take'), assert.equal(own.now(), 'octavia2');
+});
+test('brakes, tyres and the GPS are sold there, once, and whoever has them from a passenger has them already', () => {
+  const { bench, fares, spent, notes } = open({ money: 160 }), goods = (bench.goods = new Bought());
+  goods.add('brakes'), bench.open('works');
+  assert.equal(bench.offer.does, undefined, 'nothing is chosen yet');
+  bench.pick('brakes'), assert.deepEqual([bench.offer.does, bench.offer.why.startsWith('Το έχετε.'), bench.press()], [undefined, true, null]);
+  bench.pick('tyres'), assert.deepEqual([bench.offer.text, bench.offer.off, spent.length], ['Αγορά, 60 €', false, 0]);
+  assert.equal(bench.press(), 'tyres'), bench.press();
+  assert.deepEqual([goods.has.has('tyres'), fares.money, spent], [true, 100, [[60, 'Λάστιχα: −60 €']]]);
+  bench.busy = () => true, bench.pick('gps'), assert.deepEqual([bench.press(), goods.has.has('gps')], ['busy', false]);
+  bench.busy = () => false, fares.money = 89, assert.equal(bench.press(), 'poor');
+  fares.money = 90, assert.equal(bench.press(), 'gps');
+  assert.deepEqual([[...goods.has], fares.money, notes], [['brakes', 'tyres', 'gps'], 0, [{ part: 'tyres', euros: PRICES.tyres }, { part: 'gps', euros: PRICES.gps }]]);
+});
+test('a horn is heard before it is paid for, and those that are theirs can be changed for nothing', () => {
+  const { bench, spent } = open({ money: 30 }), goods = (bench.goods = new Bought()), heard = [];
+  bench.sample = (id) => heard.push(id), bench.open('horn');
+  assert.equal(bench.trial, '');
+  bench.pick('truck'), assert.deepEqual([heard, goods.horn, bench.offer.text], [['truck'], '', 'Αγορά, 25 €']);
+  bench.press(), assert.deepEqual([goods.horn, spent], ['truck', [[25, 'Κόρνα νταλίκας: −25 €']]]);
+  bench.pick(''), assert.deepEqual([goods.horn, goods.has.has('truck')], ['', true]);
+  bench.busy = () => true, bench.pick('truck'), assert.equal(goods.horn, '');
+  bench.busy = () => false, bench.pick('melody'), bench.press(), assert.deepEqual([goods.horn, spent.length], ['', 1], 'five euros are left');
 });
 test('the cars that nobody can have are not in the garage, neither with the arrows nor on the stage', () => {
   for (const pass of [false, 9e9]) {
@@ -164,8 +187,8 @@ test('the arrows turn the pages and not the wheel, and the pass has a way to its
   press('ArrowLeft'), assert.equal(p.bench.shown, 'e213');
   p.bench.shown = 'e213', p.tell(), assert.match(p.why.textContent, /Excellence/), find('Δείτε το').onclick();
   assert.deepEqual(went, ['ArrowLeft', 'pass']);
-  press('ArrowRight', p.tabs.children[0]), assert.equal(p.bench.tab, 'wheels');
-  press('ArrowRight'), assert.equal(p.bench.trial, FITS.wheels.all[1][0]);
+  press('ArrowRight', p.tabs.children[0]), assert.equal(p.bench.tab, 'works');
+  press('ArrowRight'), assert.equal(p.bench.trial, 'brakes');
   const none = page().p;
   none.bench.shown = 'e213', none.tell(), assert.equal(none.button.hidden, true);
   await settle();

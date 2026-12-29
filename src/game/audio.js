@@ -3,9 +3,11 @@ import { DriverWindow } from './window.js';
 import { TALK } from '#talk';
 import { file, load, whole } from '../files.js';
 import { aloud } from './aloud.js';
+import { bought } from './bought.js';
 import { key, levelled } from './cast.js';
 import { Engine } from './engine.js';
 import { Relay } from './flash.js';
+import { sound } from './horns.js';
 import { Rain } from './rain.js';
 const ERT = 'https://radiostreaming.ert.gr/ert-';
 /** What can be heard in every city. */
@@ -225,28 +227,21 @@ export class Sound {
   }
   horn(on) {
     if (!this.ctx) return;
-    if (on && !this.h) {
-      const A = this.ctx, g = A.createGain();
-      g.gain.setTargetAtTime(0.13, A.currentTime, 0.01);
-      const os = [408, 512].map((f) => {
-        const o = A.createOscillator();
-        o.type = 'sawtooth';
-        o.frequency.value = f;
-        o.connect(g);
-        o.start();
-        return o;
-      });
-      const b = A.createBiquadFilter();
-      b.type = 'lowpass';
-      b.frequency.value = 1900;
-      g.connect(b).connect(this.exterior);
-      this.h = { g, os };
-    } else if (!on && this.h) {
-      const { g, os } = this.h, t = this.ctx.currentTime;
-      g.gain.setTargetAtTime(0, t, 0.02);
-      os.forEach((o) => o.stop(t + 0.15));
-      this.h = null;
-    }
+    if (on && !this.h) this.h = this.blow();
+    else if (!on && this.h) this.h.end(), (this.h = null);
+  }
+  /** The horn that is in the cab. What is left of a tune makes room for it. */
+  blow() {
+    this.blown?.cut?.();
+    return (this.blown = sound(this.ctx, this.exterior, this.noise, bought.horn));
+  }
+  /** What one of them sounds like, for whoever chooses in the garage. It goes past everything else, which is silent as long as that is open, like its music (tune.js). */
+  sample(id) {
+    if (!this.ctx) return;
+    this.blown?.cut?.();
+    if (!this.aside) (this.aside = this.ctx.createGain()), (this.aside.gain.value = MASTER), this.aside.connect(this.ctx.destination);
+    const h = (this.blown = sound(this.ctx, this.aside, this.noise, id));
+    setTimeout(() => h.end(), 500);
   }
   /** Somebody else's horn. dist in metres. */
   toot(dist) {

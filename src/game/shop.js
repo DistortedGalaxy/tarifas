@@ -57,7 +57,7 @@ export class Shop {
     hud.onUse?.('menu garage');
     this.music = music;
     this.room = new GaragePage(this.sheets, from, {
-      fares, pass: () => { const until = talk.can.paid?.fine || 0; return until > clock.now ? until : 0; }, busy: () => !!fares.ride || /boarding|paying/.test(fares.state), note: (what) => record.note('garage', what),
+      fares, pass: () => { const until = talk.can.paid?.fine || 0; return until > clock.now ? until : 0; }, busy: () => !!fares.ride || /boarding|paying/.test(fares.state), note: (what) => record.note('garage', what), sample: (id) => this.g.sound.sample(id),
       finer: talk.price && fine && { name: fine.name, open: (b) => void this.open([b, 'garage'], 'fine') },
       music: { get on() { return music.wanted.on; }, turn: () => ((music.wanted.on = !music.wanted.on), this.tunes(true), record.note('garage', { music: music.wanted.on })) },
       stage: this.draws ? async (box) => new (await import('../ui/stage.js')).Stage(this.draws, box) : null,

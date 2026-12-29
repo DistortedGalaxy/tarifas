@@ -8,7 +8,7 @@ const FIRST = { pull: 1, drag: 1, brake: 1, grip: 1, most: 41, revs: 1, noise: 1
 export const CARS = [
   { id: 'octavia2', name: 'Skoda Octavia II', years: '2004–2013', price: 0, thirst: 1, tune: FIRST },
   { id: 'prius3', name: 'Toyota Prius', years: '2009–2015', price: 200, thirst: 0.6, tune: { pull: 1.03, drag: 0.88, brake: 1.02, grip: 1, most: 41, revs: 0.85, noise: 0.6 } },
-  { id: 'octavia', name: 'Skoda Octavia III', years: '2013–2020', price: 300, thirst: 0.9, tune: { pull: 1.06, drag: 0.92, brake: 1.05, grip: 1.05, most: 43, revs: 0.95, noise: 0.88 } },
+  { id: 'octavia', name: 'Skoda Octavia III', years: '2013–2020', price: 300, thirst: 0.9, tune: { pull: 1.06, drag: 0.92, brake: 1.05, grip: 1.05, most: 41, revs: 0.95, noise: 0.88 } },
   { id: 'e211', name: 'Mercedes E (W211)', years: '2002–2009', looks: true, price: 0, thirst: 1, tune: FIRST },
   { id: 'e212', name: 'Mercedes E (W212)', years: '2009–2016', looks: true, price: 0, thirst: 1, tune: FIRST },
   { id: 'e213', name: 'Mercedes E (W213)', years: '2016–2023', pass: true, price: 0, thirst: 1, tune: null },

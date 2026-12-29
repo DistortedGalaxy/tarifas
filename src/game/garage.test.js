@@ -10,7 +10,7 @@ test('every car is one that the game has, and none is as good as the finer cab',
     assert.ok(REAL.some((r) => r.id === id), id);
     assert.equal(!tune, !!pass, id);
     if (tune) assert.ok(tune.pull < TUNES.fine.pull && tune.drag > TUNES.fine.drag && tune.brake < TUNES.fine.brake && tune.grip < TUNES.fine.grip && tune.most < TUNES.fine.most, id);
-    if (tune) assert.ok(tune.pull <= 1.06 && tune.grip <= 1.05 && tune.most <= 43, id);
+    if (tune) assert.ok(tune.pull <= 1.06 && tune.grip <= 1.05 && tune.most <= 41, id);
   }
 });
 test('what is neither driven for nor comes with the pass is in nothing better than the first car, and what is only for its looks is the same', () => {

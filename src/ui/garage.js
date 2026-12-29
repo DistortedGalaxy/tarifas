@@ -3,7 +3,7 @@
 import { carOf, FITS } from '../game/cars.js';
 import { garage } from '../game/garage.js';
 import { NAME, says } from '../game/rena.js';
-import { bars, Bench, TABS } from './bench.js';
+import { bars, Bench, GOODS, TABS } from './bench.js';
 import { euro } from './bits.js';
 
 const GROWN = 560; // milliseconds until the sheet has grown (sheet.js): before that one would look through it at the menu
@@ -122,11 +122,11 @@ const LOOKS = `
 let looks;
 
 export class GaragePage {
-  /** sheets, from: as everywhere (sheet.js). fares, pass, busy, note: for the bench. finer: { name, open(from) } where the finer pass is for sale. stage(box): brings the cab on its stage, or nothing on machines without. */
-  constructor(sheets, from, { fares, pass, busy, note, finer, stage, music }) {
+  /** sheets, from: as everywhere (sheet.js). fares, pass, busy, note, sample: for the bench. finer: { name, open(from) } where the finer pass is for sale. stage(box): brings the cab on its stage, or nothing on machines without. */
+  constructor(sheets, from, { fares, pass, busy, note, sample, finer, stage, music }) {
     looks ??= document.head.appendChild(Object.assign(document.createElement('style'), { textContent: LOOKS }));
     Object.assign(this, { sheets, finer, stage: null, shut: false, within: null, up: false, tried: false }); // up: the stage can be shown. tried: and there is none
-    const bench = (this.bench = new Bench({ garage, fares, pass, busy, note })), e = (this.e = sheets.show('garage', from, '<div class="view"></div><div class="board"><header><h2>Γκαράζ</h2><p class="money"></p></header></div>'));
+    const bench = (this.bench = new Bench({ garage, fares, pass, busy, note, sample })), e = (this.e = sheets.show('garage', from, '<div class="view"></div><div class="board"><header><h2>Γκαράζ</h2><p class="money"></p></header></div>'));
     const board = e.querySelector('.board');
     this.view = e.querySelector('.view'), this.money = e.querySelector('.money');
     this.plays(music);
@@ -203,7 +203,7 @@ export class GaragePage {
       if (on) b.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
     }
     this.body.setAttribute('aria-labelledby', `garage-${tab}`);
-    this.body.replaceChildren(...(tab === 'car' ? this.car() : this.fits()));
+    this.body.replaceChildren(...(tab === 'car' ? this.car() : GOODS[tab] ? this.goods() : this.fits()));
     this.body.scrollTop = 0;
     this.tell(), this.shows();
   }
@@ -252,6 +252,20 @@ export class GaragePage {
     this.fresh = () => {
       const { worn, trial } = bench;
       for (const { id, price, b, tells } of all) (tells.textContent = id === worn ? 'Πάνω στο ταξί' : garage.owns(kind, id) ? 'Δικό σας' : `${price} €`), b.setAttribute('aria-pressed', String(id === (trial || worn)));
+    };
+    return [list];
+  }
+  /** What is for every cab, and the horns: the same list, but nothing of it is to be seen on the stage. */
+  goods() {
+    const { bench } = this, list = make('div', 'picks', '', { role: 'group', 'aria-label': GOODS[bench.tab].name }), horns = bench.tab === 'horn';
+    const all = bench.wares.map(([id, name, price]) => {
+      const b = make('button', '', '', { type: 'button' }), tells = make('em');
+      b.append(make('span', '', name), tells), list.append(b);
+      b.onclick = () => (this.say(bench.pick(id)), this.tell());
+      return { id, price, b, tells };
+    });
+    this.fresh = () => {
+      for (const { id, price, b, tells } of all) (tells.textContent = !bench.hasWare(id) ? `${price} €` : horns && id !== bench.goods.horn ? 'Δική σας' : 'Στο ταξί'), b.setAttribute('aria-pressed', String(id === bench.trial));
     };
     return [list];
   }
