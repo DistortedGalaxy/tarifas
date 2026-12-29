@@ -5,7 +5,7 @@ import { driver } from '../game/driver.js';
 import { el, keyList } from './bits.js';
 import { knob } from './knob.js';
 import { plainOne, ticket } from './pay.js';
-import { HOW, wheel } from './wheel.js';
+import { CLUTCH, HOW, wheel } from './wheel.js';
 import { CAN, turn, whole } from './whole.js';
 
 const BEAT = 500; // milliseconds between two looks at what may have changed: the pictures a second, or a switch that has a key as well
@@ -54,8 +54,16 @@ function who(hud) {
 /** Whether they change gears by hand (cab/gears.js), with a line that says how, as soon as it is on. */
 function gears(hud, tell) {
   const e = el('div', 'gears-part'), b = toggle({ name: 'Χειροκίνητες ταχύτητες', now: () => hand.on, turn: () => hud.onGears?.((hand.on = !hand.on)) }, tell), how = el('div', '', HOW), was = b.tell;
-  b.tell = () => (was(), (how.hidden = !hand.on));
-  e.append(b, how);
+  const c = toggle({ name: 'Με συμπλέκτη', now: () => hand.clutch, turn: () => ((hand.clutch = !hand.clutch), hud.onGears?.(hand.on)) }, tell), says = el('p', 'gearing'), { pad } = hud, tells = c.tell;
+  b.tell = () => {
+    was(), tells();
+    how.hidden = !hand.on;
+    c.hidden = !hand.on || !(pad?.helm || pad?.knows('clutch')); // for steering wheels, or whoever has shown us a pedal for it
+    says.hidden = c.hidden || !hand.clutch;
+    const text = says.hidden ? '' : CLUTCH(pad.knows('clutch'));
+    if (says.textContent !== text) says.textContent = text;
+  };
+  e.append(b, how, c, says);
   return [e, b];
 }
 

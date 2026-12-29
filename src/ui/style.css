@@ -319,6 +319,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 @media (hover: hover) { .loudness button:hover, .chips button:not([aria-pressed=true]):hover { background: rgba(243,238,224,.28); } .switch:hover i { box-shadow: 0 0 0 2px #f3eee0; } .switch:hover svg { transform: translateX(3px); } }
 .who + .all { margin-top: 0; border-top: 0; }
 .options .page > .gears-part { border-top: 2px solid rgba(243,238,224,.3); }
+.gears-part [hidden] { display: none; }
 .gearing { margin: -4px 0 0; padding-bottom: 13px; font-size: 14px; line-height: 1.6; font-weight: 500; text-wrap: pretty; }
 /* which pedal and which button of a steering wheel is which (wheel.js). --down: how far it is pressed now */
 .helm .says { min-height: 1.42em; margin-bottom: 10px; color: var(--cab); font-weight: 800; }

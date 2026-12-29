@@ -52,6 +52,11 @@ export function extremist(text: string, at: number, before: { text: string; at: 
   return names(text) || before.slice(-LATELY).some((b) => at - b.at < AFTER && names(b.text));
 }
 
+// Killing and weapons (29 Dec 2026: a driver told the others with which gun they would kill the one who had left them. The strike came at once, and no admin heard of it). Nearly always it is swearing, and Claude lets that pass (`grim` in lib/talk/referee.ts).
+const DEADLY = said('(?<!\\p{L})(?:(?:ξε)?σκοτω[νσ]|(?:εσφα|σφα)[ξζ]|(?:ξε)?μαχαιρ|οπλ(?:ο|α|ων)(?!\\p{L})|καραμπιν|κυνηγετικ|πιστολ|σφαιρα|σφαιρεσ|πυροβολ|δολοφον|ξεκαν|καθαρισω|(?:να|θα) τ(?:ον|ην?|ουσ) (?:τελειωσω|καψω|πνιξω|φαω|κανω κομματ)|τ(?:ον|ην?) (?:επνιξα|εκαψα|εφαγα|χτυπησα|σκοτωσα)|(?:δεν|δε) (?:ξυπνα|αναπνε|κουνιεται)|αιμορραγ|kill|murder|shoot|stab)');
+/** Whether somebody may have said that they will kill or badly hurt a person, or have. */
+export const deadly = (text: string) => DEADLY.test(bare(text).replace(/\s+/g, ' ').trim());
+
 // Advances to another driver. One is none, and many of them to one who does not want them are (28 Dec 2026: about eight in seven minutes, each of them mild, and others on the channel had asked for it to stop). Songs and friends are full of these words, so they only find what the large Claude then reads together (`presses` in lib/talk/referee.ts).
 const any = (...parts: string[]) => said(`(?<!\\p{L})(?:${parts.join('|')})(?!\\p{L})`), MAY = (n: number) => `(?: \\S+){0,${n}}?`; // so many words between
 const COURTS = any(
