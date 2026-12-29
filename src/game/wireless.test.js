@@ -480,13 +480,26 @@ test('a strike says for how long, what it was for and what the next one brings',
   w.sign = {}, w.hear({ t: 'quiet', secs: 7 * 86400 });
   assert.equal(said.length, 3); // the sign says it already
 });
-test('who has it on reads one small line when somebody else is cut, for every kind of strike, and only if nothing else is there to read', () => {
+test('who has it on reads one small line when others are cut: how many, for how long and why, and only once nothing else is there to read', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const said = [], used = [], list = new Set(), w = Object.assign(Object.create(Wireless.prototype), { on: true, g: { record: { use: (u) => used.push(u) }, hud: { to: { classList: { add: (c) => list.add(c), contains: (c) => list.has(c) } }, toast: (text) => said.push(text) } } });
   const kinds = [...readFileSync(new URL('../../lib/talk/referee.ts', import.meta.url), 'utf8').match(/enum: \['none', ([^\]]+)\]/)[1].match(/\w+/g), 'press'];
-  for (const kind of kinds) w.cut(kind), assert.match(said.at(-1), /^Ασύρματος: το AI έκοψε έναν που [α-ωά-ώ ]+\.$/, kind), assert.ok(said.at(-1).length < 70);
+  for (const kind of kinds) w.cuts({ n: 1, secs: 43_200, kind }), assert.match(said.at(-1), /^Ένας οδηγός έχασε τον ασύρματο για 12 ώρες, για [α-ωά-ώ ]+\.$/, kind), assert.ok(said.at(-1).length < 72);
   assert.deepEqual([said.length, new Set(said).size, [...list], used], [kinds.length, kinds.length, ['aside'], kinds.map(() => 'air cut')]);
-  w.cut('something new'), w.on = false, w.cut('attack'), w.on = true, list.add('on'), w.cut('attack');
-  assert.equal(said.length, kinds.length);
+  const line = (m) => (w.cuts(m), said.at(-1));
+  assert.equal(line({ n: 1, secs: 3600, kind: 'attack' }), 'Ένας οδηγός έχασε τον ασύρματο για 1 ώρα, για βρισιές ή απειλές.');
+  assert.equal(line({ n: 1, secs: 86_398 }), 'Ένας οδηγός έχασε τον ασύρματο για 1 μέρα.');
+  assert.equal(line({ n: 1, secs: 70 * 365 * 86400 }), 'Ένας οδηγός έχασε τον ασύρματο για πάντα.');
+  assert.equal(line({ n: 3, secs: 604_800, most: true }), '3 οδηγοί έχασαν τον ασύρματο, ως και για 7 μέρες.');
+  const n = said.length;
+  w.on = false, w.cuts({ n: 1, secs: 3600 }), w.on = true, list.add('on'), w.cuts({ n: 2, secs: 3600 }), t.mock.timers.tick(2500);
+  assert.equal(said.length, n);
+  list.delete('on'), t.mock.timers.tick(2500);
+  assert.equal(said.at(-1), '2 οδηγοί έχασαν τον ασύρματο για 1 ώρα.');
+  list.add('on'), w.cuts({ n: 1, secs: 3600 });
+  for (let i = 0; i < 8; i++) t.mock.timers.tick(2500);
+  list.delete('on'), t.mock.timers.tick(2500);
+  assert.equal(said.length, n + 1, 'not when it is old');
 });
 test('whoever has spoken for Golden Dawn, Kasidiaris or the Nazis reads once that it is extremism and for good, and then a line, and the others read it whatever else is there', () => {
   const said = [], used = [], signs = [], list = new Set(['on']);

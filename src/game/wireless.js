@@ -22,7 +22,8 @@ const TAP = 450; // milliseconds: whoever lets go sooner has only tapped the but
 const HELD = 500; // milliseconds: a city that answers later than this has let others go first
 const SLOW = 12_000; // bytes that wait to go out, a second of both copies: from here on the line is kept for what the others hear
 const WRONG = { attack: 'επίθεση σε άλλον παίκτη', hate: 'μίσος για ανθρώπους', filth: 'χυδαιότητες', contact: 'στοιχεία επικοινωνίας' }; // what a warning can be for (lib/moderate.ts)
-const OTHERS = { attack: 'έβρισε ή απείλησε', hate: 'μίλησε με μίσος', filth: 'είπε χυδαιότητες', contact: 'ζήτησε ή έδωσε προσωπικά στοιχεία', press: 'ενοχλούσε άλλον επίμονα' }; // the same, for those who hear that somebody was cut
+const OTHERS = { attack: 'βρισιές ή απειλές', hate: 'μίσος', filth: 'χυδαιότητες', contact: 'προσωπικά στοιχεία', press: 'επίμονο φλερτ' }; // the same, for those who hear that somebody was cut
+const YEARS = 3 * 365 * 86400; // from here on it is for good
 const EXTREMISM = 'Ασύρματος: το AI έκοψε έναν για πάντα, για εξτρεμισμό. Υποστήριξε τους ναζί, τη Χρυσή Αυγή ή τον Κασιδιάρη.'; // the same for good (lib/shield.ts)
 const TWICE = 'δεύτερη προσβολή σε άλλον οδηγό μέσα σε 10 λεπτά'; // one passes
 const PRESS = 'επίμονο φλερτ σε οδηγό που δεν το θέλει'; // a compliment passes, and so do two
@@ -582,12 +583,18 @@ export default class Wireless {
     this.shine(`Το είπατε σε ${ears === 1 ? 'έναν συνάδελφο' : `${ears} συναδέλφους`}.`, more && '+1 αστέρι');
     record.note('told', { what, stars: more ? 1 : 0, ...(asked && { asked }), rating: +fares.rating.toFixed(2) });
   }
-  /** The AI has cut somebody else, and why. Small, and only if there is nothing else to read. */
+  /** Somebody has been cut for good, for extremism. */
   cut(kind) {
-    const { hud, record } = this.g;
-    if (this.on && kind === 'extreme') return hud.toast(EXTREMISM, 8), record.use('air cut'); // this one everybody reads, whatever else is there
-    if (!this.on || !OTHERS[kind] || hud.to?.classList.contains('on')) return;
-    hud.toast(`Ασύρματος: το AI έκοψε έναν που ${OTHERS[kind]}.`, 5);
+    if (this.on && kind === 'extreme') this.g.hud.toast(EXTREMISM, 8), this.g.record.use('air cut'); // this one everybody reads, whatever else is there
+  }
+  /** So many others have been cut within the last minute, by the AI or by an admin, and for how long. most: that is the longest of several. Small, and what else is there to read goes first. */
+  cuts(m, tries = 6) {
+    const { hud, record } = this.g, { n, secs, most, kind } = m;
+    clearTimeout(this.cutsT);
+    if (!this.on) return;
+    if (hud.to?.classList.contains('on')) return void (tries && (this.cutsT = setTimeout(() => this.cuts(m, tries - 1), 2500)));
+    const time = secs > YEARS ? 'για πάντα' : `για ${secs > 82_800 && secs < 129_600 ? '1 μέρα' : long(secs).replace(/^(μία|ένα)/, '1')}`, why = OTHERS[kind] ? `, για ${OTHERS[kind]}` : '';
+    hud.toast(`${n > 1 ? `${n} οδηγοί έχασαν` : 'Ένας οδηγός έχασε'} τον ασύρματο${most ? ', ως και' : ''} ${time}${why}.`, 5);
     hud.to.classList.add('aside');
     record.use('air cut');
   }

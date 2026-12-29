@@ -39,7 +39,8 @@ export const T = {
   hush: 1.5 * S, // no sound for this long: they have let go
   uneven: 1.2 * S, // nobody waits longer than this for their first word (MOST in src/game/adpcm.js)
   breath: 2 * S, // before the same one may speak again
-  cuts: 600 * S, // the others read of a cut at most once in this time
+  cuts: 60 * S, // the others read at most once in this time who has been taken off the radio. It was ten minutes until 29 Dec 2026, and most cuts passed in silence
+  settle: 3 * S, // so long after an admin has done it: if it was a strike, that has said so by then
   ends: 60 * S, // and that somebody is off it for good, for extremism
   held: 30 * S, holds: 60 * S, // the same after they have held the key twice in a row for nothing, and after more of that
   quiet: 600 * S, // off the air, when ENOUGH others do not want to hear somebody
@@ -84,7 +85,7 @@ export type ToPlayer =
   | { t: 'warn'; secs: number | null } // null: never mind
   | { t: 'out'; why: Out; until?: number; kept?: number } // until: an admin keeps them out until then. kept: so many seconds they have the place in the queue that they had, if they come back (late)
   | { t: 'ticket'; ticket: string }
-  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: Kind | 'press'; channel?: Channel; there?: number; roomy?: true | 'all' } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. there: how many would hear you on the second, only to those on the first and when it has changed: whoever cannot see that somebody is there does not go, and whoever went alone calls out and comes back. roomy: you keep singing or chattering on the first, and on the second there is room for it
+  | { t: 'set'; licences: number; radio?: number; ears?: number; thanks?: true; listen?: Only; marks?: Mark[] | null; ranks?: AtRank[]; told?: { what: What; ears: number }; cut?: 'extreme'; cuts?: { n: number; secs: number; most?: true; kind?: Kind | 'press' }; channel?: Channel; there?: number; roomy?: true | 'all' } // since when. While the radio is off, not even its name goes out. ears: how many others would hear you on it, only to those who drive, and only when it has changed. listen: for now you hear it but may not speak, and why. It is not there for who may. marks: what colleagues have told of (reports.ts), null while that brings nothing. ranks: goes with it, if somebody has told of passengers at a taxi rank. told: you were the first to tell of it, and so many heard you. channel: which one you are on, only while there are two. Like listen it is in every one of these, or not there. there: how many would hear you on the second, only to those on the first and when it has changed: whoever cannot see that somebody is there does not go, and whoever went alone calls out and comes back. roomy: you keep singing or chattering on the first, and on the second there is room for it
   | { t: 'new'; list: (Omit<News, 'at'> & { ago: number })[] } // what is new in the game, the last one first. ago: milliseconds since it went out, because no two clocks agree
   | { t: 'bump'; licence: number; way: [number, number]; force: number; share?: number; why?: string } // that cab has run into yours: which way you are pushed, and how fast it came, in metres a second. share, why: as in Fault
   | { t: 'fault'; licence: number; force: number; share: number; why: string } // the same to the page that has said so, if it wants to know: an older one would take this for news of the radio
@@ -169,6 +170,7 @@ export class City {
   private quiet = new Map<string, number>(); // off the air, until when
   waits = new Map<string, number>(); // who is new here, from the address of somebody who has just been cut off, and until when they only listen (newcomers() in lib/bans.ts)
   private cut = -T.cuts; // when the others last read that somebody was taken off it
+  private cutOff = new Map<string, { until: number; at: number; kind?: Kind | 'press' }>(); // and of whom they have not read yet. Without a kind: by an admin
   private end = -T.ends; // ... and for good, for extremism
   private ai = new Map<string, number>(); // the same for those whom the AI has taken off it, to tell them so. Who really is stands in the settings
   private enough = new Map<string, Set<string>>(); // whom somebody has muted, and who. Those who have left do not count any more (`forget`)
@@ -538,6 +540,7 @@ export class City {
     this.widen(now);
     this.forget(now);
     this.count();
+    this.spread();
     this.hold();
     this.look();
     this.settle(true);
@@ -757,15 +760,38 @@ export class City {
     this.io.send(whom.id, { t: 'quiet', secs: T.quiet / S, mutes: true });
   }
   /** The AI has just taken somebody off the air for so many seconds (lib/moderate.ts). When they press the key again they hear that it was the AI, and nobody who has reported them. kind: what for, and press is an attack that nobody would call one. The others at the wheel who have it on read that somebody was cut and why, but never who. Of a child nobody hears: that is no strike and has no kind. That somebody is gone for good for extremism they read almost each time: not more often, or a few who come back again and again would fill their screens. */
-  struck(id: string, secs: number, kind?: Kind | 'press', channel = this.people.get(id)?.channel ?? 1) {
+  struck(id: string, secs: number, kind?: Kind | 'press') {
     const now = this.io.now();
     this.ai.set(id, now + secs * S);
     this.asks.delete(id); // what they read now is why
-    if (!kind) return;
-    const last = kind === 'extreme' ? 'end' : 'cut';
-    if (now - this[last] < T[`${last}s`]) return;
-    this[last] = now;
-    for (const p of this.all('drive')) if (p.radio && p.id !== id && p.channel === channel) this.io.send(p.id, { ...this.set(p.id), cut: kind }); // the others have not heard it
+    if (!kind) return void this.cutOff.delete(id); // a child: of that nobody hears
+    if (kind !== 'extreme') return this.cutOff.set(id, { until: now + secs * S, at: now, kind }), this.spread();
+    this.cutOff.delete(id);
+    if (now - this.end < T.ends) return;
+    this.end = now;
+    for (const p of this.all('drive')) if (p.radio && p.id !== id) this.io.send(p.id, { ...this.set(p.id), cut: kind });
+  }
+  /** An admin has taken somebody off it, or something else that stands in the settings: the others read that as well. But a strike stands there too, and then struck() says so and why. */
+  silenced(id: string, until: number) {
+    const now = this.io.now(), was = this.cutOff.get(id);
+    if (this.people.get(id)?.state !== 'drive' || until === MINOR || until === EXTREME || (was?.kind && now - was.at < T.settle) || Math.abs(until - (this.ai.get(id) || 0)) < T.cuts) return;
+    this.cutOff.set(id, { until, at: now });
+  }
+  /** Tells everybody at the wheel who has the wireless on, on either channel, how many have been taken off it and for how long, but never who. Those of one minute are told together. */
+  private spread() {
+    const now = this.io.now();
+    if (now - this.cut < T.cuts) return;
+    for (const [id, o] of this.cutOff) if (!o.kind && !(this.settings.quiet[id] > now)) this.cutOff.delete(id); // taken back
+    const ripe = [...this.cutOff].filter(([, o]) => o.kind || now - o.at >= T.settle);
+    if (!ripe.length) return;
+    this.cut = now;
+    for (const [id] of ripe) this.cutOff.delete(id);
+    for (const p of this.all('drive')) {
+      const l = ripe.filter(([id]) => id !== p.id).map(([, o]) => ({ secs: Math.ceil((o.until - o.at) / S), kind: o.kind }));
+      if (!p.radio || !l.length) continue;
+      const secs = Math.max(...l.map((o) => o.secs)), kind = l[0].kind;
+      this.io.send(p.id, { ...this.set(p.id), cuts: { n: l.length, secs, ...(l.some((o) => secs - o.secs > 60) && { most: true }), ...(kind && l.every((o) => o.kind === kind) && { kind }) } });
+    }
   }
   /** Whoever has muted somebody counts for as long as they are here. Otherwise ten on ten different evenings would be ten: a city hands all of this on to the next one, for weeks. */
   private forget(now: number) {
