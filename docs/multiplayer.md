@@ -443,14 +443,14 @@ On the droplet, as root:
 
 The film of a ride is made in the browser of its driver, and stays there. Only when they ask for a link does it come here: to `/r/<code>/film.mp4`, with a still picture in front, and from then on the page of that receipt shows it (`lib/films.ts`).
 
-- **Where:** the volume `films` of Docker (`/films` in both webs, and in nothing else), made by the first deploy that has it. Compose says so in `FILMS`. Not in the database, and in no copy of it: a film is to be gone once we have said so, and whoever restores the database gets none back. One whose ride is not in the restored copy is deleted.
+- **Where:** in a bucket of its own at DigitalOcean Spaces (`lib/spaces.ts`), which is not public. Not on this machine, which has the whole game to carry, not in the database, and in no copy of it: a film is to be gone once we have said so, and whoever restores the database gets none back. One whose ride is not in the restored copy is deleted.
+- **Who watches gets it from there:** `/r/<code>/film.mp4` looks whether the ride and its film are still there, and answers with an address in the bucket that works for 6 hours (`OPEN`). Once the film is deleted that address opens nothing either. Only the still picture goes through the web.
+- **To set it up:** at DigitalOcean a new bucket in Frankfurt (FRA1), without file listing and without the CDN, and a key with «Limited access», read, write and delete, for this bucket alone. In `/srv/env`: `FILMS_BUCKET=https://<name>.fra1.digitaloceanspaces.com`, `FILMS_KEY` and `FILMS_SECRET`. Not the bucket of the nightly copies, and not its key. As with every change of that file, the cities change over once with it. Without them no film is taken, and the player reads that it did not go up.
 - **For how long:** 30 days (`DAYS`). From then on nobody sees it, and the web that runs deletes it within the hour (`keepUp`). It goes at once when its driver takes it back, deletes all that we have about them, or an admin deletes the ride.
-- **How much:** 20 GB in all (`MOST.all`): then the oldest go, before their 30 days. One film has at most 64 MB, a player may send 20 a day and an address 300. With less than 10 GB free on the disk none is taken, because `keep` in `deploy/up.sh` needs that room.
+- **How much:** 20 GB in all (`MOST.all`): then the oldest go, before their 30 days. One film has at most 64 MB, a player may send 20 a day and an address 300. While one comes it lies on the disk of the web until we have looked at it: with less than 10 GB free none is taken, because `keep` in `deploy/up.sh` needs that room.
 - **Through Caddy** `film.mp4` may be 70 MB, and everything else as little as before. It is written down as it comes, and never as a whole in memory.
 - **Taking one down:** «Κουβέντες» in the panel, at the foot of the page, or `delete_item` with `film`. It cannot come back under that link.
 - **`up.sh back`** to a version from before all this shows the receipt alone, and deletes nothing until the next version is online.
-
-    docker run --rm -v tarifas_films:/films alpine du -sh /films
 
 ## Tests
 
@@ -468,7 +468,7 @@ The film of a ride is made in the browser of its driver, and stays there. Only w
 
 Every night from 5:20 on `deploy/backup.sh` sends a copy to a bucket at DigitalOcean Spaces, in another city than the droplet. It then fetches it back, puts it into an empty Postgres and counts the rows of every table: only then it counts. One that failed is tried again every hour. The last 30 stay. `get_server` says when the last good one was, and both it and `get_city` speak up when that is more than 36 hours ago.
 
-- **Without** the diary of every visit (`logs`), the recordings of the passengers (`spoken`, which are made again by themselves, for some credits at ElevenLabs), `box`, the films behind a link (they are files, see «Films behind a link»), and what drivers said on the radio (`talks`), which is deleted after 48 hours, with its recordings (`tapes`) and what is kept of both for the police (`held`, `held_lines`). What is left is a few MB.
+- **Without** the diary of every visit (`logs`), the recordings of the passengers (`spoken`, which are made again by themselves, for some credits at ElevenLabs), `box`, the films behind a link (they are in a bucket of their own, see «Films behind a link»), and what drivers said on the radio (`talks`), which is deleted after 48 hours, with its recordings (`tapes`) and what is kept of both for the police (`held`, `held_lines`). What is left is a few MB.
 - **The key to the bucket** is in `/srv/backup/env`, which only `backup.sh` reads. Web and city know nothing of it.
 - **Back to an earlier day:** `/srv/game/deploy/backup.sh restore 2026-12-25`, or without a day for the last one. It fetches the copy, puts it next to the database, stops web and city for a few seconds and changes one for the other. What was there before is then `tarifas_before`.
 - **If the droplet is gone:** a new one with `deploy/first-boot.sh` as its user data, its key for reading the repository at GitHub, `/srv/env` and `/srv/backup/env` as they were, and the A records to the new address. Once the game is online: `backup.sh restore`. `/srv/env` is in none of the copies, because it has all the passwords. Keep it in a safe place: with another `SESSION_SECRET` nobody's cookie is known any more, and whoever has a pass has to type in the code again.
