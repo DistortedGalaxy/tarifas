@@ -1,5 +1,6 @@
-// The base of the wireless: an admin speaks to the drivers on one channel, or on all, over the line on which they listen to them (app/admin/(in)/listen.tsx). No player downloads this.
+// The base of the wireless: an admin speaks to the drivers of a city on one channel, or on all, over the line on which they listen to them, and to those of the other cities as well if they ask for it (app/admin/(in)/listen.tsx). No player downloads this.
 import { Coder } from './adpcm.js';
+import { Line } from './line.js';
 import { Mic } from './talk.js';
 import { Listener } from './wireless.js';
 
@@ -11,15 +12,75 @@ const LONGEST = 58_000; // milliseconds: about when the city ends it (`base` in 
 const SHUT = { 2: 'Το 2 είναι κλειστό τώρα. Ακούτε το 1', 3: 'Το 3 είναι κλειστό. Ακούτε το 1' }; // the second channel is only there while the first is full, the third unless an admin has closed it
 const NO = { NotFoundError: 'Δεν βρέθηκε μικρόφωνο', NotReadableError: 'Το μικρόφωνο το κρατάει άλλο πρόγραμμα' };
 
+/** Another city that hears the same. Each has a server of its own, maybe on another machine, so the page speaks to every one of them. If one does not take it the others hear it all the same, and `deaf` says why. */
+export class Far {
+  /** voice, changed: the desk's. It only watches there (server/index.ts): no driver is told that one more hears them. */
+  constructor({ id, name }, voice, changed) {
+    Object.assign(this, { name, voice, changed, wants: false, mine: false, ears: 0, deaf: '', kept: [], line: new Line((m) => this.hear(m), () => {}, 'watch', id) });
+  }
+  /** n: the channel, or 0 for all of them. */
+  begin(n) {
+    if (this.wants || this.deaf) return; // the desk's own city was a new one in the middle of it, and this one has gone on, or had said no
+    Object.assign(this, { wants: true, n, kept: [] });
+    this.wait();
+    if (this.line.up) void this.ask(); // or as soon as we are through
+  }
+  wait() {
+    clearTimeout(this.late);
+    this.late = setTimeout(() => this.lose('δεν απαντά'), PATIENCE);
+  }
+  async ask() {
+    const voice = await this.voice().catch(() => null);
+    if (!this.wants || this.mine) return;
+    if (!voice) return this.lose('δεν γίνεται τώρα');
+    if (this.n && this.n !== this.line.n) this.line.say({ t: 'channel', n: (this.line.n = this.n) }); // it hears there when the city ends it
+    this.line.say({ t: 'talk', voice, n: this.n });
+  }
+  hear(m) {
+    if (m.t === 'mine') return this.go(m.ears, m.fine);
+    if (!this.wants) return;
+    if (m.t === 'up') (this.mine = false), this.wait(), void this.ask(); // also when a new city has taken over there, which does not know that we speak
+    else if (m.t === 'busy') this.mine || this.lose('μιλάει άλλος από το κέντρο');
+    else if (m.t === 'out' || (m.t === 'set' && !m.radio)) this.lose('δεν απαντά');
+    else if (this.mine && (m.t === 'down' || (m.t === 'air' && m.licence === null))) this.lose('κόπηκε');
+  }
+  go(ears, fine) {
+    if (!this.wants) return this.line.say({ t: 'over' });
+    clearTimeout(this.late);
+    Object.assign(this, { mine: true, ears, fine: !!fine });
+    for (const pieces of this.kept.splice(0)) this.send(pieces);
+    this.changed();
+  }
+  send(pieces) {
+    if (this.mine) pass(this, pieces);
+    else if (this.wants) this.kept = [...this.kept, pieces].slice(-KEPT);
+  }
+  lose(why) {
+    this.end();
+    this.deaf = why;
+    this.changed();
+  }
+  end() {
+    clearTimeout(this.late);
+    if (this.wants) this.line.say({ t: 'over' });
+    Object.assign(this, { wants: false, mine: false, deaf: '', ears: 0, kept: [] });
+  }
+}
+/** What they hear, and the same once more in better sound for whoever writes it down, if the city asks for that and the line can take it. */
+function pass(to, [piece, finer]) {
+  to.line.send(piece);
+  if ((to.fine &&= to.line.waiting < SLOW)) to.line.send(finer);
+}
+
 export class Desk extends Listener {
-  /** voice(): what the city wants to see before an admin may speak, or null if whoever is here is none any more. city: whose drivers. */
-  constructor(voice, city) {
+  /** voice(): what the city wants to see before an admin may speak, or null if whoever is here is none any more. city: whose drivers. others: the cities that can hear it as well, { id, name }. */
+  constructor(voice, city, others = []) {
     super(city);
-    Object.assign(this, { voice, mic: new Mic(), held: false, opening: false, asking: false, mine: false, all: false, ears: 0, note: '' }); // all: the next time they speak it is on every channel
+    Object.assign(this, { voice, mic: new Mic(), held: false, opening: false, asking: false, mine: false, all: false, wide: false, ears: 0, note: '', far: others.map((c) => new Far(c, voice, () => this.show())) }); // all: the next time they speak it is on every channel. wide: and in every city
   }
   turn(on, why) {
     if (on === this.on) return;
-    if (!on) this.drop(), this.mic.drop(), (this.mic.asked = null), (this.opening = false);
+    if (!on) this.drop(), this.mic.drop(), (this.mic.asked = null), (this.opening = false), this.near();
     this.note = '';
     super.turn(on, why);
     if (on) this.A.onstatechange = () => this.show();
@@ -65,6 +126,19 @@ export class Desk extends Listener {
     if (this.mine || this.asking) return;
     this.all = all;
     this.say('');
+  }
+  /** The same for the other cities. Their lines are only there meanwhile, and already before the button is pressed. */
+  widen(wide) {
+    if (this.mine || this.asking) return;
+    this.near();
+    this.wide = wide;
+    if (wide) for (const f of this.far) f.line.join();
+    this.say('');
+  }
+  /** Only this city from now on. */
+  near() {
+    this.wide = false;
+    for (const f of this.far) f.end(), f.line.stop();
   }
   async press() {
     this.held = true;
@@ -116,14 +190,14 @@ export class Desk extends Listener {
     clearTimeout(this.late);
     Object.assign(this, { asking: false, mine: performance.now(), ears, fine: !!fine, theirs: null });
     this.speaker.cut(); // not into this microphone
+    if (this.wide) for (const f of this.far) f.begin(this.all ? 0 : this.line.n); // not before this city has said yes: without it nobody hears anything
     for (const pieces of this.kept.splice(0)) this.send(pieces);
     this.show();
     if (!this.held) void this.release(); // they had let go already
   }
-  /** What they hear, and the same once more in better sound for whoever writes it down, if the city asks for that and the line can take it. */
-  send([piece, finer]) {
-    this.line.send(piece);
-    if ((this.fine &&= this.line.waiting < SLOW)) this.line.send(finer);
+  send(pieces) {
+    pass(this, pieces);
+    for (const f of this.far) f.send(pieces);
   }
   async release() {
     this.held = false;
@@ -132,6 +206,11 @@ export class Desk extends Listener {
     this.ending = true;
     await new Promise((ok) => setTimeout(ok, 150)); // the last syllable often comes after the finger
     if (this.mic.node) await this.mic.flush();
+    if (this.far.some((f) => f.wants && !f.mine)) {
+      this.mic.air = null;
+      this.mic.open(false);
+      for (let i = 0; i < 10 && this.far.some((f) => f.wants && !f.mine); i++) await new Promise((ok) => setTimeout(ok, 100)); // a word or two was over before the other city had answered: it gets them all the same
+    }
     this.ending = false;
     if (!this.mine) return;
     this.line.say({ t: 'over' });
@@ -141,7 +220,9 @@ export class Desk extends Listener {
   /** Off the air, whoever ended it. */
   drop(note = '') {
     clearTimeout(this.late);
-    if (this.mine) this.all = false;
+    note ||= this.far.flatMap((f) => (f.deaf || (f.wants && !f.mine) ? `${f.name}: ${f.deaf || 'δεν απαντά'}` : [])).join('. '); // who did not hear it, also once the button is let go
+    for (const f of this.far) f.end();
+    if (this.mine) (this.all = false), this.near();
     this.mine = this.asking = false;
     this.kept = [];
     this.mic.air = null;
