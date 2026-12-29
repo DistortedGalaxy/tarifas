@@ -34,9 +34,9 @@ function loudness({ name, key, least, most, there, now, set }, tell) {
   e.tell = () => ((e.hidden = !there()), bars.tell(now()));
   return e;
 }
-/** A line that leads to a page of its own: open(from). */
-function leads(name, open) {
-  const b = el('button', 'switch', `<span>${name}</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 1.5 8 8l-6.5 6.5"/></svg>`);
+/** A line that leads to a page of its own: open(from). key: does the same. */
+function leads(name, open, key) {
+  const b = el('button', 'switch', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span><svg viewBox="0 0 10 16" aria-hidden="true"><path d="M1.5 1.5 8 8l-6.5 6.5"/></svg>`);
   b.onclick = () => open(b);
   return b;
 }
@@ -97,7 +97,7 @@ export class Options {
       } },
     };
   }
-  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, map(): opens it, career(from): what they have done so far, rides: how many, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, place: theirs by what they have taken, home(): back to the first page. mates: { open(from), asks: how many wait for an answer, here: how many friends drive }.
+  /** sheets: where it opens (sheet.js), out of the button `from`. street: what there is only at the wheel (game/shop.js), or nothing on the first page: can: what the server says to whoever could have a pass, shop(from): the page about it, map(): opens it, garage(from): their cabs, career(from): what they have done so far, rides: how many, news(from): what is new, unread: and they have not read it, top(from): the leaderboard, once the city has said who is on it, place: theirs by what they have taken, home(): back to the first page. mates: { open(from), asks: how many wait for an answer, here: how many friends drive }.
       In the street it is a page with the ways to everything, and what one sets is a page further on, in the same sheet. On the first page of the game there is so little of it that it stands in one list. */
   show(sheets, from, street, move = street?.move, mates = street?.mates) {
     const e = sheets.show('options', from, '<div class="page"></div>'), page = e.querySelector('.page'), back = e.querySelector('.back').lastChild, groups = this.groups(sheets, street);
@@ -136,7 +136,7 @@ export class Options {
     return leads(`Φίλοι${asks ? ` <b>${asks}</b>` : ''}`, open);
   }
   /** The menu itself: four large buttons for where one goes most, and a line for each of the others. within(group): opens a page within this one. */
-  front({ can, shop, home, map, career, rides, top, place, news, unread }, move, mates, groups, within) {
+  front({ can, shop, home, map, garage, career, rides, top, place, news, unread }, move, mates, groups, within) {
     const tiles = el('div', 'tiles'), ends = el('div', 'ends'), tile = (name, says, open, more = '') => {
       const b = el('button', 'tile', `<strong>${name}${more}</strong><small>${says}</small>`);
       b.onclick = () => open(b);
@@ -149,7 +149,7 @@ export class Options {
     const link = (name, open) => { const b = el('button', 'home', name); b.onclick = () => open(b); ends.append(b); };
     link('Συνέχεια σε άλλη συσκευή', move);
     link('Αρχική σελίδα', home);
-    const to = (group) => leads(`${group.name}<small>${group.says}</small>`, () => within(group)), parts = [tiles, leads(`Τα νέα${unread ? ' <b>Νέο</b>' : ''}`, news), to({ name: 'Πώς παίζεται', says: 'Κουμπιά, ραδιόφωνο, χάρτης, GPS, βενζίνη', parts: () => this.how() }), el('h3', 'over', 'Ρυθμίσεις'), ...Object.values(groups).map(to)];
+    const to = (group) => leads(`${group.name}<small>${group.says}</small>`, () => within(group)), parts = [tiles, ...(garage ? [Object.assign(leads('Γκαράζ', garage, '4'), { id: 'to-garage' })] : []), leads(`Τα νέα${unread ? ' <b>Νέο</b>' : ''}`, news), to({ name: 'Πώς παίζεται', says: 'Κουμπιά, ραδιόφωνο, χάρτης, GPS, βενζίνη', parts: () => this.how() }), el('h3', 'over', 'Ρυθμίσεις'), ...Object.values(groups).map(to)];
     if (can) {
       const offer = el('div', 'tickets one', ticket(plainOne(can)));
       offer.firstChild.onclick = () => shop(offer.firstChild);
