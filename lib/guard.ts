@@ -43,7 +43,7 @@ export function where(headers: Headers) {
   return sign('ip' + new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Athens' }) + home(ip)).slice(0, 16);
 }
 
-const HOURLY = /^(open$|friends:)/;
+const HOURLY = /^(open$|friends:|mates:)/;
 /** Adds to today's counts. What nothing else in the database has the time of is counted by the hour as well, as hour:19:open, for the last 24 hours in /admin (lib/period.ts). */
 export async function count(entries: Record<string, number>) {
   const some = Object.entries(entries).filter(([, n]) => n > 0).map(([key, n]) => ({ day: today as never, key, n: Math.round(n) }));
