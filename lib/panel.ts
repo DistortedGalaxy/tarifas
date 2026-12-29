@@ -12,6 +12,7 @@ import { KINDS, SPANS, give, shown, type Kind } from './codes';
 import { db } from './db';
 import type { Doors } from './doors';
 import { generate } from './generate';
+import { hand } from './gift';
 import { count } from './guard';
 import { key } from './keys';
 import { EVERY as FRESH, latest, refresh, state, wanted } from './news';
@@ -114,6 +115,13 @@ export async function giveCodes({ kind, name, hours, fine, n }: { kind: string; 
   if (!Object.hasOwn(KINDS, kind) || kind === 'paid' || kind === 'referral' || kind === 'rider' || !Object.hasOwn(SPANS, hours) || !(n >= 1 && n <= 50)) return { error: 'Κάτι δεν πάει καλά με τη φόρμα. Από 1 ως 50 κωδικούς τη φορά.' };
   const codes = await give({ kind: kind as Exclude<Kind, 'paid'>, name, hours, fine, n });
   return { ok: n === 1 ? `Έτοιμο, για: ${name}.` : `Έτοιμοι ${n}, για: ${name}.`, codes: codes.map(shown) };
+}
+/** A plain pass, straight into the cab of one player, who reads in the game that they have it. */
+export async function givePass(player: string, hours: number): Promise<Told> {
+  if (!Object.hasOwn(SPANS, hours)) return { error: 'Δεν δίνεται για τόσες ώρες.' };
+  const is = await hand(player, hours);
+  if (typeof is === 'string') return { error: { has: 'Έχει ήδη πάσο. Δεν άλλαξε τίποτα.', gone: 'Έχει πάει σε άλλη συσκευή, με άλλον κωδικό παίκτη.', banned: 'Δεν μπαίνει στην πόλη, οπότε το πάσο θα πήγαινε χαμένο.' }[is] };
+  return { ok: `Έχει πάσο ως ${new Date(is).toLocaleString('el', { timeZone: 'Europe/Athens', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' })}.` };
 }
 
 // ---- the city
