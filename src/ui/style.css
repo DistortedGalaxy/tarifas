@@ -306,7 +306,7 @@ button.chrome { width: 100%; border: 0; text-align: left; cursor: pointer; } /* 
 .loudness[hidden] { display: none; }
 .loudness > span { flex: 1; }
 .loudness .volume { display: flex; margin: 0; }
-.loudness .volume [role=slider] { margin: 0; }
+.loudness .volume [role=slider] { margin: 0; touch-action: pan-y; }
 .loudness .volume p { height: 44px; padding-bottom: 9px; }
 .loudness button { flex: none; width: 40px; height: 44px; padding: 0; border: 0; background: rgba(243,238,224,.14); color: inherit; font: inherit; font-size: 22px; cursor: pointer; }
 @media (max-width: 480px) { .loudness { flex-wrap: wrap; padding: 9px 0; } .loudness > span { flex: 1 0 100%; } .loudness .volume { flex: 1; justify-content: center; } }

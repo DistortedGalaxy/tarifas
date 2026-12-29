@@ -20,7 +20,7 @@ function toggle({ name, key, now, turn }, tell) {
 }
 /** How loud something is. With − and +, because a controller only goes from button to button (pad.js). there(): whether there is anything to hear. */
 function loudness({ name, key, least, most, there, now, set }, tell) {
-  const e = el('div', 'loudness', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span>`), to = (v) => (set(Math.min(most, Math.max(least, v))), tell()), bars = knob({ name, least, most, set: to });
+  const e = el('div', 'loudness', `<span>${name}${key ? ` <kbd class="for-keys">${key}</kbd>` : ''}</span>`), to = (v) => (set(Math.min(most, Math.max(least, v))), tell()), bars = knob({ name, least, most, scrolls: true, set: to });
   const [less, more] = [['−', -1, 'Πιο σιγά'], ['+', 1, 'Πιο δυνατά']].map(([sign, by, says]) => {
     const b = el('button', '', sign);
     b.ariaLabel = `${name}: ${says}`;
