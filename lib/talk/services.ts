@@ -275,6 +275,7 @@ export function services(key: (name: string) => string, spent: (what: string, n:
           onaudio: null as ((base64: string) => void) | null,
           error: undefined as string | undefined,
           whole: false,
+          local: true as const,
           over,
           write: async (text: string) => { if (!ending) parts.push(text); },
           end: async () => {
