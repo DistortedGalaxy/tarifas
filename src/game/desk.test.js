@@ -3,13 +3,13 @@ import { test } from 'node:test';
 
 Object.assign(globalThis, { location: new URL('http://localhost/'), localStorage: { getItem: () => null, setItem() {} } });
 Object.defineProperty(globalThis, 'navigator', { value: { userAgent: '', vendor: '' } });
-const { Desk } = await import('./desk.js'), { isFine } = await import('./adpcm.js');
+const { Desk, Far } = await import('./desk.js'), { isFine } = await import('./adpcm.js');
 
 const soon = () => new Promise((ok) => setImmediate(ok)), PCM = new Int16Array(1600);
 /** An admin who listens, with a microphone. said: what goes to the city, a piece of sound as «~», and of the finer copy as «≈». */
 function desk({ voice = async () => 'signed', up = true, node = {} } = {}) {
   const said = [], d = Object.create(Desk.prototype);
-  Object.assign(d, { on: true, up, theirs: null, voice, held: false, asking: false, mine: false, ears: 0, note: '', A: { state: 'running' }, kept: [], show() {}, speaker: { cut: () => said.push('cut'), fresh() {}, hiss() {} } });
+  Object.assign(d, { on: true, up, theirs: null, voice, held: false, asking: false, mine: false, ears: 0, note: '', far: [], A: { state: 'running' }, kept: [], show() {}, speaker: { cut: () => said.push('cut'), fresh() {}, hiss() {} } });
   d.mic = { node, air: null, open() {}, drop() {}, flush: async () => {}, allow: async () => void (d.mic.node = {}) };
   d.line = { waiting: 0, say: (m) => said.push(m.t), send: (p) => said.push(isFine(p) ? '≈' : '~'), stop() {} };
   return { d, said, speak: (n = 1) => { for (let i = 0; i < n; i++) d.mic.air?.({ pcm: PCM }); } };
@@ -160,4 +160,60 @@ test('the page that comes next goes on with the same channel', () => {
   d.line.n = 2, d.leave(), next.back(), assert.deepEqual([next.on, next.line.n], [true, 2]);
   for (const k in kept) kept[k] = kept[k].split(' ')[0]; // as a page from before there were two has left it
   Object.assign(next, { on: false }), next.back(), assert.deepEqual([next.on, next.line.n], [true, 1]);
+});
+/** Another city beside the desk's: what goes to it, as above. */
+function far(d, voice = async () => 'signed') {
+  const said = [], f = Object.create(Far.prototype);
+  d.line.n ??= 1;
+  Object.assign(f, { name: 'Θεσσαλονίκη', voice, changed() {}, wants: false, mine: false, ears: 0, deaf: '', kept: [], line: { n: 1, up: false, waiting: 0, say: (m) => said.push(m.t === 'talk' || m.t === 'channel' ? `${m.t} ${m.n}` : m.t), send: (p) => said.push(isFine(p) ? '≈' : '~'), join: () => (f.line.up = true), stop: () => (f.line.up = false) } });
+  d.far.push(f);
+  return { f, said };
+}
+test('another city hears it only when that is asked for, for one time, and from the first word', async () => {
+  const { d, speak } = desk(), { f, said } = far(d);
+  const say = async () => { void d.press(), speak(2), await soon(), d.hear({ t: 'mine', ears: 5 }), await soon(), speak(), f.hear({ t: 'mine', ears: 3 }), speak(), await d.release(); return said.splice(0); };
+  assert.deepEqual([await say(), f.line.up], [['over'], false], 'nothing, not even if it says yes');
+  d.widen(true), assert.equal(f.line.up, true, 'the line is there before the button is pressed');
+  d.line.n = 3;
+  assert.deepEqual(await say(), ['channel 3', 'talk 3', '~', '~', '~', '~', 'over']);
+  assert.deepEqual([d.wide, f.line.up, await say()], [false, false, ['over']]);
+  d.widen(true), d.every(true);
+  assert.deepEqual((await say())[0], 'talk 0');
+  assert.deepEqual([d.wide, d.all], [false, false]);
+});
+test('a short word reaches the other city although it answers late, and if it never does that is said', async () => {
+  for (const answers of [true, false]) {
+    const { d } = desk(), { f, said } = far(d);
+    d.widen(true), void d.press(), d.mic.air({ pcm: PCM }), await soon(), d.hear({ t: 'mine', ears: 5 }), await soon();
+    const done = d.release();
+    await new Promise((ok) => setTimeout(ok, 300));
+    if (answers) f.hear({ t: 'mine', ears: 3 });
+    await done;
+    assert.deepEqual([said, d.note, !!d.mine], [answers ? ['talk 1', '~', 'over'] : ['talk 1', 'over'], answers ? '' : 'Θεσσαλονίκη: δεν απαντά', false]);
+  }
+});
+test('if the city of the desk says no, no other one hears it', async () => {
+  const { d } = desk(), { f, said } = far(d);
+  d.widen(true), void d.press(), await soon(), d.hear({ t: 'busy' }), await soon();
+  assert.deepEqual([said, f.wants, d.wide, d.note], [[], false, true, 'Μιλάει ήδη άλλος από το κέντρο']);
+});
+test('a city that does not take it is named, and the others go on', async () => {
+  for (const [m, why] of [[{ t: 'busy' }, 'μιλάει άλλος από το κέντρο'], [{ t: 'out' }, 'δεν απαντά']]) {
+    const { d, said } = desk(), { f, said: there } = far(d);
+    const speak = () => d.mic.air({ pcm: PCM });
+    d.widen(true), void d.press(), await soon(), d.hear({ t: 'mine', ears: 5 }), await soon();
+    f.hear(m), speak();
+    assert.deepEqual([!!d.mine, said.at(-1), there.includes('~'), f.deaf], [true, '~', false, why]);
+    await d.release();
+    assert.deepEqual([d.note, f.deaf], [`Θεσσαλονίκη: ${why}`, ''], 'it still says so once they have let go, and the next time it is asked again');
+  }
+});
+test('a new version of the other city is asked again in the middle of it', async () => {
+  const { d } = desk(), { f, said } = far(d);
+  d.widen(true), void d.press(), await soon(), d.hear({ t: 'mine', ears: 5 }), await soon(), f.hear({ t: 'mine', ears: 3 });
+  said.length = 0, f.hear({ t: 'up' }), d.mic.air({ pcm: PCM }), await soon();
+  assert.deepEqual(said.splice(0), ['talk 1']);
+  f.hear({ t: 'air', licence: null }), f.hear({ t: 'mine', ears: 3 });
+  assert.deepEqual([said.splice(0), f.mine], [['~'], true]);
+  d.A.close = () => {}, d.turn(false), assert.deepEqual([f.mine, f.line.up, said], [false, false, ['over']]);
 });
