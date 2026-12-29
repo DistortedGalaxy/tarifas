@@ -271,11 +271,20 @@ export function services(key: (name: string) => string, spent: (what: string, n:
         const parts: string[] = [], controller = new AbortController();
         let ending = false, finish!: () => void;
         const over = new Promise<void>((ok) => { finish = ok; });
-        const local = {
-          onaudio: null as ((base64: string) => void) | null,
-          error: undefined as string | undefined,
+        const local: {
+          onaudio: ((base64: string) => void) | null;
+          error: string | undefined;
+          whole: boolean;
+          local: true;
+          over: Promise<void>;
+          write: (text: string) => Promise<void>;
+          end: () => Promise<void>;
+          close: () => void;
+        } = {
+          onaudio: null,
+          error: undefined,
           whole: false,
-          local: true as const,
+          local: true,
           over,
           write: async (text: string) => { if (!ending) parts.push(text); },
           end: async () => {
