@@ -114,7 +114,7 @@ function Buttons({ id, licence, cab, pass, only, done, ...said }: Done) {
           {!only && cab !== undefined && <button type="button" className="plain" onClick={() => (thank(false), pick([]))}>{gave ? 'Δόθηκαν ✓' : 'Δώστε…'}</button>}
         </div>
       ))}
-      {ok && <p className="mute" role="status">{ok}</p>}
+      {ok && <p className="soft small" role="status">{ok}</p>}
       <p className="note bad" role="status">{wrong}</p>
     </div>
   );
