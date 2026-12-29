@@ -354,7 +354,7 @@ test('the city', async () => {
   assert.deepEqual([await days('quiet'), await days('banned'), (await good('get_city')).kept_out], [[], [], undefined]);
   await bad('expel_driver', { driver: 'ffffffff' }, /Δεν οδηγεί/);
   await good('expel_driver', { driver: '00000000' });
-  assert.deepEqual(out.filter((o) => !o.startsWith('/thessaloniki')), [`/city/out ${ME}`]); // wherever they are: every city there is a map of is told
+  assert.deepEqual(out.filter((o) => o.startsWith('/city')), [`/city/out ${ME}`]); // wherever they are: every city there is a map of is told
 });
 test('another city has licences of its own, and everything else is as in the first', async () => {
   const { now } = await good('change_settings', { city: 'thessaloniki', licences: 31 });
@@ -396,7 +396,7 @@ test('a player is one in all cities, and every city has a taxi 7', async () => {
   assert.deepEqual([p.driving_now.city, p.shifts, p.shifts_by_city], ['thessaloniki', 3, { thessaloniki: 2, athens: 1 }]);
   assert.deepEqual(await byCity(), { columns: ['city', 'players', 'minutes', 'paid_rides'], rows: [['athens', 2, 31, 3], ['thessaloniki', 1, 3, 0]], players_in_more_than_one: 1 });
   const all = await towns(), now = { free: 1, paid: 0, licences: 5, waiting: 2 };
-  assert.deepEqual([all.players, all.both, all.list.map(({ rides, ...t }) => t)], [2, 1, [{ id: 'athens', is: 'Αθήνα', doors: 'all', now, players: 2 }, { id: 'thessaloniki', is: 'Θεσσαλονίκη', doors: 'off', now, players: 1 }]]);
+  assert.deepEqual([all.players, all.both, all.list.map(({ rides, ...t }) => t)], [2, 1, [{ id: 'athens', is: 'Αθήνα', doors: 'all', now, players: 2 }, { id: 'thessaloniki', is: 'Θεσσαλονίκη', doors: 'off', now, players: 1 }, { id: 'patra', is: 'Πάτρα', doors: 'off', now: null, players: 0 }]]);
   town = false;
   assert.equal((await towns()).list[1].now, null); // no server yet: it is there all the same
 });
@@ -548,7 +548,7 @@ test('news of the game wait as a draft, go out, are corrected and taken back', a
   await bad('pin_update', { id: 'nothing' }, /Δεν υπάρχει/);
   assert.equal((await good('save_update', { id, only_in: 'thessaloniki', at: '2026-01-01 12:00' })).ok, 'Δημοσιεύτηκε, μόνο για μία πόλη: Θεσσαλονίκη.');
   assert.deepEqual([(await list())[0].only_in, (await list())[0].address], ['thessaloniki', `${HOME}/nea?city=thessaloniki#${id}`]);
-  await bad('pin_update', { id }, /μία πόλη/), await bad('save_update', { id, only_in: 'patra' }, /nvalid/);
+  await bad('pin_update', { id }, /μία πόλη/), await bad('save_update', { id, only_in: 'larisa' }, /nvalid/);
   await good('save_update', { id, title: 'Άλλος' }), assert.equal((await list())[0].only_in, 'thessaloniki');
   await good('save_update', { id, only_who_drove: 'true' }), assert.equal((await list())[0].only_who_drove, true), await bad('save_update', { title: 'x', only_who_drove: true }, /ποια πόλη/);
   await good('save_update', { id, only_in: 'everywhere' }), assert.equal((await list())[0].only_who_drove, undefined), assert.equal((await list())[0].only_in, undefined);
