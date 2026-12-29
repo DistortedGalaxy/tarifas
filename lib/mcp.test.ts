@@ -300,6 +300,18 @@ test('the first day of new players', async () => {
   assert.match(g.tutorial_passenger.try_it, /^https:\/\/game\.example\/\?try=/);
   assert.deepEqual([g.new_players.new_players, g.new_players.were_paid_twice, g.new_players.spoke_to_a_passenger, g.on_computers.new_players, g.by_day.rows.length, g.trial, g.tutorial_passenger.is], [1, 1, 1, 1, 7, null, 'off']);
 });
+test('prices: first what it costs, then with that amount, and it is written down', async () => {
+  const d = await db(), pay = { hours: 720, until: new Date(Date.now() + 9e8), playerId: ME, cents: 1490, sort: 'long' as const };
+  await d.insert(s.passes).values({ ...pay, id: 'cs_test_priced', payment: 'pi_priced' });
+  const first = await good('set_prices', { month_euros: 11.9, offer_euros: 9.9 }), left = async () => (await d.select().from(s.prices)).length;
+  assert.deepEqual([first.refund_euros ?? first.all?.refund_euros, await left()], [3, 0]);
+  await bad('set_prices', { month_euros: 9 }, /προσφορά/), await bad('set_prices', { week_euros: 0.5 }, /από 1,00/);
+  await good('set_prices', { month_euros: 11.9, offer_euros: 9.9, confirm_refund_euros: 3 });
+  const { price_changes: list } = await good('list_refunds'), month = list.find((c: Got) => c.pass !== list[0].pass && c.waiting) ?? list.find((c: Got) => c.waiting);
+  assert.deepEqual([list.length, month.euros, month.was, month.waiting_euros, month.sent], [2, 11.9, 14.9, 3, 0]);
+  assert.deepEqual(await good('retry_price_refunds'), { tried_again: 0 });
+  await d.delete(s.rebates), await d.delete(s.prices), await d.delete(s.passes).where(eq(s.passes.id, 'cs_test_priced'));
+});
 test('the city', async () => {
   const { now } = await good('change_settings', { licences: 9, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', wireless_courting: 'off', wireless_first_look: 'off', wireless_second_channel: 'off', wireless_third_channel: 'on', finer_pass_for_sale: false, minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, friends_in_the_game: 'off', gift_passes_a_day: 12, pass_holders_at_most: 600, refund_from_days: 7, free_answers_a_day: 1000, tutorial_passenger: 'trial', tutorial_share: 50, tutorial_answers_a_day: 700, queue_choice: 'trial', sonnet_passengers: 'trial', business_address: 'Οδός 1, Αθήνα' });
   assert.deepEqual(now, { licences: 9, finer_pass_for_sale: false, driver_radio: true, wireless_mode: 'paid', wireless_moderation: true, wireless_recording: true, wireless_thanks: 'on', wireless_guard: 'watch', wireless_courting: 'off', wireless_first_look: 'off', wireless_second_channel: 'off', wireless_third_channel: 'on', minutes_between_radio_breaks: 12, friends_for_a_pass: 'ending', friend_passes_a_day: 5, friends_in_the_game: 'off', gift_passes_a_day: 12, pass_holders_at_most: 600, refund_from_days: 7, free_answers_a_day: 1000, tutorial_passenger: 'trial', tutorial_share: 50, tutorial_answers_a_day: 700, queue_choice: 'trial', sonnet_passengers: 'trial', business_address: 'Οδός 1, Αθήνα' });
@@ -310,7 +322,7 @@ test('the city', async () => {
   assert.equal((await settled()).licences, 9);
   await bad('change_settings', { refund_from_days: 1 }, /nvalid|more/);
   process.env.STRIPE_SECRET_KEY = ''; // or it would ask Stripe itself
-  assert.deepEqual(await good('list_refunds'), { from_days: 7, stripe_allows_it: 'not known', refunds: [] });
+  assert.deepEqual(await good('list_refunds'), { from_days: 7, stripe_allows_it: 'not known', price_changes: [], refunds: [] });
   process.env.STRIPE_SECRET_KEY = SECRETS.STRIPE_SECRET_KEY;
   await bad('keep_pass', { id: ride(1) }, /Δεν υπάρχει/);
   await bad('change_settings', {}, /καμία αλλαγή/);
