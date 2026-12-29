@@ -92,5 +92,5 @@ export async function transcribePcm(
   });
   if (!response.ok) throw new Error(`Whisper.cpp ${response.status}: ${(await response.text()).slice(0, 240)}`);
   const result = await response.json() as { text?: string; transcription?: string };
-  return String(result.text ?? result.transcription ?? '').replace(/\\[[^\\]]*\\]/g, '').replace(/\\s+/g, ' ').trim();
+  return String(result.text ?? result.transcription ?? '').replace(/\[[^\]]*\]/g, '').replace(/\s+/g, ' ').trim();
 }
