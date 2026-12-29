@@ -227,7 +227,8 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
       const { who, english, text } = parsed.data as z.infer<typeof Speak>;
       if (!can.speak) return json({ error: 'no voice' }, 501);
       return lines(req, async (out, gone) => {
-        const id = named(who, english, text), had = await take(id), sound: string[] = [];
+        const local = key('OFFLINE_AI') === '1';
+        const id = local ? null : named(who, english, text), had = id ? await take(id) : null, sound: string[] = [];
         if (had) return spend('letters:again', text.length), had.forEach((a) => out({ t: 'pcm', a })); // for nothing
         if (gone.aborted) return;
         const voice = S.voice(who, english, { what: 'fixed' }); // if the driver starts to talk it reads on: it is paid for by then, and the next one can have it
@@ -236,7 +237,7 @@ export async function POST(req: Request, { params }: RouteContext<'/talk/[what]'
         await voice.end();
         await Promise.race([voice.over, late(15_000)]);
         voice.close();
-        if (voice.whole && !mine) await keep(id, sound, text.length); // what somebody has read with keys of their own is theirs
+        if (voice.whole && !mine && !local && id) await keep(id, sound, text.length); // what somebody has read with keys of their own is theirs
         const dried = await empty(voice.error, 'voice');
         if (dried) out({ t: 'enough', who: dried });
       });
