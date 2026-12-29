@@ -11,7 +11,7 @@ This mode keeps passenger replies and microphone recognition on your PC.
 
 Copy the four settings from `.env.offline.example` into the root `.env.keys` file. Keep `.env.keys` private and do not commit it.
 
-The model name must match the one installed in Ollama. The default is `qwen2.5:3b`.
+The model name must match the one installed in Ollama. The default is `qwen2.5:3b`.\n\nInstall Piper once in the same Windows Python environment used by the `py` launcher:\n\n```powershell\npy -m pip install piper-tts\n```\n\nPut the Greek voice model and its matching `.onnx.json` config in `models/piper/`:\n\n- `el_GR-rapunzelina-medium.onnx`\n- `el_GR-rapunzelina-medium.onnx.json`\n\nThe default model path is `models/piper/el_GR-rapunzelina-medium.onnx`. Set `PIPER_MODEL` in `.env.keys` only if you store it elsewhere.
 
 ## 2. Install whisper.cpp runtime files
 
@@ -64,7 +64,7 @@ Open the local game as usual.
 - Speech recognition: local Whisper.cpp.
 - Passenger-generated text: local Ollama.
 - Prerecorded passenger voices and lines: preserved.
-- Newly generated replies: text only (no Piper or cloud voice).
+- Newly generated replies: spoken locally with Piper; audio is converted to the game's 24 kHz mono PCM stream.
 - Cloud moderation, live ElevenLabs transcription, and cloud voice generation are not called in this local turn path.
 - The offline turn path uses the current ride context and passenger prompt, but does not write cloud conversation analytics or paid usage records.
 - Keep the local services bound to `127.0.0.1`; do not expose them to the public internet.
