@@ -126,6 +126,8 @@ section > header ~ header { margin-top: 22px; padding-top: 16px; border-top: 1px
 .listen[data-now=mine] .hold { background: #fff; color: var(--bad); }
 .listen .ways { display: flex; gap: 2px; padding: 2px; border: 1px solid currentColor; border-radius: 3px; }
 .listen .ways button { min-width: 30px; padding: 3px 9px; border: 0; border-radius: 2px; font-weight: 700; } .listen .ways button[aria-pressed=true] { background: #fff; color: var(--ink); opacity: 1; }
+.listen .hold b { font-weight: 700; white-space: nowrap; }
+.listen .every[aria-pressed=true] { background: var(--cab); border-color: var(--cab); color: var(--ink); opacity: 1; } .listen[data-now=theirs] .every[aria-pressed=true] { background: var(--ink); border-color: var(--ink); color: #fff; }
 .listen .ways [data-shut] { opacity: .45; text-decoration: line-through; }
 .listen kbd { margin-right: 8px; padding: 0 6px; border-radius: 3px; background: rgb(128 128 128 / .4); font: inherit; }
 .listen select { width: auto; padding: 5px 8px; border: 1px solid currentColor; border-radius: 3px; background: none; font-size: inherit; font-weight: inherit; cursor: pointer; }
