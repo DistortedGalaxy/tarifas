@@ -9,7 +9,7 @@ import sharp from 'sharp';
 
 const need = createRequire(import.meta.url), { chromium } = need('playwright');
 const [id = 'patra', home = 'http://localhost:5180', ...only] = process.argv.slice(2), ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const INTO = path.join(ROOT, 'app/(game)', id), POST = 13, DAYS = { street: '2026-11-18T10:00:00Z', xmas: '2026-12-20T10:00:00Z' }; // metres to the post, and when each was taken
+const INTO = path.join(ROOT, 'app/(game)', id), POST = 13, DAYS = { street: '2026-11-18T10:00:00Z', xmas: '2026-12-20T10:00:00Z' }, HOUR = 10.5; // metres to the post, when each is taken, and what the clock of the city says then
 const SIZE = { wide: [720, 405], tall: [312, 675] }, does = (what) => !only.length || only.includes(what);
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 
@@ -17,17 +17,18 @@ async function take(shape, day) {
   const [width, height] = SIZE[shape], page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2 });
   page.setDefaultTimeout(300_000);
   await page.addInitScript((then) => {
-    const by = then - Date.now(), D = Date, now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window);
-    window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(D.now() + by); } static now() { return D.now() + by; } };
+    const D = Date, now = performance.now.bind(performance), raf = requestAnimationFrame.bind(window);
+    window.Date = class extends D { constructor(...a) { a.length ? super(...a) : super(Date.now()); } static now() { return then + performance.now(); } };
     performance.now = () => window.held ?? now(); // held: nothing moves between one picture and the next
     window.requestAnimationFrame = (f) => raf((t) => f(window.held ?? t));
   }, Date.parse(DAYS[day]));
   await page.goto(`${home}/${id}?alone&q=high`, { waitUntil: 'commit' });
   await page.waitForFunction(() => document.querySelector('.start.fit') && window.dbg, null, { timeout: 280_000 });
   await page.addStyleTag({ content: '#ui, #still, nextjs-portal { display: none !important } #view { transform: none !important }' });
-  await page.evaluate(() => { const o = dbg.street.onward; o.clear(), (o.update = () => {}); dbg.view.adapt = () => {}; dbg.weather.set('clear'), dbg.weather.snap(), (dbg.weather.set = () => {}), (dbg.U.wet.value = 0); });
+  await page.evaluate(() => { const o = dbg.street.onward; o.clear(), (o.update = () => {}); dbg.view.adapt = () => {}; });
   for (let calm = 0, t = 0; calm < 4 && t < 240; t++) (calm = (await page.evaluate(() => dbg.city.pending)) ? 0 : calm + 1), await page.waitForTimeout(500);
-  await page.waitForTimeout(4000);
+  await page.evaluate((hour) => { const { clock, weather, U } = dbg; (clock.hour = hour), weather.set('clear'), weather.snap(), (weather.wet = weather.felt = U.wet.value = 0); }, HOUR);
+  await page.waitForTimeout(9000);
   const lean = await page.evaluate(() => { const q = dbg.car, e = dbg.camera.rotation.clone().reorder('YXZ'); window.held = performance.now(); return { pitch: e.x, roll: e.z, x: q.x, z: q.z, h: q.h, hour: dbg.clock.hour }; });
   const shot = async () => (await page.waitForTimeout(2500), page.screenshot({ timeout: 120_000 }));
   const all = await shot();
@@ -37,26 +38,20 @@ async function take(shape, day) {
     fs.writeFileSync(`/tmp/still-${id}-${shape}.png`, all);
     // the ground where the post stands, from the left to the right: what is lower is nearer
     const foot = await page.evaluate((far) => { const { car, city, camera, THREE } = dbg, c = Math.cos(car.h), n = Math.sin(car.h); camera.updateMatrixWorld(); return Array.from({ length: 81 }, (_, k) => { const r = k - 40, x = car.x + c * far - n * r, z = car.z + n * far + c * r, v = new THREE.Vector3(x, city.H(x, z), z).project(camera); return [((v.x + 1) / 2) * innerWidth, ((1 - v.y) / 2) * innerHeight]; }); }, POST);
-    await page.evaluate(() => Object.defineProperty(dbg.scene, 'visible', { get: () => false, set() {} }));
-    await mask(shape, await shot(), foot);
+    await mask(shape, foot);
   }
   await page.close();
 }
-/** Transparent where the cabin is, or the ground before the post. bare: the cabin with nothing around it, so that all one sees through its windows has one colour. */
-async function mask(shape, bare, foot) {
-  const [w, h] = SIZE[shape], px = await sharp(bare).resize(w, h).removeAlpha().raw().toBuffer(), out = Buffer.alloc(w * h * 4), seen = new Uint8Array(w * h);
-  const seeds = shape === 'wide' ? [[0.45, 0.25], [0.08, 0.2]] : [[0.5, 0.35]], line = (x) => { const k = Math.max(1, foot.findIndex(([a]) => a > x)), [ax, ay] = foot[k - 1], [bx, by] = foot[k]; return ay + ((by - ay) * (x - ax)) / (bx - ax || 1); };
-  for (const [u, v] of seeds) {
-    const from = Math.round(v * h) * w + Math.round(u * w), like = (i) => [0, 1, 2].every((k) => Math.abs(px[i * 3 + k] - px[from * 3 + k]) < 9), todo = [from];
-    while (todo.length) {
-      const i = todo.pop(), x = i % w;
-      if (seen[i] || !like(i)) continue;
-      (seen[i] = 1), x && todo.push(i - 1), x < w - 1 && todo.push(i + 1), i >= w && todo.push(i - w), i < w * (h - 1) && todo.push(i + w);
-    }
+/** Transparent where the cabin is, or the ground before the post. The cabin is the same in every city, so its windows are in the masks of the two that there were first. */
+async function mask(shape, foot) {
+  const [w, h] = SIZE[shape], first = await Promise.all(['', 'thessaloniki'].map((c) => sharp(path.join(ROOT, 'app/(game)', c, `behind-${shape}.png`)).ensureAlpha().raw().toBuffer())), out = Buffer.alloc(w * h * 4);
+  const line = (x) => { const k = Math.max(1, foot.findIndex(([a]) => a > x)), [ax, ay] = foot[k - 1], [bx, by] = foot[k]; return ay + ((by - ay) * (x - ax)) / (bx - ax || 1); };
+  for (let x = 0; x < w; x++) {
+    const seen = (y) => first.some((m) => m[(y * w + x) * 4 + 3] > 127), low = Math.min(h, Math.ceil(line(x)));
+    for (let y = 0; y < low; y++) out[(y * w + x) * 4 + 3] = seen(y) ? 255 : 0;
   }
-  for (let i = 0; i < w * h; i++) out[i * 4 + 3] = seen[i] && Math.floor(i / w) < line(i % w) ? 255 : 0;
   await sharp(out, { raw: { width: w, height: h, channels: 4 } }).png({ palette: true, colours: 2 }).toFile(path.join(INTO, `behind-${shape}.png`));
-  fs.writeFileSync(`/tmp/bare-${id}-${shape}.png`, bare);
+  console.log(shape, 'the ground at the post:', foot.filter((_, k) => k % 10 === 0).map((p) => p.map(Math.round).join()).join(' '));
 }
 for (const shape of ['wide', 'tall']) if (does(shape)) for (const day of does('xmas') ? ['street', 'xmas'] : ['street']) await take(shape, day);
 
