@@ -190,6 +190,10 @@ export class Ear {
     this.live = new Promise((ok) => (this.finish = ok));
     if ((this.round = round)) return void this.finish(); // there it would only be in the way of the whole story, at the end
     pass.then(({ token }) => {
+      if (token === 'local') {
+        this.local = true;
+        return; // the complete recording is sent to the local Whisper.cpp server on release
+      }
       const u = new URL('wss://api.elevenlabs.io/v1/speech-to-text/realtime');
       const set = { model_id: 'scribe_v3_live', token, audio_format: 'pcm_16000', commit_strategy: 'manual' };
       for (const k in set) u.searchParams.set(k, set[k]);
@@ -240,6 +244,18 @@ export class Ear {
   }
   async whole() {
     const { whole } = await this.pass, { all, english } = this, secs = all.reduce((n, pcm) => n + pcm.length, 0) / 16000;
+    if (whole === 'local') {
+      const pcm = new Int16Array(all.reduce((n, part) => n + part.length, 0));
+      all.reduce((at, part) => (pcm.set(part, at), at + part.length), 0);
+      const response = await fetch(`talk/hear?local&city=${CITY.id}${english ? '&english' : ''}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/octet-stream' },
+        body: pcm.buffer,
+        signal: AbortSignal.timeout(Math.round(90e3 + 500 * secs)),
+      });
+      if (!response.ok) throw new Error('local whisper ' + response.status);
+      return (await response.json()).text;
+    }
     if (!whole) throw new Error('no pass for the whole story');
     let way = round;
     const signal = AbortSignal.timeout(patience(secs));
