@@ -584,6 +584,13 @@ const silence = () => {
   });
 };
 hud.onSilence = silence;
+/** The switch for it in the menu. At once: no hand has to reach for the knob there. */
+const radioSwitch = () => {
+  if (station?.st) return record.use('radio off'), (leftAt = sound.dialAt), tune(-1);
+  tips.used('radio');
+  if (!sound.volume) sound.setVolume(USUAL_VOLUME);
+  tune(leftAt), (leftAt = undefined);
+};
 /** by: steps from where it is. Or to: where it should be. */
 const volume = (by, to) => {
   if (shop.sheets.kind === 'options' && !sound.fixedVolume) return sound.setVolume(to ?? sound.volume + by), face(), hud.options.tell?.(); // the menu shows it itself, no hand has to reach for the knob, and it can be set before the radio is on
@@ -668,8 +675,9 @@ hud.options.switches = () => {
   const { extra } = licence;
   return [
     { name: 'Φωνές πελατών', key: 'K', now: () => !sound.mute, turn: voices },
+    { name: 'Ραδιόφωνο', now: () => !!station?.st, turn: radioSwitch },
     { name: 'Ένταση ραδιοφώνου', key: '− +', least: 0, most: LOUDEST, there: () => !sound.fixedVolume, now: () => sound.volume, set: (v) => volume(0, v) },
-    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close()) }, // whoever has never had it on reads first who hears them, on the black screen
+    extra && (extra.on || fares.done) && { name: 'Ασύρματος', key: 'L', now: () => extra.on, turn: () => (extra.turn(!extra.on), door.open && hud.card?.close(true)) }, // whoever has never had it on reads first who hears them, on the black screen
     extra?.knob,
     ...(extra?.switches || []),
   ];
