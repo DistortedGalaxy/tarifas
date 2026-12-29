@@ -87,7 +87,7 @@ export class Stage {
   }
   /** Puts this cab there: { car, on }, as garage.look has it. kind: what is being picked, to see that best. Resolves when it stands there, and throws if it did not come. */
   async show(look, kind) {
-    const no = ++this.asked, at = AT[kind === 'sticker' && look.on?.sticker === 'eyes' ? 'bonnet' : kind] || ALL;
+    const no = ++this.asked, at = AT[kind === 'sticker' && /^(eyes|stripe)$/.test(look.on?.sticker) ? 'bonnet' : kind] || ALL;
     if (at !== this.look) (this.look = at), (this.to = at[0]), (this.rest = REST);
     if (this.car?.id !== look.car) {
       if (this.last) { // two at a time are enough
